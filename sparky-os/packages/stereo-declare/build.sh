@@ -25,7 +25,7 @@ elif [ "$mode" = binary ]; then
     : "${SPARKY_LC_ARCHIVE_DIR:?public sources.json and public keyrings}"
     sparky_provenance_init "$5"
     docker run --pull=never --ulimit core=1 --rm --cpus 4 --platform "$platform" --user "$(id -u):$(id -g)" \
-        --security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
+        "${SPARKY_OPEN_ARGS[@]}" \
         "${SPARKY_PROV_ARGS[@]}" -v "$WORK":/work -v "$SRC":/src:ro -v "$PREV":/prev:ro -v "$HERE":/tools:ro \
         -v "$SPARKY_LC_ARCHIVE_DIR":/archive:ro "$5" \
         bash /tools/build-in-container.sh /work/build /src/stereo-declare_1.12.2-1+lc1.dsc /prev /archive/sources.json

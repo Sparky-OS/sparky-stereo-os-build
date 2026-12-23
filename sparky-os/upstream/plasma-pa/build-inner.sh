@@ -14,7 +14,7 @@ chown builder:builder /work/build /work/link-scratch
 runuser -u builder -- dpkg-source -x /source-input/plasma-pa_6.7.4-1+stereo3d5+lc1.dsc /work/build/source
 apt-get -y --no-install-recommends build-dep /work/build/source
 cd /work/build/source
-runuser -u builder -- env DEB_BUILD_OPTIONS="parallel=$BUILD_THREADS" dpkg-buildpackage -b -us -uc -j"$BUILD_THREADS"
+bash /run/as-build-user.sh builder env DEB_BUILD_OPTIONS="parallel=$BUILD_THREADS" dpkg-buildpackage -b -us -uc -j"$BUILD_THREADS"
 # Debian disables its build-time suite. Run the native unit test explicitly;
 # Appium requirements and the independently installed UI proofs are recorded.
 runuser -u builder -- env QT_QPA_PLATFORM=offscreen ctest --test-dir obj-x86_64-linux-gnu -R '^(percentvalidatortest|soundformatconftest|speakersetupconftest|speakertestsignaltest|speakerlevelmathtest)$' --output-on-failure

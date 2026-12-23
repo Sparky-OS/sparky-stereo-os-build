@@ -33,8 +33,8 @@ else
     [ -z "$(ls -A "$WORK")" ] || { echo "$WORK is not empty" >&2; exit 1; }
 fi
 sparky_provenance_init "${SPARKY_BUILD_IMAGE:-sparky-lc-migration:20261020}"
-docker run --rm --ulimit core=1 --name cd-567-kwin-pkg --cpus 4 --platform linux/amd64 \
-	--security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
+sparky_build_user_init
+sparky_build_serve docker run --rm --ulimit core=1 --name cd-567-kwin-pkg --cpus 4 --platform linux/amd64 \
 	"${SPARKY_PROV_ARGS[@]}" -e SPARKY_KWIN_RESUME="${SPARKY_KWIN_RESUME:-0}" -e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch -v "$SPARKY_LC_ARCHIVE_DIR":/archive:ro \
 	${SIBLINGS_DIR:+-v "$SIBLINGS_DIR":/sib:ro -e SPARKY_LC_SIBLINGS_FILE=/sib/siblings.txt} \
 	${PREVIOUS_SIBLINGS_DIR:+-v "$PREVIOUS_SIBLINGS_DIR":/psib:ro -e SPARKY_LC_PREVIOUS_SIBLINGS_FILE=/psib/siblings.txt} -v "$WORK":/work -v "$SRC":/src:ro -v "$EXTRA":/extra:ro \

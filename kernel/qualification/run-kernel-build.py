@@ -12,7 +12,9 @@ a hard disk or a network mount is refused), so two flavours can use two disks; t
 --floor-gb free (default the house floor of its disk: 1 GiB on the root file system, 2 GiB on another).
 The Lean Code link gate (lean.debhelper, ORDER 198) runs inside the package build: it resolves the packages' runtime
 dependencies from the public archives of --archive-config (default sparky-os/lean/archive.example.json, Debian forky main)
-and starts their programs in bubblewrap, so the container has bubblewrap and unconfined seccomp, AppArmor and system paths.
+and starts their programs in bubblewrap. Root's container has bubblewrap installed and keeps Docker's default rights; the package
+build runs in the build user's own container, the only one with open system paths (sparky-os/repo/run-build-container.sh; skill
+edition-packaging, the-build-launcher-and-the-host.md).
 The gate keeps the same house floors: its scratch's disk the floor above, the root file system (the host's, inside the
 container) 1 GiB.
 --container names the container (default sparky-lc-kernel-FLAVOUR; two runs of one flavour need two names), --cpus sets its
@@ -103,7 +105,7 @@ useradd --create-home --uid 1000 builder
 mkdir -p /work/lc-scratch
 chown -R builder:builder /work
 cd /work/source
-runuser -u builder -- env SPARKY_LC_ARCHIVE_CONFIG=/work/archives.json SPARKY_LC_SCRATCH=/work/lc-scratch \
+bash /run/as-build-user.sh builder env SPARKY_LC_ARCHIVE_CONFIG=/work/archives.json SPARKY_LC_SCRATCH=/work/lc-scratch \
     dpkg-buildpackage -us -uc -b -j@JOBS@
 cp .sparky-lc/source.json /work/native-source.json
 tar -cJf /work/native-authored-evidence.tar.xz .sparky-lc
@@ -135,26 +137,24 @@ if image_id.returncode == 0 and image_id.stdout.strip().startswith('sha256:'):
     provenance += ['-e', 'SPARKY_BUILD_IMAGE_ID=' + image_id.stdout.strip(), '-e', 'SPARKY_BUILD_IMAGE_REPO_DIGESTS=' + digests]
 else:
     print(f'provenance: NOT recorded: docker image inspect {image} gave no id', file=sys.stderr)
-command = ['docker', 'run', '-d' if args.detach else '--rm', '--ulimit', 'core=1', '--platform', 'linux/amd64', '--name', container,
-           '--cpus', args.cpus, '--memory', args.memory, '--security-opt', 'seccomp=unconfined',
-           '--security-opt', 'apparmor=unconfined', '--security-opt', 'systempaths=unconfined',
+# root installs the build dependencies under Docker's default rights; the build user's part runs in a second container
+command = ['bash', str(Path(__file__).resolve().parents[2] / 'sparky-os/repo/run-build-container.sh'),
+           *(['--detached', container] if args.detach else ['--rm', '--name', container]),
+           '--platform', 'linux/amd64', '--cpus', args.cpus, '--memory', args.memory,
            '-e', f'SPARKY_LC_MIN_FREE_GIB={int(scratch_disk.floor_gib(base))}', '-v', str(work) + ':/work',
            '-v', str(kit / 'sparky-os') + ':/toolkit:ro',
            '-v', '/etc/ssl/certs/ca-certificates.crt:/run/host-ca.crt:ro',
            '-v', str(Path(__file__).resolve().parents[2] / 'tools' / 'https-only-apt.sh') + ':/run/https-only-apt.sh:ro',
            *provenance, image, 'bash', '/work/run.sh']
+os.environ['SPARKY_BUILD_RECIPE'] = f'{Path(__file__).resolve().parents[1]}/{flavour}'  # what a killed build left is looked for by it
 with (work / 'build.log').open('w') as log:
     process = start_build(command, container, log)
     status['state'] = 'building'
     (work / 'status.json').write_text(json.dumps(status, indent=2) + '\n')
     start, stopped = time.time(), False
     def running():
-        if not args.detach:
-            return process.poll() is None
-        state = subprocess.run(['docker', 'inspect', '-f', '{{.State.Running}}', container],
-                               capture_output=True, text=True)
-        return state.returncode == 0 and state.stdout.strip() == 'true'
-    if args.detach and process.wait() != 0:
+        return process.poll() is None  # run-build-container.sh ends with its container, detached or not
+    if args.detach and process.poll():  # start_build returned: the container is there, or docker run has failed
         raise SystemExit(f'{container}: docker run -d failed, see {work / "build.log"}')
     while running():
         if shutil.disk_usage(base).free < floor * 1024**3:
@@ -163,9 +163,12 @@ with (work / 'build.log').open('w') as log:
             break
         time.sleep(5)
     if args.detach:
-        subprocess.run(['docker', 'wait', container], capture_output=True, check=False)
-        result = int(subprocess.run(['docker', 'inspect', '-f', '{{.State.ExitCode}}', container],
-                                    capture_output=True, text=True, check=True).stdout.strip())
+        process.wait()
+        state = subprocess.run(['docker', 'inspect', '-f', '{{.State.Status}} {{.State.ExitCode}}', container],
+                               capture_output=True, text=True, check=True).stdout.split()
+        if state[:1] != ['exited']:  # the exit code of a container that still runs reads 0
+            raise SystemExit(f'{container}: its end could not be read (docker inspect: {state}); it is left as it is')
+        result = int(state[1])
         subprocess.run(['docker', 'logs', container], stdout=log, stderr=subprocess.STDOUT, check=True)
         subprocess.run(['docker', 'rm', container], capture_output=True, check=True)
     else:

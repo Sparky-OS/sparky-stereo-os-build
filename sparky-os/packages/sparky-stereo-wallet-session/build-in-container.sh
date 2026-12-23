@@ -10,9 +10,9 @@ image=${SPARKY_BUILD_IMAGE:-sparky-lc-migration:20261020}
 . "$recipe/../../repo/build-provenance.sh"
 sparky_provenance_init "$image" "$recipe"
 mkdir -p "$output"
-docker run --rm --pull=never --name "${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINER_PREFIX-}wallet-session-build" \
+sparky_build_user_init
+sparky_build_serve docker run --rm --pull=never --name "${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINER_PREFIX-}wallet-session-build" \
     --platform linux/amd64 --ulimit core=1 --cpus "${CPUS:-1}" \
-    --security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
     "${SPARKY_PROV_ARGS[@]}" \
     -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/source \
     -e "ARTIFACT_OWNER=$(id -u):$(id -g)" -e "JOBS=${CPUS:-1}" -e OUT=/out \
@@ -29,5 +29,7 @@ docker run --rm --pull=never --name "${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINE
     apt-get -o APT::Update::Error-Mode=any update
     apt-get -yq --no-install-recommends install debhelper devscripts bubblewrap libsystemd-dev sparky-stereo-problems
     bash /source/sparky-os/tests/supply-chain/test-wiring.sh > /out/test-wiring.log 2>&1
-    bash /source/sparky-os/packages/sparky-stereo-wallet-session/build.sh
+    getent passwd 1000 >/dev/null || useradd --uid 1000 --create-home builder
+    chown -R 1000:1000 /out
+    bash /run/as-build-user.sh 1000 bash /source/sparky-os/packages/sparky-stereo-wallet-session/build.sh
 '

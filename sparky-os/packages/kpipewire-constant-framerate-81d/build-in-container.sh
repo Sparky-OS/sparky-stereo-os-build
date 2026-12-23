@@ -27,7 +27,7 @@ dpkg-source -x kpipewire_6.7.4-1+stereo3d10.dsc /work/lc/source >/dev/null
 apt-get -y --no-install-recommends build-dep /work/lc/source >/work/build-dep.log 2>&1
 chown -R builder:builder /work
 cd /work/lc/source
-runuser -u builder -- env HOME=/work/lc SPARKY_LC_PREVIOUS_DIR=/prev SPARKY_LC_ARCHIVE_CONFIG="$SPARKY_LC_ARCHIVE_CONFIG" SPARKY_LC_SCRATCH="$SPARKY_LC_SCRATCH" \
+bash /run/as-build-user.sh builder env HOME=/work/lc SPARKY_LC_PREVIOUS_DIR=/prev SPARKY_LC_ARCHIVE_CONFIG="$SPARKY_LC_ARCHIVE_CONFIG" SPARKY_LC_SCRATCH="$SPARKY_LC_SCRATCH" \
 	DEB_BUILD_OPTIONS="$DEB_BUILD_OPTIONS" dpkg-buildpackage -b -us -uc -j"${THREADS:-4}"
 cd /work/lc
 rm -rf /work/lc/source "$SPARKY_LC_SCRATCH"

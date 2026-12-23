@@ -19,7 +19,7 @@ SIBLINGS=$(cd "${SIBLINGS:?the folder of the gl-stereo 0.4.6 packages}" && pwd)
 mkdir -p "$OUT" "$SCRATCH"
 sparky_provenance_init "$IMAGE" "$HERE"
 docker run --rm --ulimit core=1 --cpus 4 --user "$(id -u):$(id -g)" -e HOME="$SCRATCH/home" -e OUT="$OUT" -e JOBS=4 -e SIBLINGS="$SIBLINGS" -v "$SIBLINGS":"$SIBLINGS":ro \
-	--security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
+	"${SPARKY_OPEN_ARGS[@]}" \
 	"${SPARKY_PROV_ARGS[@]}" -e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH="$SCRATCH/link" \
 	-v "$SPARKY_LC_ARCHIVE_DIR":/archive:ro -v "$REPO":/repo:ro -v /etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro \
 	-v "$TREE":"$TREE" -v "$OUT":"$OUT" -v "$SCRATCH":"$SCRATCH" -v /etc/passwd:/etc/passwd:ro \

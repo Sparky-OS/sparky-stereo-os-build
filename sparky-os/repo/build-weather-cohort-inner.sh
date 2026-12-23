@@ -8,18 +8,24 @@ export SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json SPARKY_LC_SCRATCH=/out/lin
 export SPARKY_LC_SIBLINGS_FILE=/out/candidate-siblings.txt SPARKY_LC_PREVIOUS_SIBLINGS_FILE=/out/previous-siblings.txt
 export SPARKY_LC_PREVIOUS_DIR=/previous
 recipe=/toolkit/packages/$COMPONENT
+uid=${OWNER%:*}
+if ! getent passwd "$uid" >/dev/null; then
+    useradd --uid "$uid" --create-home builder
+fi
+builder=$(getent passwd "$uid" | cut -d: -f1)
 case "$COMPONENT" in
     sparky-stereo-hardware)
         cp /published-siblings "$SPARKY_LC_SIBLINGS_FILE"
         cp /published-siblings "$SPARKY_LC_PREVIOUS_SIBLINGS_FILE"
-        OUT=/out/generated bash "$recipe/build.sh"
+        chown -R "$OWNER" /out
+        bash /run/as-build-user.sh "$builder" env OUT=/out/generated bash "$recipe/build.sh"
         descriptor=(generated/*.dsc)
         dpkg-source -x "${descriptor[0]}" source
         export DEB_BUILD_OPTIONS=parallel=1
         (cd source && dpkg-buildpackage -S -us -uc -d)
         mkdir rebuilt
         mv ./*.dsc ./*.tar.xz ./*_source.* rebuilt/
-        (cd rebuilt && dpkg-source -x ./*.dsc build && cd build && dpkg-buildpackage -b -us -uc -d -j1)
+        (cd rebuilt && dpkg-source -x ./*.dsc build && chown -R "$OWNER" /out && cd build && bash /run/as-build-user.sh "$builder" dpkg-buildpackage -b -us -uc -d -j1)
         mv rebuilt/*.deb rebuilt/*.dsc rebuilt/*.tar.xz rebuilt/*.changes rebuilt/*.buildinfo .
         python3 -m lean.release check-debs /out/*+lc1_*.deb
         exit
@@ -206,14 +212,9 @@ python3 -m lean.debian_prepare source "$version+lc1" --toolkit /toolkit "${prese
 python3 /run/reproducible.py normalize-tree "$SOURCE_DATE_EPOCH" source
 export DEB_BUILD_OPTIONS=parallel=1 CTEST_OUTPUT_ON_FAILURE=1
 export QT_QPA_PLATFORM=offscreen EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 LP_NUM_THREADS=1 LC_ALL=C.UTF-8
-uid=${OWNER%:*}
-if ! getent passwd "$uid" >/dev/null; then
-    useradd --uid "$uid" --create-home builder
-fi
-builder=$(getent passwd "$uid" | cut -d: -f1)
 chown -R "$OWNER" source
 chmod g+w /out
-runuser -u "$builder" -- bash -ec '
+bash /run/as-build-user.sh "$builder" bash -ec '
     cd /out/source
     dpkg-buildpackage -S -us -uc -d
     source=$(dpkg-parsechangelog -S Source)

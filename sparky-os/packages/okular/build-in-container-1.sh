@@ -72,7 +72,7 @@ if [ -z "$build_user" ]; then
     build_user=builder
 fi
 chown -R 1000:1000 "$job" "$SPARKY_LC_SCRATCH"
-runuser -u "$build_user" -- env SPARKY_LC_PREVIOUS_SIBLINGS_FILE="$SPARKY_LC_PREVIOUS_SIBLINGS_FILE" \
+bash /run/as-build-user.sh "$build_user" env SPARKY_LC_PREVIOUS_SIBLINGS_FILE="$SPARKY_LC_PREVIOUS_SIBLINGS_FILE" \
     SPARKY_LC_SIBLINGS_FILE="$SPARKY_LC_SIBLINGS_FILE" SPARKY_LC_ARCHIVE_CONFIG="$SPARKY_LC_ARCHIVE_CONFIG" SPARKY_LC_SCRATCH="$SPARKY_LC_SCRATCH" \
     dpkg-buildpackage -us -uc -sa -j4
 cd "$job/lc"

@@ -17,7 +17,7 @@ id builder >/dev/null 2>&1 || useradd --create-home --uid 1000 builder
 mkdir -p /work/link-scratch
 chown -R builder:builder /work
 cd tree
-runuser -u builder -- dpkg-buildpackage "$FLAGS" -us -uc -j4
+bash /run/as-build-user.sh builder dpkg-buildpackage "$FLAGS" -us -uc -j4
 runuser -u builder -- bash /work/fate.sh /work/tree /work/fate
 cd /work
 PYTHONPATH=/toolkit python3 -m lean.release check-debs /work/*.deb

@@ -30,7 +30,7 @@ printf '%s\n' "$SOURCE_DATE_EPOCH" >"$WORK/source-date-epoch.txt"
 mkdir "$WORK/out" "$WORK/link-scratch"
 status=0
 docker run --name "$name" --pull=never --ulimit core=1 --cpus "${JOBS:-4}" --memory 14g --platform linux/amd64 --network none \
-	--security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
+	"${SPARKY_OPEN_ARGS[@]}" \
 	--user "$(id -u):$(id -g)" -e HOME=/work \
 	"${SPARKY_PROV_ARGS[@]}" \
 	--mount "type=bind,src=$ARCHIVE,dst=/archive,readonly" --mount "type=bind,src=$REPO,dst=/round,readonly" \

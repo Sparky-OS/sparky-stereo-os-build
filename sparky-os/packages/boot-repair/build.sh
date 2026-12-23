@@ -22,8 +22,8 @@ IMG=${IMAGE:-sparky-lc-migration:20261020}
 name=${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINER_PREFIX-}boot-repair-build
 REPO_MOUNT=(); [ -z "${SPARKY_PUBLISHED_TREE:-}" ] || REPO_MOUNT=(-v "$(realpath "$SPARKY_PUBLISHED_TREE")":/repo:ro)
 sparky_provenance_init "$IMG"
-docker run --ulimit core=1 --rm --name "$name" --cpus "${CPUS:-4}" --platform linux/amd64 \
-	--security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
+sparky_build_user_init
+sparky_build_serve docker run --ulimit core=1 --rm --name "$name" --cpus "${CPUS:-4}" --platform linux/amd64 \
 	"${SPARKY_PROV_ARGS[@]}" -e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch \
 	-v "$SPARKY_LC_ARCHIVE_DIR":/archive:ro -v "$WORK":/work -v "$SRC":/src:ro -v "$HERE/../..":/toolkit:ro -v "$HERE":/tools:ro \
 	-v "$HERE/patches":/patches:ro "${REPO_MOUNT[@]}" \
