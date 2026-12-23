@@ -29,7 +29,8 @@ A variable is taken for the image by its name (image, img, base), never when it 
 A comment line is not read. EXCEPTIONS names, with its reason, each file left; an exception that finds nothing is a fault too.
 What it does not see: a container started by hand, or with options a person puts in the environment (${NET:---network none} is
 read as its default); the folder behind a -v or --mount whose path is a variable not set in the file (the recipes' own form:
--v "$OUT":/out); /dev, /etc or /home as a mount; --network=host; --volumes-from; capabilities not named above; what a launcher
+-v "$OUT":/out); /dev, /etc or /home as a mount; --network=host; --volumes-from; capabilities not named above, and any capability
+given to an ordinary user's container; a launch without -e container=docker (SPARKY_PROV_ARGS holds it); what a launcher
 reads from another file (--env-file, a compose file named in a variable) or hands to an API as anything but the words above; a
 word built by a command substitution inside a value; the callers of a function that hands its words to docker (d() { docker "$@"; });
 ${x:+--user N}, read as given; docker exec without a user, and an image whose own USER is root, when the launch names none;
@@ -603,6 +604,10 @@ class Python:
                     yield self.items(node), [node], False
             elif isinstance(node, ast.Call) and re.fullmatch(r'"\$_?(?:docker|podman)"', self.written(node.func)):
                 yield [('docker', ['docker']), *self.items(ast.Tuple(elts=node.args))], [node], False
+            elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mod) and not isinstance(above, ast.BinOp):        # 'docker run --pid=%s img' % mode
+                for text in self.texts(node):
+                    if re.match(r'\s*(?:sudo\s+)?(?:docker|podman|nerdctl)\s', text):
+                        yield [(w, [w]) for w in words(text)[0]], [node], False
 
 
 def logical_lines(text):
@@ -736,6 +741,8 @@ def findings(rel, text):
             elif m[1] not in ('Binds', 'volumes') and a_device(value.partition(':')[0]):
                 out.append((at(m.start()), 'host-device', f'{m[1]} {value}'))
     if yaml:
+        for m in re.finditer(r'(?m)^\s*security_opt:[^\n]*\n(?:\s*-[^\n]*(?:\n|$))+', text):
+            out += [(at(m.start()), 'unknown', 'security_opt ' + v) for v in re.findall(r'(?m)^\s*-\s*["\']?([^\s"\']+)', m[0]) if not KNOWN.match(v) and not OPEN.search(v)]
         out += [(at(m.start()), 'host-device', ' '.join(m[0].split())) for m in re.finditer(r'(?m)^\s*-\s*["\']?(/[^\s:"\']+)', text) if a_device(m[1])]
     for kind, form in (('host-namespace', NAMESPACE), ('host-namespace', NSENTER), ('host-device', RULE), ('sysctl', SYSCTL), ('root-exec', EXEC), ('cannot-judge', UNREAD)):
         out += [(at(m.start()), kind, ' '.join(m[0].split())) for m in form.finditer(text)

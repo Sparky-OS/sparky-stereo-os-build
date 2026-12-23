@@ -43,6 +43,8 @@ class HostProc(unittest.TestCase):
     def test_an_unknown_option_of_the_family(self):
         self.red('unknown', 'podman run --security-opt unmask=ALL img true')
         self.red('unknown', 'docker run --security-opt procpaths=open img true')
+        self.red('unknown', 'services:\n  a:\n    security_opt:\n      - no-new-privileges:true\n      - unmask=all', 'a/compose.yaml')
+        self.green('services:\n  a:\n    security_opt:\n      - no-new-privileges:true', 'a/compose.yaml')
 
     def test_privileged(self):
         for form in ('--privileged', '--privileged=true', "'--privileged'", '--privi""leged'):
@@ -229,6 +231,7 @@ class HostProc(unittest.TestCase):
         self.red('host-namespace', "cmd = ['docker', 'run']\ncmd.append('--pid=' + 'host')\nrun(cmd)", 'a/b.py')
         self.red('open-paths', "run(['docker', 'run', '--privi' + 'leged', 'img'])", 'a/b.py')
         self.red('cannot-judge', "import os\nmore = os.environ['X'].split()\nrun(['docker', 'run', *more, 'img'])", 'a/b.py')
+        self.red('host-namespace', "run('docker run --pid=%s img' % 'host', shell=True)", 'a/b.py')
         self.red('host-mount', "s = '/proc'\nrun(['docker', 'run', '--mount', f'type=bind,src={s},dst=/h', 'img'])", 'a/b.py')
         self.green("def f(image, name):\n    cmd = ['docker', 'run', '--name', name]\n    cmd += ['-v', f'{name}:/work', image, 'true']\n    run(cmd)", 'a/b.py')
 
