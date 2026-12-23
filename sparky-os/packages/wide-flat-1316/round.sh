@@ -1,13 +1,13 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/20
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, rows 1316 and 1318 (row 1311's continuations 4 to 10): builds, through Lean Code with the link and start
+# Sparky Stereo OS, rows 1316 and 1318 (row 1311's continuations 4 to 11): builds, through Lean Code with the link and start
 # gate (../depth-source/build.sh), in a flat repository:
-#   1. layer: stereo-layer 1.26.7-1+lc1 from the fork clone (transparency over black and over white; an unmarked picture judged as it is
+#   1. layer: stereo-layer 1.26.8-1+lc1 from the fork clone (transparency over black and over white; an unmarked picture judged as it is
 #      shown, after its own orientation, on every route; the halves of a picture not decoded whole asked on a scaled decode
 #      for a thumbnail, and load() saying why it gives no picture; marks read from every segment or chunk before the picture
 #      data; Picture::unmarkedInPairShape(); the per-file menu's swap and save per file, the save
-#      answering when it is chosen, in one message for each act that stands any file name, and never replacing a read-only file; a save that must show the same eyes; a kept swap that does not say what a file is),
+#      answering when it is chosen, in one message for each act that stands any file name, never replacing a read-only file and naming one that is gone; a picture not read told as too large, damaged, or either; a save that must show the same eyes; a kept swap that does not say what a file is),
 #      row 747's layer step
 #   2. kio-extras: kio-extras 4:26.08.3-1+stereo3d9+lc1 (next-source-kio-extras.sh from +stereo3d6+lc1, row 1311's stage): a
 #      folder's preview takes a file's cached thumbnail only when it is current, and the image and JPEG thumbnailers'
@@ -20,8 +20,8 @@
 # 1.26.1, +stereo3d7 and +stereo3d11 (continuation 4), 1.26.2, +stereo3d8 and +stereo3d12 (continuation 5) were built and
 # never accepted; their versions are not used again, nor are 1.26.3's and kphotoalbum +stereo3d5's (continuation 6) and
 # 1.26.4's (continuation 7), 1.26.5's and +stereo3d6's (continuation 8), dolphin +stereo3d13's (continuation 6), and 1.26.6's
-# and dolphin +stereo3d14's (continuation 9); kphotoalbum +stereo3d7 (continuation 9) was built against 1.26.6 and is kept.
-# kio-extras +stereo3d9 was built against 1.26.3 and is not rebuilt: 1.26.7 changes no symbol, and 1.26.6 added one.
+# and dolphin +stereo3d14's (continuation 9) and 1.26.7's (continuation 10); kphotoalbum +stereo3d7 (continuation 9) was built against 1.26.6 and is kept.
+# kio-extras +stereo3d9 was built against 1.26.3 and is not rebuilt, nor is dolphin +stereo3d15 (1.26.7): 1.26.7 and 1.26.8 change no symbol, and 1.26.6 added one.
 # The bases are the newest generations anywhere: stereo-layer 1.26.0-1+lc1 and kio-extras +stereo3d6+lc1 in row 1311's
 # stage (GIVEN_STAGE, accepted, not published), dolphin +stereo3d10+lc1 and kphotoalbum +stereo3d4+lc1 in PUBLISHED_TREE; the link gate compares each with
 # that generation's build.
