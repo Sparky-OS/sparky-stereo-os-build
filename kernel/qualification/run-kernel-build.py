@@ -117,7 +117,8 @@ status = dict(source=name, version=version, architecture='amd64', state='queued'
 (work / 'status.json').write_text(json.dumps(status, indent=2) + '\n')
 container = args.container or 'sparky-lc-kernel-' + flavour
 image = 'sparky-lc-migration:20261020'
-provenance = ['-e', 'SPARKY_BUILD_INVOCATION=' + str(uuid.uuid4()),
+# container=docker: procps's trigger must not run `sysctl --system` in here (see sparky-os/repo/build-provenance.sh)
+provenance = ['-e', 'container=docker', '-e', 'SPARKY_BUILD_INVOCATION=' + str(uuid.uuid4()),
               '-e', 'SPARKY_BUILD_STARTED=' + datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
               '-e', 'SPARKY_BUILD_IMAGE_NAME=' + image]
 commit = subprocess.run(['git', '-C', str(kit), 'rev-parse', '--verify', 'HEAD'], capture_output=True, text=True)

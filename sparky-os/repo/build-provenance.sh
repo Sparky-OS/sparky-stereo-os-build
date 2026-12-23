@@ -15,6 +15,9 @@
 # SOURCE_DATE_RFC2822 (the changelog trailer date, UTC), and SPARKY_PROV_ARGS carries both into the container with
 # reproducible.py mounted at /run/reproducible.py (inner scripts normalize debian/ with it before dpkg-source -b).
 # There is no clock fallback: a recipe with no date stops the call (return 1) and says why and what to set.
+# ORDER 1358: SPARKY_PROV_ARGS also declares the container to the programs inside it (container=docker, the variable systemd's
+# container interface defines; Docker sets none). Debian's procps reads it from process 1: without it, its trigger runs
+# `sysctl --system` during a dependency install, and on 2026-12-23 that changed the build host's kernel.core_pattern.
 # Usage: . build-provenance.sh; sparky_provenance_init IMAGE [RECIPE_DIR]   (RECIPE_DIR defaults to the caller script's folder)
 SPARKY_PROV_ARGS=()
 sparky_provenance_init() {
@@ -51,7 +54,7 @@ sparky_provenance_init() {
 			return 1
 		fi
 	fi
-	SPARKY_PROV_ARGS=(-e "SPARKY_BUILD_INVOCATION=$invocation" -e "SPARKY_BUILD_STARTED=$started"
+	SPARKY_PROV_ARGS=(-e container=docker -e "SPARKY_BUILD_INVOCATION=$invocation" -e "SPARKY_BUILD_STARTED=$started"
 		-e "SPARKY_BUILD_IMAGE_NAME=$image" -e "SPARKY_PROVENANCE_REQUIRED=${SPARKY_PROVENANCE_REQUIRED:-}"
 		-e "SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH" -e "SOURCE_DATE_RFC2822=$SOURCE_DATE_RFC2822" -e "SPARKY_SOURCE_DATE_BASIS=$basis"
 		--mount "type=bind,src=$tree/sparky-os/repo/reproducible.py,dst=/run/reproducible.py,readonly")

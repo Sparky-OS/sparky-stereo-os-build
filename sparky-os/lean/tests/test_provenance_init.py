@@ -4,6 +4,7 @@ from contextlib import redirect_stderr
 from pathlib import Path
 import io
 import json
+import os
 import sys
 from tempfile import TemporaryDirectory
 from unittest import TestCase, mock
@@ -114,3 +115,17 @@ class PythonDrivers(TestCase):
     def test_a_stopped_init_stops_the_driver(self):
         with self.assertRaisesRegex(SystemExit, 'stopped'):
             self.run_helper('sparky_provenance_init() { return 1; }\n')
+
+
+class DeclaresTheContainer(TestCase):
+    """ORDER 1358: every launcher that takes the shared arguments tells the programs inside that this is a container."""
+    def test_the_real_init_passes_container_docker(self):
+        with TemporaryDirectory() as d:
+            stub = Path(d) / 'docker'                                # no Docker needed: the image's id is then "unrecorded"
+            stub.write_text('#!/bin/sh\nexit 1\n')
+            stub.chmod(0o755)
+            environ = dict(os.environ, PATH=f'{d}:{os.environ["PATH"]}', SOURCE_DATE_EPOCH='1793974631')
+            environ.pop('SPARKY_PROVENANCE_REQUIRED', None)
+            with mock.patch.dict('os.environ', environ, clear=True):
+                words = provenance_args.provenance_args('img:1', d)
+        self.assertIn(('-e', 'container=docker'), list(zip(words, words[1:])))
