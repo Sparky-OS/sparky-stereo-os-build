@@ -2,6 +2,15 @@
 Type=Application
 Name=Throw
 Comment=Throws the desktop to televisions and Google Cast devices on the network
+Comment[pt_BR]=Joga a área de trabalho em televisões e dispositivos Google Cast da rede
+Comment[es]=Lanza el escritorio a televisores y dispositivos Google Cast de la red
+Comment[fr]=Envoie le bureau vers des téléviseurs et des appareils Google Cast du réseau
+Comment[de]=Sendet den Desktop an Fernseher und Google-Cast-Geräte im Netzwerk
+Comment[pl]=Przesyła pulpit na telewizory i urządzenia Google Cast w sieci
+Comment[ja]=ネットワーク上のテレビや Google Cast デバイスにデスクトップを送ります
+Comment[ko]=데스크톱을 네트워크의 TV와 Google Cast 기기로 보냅니다
+Comment[zh_CN]=将桌面发送到网络上的电视和 Google Cast 设备
+Comment[zh_TW]=將桌面傳送到網路上的電視和 Google Cast 裝置
 Exec=@KDE_INSTALL_FULL_LIBEXECDIR@/sparky-stereo-throwd
 Icon=video-display
 NoDisplay=true
