@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
 # SPDX-License-Identifier: GPL-2.0-or-later
-# This check stops the forms of a shown text that tests/words-forms.py plants (597 forms, 56 of them known to pass) and lists
-# below the forms known to pass. It is no proof that every shown text was found: a form nobody planted may pass. Whoever finds
-# one plants it there and stops it here, or adds its line to the list.
+# tests/words-forms.py plants 692 forms: this check stops at 607, 66 are known to pass and 19 are allowed. The 66 are in the list
+# below. It is no proof that every shown text was found: a form nobody planted may pass. Whoever finds one plants it there and
+# stops it here, or adds its line to the list.
 # It holds the sentences the code shows to the table (strings.py) with their contexts, and the table to the code. The
 # sources (src and kcm, their sub-folders too) are read as tokens, so a sentence split over several literals, held in a
 # variable first, chosen by a ?: or handed on by a function's parameter is seen as well as one written inside the call.
@@ -24,17 +24,25 @@
 #   know, a name of it that is not called, and Qt's own family (tr, qsTr, qsTranslate, QT_TR_NOOP and the rest) or gettext's:
 #   their words never reach this catalogue;
 #   what shows the English of a sentence that has its translation, or takes the language from the person: untranslatedText(),
-#   toString() with a list of languages, setLanguages(), and what changes the settings KI18n and Qt read the language from:
-#     qputenv(), setenv(), putenv(), qunsetenv() and unsetenv() of LANG, LANGUAGE or a variable LC_..., its name written there or
-#     held in a variable, and of a name this check cannot follow; clearenv();
+#   toString() with a list of languages, withLanguages(), setLanguages(), and what changes the settings KI18n and Qt read the
+#   language from:
+#     qputenv(), setenv(), putenv(), qunsetenv(), unsetenv() and GLib's g_setenv() and g_unsetenv() of LANG, LANGUAGE, a variable
+#     LC_... or XDG_DATA_DIRS (the folders the catalogues are looked for in), its name written there or held in a variable, and of
+#     a name this check cannot follow; clearenv();
+#     environ, all of the variables at once, but where it is declared or handed on whole to a program that is started;
+#     execle(), execve(), execvpe(), fexecve() and execveat() with other variables than environ: this program goes on with those;
 #     setlocale(), uselocale() and std::locale::global(), but for "", which is the person's own: under "C" KI18n gives English;
 #     QLocale::setDefault(), but for QLocale::system(): the sentences stay, their numbers and dates change language;
 #     Qt.uiLanguage in QML and setUiLanguage(): the language of Qt's own words, on the page for the whole of System Settings;
 #     KLocalizedString::setApplicationDomain() with another catalogue: a call that names none reads it, though not ours, whose
 #     domain is compiled in;
+#     each of these functions named and not called, by a pointer, a macro or a using; std::locale and QLocale are followed through
+#     a using, a typedef or a #define of the same file;
 #   the same in a systemd unit, a D-Bus service file or a desktop entry of src, kcm, data and debian: an Environment=,
-#   UnsetEnvironment= or Exec...= line that names LANG, LANGUAGE or a variable LC_..., one that starts a program with none of the
-#   person's variables (env -i), an Environment= that CMake fills in (@...@), and every EnvironmentFile=, which is not read here;
+#   UnsetEnvironment= or Exec...= line that names one of those variables, one that starts a program with none of the person's
+#   variables (env -i) or gives env its options in one text (env -S), an Environment= that CMake fills in (@...@), and every
+#   EnvironmentFile=, which is not read here; one of those variables set in a file of environment.d; and in debian any other file,
+#   a script or a file of variables, that names one but to read it ("$LANG") or holds env -i or env -S;
 #   a call whose context or text cannot be followed to a literal, a quote with no pair, an escape this check cannot decode, a
 #   macro that makes a text of what it is given (#x, QT_STRINGIFY), and a file that is not UTF-8;
 #   a pair in a place that is not known to translate it, and a variable whose sentence is translated and also shown as it is;
@@ -76,8 +84,16 @@
 #   - a catalogue or a list of languages named at run time in toString(domain()): the same call is a date's or a number's;
 #   - what a CMakeLists.txt does with its lines: one inside if(FALSE) counts as set, a text given as -DWORDS="..." is not read, nor
 #     a name put together by string(APPEND ...), a header given by -include or a text put into a source by file(WRITE ...);
-#   - the language of another program: QProcessEnvironment's insert("LC_ALL", "C") for one this program starts, which is right where
-#     its output is read, and what a program named in Exec= or ExecStart= does to the language before it starts this one;
+#   - the language of another program: QProcessEnvironment's insert("LC_ALL", "C") or posix_spawn() with variables of its own, for
+#     one this program starts, which is right where its output is read, and what a program named in Exec= or ExecStart= does to the
+#     language before it starts this one;
+#   - what changes the language of later starts or of the whole session, by words this check takes for any other text: systemctl
+#     --user set-environment, D-Bus's UpdateActivationEnvironment, and KConfig's plasma-localerc, System Settings' own file;
+#   - the same by a maintainer script (postinst and its kind), which may write /etc/default/locale: these run while the package is
+#     installed, often under a language of their own, so a variable named there is no fault;
+#   - ki18n_install(po) commented out: the package then has no catalogue, which its list of files shows and no source does;
+#   - Qt's own words by installTranslator(), and one number or date written in a language the code names, QLocale("en_US"),
+#     QLocale::c() or in QML Qt.locale("C"): the sentences stay, and a file or a protocol needs such a number;
 #   - a line that debian/rules or CMake writes into a unit or an entry when the package is built;
 #   - words with another sign than a space between them: "No_television_was_found" with replace(), "No&nbsp;television&nbsp;found";
 #   - one word a page's script or a Binding gives to a shown property by its name: label["text"] = "Stopped",
@@ -148,7 +164,16 @@ STREAM = re.compile(r"\b(?:QTextStream|QDebug|ostream)\s*[&*]?\s*(?!operator\b)(
 MAKES_TEXT = {"QT_STRINGIFY", "QT_STRINGIFY2", "Q_STRINGIFY", "STRINGIFY", "G_STRINGIFY"}  # a macro of a library that is #x
 LANGUAGE = {"LANGUAGE", "LANG", "LC_ALL", "LC_MESSAGES"}  # the variables KI18n reads the person's languages from
 PART = re.compile(r"LC_\w+")  # the others: a part of it, the numbers, the dates
-VARIABLES = {"qputenv", "setenv", "putenv", "qunsetenv", "unsetenv"}
+FOLDERS = "XDG_DATA_DIRS"  # the folders KI18n looks for the catalogues in
+VARIABLES = {"qputenv", "setenv", "putenv", "qunsetenv", "unsetenv", "g_setenv", "g_unsetenv"}
+OWN_ENVIRONMENT = {"execle": -1, "execve": -1, "execvpe": -1, "fexecve": -1, "execveat": -2}  # which argument is the variables
+# functions that can take the language: named without a call, by a pointer, a macro or a using, what they are given cannot be read
+GLOBAL = {"global": "locale", "setDefault": "QLocale"}  # a function of a class that changes it for the whole program
+ONLY_CALLED = VARIABLES | set(OWN_ENVIRONMENT) | {"clearenv", "setlocale", "uselocale", "setLanguages", "setApplicationDomain", "setUiLanguage"}
+NAMES_LANGUAGE = re.compile(r"(?<!\w)(?:LANG|LANGUAGE|LC_[A-Z]+|XDG_DATA_DIRS)(?!\w)")
+BARE_ENV = re.compile(r"(?:^|[\s/])env\s(?:.*\s)?(?:-|-[a-zA-Z]*i[a-zA-Z]*|--ignore-environment)(?:\s|$)")
+SPLIT_ENV = re.compile(r"(?:^|[\s/])env\s(?:.*\s)?(?:-[i0v]*S|--split-string)")
+MAINTAINER = re.compile(r"(?:^|\.)(?:preinst|postinst|prerm|postrm|config)$")
 UNIT = re.compile(r"\.(?:service|socket|timer|path|target|desktop|conf)(?:\.in)?$")  # a file whose lines start a program
 PUT_TOGETHER = re.compile(r"-D\w*\$\{[^}]*\}\w*|\$\{[^}]*\}\w*DOMAIN\b|\bTRANSLATION\w*\$\{[^}]*\}")
 CMAKE = re.compile(r'#\[(?P<n>=*)\[.*?\](?P=n)\]|#[^\n]*|"(?:[^"\\]|\\.)*"|\\.', re.S)
@@ -537,6 +562,13 @@ def read(recipe, allowed):
                         source.read.update(range(i, end))
             found.extend((where, c, m, call) for c in contexts for m in sentences)
 
+        # another name of a class: using L = std::locale, typedef QLocale L, #define L std::locale
+        other = dict([(m[1], m[2]) for m in re.finditer(r"(?:\busing\s+(?=\w+\s*=)|#\s*define\s+)(\w+)\s*=?\s*(?:::)?(?:std::)?(locale|QLocale)\b", body)]
+                     + [(m[2], m[1]) for m in re.finditer(r"\btypedef\s+(?:::)?(?:std::)?(locale|QLocale)\s+(\w+)", body)])
+
+        def kind(name):
+            return other.get(name, name)
+
         for i, name in enumerate(text):
             form = KI18N.match(name)
             where = f"{path}:{source.tokens[i][1]}"
@@ -554,21 +586,38 @@ def read(recipe, allowed):
                 unread.append((where, "untranslatedText() is the English sentence, whatever the person's language is"))
             if name == "setLanguages" and call:
                 unread.append((where, "setLanguages() takes every sentence from the person's language"))
+            if name == "withLanguages":
+                unread.append((where, "withLanguages takes the sentence from the person's language"))
             if name in VARIABLES and call:
                 named = source.texts(*source.arguments[i + 1][0], i + 1)
                 if named is None:
                     unread.append((where, f"{name}() of a variable whose name this check cannot follow: it may be the language's"))
                 for one in dict.fromkeys(x.split("=")[0] for x in named or ()):
+                    if one == FOLDERS:
+                        unread.append((where, f"{name}() of {one} takes every sentence from the person's language: KI18n looks for the catalogues there"))
                     if one in LANGUAGE or PART.fullmatch(one):
                         unread.append((where, f"{name}() of {one} takes {'every sentence' if one in LANGUAGE else 'a part of a sentence, a number or a date,'} from the person's language"))
+            if name in ("environ", "__environ") and not source.qml:
+                declared = text[max(0, i - 4):i + 2] == ["extern", "char", "*", "*", name, ";"]
+                handed = any((text[a - 1] in OWN_ENVIRONMENT or text[a - 1].startswith("posix_spawn")) and (i, i + 1) == args[OWN_ENVIRONMENT.get(text[a - 1], -1)]
+                             for a, args in source.arguments.items() if a and len(args) > 2)
+                if not declared and not handed:
+                    unread.append((where, f"{name} is all of the person's variables, the language's too: this check cannot follow what is written to it"))
+            if name in OWN_ENVIRONMENT and call:
+                args = source.arguments[i + 1]
+                a, b = args[OWN_ENVIRONMENT[name]] if len(args) > 2 else (0, 0)
+                if text[a:b] not in (["environ"], ["__environ"]):
+                    unread.append((where, f"{name}() with variables of its own: the program goes on without the person's language"))
+            if name in ONLY_CALLED and not call or name in GLOBAL and text[i + 1:i + 2] != ["("] and text[i - 1] == "::" and kind(text[i - 2]) == GLOBAL[name]:
+                unread.append((where, f"{name} is named and not called: what it does to the person's language cannot be followed"))
             if name == "clearenv" and call:
                 unread.append((where, "clearenv() takes every sentence from the person's language"))
-            if call and (name in ("setlocale", "uselocale") or name == "global" and text[i - 2:i] == ["locale", "::"]):
+            if call and (name in ("setlocale", "uselocale") or name == "global" and text[i - 1] == "::" and kind(text[i - 2]) == "locale"):
                 given = text[i + 2:source.end.get(i + 1, i + 2)]
                 own = [literal(x) for x in given if x[0] == '"'] == [""]  # "" is what the person set; nullptr and 0 only ask
                 if not own and given[-1:] != ["nullptr"] and given[-1:] != ["NULL"] and given != ["0"]:
                     unread.append((where, f"{'std::locale::' * (name == 'global')}{name}() takes the sentences from the person's language: under another locale KI18n reads another catalogue, or none"))
-            if name == "setDefault" and call and text[i - 2:i] == ["QLocale", "::"] and text[i + 2:i + 5] != ["QLocale", "::", "system"]:
+            if name == "setDefault" and call and text[i - 1] == "::" and kind(text[i - 2]) == "QLocale" and text[i + 2:i + 5] != ["QLocale", "::", "system"]:
                 unread.append((where, "QLocale::setDefault() takes the numbers and the dates from the person's language"))
             if name in ("uiLanguage", '"uiLanguage"', "setUiLanguage"):
                 unread.append((where, f"{name.strip(chr(34))} takes Qt's own words from the person's language"))
@@ -702,16 +751,39 @@ def environment(recipe):
                     key, value = m.group(1), re.sub(r"\\x([0-9a-fA-F]{2})", lambda x: chr(int(x[1], 16)), m.group(2).replace("\\\n", " "))
                     value = re.sub(r"[\\\"']", "", value)  # LC_ALL is named, however it is quoted
                     where = f"{path}:{text.count(chr(10), 0, m.start()) + 1}"
+                    if NAMES_LANGUAGE.fullmatch(key):
+                        faults.append((where, f"{key}= stands in a file of variables: what is started with it is taken from the person's language"))
                     if key == "EnvironmentFile":
                         faults.append((where, f"EnvironmentFile= sets variables this check does not read, and the language may be one: write them as Environment= ({value.strip()})"))
                     if not re.match(r"Environment$|UnsetEnvironment$|Exec", key):
                         continue
-                    for named in dict.fromkeys(re.findall(r"(?<!\w)(?:LANG|LANGUAGE|LC_[A-Z]+)(?!\w)", value)):
+                    for named in dict.fromkeys(NAMES_LANGUAGE.findall(value)):
                         faults.append((where, f"{key}= names {named}: it takes the program it starts from the person's language"))
-                    if key.startswith("Exec") and re.search(r"(?:^|[\s/])env\s(?:.*\s)?(?:-|-[a-zA-Z]*i[a-zA-Z]*|--ignore-environment)(?:\s|$)", value):
+                    if key.startswith("Exec") and BARE_ENV.search(value):
                         faults.append((where, f"{key}= starts its program with none of the person's variables, the language's neither"))
+                    if key.startswith("Exec") and SPLIT_ENV.search(value):
+                        faults.append((where, f"{key}= gives env its options in one text (-S), which this check does not take apart: write them one by one"))
                     if key == "Environment" and "@" in value:
                         faults.append((where, f"Environment= is filled in when the package is built ({value.strip()}): this check cannot read it"))
+    return faults
+
+
+def scripts(recipe):
+    """[(where, why)]: a script or a file of variables of debian/ that names the language, or starts a program without the person's
+    variables. Not read: debian/rules, whose variables are the build's, and the maintainer scripts, which start nothing of this package"""
+    faults = []
+    for folder, folders, names in os.walk(os.path.join(recipe, "debian")):
+        folders.sort()
+        for path in [os.path.relpath(os.path.join(folder, name), recipe) for name in sorted(names)]:
+            if path in ("debian/changelog", "debian/control", "debian/copyright", "debian/rules") or UNIT.search(path) or MAINTAINER.search(path):
+                continue
+            for n, line in enumerate(contents(recipe, path, faults).split("\n"), 1):
+                if line.lstrip().startswith("#"):
+                    continue
+                for named in dict.fromkeys(m.group(0) for m in NAMES_LANGUAGE.finditer(line) if not re.search(r"\$\{?$", line[:m.start()])):
+                    faults.append((f"{path}:{n}", f"{named} is named in a script or a file of variables: what it starts is taken from the person's language"))
+                if BARE_ENV.search(line) or SPLIT_ENV.search(line):
+                    faults.append((f"{path}:{n}", "env starts a program with none of the person's variables, or with options in one text (-S) that this check does not take apart"))
     return faults
 
 
@@ -740,7 +812,7 @@ def main():
     allowed, unread = not_sentences(os.path.join(HERE, "not-sentences.txt"))
     found, more = read(RECIPE, allowed)
     unread += more
-    unread += domain(RECIPE) + environment(RECIPE) + words_files(RECIPE, {place.split("|")[0] for place, *_ in strings.FILES})
+    unread += domain(RECIPE) + environment(RECIPE) + scripts(RECIPE) + words_files(RECIPE, {place.split("|")[0] for place, *_ in strings.FILES})
     unread += [("po/tools/not-sentences.txt", f"names nothing in {name}: {words!r}") for (words, name), used in allowed.items() if not used]
     if "--list" in sys.argv:
         for where, c, m, _ in found:

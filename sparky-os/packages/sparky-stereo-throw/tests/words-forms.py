@@ -126,6 +126,36 @@ plant(CLI, "setenv() of a name put together", 'setenv((std::string("LC_") + "ALL
 plant(CLI, "putenv() of a text held in a variable", 'char v[] = "LANG=C"; putenv(v);', UNSEEN.format("putenv"))
 plant(CLI, "clearenv()", "clearenv();", "clearenv() takes every sentence from the person's language")
 plant(CLI, "qputenv() of another variable", 'qputenv("QT_SCALE_FACTOR", "1"); unsetenv("LANGUAGES"); qunsetenv("LANG_FILE");', None)
+# continuation 18: the catalogues' folders, all the variables at once, and a function of the family that is named and not called
+FROM_FOLDERS = "{}() of XDG_DATA_DIRS takes every sentence from the person's language"
+for call, rest in (("qputenv", ', "/nowhere"'), ("setenv", ', "/nowhere", 1'), ("qunsetenv", ""), ("unsetenv", "")):
+    plant(CLI, f"{call}() of XDG_DATA_DIRS", f'{call}("XDG_DATA_DIRS"{rest});', FROM_FOLDERS.format(call))
+plant(CLI, "qputenv() of XDG_DATA_DIRS, held in a variable", 'const char *const n = "XDG_DATA_DIRS"; qputenv(n, "/nowhere");', FROM_FOLDERS.format("qputenv"))
+plant(CLI, "putenv() of XDG_DATA_DIRS", 'putenv("XDG_DATA_DIRS=/nowhere");', FROM_FOLDERS.format("putenv"))
+plant(CLI, "g_setenv()", 'g_setenv("LANGUAGE", "en", TRUE);', AWAY.format("g_setenv", "LANGUAGE"))
+plant(CLI, "g_unsetenv()", 'g_unsetenv("LC_TIME");', A_PART.format("g_unsetenv", "LC_TIME"))
+ALL_OF_THEM = "{} is all of the person's variables, the language's too"
+for name, text in (("one written", 'environ[0] = const_cast<char *>("LANG=C");'), ("another list", "environ = mine;"), ("none", "environ = nullptr;"), ("::environ", "::environ = mine;"),
+                   ("through a pointer", "char **const all = environ; all[0] = mine;"), ("through a reference", "char **&all = environ;"), ("declared with a list", "char **environ = mine;"),
+                   ("given to a function of ours", "change(environ);"), ("given to another than the last place", "posix_spawn(&pid, path, environ, nullptr, args, mine);")):
+    plant(CLI, "environ: " + name, text, ALL_OF_THEM.format("environ"))
+plant(CLI, "__environ", "__environ = mine;", ALL_OF_THEM.format("__environ"))
+plant(CLI, "environ handed on whole", 'extern char **environ;\nexecle(path, "throw", nullptr, environ); execve(path, args, environ); execveat(AT_FDCWD, path, args, environ, 0); posix_spawnp(&pid, path, nullptr, nullptr, args, environ);', None)
+for call in ('execle(path, "throw", nullptr, mine)', "execve(path, args, mine)", "execvpe(path, args, mine)", "fexecve(fd, args, mine)", "execveat(AT_FDCWD, path, args, mine, 0)", 'execle(path, "throw", nullptr, nullptr)'):
+    plant(CLI, call, call + ";", f"{call.split('(')[0]}() with variables of its own: the program goes on without the person's language")
+NOT_CALLED = "{} is named and not called: what it does to the person's language cannot be followed"
+for name in ("qputenv", "setenv", "putenv", "qunsetenv", "unsetenv", "g_setenv", "g_unsetenv", "clearenv", "setlocale", "uselocale", "setLanguages", "setApplicationDomain", "setUiLanguage", "execle", "execve", "execvpe", "fexecve", "execveat"):
+    plant(CLI, f"a pointer to {name}", f"const auto f = &{name};", NOT_CALLED.format(name))
+for name, text, says in (("setenv by a macro", '#define SET_IT setenv\nSET_IT("LANG", "C", 1);', NOT_CALLED.format("setenv")), ("setlocale by a using", "using std::setlocale;", NOT_CALLED.format("setlocale")),
+                         ("setLanguages by a pointer to it", "const auto f = &KLocalizedString::setLanguages;", NOT_CALLED.format("setLanguages")), ("setenv given to a function", "each(names, unsetenv);", NOT_CALLED.format("unsetenv")),
+                         ("std::locale::global by a pointer", "const auto f = &std::locale::global;", NOT_CALLED.format("global")), ("QLocale::setDefault by a pointer", "const auto f = &QLocale::setDefault;", NOT_CALLED.format("setDefault"))):
+    plant(CLI, name, text, says)
+for name, text in (("a using", "using L = std::locale; L::global(L::classic());"), ("a typedef", "typedef std::locale L; L::global(L::classic());"), ("a macro", "#define L std::locale\nL::global(L::classic());"), ("a namespace", "using namespace std; locale::global(locale::classic());")):
+    plant(CLI, "std::locale::global() behind " + name, text, "std::locale::global() takes the sentences from the person's language")
+for name, text in (("a using", "using L = QLocale; L::setDefault(L::c());"), ("a typedef", "typedef QLocale L; L::setDefault(L::c());")):
+    plant(CLI, "QLocale::setDefault() behind " + name, text, "QLocale::setDefault() takes the numbers and the dates")
+plant(CLI, "another class's global and setDefault", "Settings::global(); button->setDefault(true); const auto f = &Settings::global;", None)
+plant(CLI, "withLanguages()", f'err << ki18nc({IN_TABLE}).withLanguages({{QStringLiteral("en")}}).toString();', "withLanguages takes the sentence from the person's language")
 LOCALE = "{}() takes the sentences from the person's language: under another locale KI18n reads another catalogue, or none"
 for name, text in (("setlocale", 'setlocale(LC_ALL, "C");'), ("setlocale", 'std::setlocale(LC_MESSAGES, "en_US.UTF-8");'), ("setlocale", "setlocale(LC_ALL, name);"),
                    ("uselocale", 'uselocale(newlocale(LC_ALL_MASK, "C", nullptr));'), ("std::locale::global", "std::locale::global(std::locale::classic());"),
@@ -149,7 +179,7 @@ BUS_LINE, ENTRY_LINE = "Exec=@KDE_INSTALL_FULL_LIBEXECDIR@", "Exec=@KDE_INSTALL_
 UNIT_LINE, LINE_NAMES = "ExecStart=@KDE_INSTALL_FULL_LIBEXECDIR@", "{}= names {}: it takes the program it starts from the person's language"
 def unit(name, line, says):
     FORMS.append((f"the unit: {name}", [(UNIT_FILE, ("[Service]\n", f"[Service]\n{line}\n"))], says))
-for name in ("LANG", "LANGUAGE", "LC_ALL", "LC_MESSAGES", "LC_TIME", "LC_NUMERIC"):
+for name in ("LANG", "LANGUAGE", "LC_ALL", "LC_MESSAGES", "LC_TIME", "LC_NUMERIC", "XDG_DATA_DIRS"):
     unit(f"Environment= of {name}", f"Environment={name}=C", LINE_NAMES.format("Environment", name))
 for name, line, says in (("spaces around the sign", "Environment = LC_ALL=C", LINE_NAMES.format("Environment", "LC_ALL")), ("the second of a line, quoted", 'Environment=A=b "LC_ALL=C"', LINE_NAMES.format("Environment", "LC_ALL")),
                          ("on a line that goes on", "Environment=A=b \\\n  LANG=C", LINE_NAMES.format("Environment", "LANG")), ("env -i on a line that goes on", "ExecStartPre=/usr/bin/env -u A \\\n  -u B -i /usr/bin/true", "ExecStartPre= starts its program with none of the person's variables"), ("an escape", "Environment=LC\\x5fALL=C", LINE_NAMES.format("Environment", "LC_ALL")),
@@ -164,6 +194,20 @@ for where, kind, line, key in ((UNIT_FILE, "the unit", UNIT_LINE, "ExecStart"), 
                                 ("env -u LANG", "env -u LANG ", LINE_NAMES.format(key, "LANG")), ("env -i", "env -i ", f"{key}= starts its program with none of the person's variables")):
         FORMS.append((f"{kind}: {key}={name}", [(where, (line, f"{key}={command}@KDE_INSTALL_FULL_LIBEXECDIR@"))], says))
     FORMS.append((f"{kind}: {key} = env LANG=C, spaces around the sign", [(where, (line, f"{key} = env LANG=C @KDE_INSTALL_FULL_LIBEXECDIR@"))], LINE_NAMES.format(key, "LANG")))
+SPLIT = "{}= gives env its options in one text (-S)"
+for name, command in (("env -S of -i", '/usr/bin/env -S "-i" '), ('env -S"-i', '/usr/bin/env -S"-i '), ("env -vS", "env -vS '-i A=b' "), ("env --split-string", "env --split-string='-i' ")):
+    FORMS.append((f"the unit: ExecStart={name}", [(UNIT_FILE, (UNIT_LINE, f"ExecStart={command}@KDE_INSTALL_FULL_LIBEXECDIR@"))], SPLIT.format("ExecStart")))
+# environment.d, and the other files of debian that a rule could install
+IN_FILE, IN_SCRIPT = "{}= stands in a file of variables: what is started with it", "{} is named in a script or a file of variables: what it starts is taken from the person's language"
+for path in ("debian/90-throw.conf", "data/90-throw.conf", "debian/environment.d/90-throw.conf"):
+    FORMS.append((f"{path}: LANG=", [(path, "A=b\nLANG=C\n")], f"{path}:2: " + IN_FILE.format("LANG")))
+FORMS.append(("debian/90-throw.conf: XDG_DATA_DIRS =", [("debian/90-throw.conf", "XDG_DATA_DIRS = /nowhere\n")], IN_FILE.format("XDG_DATA_DIRS")))
+NONE_OF_THEM = "env starts a program with none of the person's variables, or with options in one text (-S)"
+for path, text, says in (("debian/start.sh", "LANGUAGE=en exec sparky-stereo-throwd", IN_SCRIPT.format("LANGUAGE")), ("debian/throw-env", "export LC_ALL=C", IN_SCRIPT.format("LC_ALL")), ("debian/bin/start", "unset LANG", IN_SCRIPT.format("LANG")),
+                         ("debian/start.py", 'os.environ["LC_MESSAGES"] = "C"', IN_SCRIPT.format("LC_MESSAGES")), ("debian/start.sh", "export XDG_DATA_DIRS=/nowhere", IN_SCRIPT.format("XDG_DATA_DIRS")),
+                         ("debian/start.sh", "exec env -i sparky-stereo-throwd", NONE_OF_THEM), ("debian/start.sh", "exec env -S '-i' sparky-stereo-throwd", NONE_OF_THEM)):
+    FORMS.append((f"{path}: {text}", [(path, f"#!/bin/sh\n{text}\n")], f"{path}:2: " + says))
+FORMS.append(("a script in debian that reads the language", [("debian/start.sh", '#!/bin/sh\n# LANG=C was here\necho "$LANG ${LC_ALL}" "$XDG_DATA_DIRS"\n')], None))
 FORMS.append(("a unit in debian", [("debian/sparky-stereo-throw.service", "[Service]\nEnvironment=LANG=C\n")], "debian/sparky-stereo-throw.service:2: " + LINE_NAMES.format("Environment", "LANG")))
 FORMS.append(("the line of the domain commented out", [("CMakeLists.txt", ("add_definitions(-DTRANSLATION_DOMAIN", "# add_definitions(-DTRANSLATION_DOMAIN"))], "TRANSLATION_DOMAIN is not set"))
 FORMS.append(("a comment that names the domain", [("CMakeLists.txt", '# TRANSLATION_DOMAIN="kde" was here\n')], None))
@@ -318,6 +362,20 @@ for name, text, says in (("the page's Description again, behind the Icon", f'{IC
     FORMS.append(("the page's JSON: " + name, [(PAGE_FILE, (ICON, text))], says))
 FORMS.append(("the page's JSON: its keywords, behind another key", [(PAGE_FILE, ('"X-KDE-Weight": 70', f'"X-KDE-Weight": 70, "X-KDE-Keywords[de]" : {SAID}'))], TWICE_IN.format("", "X-KDE-Keywords[de]")))
 FORMS.append(("the page's JSON: no JSON", [(PAGE_FILE, ('"X-KDE-Weight": 70', '"X-KDE-Weight": 70,,'))], "this is no JSON"))
+# what the file's reader does not see as a line of its own, and a file that cannot be read: named, never passed and never a traceback
+JSON_FILE, NOTIFY = "kcm/kcm_sparkystereo_throw.json", "data/sparkystereothrow.notifyrc"
+INSIDE = "a carriage return inside the line"
+for name, where, change, says in (("a carriage return inside Icon=", ENTRY, ("Icon=video-display", "Icon=video-display\r#x"), INSIDE), ("Name behind a comment's carriage return", ENTRY, ("Name=Throw\n", "# a note\rName=Throw\n"), INSIDE),
+                                  ("a carriage return at the end of the file", ENTRY, "# a note\r", INSIDE), ("a carriage return in the .json", JSON_FILE, ('"KPlugin": {', '"KPlugin":\r{'), INSIDE),
+                                  ("a carriage return in a catalogue", "po/de/sparky-stereo-throw.po", "\r", INSIDE), ("a byte that is not UTF-8 in a comment", NOTIFY, b"# caf\xe9\n", "a byte that is not UTF-8 (0xe9)"),
+                                  ("a byte that is not UTF-8 in the .json", JSON_FILE, b"\xe9\n", "a byte that is not UTF-8 (0xe9)")):
+    old = open(os.path.join(RECIPE, where), "rb").read()
+    before = change[0] if isinstance(change, tuple) else AT.get(where)
+    n = (old[:old.index(before.encode())] if before else old).count(b"\n") + 1
+    FORMS.append((f"{where}: {name}", [(where, change)], f"FAIL {where.removeprefix('po/')}:{n}: {says}"))
+for where, first in ((JSON_FILE, "{\n    \"KPlugin\""), (ENTRY, "[Desktop Entry]\n"), (NOTIFY, "[Global]\n")):
+    FORMS.append((f"{where}: a byte-order mark", [(where, (first, "\ufeff" + first))], f"FAIL {where}: begins with a byte-order mark"))
+FORMS.append((f"{ENTRY}: lines that end as on Windows", [(ENTRY, ("Type=Application\n", "Type=Application\r\n"))], None))
 for name, text, says in (("Comment = with spaces", "Comment = A new shown sentence\n", TWICE_IN.format("Desktop Entry", "Comment")), ("a space before the sign", "GenericName =A new shown name\n", "[Desktop Entry] GenericName is read by a person and is not in the table"),
                          ("a key in from the margin", "  GenericName=A new shown name\n", "[Desktop Entry] GenericName is read by a person and is not in the table"), ("a German name of its own", "Name[de] = A new shown sentence\n", SAYS.format("Desktop Entry", "Name[de]")),
                          ("a key for the shell to fill in", "Name[$e]=$HOME\n", UNKNOWN_KEY.format("Name[$e]")), ("a line that is no key", "A new shown sentence\n", "neither a key, a group nor a comment")):
@@ -358,6 +416,14 @@ for where, says, text in (
         ("CMakeLists.txt", "a name put together by string(APPEND ...)", 'set(X TRANSLATION)\nstring(APPEND X _DOMAIN=\\"kde\\")\nadd_compile_definitions(${X})\n'),
         ("src/CMakeLists.txt", "a header given by -include", "add_compile_options(-include domain.h)\n"),
         ("src/CMakeLists.txt", "a text put into a source by file(WRITE ...)", 'file(WRITE ${CMAKE_BINARY_DIR}/words.h "#define W \\"A new shown sentence\\"")\n'), (CLI, 'QProcessEnvironment\'s insert("LC_ALL", "C")', 'env.insert(QStringLiteral("LC_ALL"), QStringLiteral("C"));'),
+        (CLI, "posix_spawn() with variables of its own", "posix_spawn(&pid, path, nullptr, nullptr, args, mine);"),
+        (CLI, "systemctl --user set-environment", 'QProcess::execute(QStringLiteral("systemctl"), {QStringLiteral("--user"), QStringLiteral("set-environment"), QStringLiteral("LANG=C")});'),
+        (CLI, "D-Bus's UpdateActivationEnvironment", 'bus.call(QStringLiteral("UpdateActivationEnvironment"), QVariant::fromValue(QMap<QString, QString>{{QStringLiteral("LANG"), QStringLiteral("C")}}));'),
+        (CLI, "KConfig's plasma-localerc", 'KConfigGroup(KSharedConfig::openConfig(QStringLiteral("plasma-localerc")), QStringLiteral("Translations")).writeEntry("LANGUAGE", "en");'),
+        ("debian/sparky-stereo-throw.postinst", "which may write /etc/default/locale", "#!/bin/sh\necho LANG=C > /etc/default/locale\n"),
+        ("CMakeLists.txt", "ki18n_install(po) commented out", ("ki18n_install(po)", "# ki18n_install(po)")),
+        (CLI, "installTranslator()", "QCoreApplication::installTranslator(&words);"), (CLI, 'QLocale("en_US")', 'err << QLocale(QStringLiteral("en_US")).toString(1234.5);'), (CLI, "QLocale::c()", "err << QLocale::c().toString(date);"),
+        (PAGE, 'in QML Qt.locale("C")', 'property string when: Number(1234.5).toLocaleString(Qt.locale("C"), "f", 1)'),
         (UNIT_FILE, "a program named in Exec= or ExecStart=", (UNIT_LINE, "ExecStart=/usr/libexec/start-it @KDE_INSTALL_FULL_LIBEXECDIR@")),
         ("debian/rules", "a line that debian/rules or CMake writes into a unit", "\nexecute_after_dh_auto_install:\n\tsed -i 's/^Type=/Environment=LANG=C\\nType=/' debian/tmp/usr/lib/systemd/user/*.service\n"),
         (CLI, '"No_television_was_found" with replace()', "show(QString(\"No_television_was_found\").replace(u'_', u' '));"), (PAGE, '"No&nbsp;television&nbsp;found"', 'displayText: "No&nbsp;television&nbsp;found"'),
@@ -393,8 +459,10 @@ def held():
         without = sorted(set(getattr(check, group)) - names)
         yield not without, f"each name of {group} has a form of its own" + (f"; without one: {', '.join(without)}" if without else f" ({len(names)})")
     header = open(path, encoding="utf-8").read()
-    count = re.search(r"plants \((\d+) forms, (\d+) of them known to pass\)", header)
-    yield bool(count) and (int(count[1]), int(count[2])) == (len(FORMS), len(PASSED)), f"the header's count is the number of forms ({len(FORMS)}, {len(PASSED)} of them known to pass)" + (f"; it says {count[0]}" if count else "")
+    count = re.search(r"plants (\d+) forms: this check stops at (\d+), (\d+) are known to pass and (\d+) are allowed", header)
+    allowed = sum(1 for f in FORMS if f[2] is None) - len(PASSED)
+    are = (len(FORMS), len(FORMS) - len(PASSED) - allowed, len(PASSED), allowed)
+    yield bool(count) and tuple(int(n) for n in count.groups()) == are, "the header's counts are those of the forms (%d forms: %d stop, %d known to pass, %d allowed)" % are + (f"; it says {count[0]}" if count else "")
     head = re.search(r"# What this check is known NOT to see.*?\n(#   - .*?)\n# Nor ", header, re.S)
     listed = [" ".join(x.replace("\n#", " ").split()) for x in ("\n" + head[1]).split("\n#   - ")[1:]] if head else []
     missing = [f"not in the header's list: {says}" for says in PASSED.values() if not any(says in x for x in listed)]
@@ -414,7 +482,7 @@ def run(form):
             if not os.path.exists(path):
                 os.makedirs(os.path.dirname(path), exist_ok=True)
                 open(path, "w").close()
-            elif where.startswith("data/") or where == "kcm/kcm_sparkystereo_throw.json":
+            elif where.startswith(("data/", "po/")) or where == "kcm/kcm_sparkystereo_throw.json":
                 checks = ["make-po.py", "check-sources.py"]
             old, marker = open(path, "rb").read(), AT.get(where)
             if isinstance(text, tuple):  # what stands there, and what takes its place
@@ -446,5 +514,6 @@ owed = [(good, f"{'PASS' if good else 'FAIL'} {line}") for good, line in held()]
 for _, line in results + owed:
     print(line)
 bad = sum(1 for good, _ in results + owed if not good)
-print(f"RESULT: {'FAIL' if bad else 'PASS'} ({len(results)} forms, {len(PASSED)} of them passed over, in the header; {bad} not as expected)")
+allowed = sum(1 for f in FORMS if f[2] is None) - len(PASSED)
+print(f"RESULT: {'FAIL' if bad else 'PASS'} ({len(results)} forms: {len(results) - len(PASSED) - allowed} stop, {len(PASSED)} known to pass, in the header, {allowed} allowed; {bad} not as expected)")
 sys.exit(min(bad, 100))

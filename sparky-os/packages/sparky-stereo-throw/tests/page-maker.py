@@ -50,6 +50,8 @@ if len(at) > 2:
 if kind == "killwrite":
     together.open = written
 print("begun", flush=True)
+for said in together.left_over(folder):
+    print("NOTE", said, flush=True)
 try:
     together.write(folder, text)
 except (together.Refused, together.Mixed) as e:
@@ -115,13 +117,36 @@ def writing(top):
     for n in (1, 2, 3):
         one(f"rename {n} of 3 fails", f"fail:{n}", OLD, OLD, 1, "could not be replaced")
         one(f"rename {n} of 3 fails in an empty folder", f"fail:{n}", {}, {}, 1, "could not be replaced")
-    for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP, signal.SIGQUIT, signal.SIGUSR1):
+    for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP, signal.SIGQUIT, signal.SIGUSR1, signal.SIGXCPU):
         for n in (1, 2, 3):
             one(f"{s.name} before rename {n} of 3", f"kill:{n},{s:d}", OLD, NEW, -s)
             one(f"{s.name} as file {n} of 3 is written", f"killwrite:{n},{s:d}", OLD, OLD, -s)
 
     one("SIGHUP as file 2 of 3 is written, ignored as under nohup", f"killwrite:2,{signal.SIGHUP:d},ignored", OLD, NEW, 0)
     one("SIGHUP before rename 2 of 3, ignored as under nohup", f"kill:2,{signal.SIGHUP:d},ignored", OLD, NEW, 0)
+
+    # a replaced file keeps its mode; one that was not there has the mode of any new file
+    folder = os.path.join(top, "modes")
+    fill(folder, {n: OLD[n] for n in NAMES[:2]})
+    for name, mode in zip(NAMES, (0o600, 0o664)):
+        os.chmod(os.path.join(folder, name), mode)
+    p = run("new", "", folder, umask=0o022)
+    said = p.communicate(timeout=60)[0]
+    modes = [os.stat(os.path.join(folder, n)).st_mode & 0o7777 for n in NAMES]
+    row("a replaced file keeps its mode", p.returncode == 0 and holds(folder) == dict(sorted(NEW.items())) and modes == [0o600, 0o664, 0o644], f"exit {p.returncode}, modes {[oct(m) for m in modes]}: {said}")
+
+    # what no program can catch leaves a folder: the next run names it and what it holds, leaves it, and replaces the three
+    folder = os.path.join(top, "killed")
+    fill(folder, OLD)
+    p = run("new", f"kill:2,{signal.SIGKILL:d}", folder)
+    p.communicate(timeout=60)
+    left = [n for n in os.listdir(folder) if n.startswith(".together-")]
+    row("SIGKILL before rename 2 of 3 leaves one folder", p.returncode == -signal.SIGKILL and len(left) == 1, f"exit {p.returncode}, {left}")
+    p = run("other", "", folder)
+    said = p.communicate(timeout=60)[0]
+    says = f"NOTE {folder}/{left[0] if left else ''} was left by a run that did not end by itself: it holds {', '.join(sorted(NAMES))} as before that run (old-NAME) and {', '.join(sorted(NAMES[1:]))} as that run made it"
+    got = holds(folder)
+    row("the next run names it, goes on and leaves it", p.returncode == 0 and says in said and said.count("NOTE") == 1 and [got.pop(n) for n in left] == ["no file"] and got == dict(sorted(OTHER.items())), f"exit {p.returncode}: {said}")
 
     # the way back fails as well: told, and the old files are kept where the words say
     folder = os.path.join(top, "mixed")
@@ -154,17 +179,20 @@ def writing(top):
         folder = os.path.join(top, f"two-{n}")
         fill(folder, OLD)
         both = [run(word, "", folder) for word in ("new", "other")]
-        ended = [(p.communicate(timeout=60)[0], p.returncode)[1] for p in both]
+        said = [p.communicate(timeout=60)[0] for p in both]
+        ended = [p.returncode for p in both]
         got = holds(folder)
-        row(f"two runs at once, time {n} of 10", ended == [0, 0] and got in (dict(sorted(NEW.items())), dict(sorted(OTHER.items()))), f"exits {ended}, the files are of the run \"{got[NAMES[0]].split()[0]}\"")
+        row(f"two runs at once, time {n} of 10", ended == [0, 0] and "NOTE" not in "".join(said) and got in (dict(sorted(NEW.items())), dict(sorted(OTHER.items()))), f"exits {ended}, the files are of the run \"{got[NAMES[0]].split()[0]}\"")
 
 
 def reading(top):
-    def one(name, path, old, new, status, says):
+    def one(name, path, old, new, status, says, left=False):
         folder = os.path.join(top, "read-" + str(rows))
         tools, out = os.path.join(folder, "tools"), os.path.join(folder, "out")
         shutil.copytree(TOOLS, tools)
         fill(out, OLD)
+        if left:
+            fill(os.path.join(out, ".together-left"), {"old-" + NAMES[0]: OLD[NAMES[0]]})
         if path:
             text = open(os.path.join(tools, path), encoding="utf-8").read()
             if text.count(old) < 1:
@@ -172,10 +200,14 @@ def reading(top):
             fill(tools, {path: text.replace(old, new)})
         p = subprocess.run([sys.executable, "-I", "-B", os.path.join(tools, "make-input.py"), RECIPE, out, "A-COMMIT"], capture_output=True, text=True)
         got = holds(out)
+        if left and got.pop(".together-left", None) != "no file":
+            return row(name, False, "the folder that was left is gone")
         written = sorted(got) == sorted(NAMES) and all(got[n] != OLD[n] and got[n].rstrip().endswith("}") == n.endswith(".json") for n in NAMES)
         row(name, p.returncode == status and says in p.stdout + p.stderr and (got == dict(sorted(OLD.items())) if status else written), f"exit {p.returncode}: {p.stdout + p.stderr}")
     MAKER, OWED, KEYFRAMES = "make-input.py", "none of the three files is written", 'catalogue("kdenlive", "Keyframes", l) or catalogue("krita", "@item:inmenu\\x04Keyframes", l)'
     one("the page made whole", "", "", "", 0, "names owed: none")
+    one("a folder left by an earlier run is named, and the page made", "", "", "", 0, f".together-left was left by a run that did not end by itself: it holds {NAMES[0]} as before that run", left=True)
+    one("the same is named when the page-maker then stops", MAKER, '\\x04Log In"', '\\x04Log Inn"', 1, ".together-left was left by a run that did not end by itself", left=True)
     one("the key of \"Log In\" broken", MAKER, '\\x04Log In"', '\\x04Log Inn"', 1, OWED)
     one("no word for keyframe", MAKER, KEYFRAMES, "None", 1, OWED)
     one("no Japanese word for keyframe", MAKER, 'catalogue("kdenlive", "Keyframes", l) or', 'None if l == "ja" else catalogue("kdenlive", "Keyframes", l) or', 1, 'has no word in ja')

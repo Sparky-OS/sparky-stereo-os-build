@@ -6,7 +6,9 @@ files a desktop reads without the catalogue (strings.py, FILES): the notificatio
 Usage: make-po.py [--check | --journal DIR]
 --check writes nothing and exits 1, naming each file that is not what the table gives, each key a person reads that the table
 does not have or that says something else, each key given twice in one group, and each key that is in neither list below
-(READ_KEYS, MACHINE_KEYS): a person may read it (the build runs it). The keys are read as the files' own readers read them.
+(READ_KEYS, MACHINE_KEYS): a person may read it (the build runs it). The keys are read as the files' own readers read them: a line
+ends at a line feed, so a carriage return inside one is a fault (what stands behind it is no line of its own), and so is a file that
+begins with a byte-order mark or holds a byte that is not UTF-8.
 --journal DIR writes the catalogues into DIR with the English sentence where a translation is owed: the journal's catalog maker
 refuses a language that lacks one, and a person then reads the sentence in English there, as in the notification."""
 import argparse
@@ -68,10 +70,33 @@ def write(path, lang, english=False):
     save(path, "\n".join(out))
 
 
+def named(path):
+    return os.path.relpath(path, PO if path.startswith(PO + os.sep) else RECIPE)
+
+
+def contents(path):
+    """the file's text with a line feed at each line's end, or None where it cannot be read; what is wrong with it goes to the faults.
+    Python's own reading of a text would make a line's end of a carriage return, which the files' readers do not"""
+    raw = open(path, "rb").read()
+    if raw.startswith(b"\xef\xbb\xbf"):
+        unknown.append(f"{named(path)}: begins with a byte-order mark, which its reader takes for a part of the first line: save it without one")
+        return None
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError as e:
+        unknown.append(f"{named(path)}:{raw.count(10, 0, e.start) + 1}: a byte that is not UTF-8 (0x{raw[e.start]:02x})")
+        return None
+    text = text.replace("\r\n", "\n")
+    for n, line in enumerate(text.split("\n") if "\r" in text else (), 1):
+        if "\r" in line:
+            unknown.append(f"{named(path)}:{n}: a carriage return inside the line: its reader sees one line here, an editor may show two: {json.dumps(line, ensure_ascii=False)[:120]}")
+    return text
+
+
 def save(path, text):
     if args.check:
-        if not os.path.exists(path) or open(path, encoding="utf-8").read() != text:
-            behind.append(os.path.relpath(path, PO if path.startswith(PO + os.sep) else RECIPE))
+        if not os.path.exists(path) or contents(path) != text:
+            behind.append(named(path))
         return
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
@@ -136,7 +161,9 @@ def keys(name, table):
     path, parts = os.path.join(RECIPE, name), name.endswith(".json")
     line_of = re.compile(r'(\s*)"([^"]+)": (".*")(,?)$' if parts else r"()([\w-]+(?:\[\w+\])?)=(.*)()$")
     out, group, depth, left = [], "", [], dict(table)
-    there = open(path, encoding="utf-8").read()
+    there = contents(path)
+    if there is None:
+        return
     lines = there.split("\n")
     i = 0
     while i < len(lines):
@@ -146,7 +173,7 @@ def keys(name, table):
             if opened:
                 depth.append(opened.group(1) or "")
             elif re.match(r"\s*\},?$", line):
-                depth.pop()
+                del depth[-1:]
             group = "|".join(depth[1:])
         elif re.match(r"\[.*\]$", line):
             group = line[1:-1]

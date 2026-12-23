@@ -5,6 +5,7 @@
 # translated entries, the platform's own catalogues (Display Settings, Plasma's session, Kdenlive), 0.4.8's catalogues for the
 # sentences that left the table since, and sentences.py beside this script. It replaces all three or none (together.py). It needs those
 # catalogues in /usr/share/locale and the repository's history; a name found in no catalogue is a fault, and nothing is written.
+# Before anything else it names each folder .together-... that an earlier run left beside the files (NOTE), and goes on.
 # Usage: make-input.py RECIPE_DIR OUT_DIR BUILD_COMMIT
 import gettext, importlib.util, json, os, re, subprocess, sys
 if len(sys.argv) != 4: sys.exit("usage: make-input.py RECIPE_DIR OUT_DIR BUILD_COMMIT")
@@ -19,6 +20,7 @@ G = guide.S
 pointers = load("pointers", HERE + "/pointers.py")
 codes = load("codes", HERE + "/codes.py")
 together = load("together", HERE + "/together.py")
+for said in together.left_over(OUT): print("NOTE", said, flush=True)
 CODE = codes.Codes(R)
 OLDER = {l: codes.before(R, l) for l in strings.LANGS}
 FROM = f"the Throw's catalogues of {codes.OLD_VERSION}"
