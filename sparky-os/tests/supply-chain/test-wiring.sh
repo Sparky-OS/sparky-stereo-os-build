@@ -71,6 +71,8 @@ python3 "$OS/tests/supply-chain/test-container-core.py" || fail=1
 # row 1358: no container gives root a writable view of the build host's kernel settings
 python3 "$OS/tests/supply-chain/check-host-proc.py" "$OS/.." || fail=1
 PYTHONDONTWRITEBYTECODE=1 python3 "$OS/tests/supply-chain/test-host-proc.py" || fail=1
+# row 1367: the one docker build of the tree asks no registry for a missing image (a stand-in docker)
+PYTHONDONTWRITEBYTECODE=1 python3 "$OS/tests/supply-chain/test-dockerfile-images.py" || fail=1
 # row 1367: the mount steps of the ISO scripts and the launchers' waits; and the helper itself, with a stand-in docker (about 90 s)
 bash "$OS/tests/supply-chain/test-build-loops.sh" "$OS/.." || fail=1
 (cd "$OS" && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest lean.tests.test_provenance_init) || { echo "FAIL: the launchers' helper (lean/tests/test_provenance_init.py)"; fail=1; }

@@ -148,6 +148,7 @@ class TheImageIsHere(TestCase):
         done = self.init('echo "Error response from daemon: No such image: img:1" >&2; exit 1\n')
         self.assertEqual((done.returncode, done.stdout), (1, ''), done.stderr)
         self.assertRegex(done.stderr, 'img:1.*not on this machine')
+        self.assertIn('"docker pull img:1" yourself at a terminal', done.stderr)      # what a person does for a public image
 
     def test_docker_away_is_still_a_fact_not_recorded(self):
         done = self.init('echo "Cannot connect to the Docker daemon" >&2; exit 1\n')

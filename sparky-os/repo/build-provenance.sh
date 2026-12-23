@@ -48,7 +48,7 @@ sparky_provenance_init() {
 	else
 		id='' said=$(docker image inspect "$image" 2>&1 > /dev/null | tr -s '\n' ' ') || true
 		if [[ ${said,,} =~ no\ such\ image|image\ not\ known ]]; then
-			echo "provenance: the image $image is not on this machine, stopping: build or load it first (a build never asks a registry for one)" >&2
+			echo "provenance: the image $image is not on this machine, stopping: build or load it first or, for a public image, run \"docker pull $image\" yourself at a terminal (a build never asks a registry for one)" >&2
 			return 1
 		fi
 		why+=("docker image inspect $image gave no id: ${said:-no answer}")
@@ -91,7 +91,7 @@ sparky_never_root() {
 SPARKY_BUILD_USER_DIR='' SPARKY_BUILD_LABEL='' SPARKY_BUILD_BY=''
 # What a build leaves on the station carries labels: sparky.build (the recipe's container; a number for each call),
 # sparky.build.step (the same number, on the build user's container and its image), sparky.build.recipe (the recipe's folder)
-# and sparky.build.by (the launcher: this boot, PID namespace, PID and start time). HUP, INT, TERM and the launcher's own end
+# and sparky.build.by (the launcher: this boot, PID namespace, PID and start time). HUP, TERM, a Ctrl-C (INT to the group) and the launcher's own end
 # take all of it away. What nothing can trap (both halves of the launcher killed, a power cut) is found by those labels, and
 # by the folder in TMPDIR, at the next start of the same recipe, which removes it and says so before it begins.
 sparky_build_by() {  # PID: the launcher as a label; nothing and 1 when that process has ended
@@ -165,7 +165,7 @@ sparky_build_user_init() {
 		--mount "type=bind,src=$tree/sparky-os/repo/as-build-user.sh,dst=/run/as-build-user.sh,readonly")
 }
 # Runs the docker command given and, until it ends, answers its container's requests. Exit status and output are the command's own;
-# stopped by HUP, INT or TERM (or when the launcher itself is killed) it removes the containers and the image and exits 128 + signal.
+# stopped by HUP or TERM, or by INT when that reaches this part too (a Ctrl-C; not kill -INT to the launcher alone), or when the launcher itself is killed, it removes the containers and the image and exits 128 + signal.
 # SPARKY_BUILD_USER_IDS, when set, is a file that gets the ID of each build user's container.
 sparky_build_serve() (
 	[ -p "$SPARKY_BUILD_USER_DIR/ask/requests" ] || { echo "sparky_build_serve: call sparky_build_user_init first (one call for one container)" >&2; exit 125; }

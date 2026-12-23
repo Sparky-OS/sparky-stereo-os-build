@@ -19,12 +19,14 @@ changed the build host's kernel.core_pattern). So the open form is written once,
   sysctl          --sysctl
   root-exec       docker exec as root into a container that runs
   pull            a run or create without --pull=never (SPARKY_PROV_ARGS holds it): Docker would ask a registry for an image that is
-                  not on this machine, and before that the person's credential helper, which may open a passphrase window (row 1367)
+                  not on this machine, and before that the person's credential helper, which may open a passphrase window (row 1367);
+                  docker pull; docker build, but for tools/https-only-build.sh, which checks the Dockerfile's images first
   cannot-judge    an option, or the value of one of the options above, that comes from a variable this file does not set; the
                   starter's own number (--user "$(id -u)") with the open paths or a capability, which is root's when root starts the
                   launcher, unless the launcher refuses that first (sparky_never_root, repo/build-provenance.sh)
 Options are read as Docker reads them, up to the image's name, with the variables and arrays the same file sets; so is a command
-kept in an array or a variable and run from there, and a list of words that a Python file builds with +, +=, append and extend.
+kept in an array or a variable and run from there, a program or a verb in quotes or in a variable ("docker" run, docker "$verb"),
+and a list of words that a Python file builds with +, +=, append and extend.
 A variable is taken for the image by its name (image, img, base), never when it ends in OPTS, ARGS and the like.
 A comment line is not read. EXCEPTIONS names, with its reason, each file left; an exception that finds nothing is a fault too.
 What it does not see: a container started by hand, or with options a person puts in the environment (${NET:---network none} is
@@ -34,8 +36,13 @@ given to an ordinary user's container; a launch without -e container=docker (SPA
 reads from another file (--env-file, a compose file named in a variable) or hands to an API as anything but the words above; a
 word built by a command substitution inside a value; the callers of a function that hands its words to docker (d() { docker "$@"; });
 ${x:+--user N}, read as given; docker exec without a user, and an image whose own USER is root, when the launch names none;
-systemd-nspawn, unshare and chroot; docker build, docker pull and docker compose run or up, which may ask a registry; in a page
-(.md, .txt, .rst) everything but the first two kinds.
+systemd-nspawn, unshare and chroot; in a page (.md, .txt, .rst) everything but the first two kinds.
+What it does not see of the pull rule: docker compose run or up, docker service create; buildah and skopeo; docker-py's containers.run and
+images.pull and the API's images/create; words that xargs or a JavaScript or Perl list hands to docker; a program's name built from
+pieces (${a}er) or by a command ($(command -v docker) run); a verb this file does not set (docker "$1"); SPARKY_PROV_ARGS emptied after
+sparky_provenance_init, or its stop ignored (sparky_provenance_init X || true).
+What it does not see of the rights: nsenter named by a variable; RUN --security=insecure in a Dockerfile and buildx --allow; a mount
+source that climbs from a variable ($PWD/../../../proc); --runtime.
 Usage: check-host-proc.py [BUILD_ROOT]      exit 0 when nothing is found
 """
 import argparse
@@ -46,6 +53,7 @@ import re
 import subprocess
 
 HOME = 'sparky-os/repo/build-provenance.sh'
+BUILDER, IMAGES = 'tools/https-only-build.sh', re.compile(r'(?m)^python3 -I "\$here/dockerfile-images\.py" "\$@"$')     # the one docker build, and its check
 OWN = {f'sparky-os/tests/supply-chain/{name}' for name in ('check-host-proc.py', 'test-host-proc.py', 'check-container-core.py', 'test-container-core.py')}
 OWN.add('sparky-os/lean/tests/test_provenance_init.py')     # it names the words the build user's container must get
 CALLERS = 'hands on the words of its callers, whose options are read where they are written'
@@ -78,7 +86,10 @@ EXCEPTIONS = {
     ('sparky-os/tests/live-captions/rig/rerun.py', 'cannot-judge', '*"$options"'): CALLERS + ', in the same file',
     ('sparky-os/tests/live-captions/rerun-milestone2.py', 'cannot-judge', '*"$options"'): CALLERS + ', in the same file',
     ('sparky-os/tests/lab/lab.py', 'cannot-judge', '--device ?'): 'the devices of the row in matrix.json: render nodes and /dev/kvm',
-    ('tools/kde-ci-local/kde-ci-local', 'cannot-judge', '"--device",'): 'the vkms card the program finds itself',
+    ('tools/dockerfile-images.py', 'pull', 'docker pull asks a registry'): 'its sentence to the person names docker pull; it starts docker image inspect and nothing else',
+    **{('tools/kde-ci-local/kde-ci-local', 'pull', f'docker {act} asks a registry'): "a person's own run of KDE's CI, no recipe: it fetches KDE's job images and says so first (pulling)"
+       for act in ('pull', 'build')},
+    ('tools/kde-ci-local/kde-ci-local', 'cannot-judge', '--device ?:/dev/dri/card1'): 'the vkms card the program finds itself',
 }
 # any quoting: the words are looked for after quotes and backslashes inside a word are taken away
 # (ReadOnlyPaths, with a capital O, is systemd's unit setting and another matter)
@@ -115,6 +126,13 @@ GAP = r'(?:[ \t]|\\\n)+'
 GLOBALS = r'(?:' + GAP + r'(?:-\S+(?:' + GAP + r'(?!(?:run|create|exec|container)\s)[^\s;|&-][^\s;|&]*)?|"?\$[^\s;|&]+))*'
 LAUNCH = re.compile(r'(?<![\w-])(?:docker|podman|nerdctl)' + GLOBALS + r'(?:\s+container)?\s+(run|create|exec)(?=\s)')
 PROGRAMS = {'docker', 'podman', 'nerdctl'}
+# the program's name as a word of its own, in quotes or not, for the calls LAUNCH does not match
+CALL = re.compile(r'(?<![\w$.{}/=:@-])(["\']?)(?:/[\w./-]*/)?(?:docker|podman|nerdctl)\1' + r'(?=(?:[ \t]|\\\n)+["\'\\$\w-])')
+ACTS = ('run', 'create', 'exec', 'pull', 'build')
+# a sentence to a person that names docker pull or docker build, not handed on to a shell
+SAID = re.compile(r'\b(?:echo|printf|print|SystemExit|sys\.exit)\b[^;|&\n]*$')
+COMMAND = re.compile(r'(?:["\'(;&|]\s*|\b(?:sudo|then|do)\s+)$')      # where a command starts in a string of a Python file
+HANDED = re.compile(r'[^\n]*\|\s*(?:sudo\s+)?(?:(?:ba|da|z)?sh|xargs|ssh)\b')
 BEFORE = set('sudo exec env command nice ionice time timeout stdbuf setsid nohup taskset systemd-run'.split())
 NUMBERS = re.compile(r'[1-9]\d*(?::[1-9]\d*)?$')
 STARTER = re.compile(r'\$\(id -u\)(?::(?:\$\(id -g\)|[1-9]\d*))?$')      # root's when root starts the launcher
@@ -193,7 +211,7 @@ class Shell:
     """What one file sets: every value a variable is given in it, and the words of every array."""
     def __init__(self, text):
         self.values, self.arrays, self.built = {}, {}, []      # built: [name, where, its words, where each part of it stands]
-        for m in re.finditer(r'(?:^|[\s;(&|])(\w+)(\+?)=(\(?)', text):
+        for m in re.finditer(r'(?:^|[\s;()&|])(\w+)(\+?)=(\(?)', text):
             name, more = m[1], m[2]
             if m[3]:
                 part, end = words(text, m.end(), ')')
@@ -277,7 +295,7 @@ class Shell:
 
 
 def program(line):
-    """(run, create or exec; the words after it) of a list of words that starts docker, or None."""
+    """(one of ACTS; the words after it) of a list of words that starts docker, or None."""
     i = 0
     while i < len(line):
         word, texts = line[i]
@@ -289,11 +307,13 @@ def program(line):
     while i < len(line):
         word, texts = line[i]
         i += 1
-        if act := next((t for t in texts if t in ('run', 'create', 'exec')), None):
+        if act := next((t for t in texts if t in ACTS), None):
+            while i < len(line) and line[i][1][0] in ACTS:       # the other values of an unquoted $verb, each a word here
+                i += 1
             return act, line[i:]
         if texts[0].startswith('-'):
             i += '=' not in texts[0] and texts[0] not in ('-D', '--debug', '--tls', '--tlsverify')
-        elif not (UNKNOWN in texts[0] or texts[0] in ('', 'container')):
+        elif not (UNKNOWN in texts[0] or texts[0] in ('', 'container', 'image', 'buildx', 'builder')):
             return None
     return None
 
@@ -627,6 +647,7 @@ def logical_lines(text):
 def findings(rel, text):
     out = []
     page = rel.endswith(('.md', '.txt', '.rst'))
+    script = rel.endswith('.py') or text.startswith('#!') and 'python' in text[:60]
     if not page:
         text = re.sub(r'(?m)^[ \t]*#.*$', '', text)      # the lines keep their numbers
     inside = False      # the one definition of the open array, in its home
@@ -652,7 +673,7 @@ def findings(rel, text):
     def at(position):
         return text.count('\n', 0, position) + 1
     python = None
-    if rel.endswith('.py') or text.startswith('#!') and 'python' in text[:60]:
+    if script:
         try:
             python = Python(text)
         except (SyntaxError, ValueError, RecursionError):
@@ -668,6 +689,10 @@ def findings(rel, text):
 
     def judged(line, act, number, part=False):
         """One launch: its findings; and whether its user is an ordinary one."""
+        if act in ('pull', 'build'):
+            if not (act == 'build' and rel == BUILDER and any(at(m.start()) < number for m in IMAGES.finditer(text))):
+                out.append((number, 'pull', f'docker {act} asks a registry'))
+            return ''
         options, whole = launch(line, act)
         mine = ordinary(options, rel, any(r <= number for r in refusals))
         for name, values in options:
@@ -731,6 +756,17 @@ def findings(rel, text):
         mine = judged(shell.options(raw), m[1], at(m.start()))
         for name in set(re.findall(r'\$\{?(\w+)', ' '.join(raw))):
             uses.setdefault(name, []).append(mine)
+    for m in CALL.finditer(spoken):
+        if any(a <= m.start() < b for a, b in spans) or in_a_list(at(m.start())):
+            continue
+        raw, end = words(spoken, m.end())
+        started = program([('docker', ['docker']), *shell.options(raw)])
+        line = spoken[spoken.rfind('\n', 0, m.start()) + 1:m.start()]
+        if started and started[1] and not (script and not COMMAND.search(line + m[1])) and not (started[0] in ('pull', 'build') and SAID.search(line) and not HANDED.match(spoken, m.end())):
+            spans.append((m.start(), end))
+            mine = judged(started[1], started[0], at(m.start()))
+            for name in set(re.findall(r'\$\{?(\w+)', ' '.join(raw))):
+                uses.setdefault(name, []).append(mine)
     yaml = rel.endswith(('.yaml', '.yml'))
     out += [(at(where), 'host-mount', what) for where, what in mounted(text, yaml)]
     out += [(at(m.start()), 'host-device', ' '.join(m[0].split())) for m in DEVICE.finditer(text) if a_device(m['a'])]

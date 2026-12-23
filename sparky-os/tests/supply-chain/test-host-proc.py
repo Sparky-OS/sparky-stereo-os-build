@@ -204,6 +204,42 @@ class HostProc(unittest.TestCase):
         self.assertEqual(self.kinds("run(['docker', 'run', *provenance_args(IMAGE), IMAGE])", 'a/b.py'), [])
         self.assertEqual(self.kinds("c = ['docker', 'run', '--rm']\nc += ['--pull=never', 'img']", 'a/b.py'), [])
 
+    # row 1367, the third round: the second reader's silent spellings, and docker pull and docker build, one planted red per form
+    def test_a_program_or_a_verb_in_quotes_or_in_a_variable(self):
+        for form in ('"docker" run img true', "'docker' run img true", 'docker "run" img true', "docker 'create' img", 'r=run\ndocker $r img true',
+                     'r=run\ndocker "$r" img true', 'r=run\ndocker "${r}" img true', 'case $1 in a) v=run;; b) v=create;; esac\ndocker "$v" img true',
+                     'case $1 in a)v=run;; b)v=create;; esac\ndocker $v img true', '/usr/bin/docker "run" img true', '"docker" "run" img true',
+                     'sudo "docker" run img true', 'docker container "run" img true', 'docker -H "$H" "run" img true', '"docker" \\\n\t"run" --rm img true'):
+            self.assertEqual(self.kinds(form), ['pull'], form)
+            self.assertEqual(self.kinds(form.replace(' img', ' --pull=never img')), [], form)
+        self.red('pull', "v = 'run'\nrun(['docker', v, 'img'])", 'a/b.py')
+        self.red('root', f'docker "run" {OPEN} img true')
+        self.red('host-mount', 'r=run; m=/proc\ndocker $r -v "$m:/h" img true')
+        self.red('cannot-judge', '"docker" run "$@"')
+        self.green('docker "run" --rm "$IMAGE" true')
+
+    def test_docker_pull_and_docker_build(self):
+        for form in ('docker pull img', 'docker image pull img', 'docker "pull" img', 'v=pull\ndocker $v img', 'docker pull --platform linux/amd64 "$IMAGE"', 'podman pull img',
+                     'docker image inspect "$IMAGE" > /dev/null || docker pull "$IMAGE"', 'sudo docker pull img', 'c=(docker pull)\n"${c[@]}" img', 'echo "docker pull img" | sh',
+                     'docker build .', 'docker build -t x "$HERE"', 'docker image build .', 'docker buildx build .', 'docker builder build .', 'DOCKER_BUILDKIT=1 exec docker build "$@"',
+                     'docker "build" .', 'v=build\ndocker "$v" .', 'docker build --pull=false .', 'docker build - < Dockerfile'):
+            self.assertEqual(self.kinds(form), ['pull'], form)
+        self.red('pull', "run(['docker', 'pull', image])", 'a/b.py')
+        self.red('pull', "run(['docker', 'build', '-t', 'x', d])", 'a/b.py')
+        self.red('pull', "run('docker pull img', shell=True)", 'a/b.py')
+        self.red('pull', "#!/usr/bin/env python3\nrun(['docker', 'pull', image])", 'tools/no-suffix')      # a Python file is known by its first line too
+        for form in ('docker image inspect img', 'echo "docker pull img brings it"', 'docker image prune', 'docker images', 'docker builder prune', '# docker pull img'):
+            self.assertEqual(self.kinds(form), [], form)
+        self.assertEqual(self.kinds("print('run docker pull img yourself')", 'a/b.py'), [])
+
+    def test_the_one_docker_build_checks_its_images_first(self):
+        script = (Path(__file__).resolve().parents[3] / hostproc.BUILDER).read_text()
+        self.assertEqual(self.kinds(script, hostproc.BUILDER), [])
+        check = next(line for line in script.splitlines() if 'dockerfile-images.py" "$@"' in line)
+        for broken in (script.replace(check, ''), script.replace(check, check + ' || true'), script.replace(check, '# ' + check), script.replace(check, '') + check + '\n'):
+            self.assertEqual(self.kinds(broken, hostproc.BUILDER), ['pull'], broken[-300:])
+        self.assertEqual(self.kinds(script, 'tools/another-build.sh'), ['pull'])
+
     def test_a_variable_is_not_the_image_because_of_its_name(self):
         for word in ('"$BASE_OPTS"', '$IMAGE_OPTS', '"${IMAGE_ARGS[@]}"', '$BASE_FLAGS', '"$IMAGE_EXTRA"'):
             self.red('cannot-judge', f'docker run {word} img true')
