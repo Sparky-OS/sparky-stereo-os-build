@@ -77,7 +77,7 @@ Version 0.3.5 (2026-11-14)
 
   * Nine changes
   * Headroom pacing by default; the fixed rate stays as PACING=fixed; a game opening still caps the interval
-  * Thresholds by RAM below 90 GiB of MemTotal, decided; his values from 90 GiB up
+  * Thresholds by RAM below 90 GiB of MemTotal; the original values from 90 GiB up
   * An area that is on and holds nothing is retracted after the quiet window; never while a hibernation uses it
   * Every cycle logged with its arithmetic to /var/log/cushion-swap/cushion-swap.log, rotated daily by logrotate
   * DEPLOY, RETRACT, failures and the startup lines in the journal as well
@@ -92,7 +92,7 @@ Version 0.3.5 (2026-11-14)
 
   * First release: Daniel Ramos's swap parachute as the Cushion Swap File
   * The swap area stays off at boot; deployed under memory pressure, retracted when safe
-  * PSI trigger wake-up where the kernel has it, his 3 s poller otherwise
-  * Thresholds scale with RAM below 90 GiB of MemTotal; his values above
+  * PSI trigger wake-up where the kernel has it, the original 3 s poller otherwise
+  * Thresholds scale with RAM below 90 GiB of MemTotal; the original values above
   * Hibernate offered and working with the area off at boot
   * Where the original cgm-swap-parachute.service is installed, nothing starts and Hibernate is left as it was

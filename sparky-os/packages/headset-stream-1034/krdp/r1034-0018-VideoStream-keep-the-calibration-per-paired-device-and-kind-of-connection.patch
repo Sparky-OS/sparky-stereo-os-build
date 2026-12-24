@@ -8,7 +8,7 @@ Subject: [PATCH] VideoStream: keep the calibration per paired device and kind
 - the search's result is kept when it settles and used again at the next Catch for the same desktop picture size, codec and refresh, with no calibrating phase;
 - the person is told through sparky-stereo-problems (krdp transmission-resolution, LOCAL9 sent smaller, LOCAL10 no size holds) with Open Display Configuration and Calibrate again; cleared when the desktop's size is sent or the person chooses a size;
 - krdpserver --calibrate-again IDENTITY KIND forgets the kept result; a stream that used it calibrates at once (a watch on the state folder).
-The kinds, the rule for using a kept result and the wording beyond his sentence are ours. Assisted-by: Claude Opus 5.5
+Assisted-by: Claude Opus 5.5
 ---
  autotests/CMakeLists.txt             |   1 +
  autotests/HeadsetCalibrationTest.cpp | 152 +++++++++++++++

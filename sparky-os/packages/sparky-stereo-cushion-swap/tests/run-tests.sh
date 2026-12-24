@@ -840,7 +840,7 @@ psi_helper_refuses() {
 }
 
 daniel_harness() {
-	# his 12 scenarios and 39 assertions
+	# the original's 12 scenarios and 39 assertions
 	DAEMON=$1 bash "$HERE/test_swap_parachute.sh" >"$OUT/daniel-harness.txt" 2>&1
 }
 

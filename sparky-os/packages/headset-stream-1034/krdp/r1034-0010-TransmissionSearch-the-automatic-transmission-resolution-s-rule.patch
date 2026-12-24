@@ -257,7 +257,7 @@ index 00000000..e4a5574c
 +// The numbers a headset's stream is held to, at any resolution: at least 60 pictures a second (more where possible) with at most
 +// 10 % of compression artifacts, a dropped picture before more of them; on slower and older hardware at least 30 pictures a
 +// second with none dropped and at most 5 %.
-+// Which of the two a link is held to is read here, in one place, so a correction of his is one change: the second is
++// Which of the two a link is held to is read here, in one place, so a correction is one change: the second is
 +// entered when no transmission size holds the first on that device and connection.
 +struct TransmissionNumbers {
 +    int tier = 1;

@@ -12,7 +12,7 @@ fixture pressing all buttons at once delivered 44 of 128 EV_BTN events and a
 SYN_DROPPED. Add one event per button when the device has EV_BTN.
 
 [not part of Tomasz Pakuła's posted series; found by the runtime proof of the series on a
-reduced 7.3.1 kernel (report), proposed to the author with its test. Drop it if his next
+reduced 7.3.1 kernel, proposed to the author with its test. Drop it if his next
 version sizes the buffer itself.]
 Assisted-by: Claude Sonnet 5.5 via Claude Code
 ---

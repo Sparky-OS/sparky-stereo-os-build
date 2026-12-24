@@ -376,8 +376,8 @@ unneeded_packages() {
 # remove_previous_stack_leftovers BEFORE CLOSURE: after a switch from one NVIDIA stack to the other, the previous stack's
 # leftovers go: the packages that were unneeded by nothing before the switch and are needed by nothing now, among those the
 # previous stack's packages needed (firmware-nvidia-gsp 615 after a switch to 580, libnvidia-egl-wayland1 after a switch back).
-# Never a general autoremove (system-self-prunes, it would remove what the person installed, CUDA on his own
-# host): a package the person installed, and every unneeded package the NVIDIA stack never needed, stay. The removal is
+# Never a general autoremove (system-self-prunes, it would remove what the person installed, such as
+# CUDA): a package the person installed, and every unneeded package the NVIDIA stack never needed, stay. The removal is
 # simulated first and must remove exactly these and install nothing; what is removed is said.
 remove_previous_stack_leftovers() {
 	local before=$1 closure=$2 package plan

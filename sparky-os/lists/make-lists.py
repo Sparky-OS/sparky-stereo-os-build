@@ -266,7 +266,7 @@ group('hardware', 'Hardware support', [
     'debconf-kde-helper',   # apt and dpkg questions as KDE dialogs
     'libfdk-aac2', 'pipewire-bluez5-codec-aac',   # Bluetooth AAC (ours: sparky-os/packages)
     'xpadneo',   # Xbox controllers over Bluetooth (DKMS; ours to package)
-    # ACPI and DKMS, which most distributions leave out (on his own lists since 2020).
+    # ACPI and DKMS, which most distributions leave out.
     # The kernel's headers come with the stereo stack (linux-headers-sparky-stereo, make-meta.py).
     'dkms',   # out-of-tree drivers rebuilt for every new kernel (NVIDIA open modules, xpadneo, evdi)
     'acpi', 'acpid', 'acpitool',   # battery, thermal and ACPI event tools (kacpimon comes with acpid)
@@ -322,8 +322,8 @@ group('system', 'System', [
 ])
 
 # 9. Look: Oxygen dark default (QPlatinum and Sparky black come as packages of ours).
-# The whole Oxygen suite (after a Debian update dropped Oxygen's Qt5 style configuration on his
-# laptop): the Plasma look, icons, cursors, window decoration, the Qt6 and Qt5
+# The whole Oxygen suite (after a Debian update can drop Oxygen's Qt5 style
+# configuration): the Plasma look, icons, cursors, window decoration, the Qt6 and Qt5
 # styles (Qt5 programs still exist), the GTK2 engine, the fonts, the sounds and the wallpapers; the Qt5 style, the GTK2
 # engine and the fonts are the edition's own builds. KDE's oxygen-gtk for GTK3 is not built: GTK 3.24 ignores
 # theming engines ("The 'engine' property is ignored") and the theme alone draws no widgets; GTK 3

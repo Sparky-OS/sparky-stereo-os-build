@@ -9,7 +9,7 @@
 # arithmetic are kept as
 # written; README.md lists what the edition added around them.
 #
-#   cushion-swap [--dry-run] [--once] [--interval N]   the daemon (his options)
+#   cushion-swap [--dry-run] [--once] [--interval N]   the daemon (the original's options)
 #   cushion-swap --thresholds        the values for this machine and why
 #   cushion-swap --adopt installer|upgrade|mine   the installer's swap line in /etc/fstab becomes the area (noauto)
 #   cushion-swap --status            the state file the System Settings page reads; exit 0 protecting,
@@ -49,7 +49,7 @@ readonly KIB_PER_MIB=1024
 readonly KIB_PER_GIB=1048576
 # MemTotal from which the original values apply exactly: the machine they were set on
 # has 96 GB (MemTotal 93.42 GiB); every 96 GB machine reports
-# 92 to 95 GiB, so 90 GiB keeps all of them on his exact values.
+# 92 to 95 GiB, so 90 GiB keeps all of them on the exact values.
 readonly REFERENCE_KIB=$((90 * KIB_PER_GIB))
 
 CONFIG=${CUSHION_SWAP_CONFIG:-/etc/default/cushion-swap}
@@ -83,9 +83,9 @@ LOG_EVERY_CYCLE=${LOG_EVERY_CYCLE:-no}
 # headroom (the default): the next sample comes before
 # memory could fall to the early-warning floor at MAX_ALLOC_MIB_S, never
 # sooner than MIN_INTERVAL_SEC unless the hard floor requires it, and
-# never later than the normal interval (his
+# never later than the normal interval (the
 # 3 s poller, or the 10 s tick beside the PSI wake-up) or, while a game
-# opens, his 0.5 s. fixed: those intervals as they are.
+# opens, the 0.5 s. fixed: those intervals as they are.
 PACING=${PACING:-headroom}
 ALLOC_RATE_OVERRIDE=${MAX_ALLOC_MIB_S:+yes}
 MAX_ALLOC_MIB_S=${MAX_ALLOC_MIB_S:-8192}
@@ -410,7 +410,7 @@ read_meminfo() {
 # The original thresholds below the reference scale with MemTotal: each one is
 # the same share of RAM as on the reference machine. A value in the settings file
 # wins;
-# his own GiB names are accepted too.
+# the original GiB names are accepted too.
 setting_kib() {
 	local out=$1 mib_name=$2 gib_name=$3 base_gib=$4 floor_mib=$5 value total=$MEM_TOTAL_KIB
 	if [[ -n ${!mib_name:-} ]]; then
@@ -803,7 +803,7 @@ run_cycle_unlocked() {
 	CYCLE_AVAIL_KIB=$MEM_AVAILABLE_KIB
 }
 
-# The wake-up: the kernel's PSI trigger where the kernel has PSI, else his poller
+# The wake-up: the kernel's PSI trigger where the kernel has PSI, else the poller
 # (compatibility mode). That a kernel has no PSI, or that PSI=off was chosen, is said in MODE_REASON and is no
 # problem; a kernel that has PSI while the trigger cannot be armed or is lost is one: the poller keeps memory
 # protected meanwhile, as before, and the person is told, with PSI=off to make that mode their choice and a
