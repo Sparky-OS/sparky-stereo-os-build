@@ -1,0 +1,163 @@
+Description: Set the output protocols' 1.23 additions aside for the edition's series
+ plasma-wayland-protocols 1.22 and 1.23 added to kde_output_device_v2 and kde_output_management_v2 at numbers the
+ edition's published protocol already uses for something else: capability 0x20000 (the edition's virtual_stereo, upstream's
+ disable) and the sixth event of kde_output_device_mode_v2 (the edition's view_size, upstream's cvt). The two files go back
+ to their 1.21.0 text here, the edition's patches follow, and upstream-1.23-output-additions-renumbered.patch, last in the
+ series, brings upstream's additions back at numbers of their own.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Last-Update: 2026-12-24
+---
+--- a/src/protocols/kde-output-device-v2.xml
++++ b/src/protocols/kde-output-device-v2.xml
+@@ -10,7 +10,7 @@
+     SPDX-License-Identifier: MIT-CMU
+     ]]></copyright>
+ 
+-  <interface name="kde_output_device_registry_v2" version="26">
++  <interface name="kde_output_device_registry_v2" version="23">
+     <description summary="output devices">
+       This interface can be used to list output devices.
+ 
+@@ -52,7 +52,7 @@
+     </event>
+   </interface>
+ 
+-  <interface name="kde_output_device_v2" version="26">
++  <interface name="kde_output_device_v2" version="23">
+     <description summary="output configuration representation">
+       An output device describes a display device available to the compositor.
+       output_device is similar to wl_output, but focuses on output
+@@ -288,8 +288,6 @@
+              summary="if this outputdevice supports HDR ICC profiles"/>
+       <entry name="abm_level" value="0x10000" since="23"
+              summary="if this outputdevice supports the abm level setting"/>
+-      <entry name="disable" value="0x20000" since="25"
+-             summary="if this outputdevice supports being enabled/disabled"/>
+     </enum>
+ 
+     <event name="capabilities">
+@@ -573,7 +571,7 @@
+     </event>
+   </interface>
+ 
+-  <interface name="kde_output_device_mode_v2" version="26">
++  <interface name="kde_output_device_mode_v2" version="22">
+     <description summary="output mode">
+       This object describes an output mode.
+ 
+@@ -615,16 +613,13 @@
+         The compositor will destroy the object immediately after sending this
+         event, so it will become invalid and the client should release any
+         resources associated with it.
+-
+-        The client should call the kde_output_device_mode_v2.release request
+-        after receiving this event.
+       </description>
+     </event>
+ 
+     <enum name="flags">
+       <description summary="mode flags"/>
+       <entry name="custom" value="0x1"/>
+-      <entry name="reduced_blanking" value="0x2" deprecated-since="24"/>
++      <entry name="reduced_blanking" value="0x2"/>
+     </enum>
+ 
+     <event name="flags" since="19">
+@@ -633,32 +628,6 @@
+       </description>
+       <arg name="flags" type="uint" enum="flags"/>
+     </event>
+-
+-    <event name="cvt" since="24">
+-      <description summary="cvt timings">
+-        This event describes the CVT timings associated with the mode.
+-
+-        If an output mode has no CVT timings, this event will not be sent.
+-      </description>
+-      <arg name="dot_clock" type="uint" summary="pixel clock in kHz"/>
+-      <arg name="hdisplay" type="uint" summary="horizontal display size"/>
+-      <arg name="hsync_start" type="uint" summary="horizontal sync start"/>
+-      <arg name="hsync_end" type="uint" summary="horizontal sync end"/>
+-      <arg name="htotal" type="uint" summary="horizontal total size"/>
+-      <arg name="hskew" type="uint" summary="horizontal skew"/>
+-      <arg name="vdisplay" type="uint" summary="vertical display size"/>
+-      <arg name="vsync_start" type="uint" summary="vertical sync start"/>
+-      <arg name="vsync_end" type="uint" summary="vertical sync end"/>
+-      <arg name="vtotal" type="uint" summary="vertical total size"/>
+-      <arg name="vscan" type="uint" summary="vertical scan"/>
+-      <arg name="flags" type="uint" summary="flags, see DRM_MODE_FLAG_*"/>
+-    </event>
+-
+-    <request name="release" type="destructor" since="26">
+-      <description summary="destroy mode">
+-        Notifies the compositor that this mode will not be used anymore.
+-      </description>
+-    </request>
+   </interface>
+ 
+ </protocol>
+--- a/src/protocols/kde-output-management-v2.xml
++++ b/src/protocols/kde-output-management-v2.xml
+@@ -11,7 +11,7 @@
+     SPDX-License-Identifier: MIT-CMU
+     ]]></copyright>
+ 
+-<interface name="kde_output_management_v2" version="22">
++<interface name="kde_output_management_v2" version="21">
+   <description summary="configuration of server outputs through clients">
+     This interface enables clients to set properties of output devices for screen
+     configuration purposes via the server. To this end output devices are referenced
+@@ -74,7 +74,7 @@
+ 
+ </interface>
+ 
+-<interface name="kde_output_configuration_v2" version="22">
++<interface name="kde_output_configuration_v2" version="21">
+   <description summary="configure single output devices">
+     outputconfiguration is a client-specific resource that can be used to ask
+     the server to apply changes to available output devices.
+@@ -458,7 +458,7 @@
+   </request>
+ </interface>
+ 
+-<interface name="kde_mode_list_v2" version="22">
++<interface name="kde_mode_list_v2" version="20">
+   <description summary="a list of custom modes">
+     This list is populated by first setting each relevant property,
+     and then calling add_mode to add a mode with these properties.
+@@ -474,10 +474,6 @@
+     properties like reduced_blanking, but for consistent results,
+     it's best to always set each known property every time.
+ 
+-    One can also specify custom modes with CVT timings, for example
+-    - add_cvt
+-    - add_cvt
+-
+     The parameters resolution and refresh rate are required, if they
+     are not set, the missing_parameters error will be emitted.
+   </description>
+@@ -517,23 +513,5 @@
+          summary="1 for reduced blanking, 0 for normal vblank duration"/>
+   </request>
+ 
+-  <request name="add_cvt" since="22">
+-    <description summary="new mode with CVT timings">
+-      Adds a new mode with the specified CVT timings.
+-    </description>
+-    <arg name="dot_clock" type="uint" summary="pixel clock in kHz"/>
+-    <arg name="hdisplay" type="uint" summary="horizontal display size"/>
+-    <arg name="hsync_start" type="uint" summary="horizontal sync start"/>
+-    <arg name="hsync_end" type="uint" summary="horizontal sync end"/>
+-    <arg name="htotal" type="uint" summary="horizontal total size"/>
+-    <arg name="hskew" type="uint" summary="horizontal skew"/>
+-    <arg name="vdisplay" type="uint" summary="vertical display size"/>
+-    <arg name="vsync_start" type="uint" summary="vertical sync start"/>
+-    <arg name="vsync_end" type="uint" summary="vertical sync end"/>
+-    <arg name="vtotal" type="uint" summary="vertical total size"/>
+-    <arg name="vscan" type="uint" summary="vertical scan"/>
+-    <arg name="flags" type="uint" summary="flags, see DRM_MODE_FLAG_*"/>
+-  </request>
+-
+ </interface>
+ </protocol>

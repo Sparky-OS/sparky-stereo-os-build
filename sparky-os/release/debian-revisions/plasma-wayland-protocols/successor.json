@@ -1,0 +1,36 @@
+{
+ "version": "1.23.0-1+stereo3d1",
+ "old": "plasma-wayland-protocols_1.21.0-1.dsc",
+ "old_sha256": "05948e1c4fccce16492333d90be463b67ef52390973db4955e44ae8a7b686fc5",
+ "new": "plasma-wayland-protocols_1.23.0-1.dsc",
+ "new_sha256": "93910891ad4bd071be8a2ac8a4f08e7dcbf48de2ff026ba662c434fd20cea7ec",
+ "edition": "plasma-wayland-protocols_1.21.0-1+stereo3d16+lc1.dsc",
+ "edition_sha256": "e1391a17648184d7123358bc549ec679d6918c3d74a50abffcbe0fdb28930c49",
+ "items": [
+  "Follow plasma-wayland-protocols 1.23.0 and Debian 1.23.0-1, with every protocol of the edition kept as it is on the wire.",
+  "Give upstream's new output capability, mode timings, mode release and custom timing request numbers after the edition's own, which were published first."
+ ],
+ "resolved": {
+  "control": {
+   "file": "control",
+   "why": "Debian's debhelper 14 build dependencies with the edition's Lean Code ones"
+  }
+ },
+ "add_patches": [
+  {
+   "file": "upstream-1.23-output-additions-set-aside.patch",
+   "first": true,
+   "why": "upstream's 1.23 additions to the two output protocols take numbers the edition's published protocol uses"
+  },
+  {
+   "file": "upstream-1.23-output-additions-renumbered.patch",
+   "why": "the same additions with numbers after the edition's"
+  }
+ ],
+ "patches": {
+  "screencast-v7.patch": {
+   "replace": "screencast-v7.patch",
+   "why": "one line of context: upstream reworded the comment under the changed test"
+  }
+ }
+}

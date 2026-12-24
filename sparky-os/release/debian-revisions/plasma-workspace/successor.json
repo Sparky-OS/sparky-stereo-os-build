@@ -1,0 +1,17 @@
+{
+ "version": "4:6.7.4-3+stereo3d1",
+ "old": "plasma-workspace_6.7.4-2.dsc",
+ "old_sha256": "5e4e5b9365978fa283c64784dd3c5d5251bf4ce1b5b5546bcc8d7ce426761a8e",
+ "new": "plasma-workspace_6.7.4-3.dsc",
+ "new_sha256": "219a74ee7635ddfd6da6411bb42aff9121a485b07a92ec404eae1883d9adfe7e",
+ "edition": "plasma-workspace_6.7.4-2+stereo3d17+lc1.dsc",
+ "edition_sha256": "c710a7629a18c819b7eb6f964f81e42b611c7190609a7b0c38e6f0b7ab03fa14",
+ "items": [
+  "Follow Debian 6.7.4-3, with every packaging change of the edition kept and one patch fewer: Debian carries the missing Qt::Qml links."
+ ],
+ "patches": {
+  "upstream-qtqml-links.patch": {
+   "drop": "Debian carries the same upstream change (012c409d by Nicolas Fella, in Debian's upstream_aa326ad9.patch)"
+  }
+ }
+}

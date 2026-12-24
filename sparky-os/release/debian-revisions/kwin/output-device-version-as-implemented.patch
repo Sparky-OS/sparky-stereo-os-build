@@ -1,0 +1,19 @@
+Description: Announce the output device protocol at the version KWin implements
+ KWin took the version from the installed plasma-wayland-protocols, so a newer protocol file changed what KWin announces with
+ no code behind it. The number is written here again, as upstream KWin writes it and as outputmanagement_v2.cpp does: 33, what
+ KWin already announces.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Last-Update: 2026-12-24
+---
+--- a/src/wayland/outputdevice_v2.cpp
++++ b/src/wayland/outputdevice_v2.cpp
+@@ -19,7 +19,7 @@
+ namespace KWin
+ {
+ 
+-static const quint32 s_version = kde_output_device_registry_v2_interface.version;
++static const quint32 s_version = 33;
+ 
+ class OutputDeviceRegistryV2Private : public QtWaylandServer::kde_output_device_registry_v2
+ {

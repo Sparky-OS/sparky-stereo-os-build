@@ -1,0 +1,208 @@
+Description: Upstream's 1.23 output additions, after the edition's own numbers
+ The capability disable, the mode's cvt event and release request (the KDE Plasma Wayland Protocols contributors,
+ 1.22.0 and 1.23.0) and the mode list's add_cvt request, with upstream's text. On the wire the edition's
+ numbers stay as every published compositor and client of the edition has them; upstream's additions come after them:
+ kde_output_device_v2 34 (upstream 24 to 26), kde_output_management_v2 32 (upstream 22).
+ Nothing of Plasma 6.7 uses the four; a compositor announces the version it implements, 33 and 31 for the edition's KWin.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Last-Update: 2026-12-24
+---
+--- a/src/protocols/kde-output-device-v2.xml
++++ b/src/protocols/kde-output-device-v2.xml
+@@ -10,7 +10,7 @@
+     SPDX-License-Identifier: MIT-CMU
+     ]]></copyright>
+ 
+-  <interface name="kde_output_device_registry_v2" version="33">
++  <interface name="kde_output_device_registry_v2" version="34">
+     <description summary="output devices">
+       This interface can be used to list output devices.
+ 
+@@ -52,7 +52,7 @@
+     </event>
+   </interface>
+ 
+-  <interface name="kde_output_device_v2" version="33">
++  <interface name="kde_output_device_v2" version="34">
+     <description summary="output configuration representation">
+       An output device describes a display device available to the compositor.
+       output_device is similar to wl_output, but focuses on output
+@@ -297,6 +297,8 @@
+       <entry name="transmission_size" value="0x800000" since="32" summary="the size at which the output's picture is sent over its link can be chosen"/>
+       <entry name="automatic_mode" value="0x1000000" since="32" summary="the compositor can choose the output's mode itself"/>
+       <entry name="color_intensity" value="0x2000000" since="33" summary="how intense the output's colours are can be chosen"/>
++      <entry name="disable" value="0x4000000" since="34"
++             summary="if this outputdevice supports being enabled/disabled"/>
+     </enum>
+ 
+     <event name="capabilities">
+@@ -781,7 +783,7 @@
+     </event>
+   </interface>
+ 
+-  <interface name="kde_output_device_mode_v2" version="33">
++  <interface name="kde_output_device_mode_v2" version="34">
+     <description summary="output mode">
+       This object describes an output mode.
+ 
+@@ -823,13 +825,16 @@
+         The compositor will destroy the object immediately after sending this
+         event, so it will become invalid and the client should release any
+         resources associated with it.
++
++        The client should call the kde_output_device_mode_v2.release request
++        after receiving this event.
+       </description>
+     </event>
+ 
+     <enum name="flags">
+       <description summary="mode flags"/>
+       <entry name="custom" value="0x1"/>
+-      <entry name="reduced_blanking" value="0x2"/>
++      <entry name="reduced_blanking" value="0x2" deprecated-since="34"/>
+       <entry name="stereo_side_by_side_half" value="0x4" summary="HDMI 1.4 3D, side by side (half)"/>
+       <entry name="stereo_top_and_bottom" value="0x8" summary="HDMI 1.4 3D, top and bottom"/>
+       <entry name="stereo_frame_packing" value="0x10" summary="HDMI 1.4 3D, frame packing"/>
+@@ -898,6 +903,32 @@
+       <arg name="width" type="int" summary="native viewport width"/>
+       <arg name="height" type="int" summary="native viewport height"/>
+     </event>
++
++    <event name="cvt" since="34">
++      <description summary="cvt timings">
++        This event describes the CVT timings associated with the mode.
++
++        If an output mode has no CVT timings, this event will not be sent.
++      </description>
++      <arg name="dot_clock" type="uint" summary="pixel clock in kHz"/>
++      <arg name="hdisplay" type="uint" summary="horizontal display size"/>
++      <arg name="hsync_start" type="uint" summary="horizontal sync start"/>
++      <arg name="hsync_end" type="uint" summary="horizontal sync end"/>
++      <arg name="htotal" type="uint" summary="horizontal total size"/>
++      <arg name="hskew" type="uint" summary="horizontal skew"/>
++      <arg name="vdisplay" type="uint" summary="vertical display size"/>
++      <arg name="vsync_start" type="uint" summary="vertical sync start"/>
++      <arg name="vsync_end" type="uint" summary="vertical sync end"/>
++      <arg name="vtotal" type="uint" summary="vertical total size"/>
++      <arg name="vscan" type="uint" summary="vertical scan"/>
++      <arg name="flags" type="uint" summary="flags, see DRM_MODE_FLAG_*"/>
++    </event>
++
++    <request name="release" type="destructor" since="34">
++      <description summary="destroy mode">
++        Notifies the compositor that this mode will not be used anymore.
++      </description>
++    </request>
+   </interface>
+ 
+ </protocol>
+--- a/src/protocols/kde-output-management-v2.xml
++++ b/src/protocols/kde-output-management-v2.xml
+@@ -11,7 +11,7 @@
+     SPDX-License-Identifier: MIT-CMU
+     ]]></copyright>
+ 
+-<interface name="kde_output_management_v2" version="31">
++<interface name="kde_output_management_v2" version="32">
+   <description summary="configuration of server outputs through clients">
+     This interface enables clients to set properties of output devices for screen
+     configuration purposes via the server. To this end output devices are referenced
+@@ -74,7 +74,7 @@
+ 
+ </interface>
+ 
+-<interface name="kde_output_configuration_v2" version="31">
++<interface name="kde_output_configuration_v2" version="32">
+   <description summary="configure single output devices">
+     outputconfiguration is a client-specific resource that can be used to ask
+     the server to apply changes to available output devices.
+@@ -609,7 +609,7 @@
+   </request>
+ </interface>
+ 
+-<interface name="kde_mode_list_v2" version="20">
++<interface name="kde_mode_list_v2" version="32">
+   <description summary="a list of custom modes">
+     This list is populated by first setting each relevant property,
+     and then calling add_mode to add a mode with these properties.
+@@ -625,6 +625,10 @@
+     properties like reduced_blanking, but for consistent results,
+     it's best to always set each known property every time.
+ 
++    One can also specify custom modes with CVT timings, for example
++    - add_cvt
++    - add_cvt
++
+     The parameters resolution and refresh rate are required, if they
+     are not set, the missing_parameters error will be emitted.
+   </description>
+@@ -664,5 +668,23 @@
+          summary="1 for reduced blanking, 0 for normal vblank duration"/>
+   </request>
+ 
++  <request name="add_cvt" since="32">
++    <description summary="new mode with CVT timings">
++      Adds a new mode with the specified CVT timings.
++    </description>
++    <arg name="dot_clock" type="uint" summary="pixel clock in kHz"/>
++    <arg name="hdisplay" type="uint" summary="horizontal display size"/>
++    <arg name="hsync_start" type="uint" summary="horizontal sync start"/>
++    <arg name="hsync_end" type="uint" summary="horizontal sync end"/>
++    <arg name="htotal" type="uint" summary="horizontal total size"/>
++    <arg name="hskew" type="uint" summary="horizontal skew"/>
++    <arg name="vdisplay" type="uint" summary="vertical display size"/>
++    <arg name="vsync_start" type="uint" summary="vertical sync start"/>
++    <arg name="vsync_end" type="uint" summary="vertical sync end"/>
++    <arg name="vtotal" type="uint" summary="vertical total size"/>
++    <arg name="vscan" type="uint" summary="vertical scan"/>
++    <arg name="flags" type="uint" summary="flags, see DRM_MODE_FLAG_*"/>
++  </request>
++
+ </interface>
+ </protocol>
+--- a/tests/virtual-stereo-contract.py
++++ b/tests/virtual-stereo-contract.py
+@@ -53,7 +53,7 @@
+     def test_device(self):
+         protocol = ET.parse(ROOT / 'kde-output-device-v2.xml')
+         for name in ('kde_output_device_registry_v2', 'kde_output_device_v2', 'kde_output_device_mode_v2'):
+-            self.assertEqual(protocol.find(f"interface[@name='{name}']").get('version'), '33')
++            self.assertEqual(protocol.find(f"interface[@name='{name}']").get('version'), '34')
+         capability = protocol.find("interface[@name='kde_output_device_v2']/enum[@name='capability']/entry[@name='virtual_stereo']")
+         self.assertEqual(int(capability.get('value'), 0), 0x20000)
+         self.assertEqual(capability.get('since'), '24')
+@@ -229,7 +229,7 @@
+     def test_management(self):
+         protocol = ET.parse(ROOT / 'kde-output-management-v2.xml')
+         for name in ('kde_output_management_v2', 'kde_output_configuration_v2'):
+-            self.assertEqual(protocol.find(f"interface[@name='{name}']").get('version'), '31')
++            self.assertEqual(protocol.find(f"interface[@name='{name}']").get('version'), '32')
+         request = protocol.find("interface[@name='kde_output_configuration_v2']/request[@name='set_stereo_formats']")
+         self.assertEqual(request.get('since'), '24')
+         self.assertEqual([(a.get('name'), a.get('type')) for a in request.findall('arg')],
+@@ -241,6 +241,24 @@
+                          [('outputdevice', 'object'), ('partner', 'object'), ('mode', 'uint'), ('role', 'uint'), ('reflection', 'uint')])
+         self.assertEqual(pair.find("arg[@name='partner']").get('allow-null'), 'true')
+ 
++    def test_upstream_additions_come_after_the_edition_s(self):
++        # upstream 1.22 and 1.23 took a capability bit and an event place the edition's published protocol uses; the
++        # edition's stay, upstream's additions have numbers no compositor of the edition announces yet
++        device = ET.parse(ROOT / 'src/protocols/kde-output-device-v2.xml')
++        management = ET.parse(ROOT / 'src/protocols/kde-output-management-v2.xml')
++        capabilities = {e.get('name'): (int(e.get('value'), 0), e.get('since')) for e in
++                        device.find("interface[@name='kde_output_device_v2']/enum[@name='capability']")}
++        self.assertEqual(capabilities['virtual_stereo'], (0x20000, '24'))
++        self.assertEqual(capabilities['disable'], (0x4000000, '34'))
++        values = [value for value, _ in capabilities.values()]
++        self.assertEqual(len(values), len(set(values)))
++        mode = device.find("interface[@name='kde_output_device_mode_v2']")
++        self.assertEqual([e.get('name') for e in mode.findall('event')],
++                         ['size', 'refresh', 'preferred', 'removed', 'flags', 'view_size', 'cvt'])
++        self.assertEqual([(r.get('name'), r.get('since')) for r in mode.findall('request')], [('release', '34')])
++        requests = management.find("interface[@name='kde_mode_list_v2']").findall('request')
++        self.assertEqual((requests[-1].get('name'), requests[-1].get('since')), ('add_cvt', '32'))
++
+ 
+ if __name__ == '__main__':
+     unittest.main()
