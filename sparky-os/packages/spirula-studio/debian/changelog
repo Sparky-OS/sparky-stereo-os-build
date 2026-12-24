@@ -1,3 +1,16 @@
+spirula-studio (2026.11.12-1+stereo3d12) UNRELEASED; urgency=medium
+
+  * Start in 3D: "Enable 3D" is on for a new account, and a saved choice is
+    kept.
+  * Tell an opener that ends with 3, 4, 126 or 127 as "no program to show it";
+    the sentence with a number is for every other status and for a signal.
+  * Copy the guide's path while the program's window has the keyboard focus,
+    so that "(copied to the clipboard)" is true after KDE's "Choose
+    Application" was cancelled.
+  * No runtime dependency changes.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Thu, 24 Dec 2026 02:09:58 +0000
+
 spirula-studio (2026.11.12-1+stereo3d11) UNRELEASED; urgency=medium
 
   * Show the guide's ten drawings and seven pictures in every page, each with
