@@ -18,6 +18,8 @@ Description: avcodec/hevc/parser: defer access unit boundaries until the next VC
  Signed-off-by: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
  Assisted-by: Claude Opus via Claude Code
  Assisted-by: GPT-6 via Codex
+ .
+ The same change stands on branch hevc-parser-au-split of code.ffmpeg.org/danielcamposramos/FFmpeg.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Origin: other, https://code.ffmpeg.org/danielcamposramos/FFmpeg/commit/48747cff5d0680650f4fc6eaf8342a61b3835548
 Forwarded: no
