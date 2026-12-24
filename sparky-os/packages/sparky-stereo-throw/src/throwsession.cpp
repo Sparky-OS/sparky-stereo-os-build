@@ -19,16 +19,15 @@ namespace
 {
 constexpr int FetchTimeoutMs = 20000;
 // A Throw that does not play is ended and said, never left as "throwing" before a loading screen. Measured on a real
-// Chromecast (row 81, part D): with a still screen the kit's reference stream started 1 to 2 s after LOAD with PCM sound,
+// Chromecast: with a still screen the kit's reference stream started 1 to 2 s after LOAD with PCM sound,
 // 17 s with AC-3, 21 s with FLAC and 40 s with AAC; this daemon's own stream (0.3.0) 1.2 to 1.4 s with PCM and AC-3 and
 // steadily 38 to 44 s with FLAC; E-AC-3 and Vorbis did not start in 45 s. 60 s covers the slowest start with a margin.
 constexpr int PlayTimeoutMs = 60000;
-// a television that leaves no longer answers its transport state: three polls in a row (row 888, continuation 2, the main
-// session's threshold) end the Throw; a poll waits at most Upnp::TotalTimeMs
+// a television that leaves no longer answers its transport state: three polls in a row
+// end the Throw; a poll waits at most Upnp::TotalTimeMs
 constexpr int UnansweredPollsToEnd = 3;
 // a reader that holds Streamer::HoldLimit unread: its queue is looked at every 2 s and the set asked up to four times; a set
-// that takes nothing for 8 s ends the Throw, one that takes the queue goes on live (row 888, continuation 4: the main
-// session's numbers)
+// that takes nothing for 8 s ends the Throw, one that takes the queue goes on live
 constexpr int FullLookMs = 2000;
 constexpr int FullAsks = 4;
 constexpr qint64 NotTakenEndsMs = 8000;
@@ -195,7 +194,7 @@ ThrowSession::ThrowSession(const Device &device, const ModelRow &row, const Plan
     connect(&m_playTimeout, &QTimer::timeout, this, [this] {
         if (m_plan.dlna) {
             // a television reports a transport state and status, no time: its own sentence, and its sound is recorded as not
-            // started only when what it said names the sound (row 888, continuation 2)
+            // started only when what it said names the sound
             const QString state = m_media.value(QStringLiteral("playerState")).toString();
             const QString status = m_media.value(QStringLiteral("idleReason")).toString();
             const QString said = state.isEmpty() ? QStringLiteral("nothing") : (status.isEmpty() ? state : state + QLatin1Char(' ') + status);
@@ -285,13 +284,14 @@ void ThrowSession::start()
         // kept in the list from now: a goodbye for it while the Throw is made is confirmed as one during the Throw is
         m_renderers->hold(m_device.id, true);
     }
-    // The Cast route keeps its published stream in this package (row 888, continuation 3, settled 7, finding 10): no frame
+    // The Cast route keeps its published stream in this package (finding 10): no frame
     // packing mark is written into a Cast Throw until the Cast route's own row proves it. This switch is the one place that
     // decides it; the format is then not read for a Cast device, and its encoder is never given a packing.
     constexpr bool CastStreamCarriesTheMark = false;
     if (m_plan.video && m_plan.info.codec == QLatin1String("h264") && (m_plan.dlna || CastStreamCarriesTheMark)) {
-        // the 3D format of the network screen, as KWin's output says it, goes to the encoder as the frame packing SEI (row
-        // 888; the format and the eye swap stay the output's, in Display Settings, and KWin draws the swap itself)
+        // the 3D format of the network screen, as KWin's output says it, goes to the encoder as the frame packing SEI (the
+        // format and the eye swap stay the output's, in Display Settings, and KWin draws the swap
+        // itself)
         m_format = std::make_unique<OutputFormat>(m_device.id);
         connect(m_format.get(), &OutputFormat::changed, this, &ThrowSession::onFramePacking);
         connect(m_format.get(), &OutputFormat::unreadable, this, &ThrowSession::onFormatUnreadable);
@@ -316,7 +316,7 @@ void ThrowSession::startStream(quint64 serial, quint32 node)
         return;
     }
     m_streamStarted = true;
-    // the sink is named as the design names the sound output: "Throw: <device>" (Daniel, 2026-10-14)
+    // the sink is named as the design names the sound output: "Throw: <device>"
     const QString description = i18nc("@item the sound output of a Throw; %1 is the Cast device's name", "Throw: %1", m_device.name);
     if (m_device.address.isNull() || !m_streamer.start(m_plan, serial, node, m_device.address, sinkName(), description)) {
         const QString why = m_device.address.isNull() ? i18nc("@info after a colon: why the stream to a device stopped or could not start", "the device's address is not known") : m_streamer.error();
@@ -407,7 +407,7 @@ void ThrowSession::warnUnmarked(const PipeWireBaseEncodedStream::FramePacking &p
     // The Throw goes on without the mark, and the person is told at once what that does and what follows: KWin keeps the
     // format for this television's screen, and the next Throw to it would be refused (checkMark) with no moment to set it
     // back, since the screen exists only while a Throw runs. So it is said now, while the screen is in Display Settings
-    // (row 888, continuation 4, settled 6; no switch of this program's own).
+    // (no switch of this program's own).
     const QString encoder = m_plan.info.label;
     const QString format = OutputFormat::words(packing);
     const QString context = QStringLiteral("@info a running Throw cannot carry the 3D mark; %1 a codec's short name, %2 the television's name, %3 the 3D format");

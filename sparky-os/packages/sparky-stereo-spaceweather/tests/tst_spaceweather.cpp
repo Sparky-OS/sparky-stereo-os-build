@@ -207,7 +207,7 @@ private Q_SLOTS:
         QVERIFY(!auroraAt({"nowhere", std::nan(""), std::nan("")}, u"weather-clear-night"_s));
     }
 
-    // The Sun's activity in the clear-day icon (queue row 857, continuation 3): the class and its age decide the state
+    // The Sun's activity in the clear-day icon: the class and its age decide the state
     void sunStates()
     {
         const auto real = QMap<QString, QString>{{u"Look"_s, u"RealWeather"_s}};

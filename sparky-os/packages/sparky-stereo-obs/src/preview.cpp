@@ -184,8 +184,8 @@ protected:
 	{
 		// Qt sends a window its Hide event before the platform window drops its wl_surface, while the widget's own
 		// Hide event comes after: the declaration and the second view go here, while the surface exists. (A surface
-		// destroyed declared with a two-view buffer corrupted the heap on radeonsi when the preview was shown again;
-		// ORDER 61 milestone 3, step 3.)
+		// destroyed declared with a two-view buffer corrupted the heap on radeonsi when the preview was shown again, step
+		// 3.)
 		if (event->type() == QEvent::Hide && object->isWindowType()) {
 			for (auto &[key, area] : areas)
 				if (area.widget && area.declared && area.widget->windowHandle() == object) {

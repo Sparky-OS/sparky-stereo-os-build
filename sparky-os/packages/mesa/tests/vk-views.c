@@ -2,7 +2,7 @@
  * SPDX-License-Identifier: MIT
  *
  * vk-views: one window, one VkSurfaceKHR, and a timed sequence of swapchains with two image layers or one, the way
- * a program that turns its 3D off and on again presents (ORDER 573).
+ * a program that turns its 3D off and on again presents.
  *
  *   PHASES="2:4,1:4,2:4"   views and seconds per phase; the last phase lasts until the program is stopped
  *   OLD=1                  the next swapchain names the previous one as oldSwapchain (default); OLD=0 destroys the

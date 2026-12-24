@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com> */
 // The 3D marks of what OBS records and streams, written by the encoder while it encodes: never a file mended after the
-// recording (Daniel, 2026-10-14: "fix it at the proper layer ... not an after-the-fact injector"). Where the encoder or
+// recording. Where the encoder or
 // the muxer cannot be told the layout from a module, the person is told before the start.
 #include "marks.hpp"
 #include "sei.h"

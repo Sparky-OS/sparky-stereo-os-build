@@ -12,8 +12,8 @@
 #include <QDir>
 #include <QFile>
 
-// ORDER 346a: the Graphics page says what cannot be used and offers the GPUs that can draw, as the person's explicit
-// choice (U24, U52). Written against the page's properties and invokable methods by name, so it builds against an older
+// The Graphics page says what cannot be used and offers the GPUs that can draw, as the person's explicit
+// choice (U24). Written against the page's properties and invokable methods by name, so it builds against an older
 // page too and fails there (the red half of the proof).
 class PageProblemsTest : public QObject
 {
@@ -86,7 +86,7 @@ void PageProblemsTest::initTestCase()
     qputenv("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=/nonexistent/system-bus");
     qunsetenv("SPARKY_STEREO_POWER_PROFILE");
     qunsetenv("KWIN_DRM_DEVICES");
-    // the problems are kept by the edition's one engine (ORDER 350), under a root of the test's own: this build of the
+    // the problems are kept by the edition's one engine, under a root of the test's own: this build of the
     // page is not an installed package there, and nothing judges it removed
     qputenv("SPARKY_STEREO_ROOT", m_state.path().toUtf8());
 }
@@ -181,7 +181,7 @@ void PageProblemsTest::aMeasuredGpuThatIsGoneIsSaid()
 
 void PageProblemsTest::aProgramThatStoppedAtStartIsListedWithItsButtons()
 {
-    // ORDER 467: what sparky-stereo-gpu-env --died keeps is on the page, with the engine's own buttons
+    // What sparky-stereo-gpu-env --died keeps is on the page, with the engine's own buttons
     using namespace SparkyGraphics;
     const QList<Gpu> gpus = GpuInventory::read(m_machines.path() + u"/host"_s);
     QCOMPARE(gpus.size(), 2);

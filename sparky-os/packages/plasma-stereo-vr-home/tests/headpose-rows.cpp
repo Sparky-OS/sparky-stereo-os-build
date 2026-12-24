@@ -149,7 +149,7 @@ int timeRows()
     state = timeRow(0, 50'000'001);
     row(state.startsWith(QLatin1String("a pose whose time is uncertain by 50")),
         QStringLiteral("control: uncertain by 50.000001 ms is refused (state: %1)").arg(state));
-    // Row 1301 c4: the figure of a refusal above a limit is never the limit itself ("uncertain by 50 ms" beside "at most 50 ms")
+    // The figure of a refusal above a limit is never the limit itself ("uncertain by 50 ms" beside "at most 50 ms")
     row(state == QLatin1String("a pose whose time is uncertain by 50.000001 ms; the head holds its last orientation"),
         QStringLiteral("the journal says 50.000001 ms, not the limit's own figure (state: %1)").arg(state));
 #ifdef POSERULE_MS_ABOVE
@@ -191,11 +191,11 @@ int messageRows(const QString &schedule)
         sending = {{1.1, 4}, {5.5, 8}};
         end = 8;
     } else if (schedule == QLatin1String("stood-400")) {
-        // row 1301 c4: a drop whose record stands about 400 ms (kept 1 s after the last pose, at about 4.0 s, cleared when
+        // A drop whose record stands about 400 ms (kept 1 s after the last pose, at about 4.0 s, cleared when
         // poses return at 4.42 s), then a real stop of 1.5 s (8 to 9.5 s)
         sending = {{0, 3}, {4.42, 8}, {9.5, 12}};
         end = 12;
-    // Row 1308, continuation 5 of row 1301: a stop is told when it has lasted 1.5 s; these stops are 1.3 s or 2.0 s long
+    // A stop is told when it has lasted 1.5 s; these stops are 1.3 s or 2.0 s long
     // (and 1.6 s and 10 s), never 1.5 s, so no row sits on that boundary
     } else if (schedule == QLatin1String("five-stops-2s")) {
         // stops of 2.0 s at 3, 7.5 and 12 s; 40 s of tracking and a stop; 61 s of tracking and a stop; poses to the end

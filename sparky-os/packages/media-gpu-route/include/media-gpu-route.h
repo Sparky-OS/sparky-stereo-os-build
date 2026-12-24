@@ -70,7 +70,7 @@ int media_gpu_route_decoder(const struct media_gpu_video *video, struct media_gp
 /* 0.2.2. A caller that copies its pictures back decodes on the GPU the Graphics page names for players
  * (sparky-stereo-gpu-env); a video that GPU cannot decode in hardware goes to another GPU that can, unless the
  * person turned that off (media_gpu_route_other_gpu, on by default), and either way it is said: nothing changes
- * GPU without telling (Daniel, 2026-11-01). As media_gpu_route_decoder_frames, and TEXT
+ * GPU without telling. As media_gpu_route_decoder_frames, and TEXT
  * (at most SIZE bytes, in the person's language; empty when there is nothing to say) says why the choice
  * is not that GPU's hardware decoder. Return -2 when the GPU chosen for players could not be resolved:
  * the Graphics page's command failed (it says why itself), answered nothing, or named a GPU this
@@ -114,8 +114,8 @@ int media_gpu_route_players(struct media_gpu_route *gpu, char *text, size_t size
  * hardware decoder it may offer wakes no sleeping GPU. */
 int media_gpu_route_gpus(uint32_t vendor_id);
 /* 0.2.8. What a player says when the hardware decoder it was given for a video (the decoder this library named, or the
- * person's own choice) does not start, so the video is decoded in software (Daniel, 2026-11-01: "either it works or not
- * and the user must know"): written into TEXT (at most SIZE bytes, in the person's language), naming GPU_NAME (the
+ * person's own choice) does not start, so the video is decoded in
+ * software: written into TEXT (at most SIZE bytes, in the person's language), naming GPU_NAME (the
  * GPU's name, struct media_gpu_route's name) or, when GPU_NAME is NULL or empty, no GPU. A failure, not a fact of the
  * computer: a player says it every time it happens. Return the length written; 0 when TEXT is NULL or SIZE 0. */
 int media_gpu_route_not_started_text(const char *gpu_name, char *text, size_t size);

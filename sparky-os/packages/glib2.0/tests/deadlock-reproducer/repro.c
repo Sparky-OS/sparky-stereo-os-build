@@ -1,4 +1,4 @@
-/* ORDER 768 reproducer: what geoclue 2.8.2 does at start, in a dozen lines.
+/* Reproducer: what geoclue 2.8.2 does at start, in a dozen lines.
  *
  * gclue_web_source_constructed() calls g_network_monitor_can_reach_async(); a moment later
  * gclue_static_source's check_monitor() calls g_file_new_for_path() on the main thread.

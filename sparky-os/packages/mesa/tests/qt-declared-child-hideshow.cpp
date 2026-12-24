@@ -1,4 +1,4 @@
-// A Qt window with a declared two-view child, hidden and shown again many times (row 830): OBS's preview without OBS.
+// A Qt window with a declared two-view child, hidden and shown again many times: OBS's preview without OBS.
 //
 // qt-declared-child-hideshow PACK CYCLES
 //   The child is a native QWidget (WA_NativeWindow, WA_PaintOnScreen) as OBSQTDisplay is. Its "display", a heap block

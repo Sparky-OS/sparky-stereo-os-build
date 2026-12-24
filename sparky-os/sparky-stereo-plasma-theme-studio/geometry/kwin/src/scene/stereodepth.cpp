@@ -39,13 +39,12 @@ static constexpr qreal s_pinnedStackSpan = 1.0;
 
 // The windows beneath the active one step back one layer each; a layer is this fraction of the sunk limit, and the stack stops at
 // the limit, the wallpaper's depth: the windows beyond this many share the deepest level and never go behind the wallpaper
-// (Daniel, 2026-11-08)
 static constexpr int s_sunkLayers = 5;
 
 // A chain of popups (a menu, its sub-menu, the next) stacks one popped limit per level from its base, whatever the length of the
 // chain: level n is n limits out from the base, the screen for a plain window and the pinned window's level for a window kept above
-// the others, and opening a sub-menu moves nothing above it (Daniel, 2026-11-08: "two menu levels will yeld twice the separation from
-// the screen, three levels the same"). The chain stops growing at this depth, which bounds what is drawn of it.
+// the others, and opening a sub-menu moves nothing above
+// it. The chain stops growing at this depth, which bounds what is drawn of it.
 static constexpr int s_maxPopupDepth = 6;
 
 // how long a change of level lasts at the default animation speed: towards the viewer quickly, so
@@ -181,9 +180,9 @@ static bool touchesEdge(const Window *window)
 }
 
 // Whether the edge rule flattens @a window to the screen's level: a popped thing that touches its output's edge. A popup that cannot
-// fit inside the invisible border of an output (ORDER 418), a menu taller or wider than the room the border leaves, is the exception:
-// where the client lets the positioner resize it, ORDER 418's bounds fit it inside the border; otherwise it keeps its place, and it
-// keeps its level and its place in front of what it was opened from (Daniel, 2026-11-08), where the edge rule dropped it behind its
+// fit inside the invisible border of an output, a menu taller or wider than the room the border leaves, is the exception:
+// where the client lets the positioner resize it, the bounds fit it inside the border; otherwise it keeps its place, and it
+// keeps its level and its place in front of what it was opened from, where the edge rule dropped it behind its
 // parent to the screen's level.
 static bool edgeFlattens(const Window *window)
 {
@@ -302,7 +301,7 @@ qreal StereoDepth::level(const Window *window)
     case Role::Sunk: {
         // the windows beneath the active one step back from the screen in their stacking order, each a layer of the sunk range deeper
         // than the one above it, the first right behind the screen: a layer is a fifth of the limit whatever the number of windows,
-        // so two windows are not at the bottom, and when they fill the range the rest share the limit, never behind the wallpaper (Daniel, 2026-11-08)
+        // so two windows are not at the bottom, and when they fill the range the rest share the limit, never behind the wallpaper
         const Window *main = mainWindow(window);
         int above = 0;
         bool found = false;

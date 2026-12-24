@@ -1,12 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The 3D format of a Throw's network screen, as Stereo KWin's output says it (row 888): the current mode's flags of
+// The 3D format of a Throw's network screen, as Stereo KWin's output says it: the current mode's flags of
 // kde_output_device_v2 (the edition's plasma-wayland-protocols: side by side half and full, top and bottom, rows, columns,
 // checkerboard, anaglyph). The format is the output's, chosen in Display Settings; the daemon only reads it so the encoder
 // can write the matching frame packing SEI (H.264 D.2.26). Anaglyph and 2D give no packing.
 // The output's eye swap is read for the log only: KWin already draws the right eye's picture in frame 0 when the output
-// swaps (s66-0003), so the mark keeps the mode's own order and the exchanged pictures do the correcting (row 888,
-// continuation 2: "under the output's eye swap the mark stays left eye first").
+// swaps (s66-0003), so the mark keeps the mode's own order and the exchanged pictures do the correcting (under the output's eye
+// swap the mark stays left eye
+// first).
 #pragma once
 
 #include <KPipeWire/PipeWireBaseEncodedStream>

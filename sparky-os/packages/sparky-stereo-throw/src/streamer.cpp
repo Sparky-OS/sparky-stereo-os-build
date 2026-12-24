@@ -469,10 +469,10 @@ bool Streamer::start(const Plan &plan, quint64 objectSerial, quint32 node, const
         m_encoder->setEncodingPreference(vpx ? PipeWireBaseEncodedStream::NoPreference : PipeWireBaseEncodedStream::Speed);
         m_encoder->setMaxFramerate(quint32(plan.mode.hz), 1);
         // KWin sends a frame only when the screen changes; a still screen gave a Cast receiver two pictures and then none,
-        // and its player waited for the next one for ever (row 81, part D, on a real Chromecast). KPipeWire encodes the last
+        // and its player waited for the next one for ever (on a real Chromecast). KPipeWire encodes the last
         // frame again at the mode's rate while no new one comes, as GNOME Network Displays' intervideosrc does.
         m_encoder->setConstantFramerate(true);
-        // the frame packing SEI of the network screen's 3D format, written by the encoder while it encodes (row 888); a
+        // the frame packing SEI of the network screen's 3D format, written by the encoder while it encodes; a
         // stream without a packing (a Cast Throw, a 2D screen) never calls the interface, so its encoder runs as published
         if (m_framePacking.type != PipeWireBaseEncodedStream::FramePacking::Type::None) {
             m_encoder->setFramePacking(m_framePacking);

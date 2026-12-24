@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
- * ORDER 664: a user-space shim for the modalias functions of drivers/input/input.c, which are included unchanged
+ * A user-space shim for the modalias functions of drivers/input/input.c, which are included unchanged
  * (FUNCTIONS). It gives them the kernel's names with the kernel's meaning: snprintf() has vsnprintf()'s size check
  * (lib/vsprintf.c: a size above INT_MAX warns and returns 0), max() and the bitmap walk are the kernel's.
  */

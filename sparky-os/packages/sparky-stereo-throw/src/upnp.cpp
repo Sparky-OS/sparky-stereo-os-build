@@ -601,7 +601,6 @@ void Renderers::Private::message(Context *c, int type, SoupMessageHeaders *heade
     if (sets.size() + fetches.size() + completing.size() >= Upnp::MaxSets) {
         note(QStringLiteral("full:") + id, QStringLiteral("SSDP: %1 at %2 is not read: %3 televisions are listed or being read").arg(id, from.toString(), QString::number(Upnp::MaxSets)));
         // the page says that more televisions were announced than are listed, for as long as the max-age this one announced
-        // (continuation 3, settled 4)
         moreUntil = std::max(moreUntil, QDateTime::currentMSecsSinceEpoch() + qint64(maxAge) * 1000);
         if (!moreSaid) {
             moreSaid = true;
@@ -699,7 +698,7 @@ void Renderers::Private::described(Fetch *f)
     const QString urlBaseText = content(child(root, "URLBase"));
     const QUrl base = urlBaseText.isEmpty() ? QUrl(f->location) : QUrl(urlBaseText);
     if (!urlBaseText.isEmpty() && !onAddress(base, from)) {
-        // said with the set's name, as the control URLs' refusal is (continuation 3, finding 17)
+        // said with the set's name, as the control URLs' refusal is (finding 17)
         const QString named = content(child(deviceNode, "friendlyName"));
         xmlFreeDoc(doc);
         refuse(QStringLiteral("%1 (%2): its URLBase %3 is not on the address that answered").arg(named.isEmpty() ? id : named, id, urlBaseText));
@@ -1068,7 +1067,7 @@ Renderers::Renderers(QObject *parent)
     d->q = this;
     d->searchTimer.setInterval(Upnp::SearchEveryMs);
     connect(&d->searchTimer, &QTimer::timeout, this, [this] {
-        // a repeat search every 120 s (row 888, continuation 2): GSSDP sends it when no search of its own runs
+        // a repeat search every 120 s: GSSDP sends it when no search of its own runs
         for (const auto &c : d->contexts) {
             gssdp_resource_browser_rescan(c->browser);
         }
@@ -1084,7 +1083,7 @@ Renderers::~Renderers() = default;
 bool Renderers::start()
 {
     // an announcement's sender is known only from GSSDP's "message-received" signal, which gssdp-client.c:797-806 marks
-    // "Stability: Private"; neither GSSDP 1.6 nor GUPnP 1.6 has a public way to it (continuation 3, finding 11). The package
+    // "Stability: Private"; neither GSSDP 1.6 nor GUPnP 1.6 has a public way to it (finding 11). The package
     // bounds libgssdp to the 1.6 series it was read in (debian/control), and discovery does not run, and says why, when the
     // signal is not the one read: four arguments, the sender's address, its port, the message type and its headers
     // g_signal_lookup finds a type's signals only once its class exists (GLib's documentation of g_signal_lookup)

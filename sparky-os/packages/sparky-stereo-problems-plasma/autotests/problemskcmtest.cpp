@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Problems page of System Settings (ORDER 468) against the engine's real library: the plugin is loaded as System
+// The Problems page of System Settings against the engine's real library: the plugin is loaded as System
 // Settings loads it, the stores are a fixture under SPARKY_STEREO_ROOT and XDG_STATE_HOME, and each check states what
 // the person sees or the engine keeps.
 

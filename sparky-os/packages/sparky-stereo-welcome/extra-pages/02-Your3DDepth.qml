@@ -4,9 +4,10 @@
  *  SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-// The person's depth, set in one place: the edition's contract (Daniel, 2026-11-19: one separation setting, centralized,
-// tailored to the screen, not to the element size; the person's depth limits never change with the presenting resolution
-// or with the size of a window, 3D area, picture, thumbnail or icon, and no program or layer rescales them). The one place
+// The person's depth, set in one place: the edition's contract (one separation setting, centralized, tailored to the screen, not
+// to the element size; the person's depth limits never change with the presenting resolution or with the size of a window, 3D
+// area, picture, thumbnail or icon, and no program or layer rescales
+// them). The one place
 // is Stereo KWin's 3D Depth page (kcm_kwinstereodepth, kwinrc [StereoDepth] SunkLimit and PoppedLimit, under Display), for
 // a display in one of its 3D modes. The why is the limits' own commit's: how much depth is a matter of taste.
 // The drawing is the desktop's three levels, drawn once per eye on a 3D screen with stereo-layer's StereoDepth: the

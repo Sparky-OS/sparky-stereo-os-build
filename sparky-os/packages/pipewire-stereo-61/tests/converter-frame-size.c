@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 Daniel Campos Ramos
-// Patch 0008's frame size check (row 682): the FFmpeg video converter set up as the video adapter sets it up for a camera
+// Patch 0008's frame size check: the FFmpeg video converter set up as the video adapter sets it up for a camera
 // (convert.direction input, PortConfig convert), with the same compressed format on both ports (MJPG 2592x1944 at 15, the
 // case where the frame is copied as it is). It prints:
 //   - the outside port's Buffers size with only the outside port's format set: the order the video adapter uses, which
@@ -10,8 +10,9 @@
 //   - the same with both formats set, and after the inside port was given the follower's buffers of 12000000 bytes;
 //   - what reaches the outside port for a frame that fits its buffers (400000 bytes into buffers of 1000000) and for one
 //     that does not (2000000 bytes): the first must arrive whole; the second must not arrive cut;
-//   - what the converter put on its node's properties after the frame it dropped (row 682, continuation 9:
-//     sparky.video.frame-dropped, which the video adapter passes on to the camera's node for the Camera page to say).
+//   - what the converter put on its node's properties after the frame it dropped (sparky.video.frame-dropped, which the video
+//   adapter passes on to the camera's node for the Camera page to
+// say).
 // Build: cc -o converter-frame-size converter-frame-size.c $(pkg-config --cflags libspa-0.2) -ldl
 // Usage: converter-frame-size /path/to/libspa-videoconvert.so
 #include <dlfcn.h>

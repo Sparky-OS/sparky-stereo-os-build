@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // sparky-stereo-problems: the one place where a step of the edition that cannot do what it is for keeps what failed,
-// why and what to do, until it is repaired (ORDER 350; Daniel, 2026-11-01: "nothing we do should silently fail or have
-// a fall back - either it works or not and the user must know").
+// why and what to do, until it is
+// repaired.
 //
 // One record per file in a flat store, written through a dot-file and renamed, under a flock of the store's .lock:
 //   /var/lib/sparky-stereo-problems         the machine's, kept until repaired
@@ -23,7 +23,7 @@
 // repair failed since (the record's id and generation); Show undoes it. The mark keeps a copy of the record and its
 // fingerprint (message and arguments): a problem of this boot (a failed service) is new at every boot, so there the
 // same fingerprint carries the dismissal to the new record, and the mark stays, listed as dismissed and not
-// happening now, until Show (ORDER 468).
+// happening now, until Show.
 
 const std = @import("std");
 const sys = @import("sys.zig");
@@ -1187,7 +1187,7 @@ pub fn keep(ctx: *Ctx, scope: Scope, input: Record) Failure!Record {
             r.changed = if (same and old.changed.len > 0) old.changed else now;
             // a failed repair stays the record's evidence only while that repair is still offered: when the package
             // changed the remedy (a repair that could not clear the problem replaced by a place the person is taken
-            // to, row 1024), the page and the notifier no longer show a failure of a button that is gone
+            // to), the page and the notifier no longer show a failure of a button that is gone
             if (old.last_repair) |lr| {
                 if (offers(input.repair, lr.command)) {
                     r.repairs_failed = old.repairs_failed;
@@ -1368,7 +1368,7 @@ pub fn repair(ctx: *Ctx, scope: Scope, package: []const u8, key: []const u8) Fai
     }
     if (r.repair.len == 0) {
         // a problem the person finishes at a place in their own session (the record's action) is not repaired by the
-        // computer (row 1024): say where to go, not only that there is no repair command
+        // computer: say where to go, not only that there is no repair command
         if (r.actions.len > 0 and r.actions[0].label.len > 0 and r.actions[0].label[0] == .string) {
             const act = r.actions[0];
             const label = try render(ctx, r.package, act.label[0].string, act.label[1..], null);
@@ -1376,7 +1376,7 @@ pub fn repair(ctx: *Ctx, scope: Scope, package: []const u8, key: []const u8) Fai
         }
         return fail(ctx, "LOCAL16", &.{ key, package });
     }
-    // the output of the last command run: kept with the record when the problem is kept again (row 1024)
+    // the output of the last command run: kept with the record when the problem is kept again
     var last_output: []const u8 = "";
     for (r.repair) |command| {
         const ran = try execute(ctx, command);
@@ -1702,7 +1702,7 @@ fn journalLines(ctx: *Ctx, invocation: ?[]const u8, unit: []const u8, max: usize
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// A failed sleep (ORDER 446): why systemd-hibernate, systemd-suspend-then-hibernate or systemd-hybrid-sleep failed, read from
+// A failed sleep: why systemd-hibernate, systemd-suspend-then-hibernate or systemd-hybrid-sleep failed, read from
 // that attempt's own journal: the lines of the unit's invocation (systemd-sleep's, with its ERRNO= field and the
 // MESSAGE_ID of sd-messages.h SD_MESSAGE_SLEEP_STOP), then the kernel's lines (_TRANSPORT=kernel, the device in
 // _KERNEL_DEVICE) between the attempt's first line and its last. The kernel's formats are those of kernel/power/*.c,

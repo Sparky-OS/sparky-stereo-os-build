@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT */
-/* Queue row 837 (patch 0048): an EGL window surface on Wayland that fails after Mesa wrapped wp_presentation on the
+/* Patch 0048: an EGL window surface on Wayland that fails after Mesa wrapped wp_presentation on the
  * surface's event queue must release that wrapper with the queue.
  *
  * The program takes Mesa's calls of wl_proxy_create_wrapper() and wl_proxy_wrapper_destroy() itself (it is linked

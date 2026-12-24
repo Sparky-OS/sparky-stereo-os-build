@@ -135,7 +135,7 @@ int main(int argc, char **argv)
     QTextStream out(stdout);
 
     if (action == u"--keep"_s || action == u"--clear"_s) {
-        // the steps the maintainer scripts say and keep (ORDER 345's way: the package configures, the problem stays shown)
+        // the steps the maintainer scripts say and keep (the way: the package configures, the problem stays shown)
         const QString key = action == u"--keep"_s ? keepKey : clearKey;
         if (key != u"systemd-reload"_s) {
             return usage(i18nc("@info:shell %1 is what was given; systemd-reload stays as it is", "Not a step: %1 (systemd-reload)", key));
@@ -189,7 +189,7 @@ int main(int argc, char **argv)
             << "copy-back=" << (record.copyBack.has_value() ? (*record.copyBack ? u"true"_s : u"false"_s) : u"unset"_s) << '\n'
             << "model=" << record.model << '\n'
             << "measurement=" << record.measurement << '\n';
-        // ORDER 554: the way of painting windows measured for each program on each card
+        // The way of painting windows measured for each program on each card
         const PaintRecord paint = PaintRecord::readFile(file);
         for (const PaintProgramRow &row : paint.programs) {
             out << "paint " << row.program << ' ' << row.gpu << ' ' << row.way << '\n';

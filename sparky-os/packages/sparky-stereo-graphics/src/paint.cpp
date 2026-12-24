@@ -404,8 +404,8 @@ PaintResolution resolve(Category category, const QString &id, const QString &gpu
         resolution.reason = u"choice"_s;
         resolution.chosen = true;
     } else if (const auto row = id.isEmpty() ? std::nullopt : record.rowFor(id, gpu)) {
-        // Automatic: the way measured for this program on the card it is drawn on (Daniel, 2026-11-13: "I want the
-        // automatic per program for sure"). A row that says batch against its own numbers is not followed
+        // Automatic: the way measured for this program on the card it is drawn
+        // on. A row that says batch against its own numbers is not followed
         if (row->way == u"batch"_s && row->followsItsLoads()) {
             resolution.asked = PaintWay::Batched;
             resolution.reason = u"measured"_s;
@@ -415,7 +415,7 @@ PaintResolution resolve(Category category, const QString &id, const QString &gpu
         }
     } else {
         // not measured here: the processor, as every Qt paints; nothing is guessed for a program or a machine
-        // that was not measured (Daniel, 2026-11-13: "no need complicated measurements now, leave it to iso 2")
+        // that was not measured
         resolution.asked = PaintWay::Processor;
         resolution.reason = u"unmeasured"_s;
     }

@@ -29,7 +29,7 @@ class GraphicsKcm : public KQuickConfigModule
     Q_PROPERTY(bool mainAppliesLater READ mainAppliesLater NOTIFY changed)
     Q_PROPERTY(bool mainSetByHand READ mainSetByHand NOTIFY changed)
     Q_PROPERTY(QVariantList categories READ categories NOTIFY changed)
-    // ORDER 70: the card the partners compute on (key, label, choice, options, nowText, problem)
+    // The card the partners compute on (key, label, choice, options, nowText, problem)
     Q_PROPERTY(QVariantMap partners READ partners NOTIFY changed)
     Q_PROPERTY(QString profile READ profile NOTIFY changed)
     Q_PROPERTY(QString profileText READ profileText NOTIFY changed)
@@ -45,7 +45,7 @@ class GraphicsKcm : public KQuickConfigModule
     Q_PROPERTY(int hiddenApps READ hiddenApps NOTIFY appsChanged)
     Q_PROPERTY(QVariantList appOptions READ appOptions CONSTANT)
     Q_PROPERTY(QVariantList powerActions READ powerActions NOTIFY changed)
-    // Paint windows (ORDER 518): how programs made with Qt Widgets paint, by kind of program and by program
+    // Paint windows: how programs made with Qt Widgets paint, by kind of program and by program
     Q_PROPERTY(QVariantList paintKinds READ paintKinds NOTIFY changed)
     Q_PROPERTY(QVariantList paintOptions READ paintOptions CONSTANT)
     Q_PROPERTY(QVariantList paintProgramOptions READ paintProgramOptions CONSTANT)

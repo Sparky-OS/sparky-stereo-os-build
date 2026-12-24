@@ -1,4 +1,4 @@
-/* hidtest.c (ORDER 22): a virtual HID joystick with 128 buttons, 8 axes and 4 hats, made through UHID in the guest, and
+/* hidtest.c: a virtual HID joystick with 128 buttons, 8 axes and 4 hats, made through UHID in the guest, and
  * what the kernel's evdev node of it says. Static; run in the guest as root.
  *   hidtest        creates the device, sends a report with every button held, prints one line, keeps the device alive
  *                  and, when /tmp/sdl.open appears, sends the report again (a client that opened the device late).

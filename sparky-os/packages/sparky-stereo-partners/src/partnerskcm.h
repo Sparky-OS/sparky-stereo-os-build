@@ -8,7 +8,7 @@
 #include <QVariantList>
 #include <QVariantMap>
 
-// The Partners page (ORDER 70): for each kind of work, who answers, with which model and on which card. Every fact and every
+// The Partners page: for each kind of work, who answers, with which model and on which card. Every fact and every
 // change goes through the page's command, sparky-stereo-partners, so the page, programs and tests read the same answers.
 // Choices (a default's interface and model, the card, a program's own choice) wait for Apply; actions (install the engine,
 // turn it on or off, download a model, add or remove a provider) run when the person asks, and their words are shown.

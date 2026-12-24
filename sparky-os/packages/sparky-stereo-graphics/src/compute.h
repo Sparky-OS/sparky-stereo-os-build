@@ -11,7 +11,7 @@
 namespace SparkyGraphics
 {
 
-// ORDER 70: the card the edition's partners (local AI engines: Ollama, llama.cpp, whisper.cpp) compute on, as the
+// The card the edition's partners (local AI engines: Ollama, llama.cpp, whisper.cpp) compute on, as the
 // variables their runners read, so only the chosen card is visible to every runner and nothing else is put in its place.
 // Measured with Ollama 0.40.16 on an RTX 3060 and a Renoir APU with every runner installed (CUDA, ROCm, Vulkan):
 // NVIDIA chosen gives CUDA on the RTX 3060 only, the APU chosen gives Vulkan on the APU only, the processor chosen gives

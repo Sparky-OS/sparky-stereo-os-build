@@ -13,7 +13,7 @@
  * plus the uncertainty, an age of at most 100 ms". KRdp enforces the 50 ms and says so in its journal (its ClockSync's
  * MaxUncertaintyNs); this reader keeps the same rule, as the OpenXR runtime's (target_rdp_head.c) does.
  * A capture up to its uncertainty ahead of now is a good pose of age zero: the two clocks are known only that well.
- * No subtraction here can wrap: a time ahead of now is never subtracted from now (row 1301, continuation 3).
+ * No subtraction here can wrap: a time ahead of now is never subtracted from now.
  * Plain C++ with no Qt, so the home's rows and the relay rig judge poses with this very header.
  */
 namespace PoseRule
@@ -49,7 +49,7 @@ constexpr Judged judge(std::uint64_t capture, std::uint64_t uncertainty, std::ui
 
 // The figure of a refusal that says a time is above a limit (the journal's "uncertain by", "ahead", "old"): one decimal
 // of a ms, or as many more (up to the nanosecond) as it takes for the figure to be above the limit, cut and never
-// rounded up, so 50.000001 ms is never said as "50 ms" beside a rule of "at most 50 ms" (row 1301, continuation 4).
+// rounded up, so 50.000001 ms is never said as "50 ms" beside a rule of "at most 50 ms".
 #define POSERULE_MS_ABOVE 1
 constexpr int decimalsAbove(std::uint64_t ns, std::uint64_t limitNs)
 {

@@ -4,7 +4,7 @@
  *  SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-// Stereo Variety, written only from what the package does (variety 0.9.2-1+stereo3d3+lc1, rows 677, 676, 980):
+// Stereo Variety, written only from what the package does (variety 0.9.2-1+stereo3d3+lc1):
 // - a new account starts it at its first login (/etc/skel/.config/autostart/variety.desktop) and its first start asks
 //   nothing (data/config/variety.conf: first_run_dialogs = False); it changes the wallpaper at start and every 180 s;
 // - its sources: the folders where Debian and KDE put wallpapers, and every online source that needs no setting, ticked;

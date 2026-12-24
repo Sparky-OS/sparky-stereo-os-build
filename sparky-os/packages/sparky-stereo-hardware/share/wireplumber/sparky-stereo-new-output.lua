@@ -1,6 +1,6 @@
 -- Created by Daniel Ramos (Capitain Jack) and Paweł "pavroo" Pijanowski 2026/11/07
 -- Copyright 2026 under the GNU GPL3 License
--- A newly connected headset or speaker takes the sound and hands it back when it leaves (ORDER 129; Daniel, 2026-11-07: "speakers as well").
+-- A newly connected headset or speaker takes the sound and hands it back when it leaves.
 -- WirePlumber's default-nodes hooks give the sink the person chose (default.configured.audio.sink) 30000 more priority and skip
 -- the best-node search when a node above 15000 is already selected, so a new device never wins by its own priority. This hook runs
 -- before find-selected-default-node and selects the newest connected output above that. It changes only the live default
@@ -8,8 +8,8 @@
 -- select-default-node finds the chosen sink again by itself.
 -- Eligible: a Bluetooth audio sink (bluez_output.*) and a USB audio output (device.bus usb), headset, speaker or sound card alike;
 -- never another computer (its Bluetooth class of device has major class 1, Computer): sound between two computers is the
--- person's choice and never becomes the default by itself (row 990; Daniel, 2026-11-28: "permission is granted, but not
--- actionated").
+-- person's choice and never becomes the default by
+-- itself.
 -- "Newly connected": a sink that appears in the first GRACE seconds after WirePlumber starts (a desk DAC at boot, a headset already
 -- connected) is not new and never moves the default; the same sink plugged in later is, and is again after it left.
 -- The person's switch: setting sparky.new-output-takes-the-sound (README, "A newly connected headset or speaker").

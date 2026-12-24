@@ -113,7 +113,7 @@ private:
     int m_stopAfterMs = 0; // StopAfterMs (headpose.cpp), set by the constructor
     quint64 m_registeredAt = 0;
     bool m_phoneNotTracking = false;
-    bool m_stopKept = false; // "the pose stopped" is kept, listed or to be shown (row 1308)
+    bool m_stopKept = false; // "the pose stopped" is kept, listed or to be shown
     bool m_inStop = false; // no usable pose for more than StopAfterMs, since the last one or the registration
     bool m_stopJudged = false; // the running stop reached StopAfterMs + ToldAfterMs and was told or kept listed
     bool m_stopToldInSession = false; // a stop of this phone session was told: its message is not free

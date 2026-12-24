@@ -4,7 +4,7 @@
  * VK_KHR_xcb_surface; the same for Xlib). The program makes a 640x480 window, creates an xcb and an Xlib surface
  * for it with an allocator that fills every allocation with 0xff (so a field the driver forgets to set reads as
  * true instead of whatever the heap held), asks every physical device for the surface's capabilities and prints
- * PASS or FAIL per device and surface kind; the exit status is 1 when one fails. Written for ORDER 39 of Sparky
+ * PASS or FAIL per device and surface kind; the exit status is 1 when one fails. Written for Sparky
  * Stereo OS (Mesa's X11 surface kept three fields of patch 0041 unset). Build:
  *   cc -O2 -o vk-x11-surface-extent vk-x11-surface-extent.c -lvulkan -lX11 -lX11-xcb -lxcb
  */

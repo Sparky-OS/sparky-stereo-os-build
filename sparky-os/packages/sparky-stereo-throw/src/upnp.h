@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
 // SPDX-License-Identifier: GPL-2.0-or-later
-// DLNA televisions on the network, as UPnP media renderers announce themselves (row 888), through Debian's GSSDP and
+// DLNA televisions on the network, as UPnP media renderers announce themselves, through Debian's GSSDP and
 // GUPnP (LGPL-2.1-or-later; Jens Georg and the GNOME project): GUPnP's context manager follows the network interfaces
 // (one GSSDP client each, interfaces that come up later included), GSSDP's resource browser searches for
 // urn:schemas-upnp-org:device:MediaRenderer:1 and hears NOTIFY, GUPnP's device and service proxies read the description
 // and make the SOAP calls of ConnectionManager, AVTransport and RenderingControl.
-// What the libraries do not hold, this class holds on top (row 888, continuation 2), each bound in Upnp:: below: the
+// What the libraries do not hold, this class holds on top, each bound in Upnp:: below: the
 // description and every control URL on the address that answered, no redirect followed, a cap and a total time on every
 // body a set sends, a cap on sets and on Sink entries, and goodbyes and refreshes counted only from a set's own address.
 #pragma once
@@ -30,8 +30,8 @@ constexpr auto RenderingControl = "urn:schemas-upnp-org:service:RenderingControl
 constexpr auto ConnectionManager = "urn:schemas-upnp-org:service:ConnectionManager:1";
 constexpr auto MediaRenderer = "urn:schemas-upnp-org:device:MediaRenderer:1";
 
-// the bounds on what a set sends (row 888: the numbers are the main session's). No bound on the number of formats a set
-// lists (continuation 3, settled 1: a real renderer lists 337): its Sink is bounded by the bytes of the answer it comes in.
+// the bounds on what a set sends (chosen numbers). No bound on the number of formats a set
+// lists (a real renderer lists 337): its Sink is bounded by the bytes of the answer it comes in.
 // A description is read through libsoup's content decoder and counted as decoded; a SOAP answer is asked for without a
 // content coding (Accept-Encoding: identity) and read without the decoder (Renderers::Private::queued), so its bytes on
 // the wire are its bytes
@@ -118,8 +118,9 @@ Q_SIGNALS:
     // why: "byebye" (it said goodbye from its own address), "expired" (not announced again in time), "network-down"
     void deviceRemoved(const QString &id, const QString &why);
     void networkChanged(bool up);
-    // a goodbye for a set in a Throw, from its address: the Throw confirms it with a poll before it ends (continuation 3,
-    // settled 3: SSDP's sender address can be forged by any host on the same network)
+    // a goodbye for a set in a Throw, from its address: the Throw confirms it with a poll before it ends (SSDP's sender address
+    // can be forged by any host on the same
+    // network)
     void goodbyeHeard(const QString &id);
     void moreThanListedChanged(bool more);
 
