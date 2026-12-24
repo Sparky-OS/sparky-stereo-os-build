@@ -93,7 +93,7 @@ for step in $STEPS; do
 	layer)
 		rm -rf "${W:?}/stereo-layer-src"; mkdir -p "$W/stereo-layer-src"
 		# stereo-layer's tests need the KImageFormats plugin, which needs the layer's policy library: nocheck here, the
-		# whole suite is run on the same commit outside the package build (the rig/layer-test.sh)
+		# whole suite is run on the same commit outside the package build (rig/layer-test.sh)
 		SOURCE_NAME=${BUILD_NAME_PREFIX}-source-stereo-layer "$DEPTH/stereo-layer-source.sh" "$FORK" "$REV" "$W/stereo-layer-src" | tail -3
 		build stereo-layer "$W/stereo-layer-src" nocheck
 		;;

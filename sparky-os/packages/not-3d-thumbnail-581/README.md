@@ -6,7 +6,7 @@ A marked picture (a PNG with an sTER chunk) that the person has set to "Not 3D" 
 The stereo layer answered "not a pair" for it, correctly.
 The image thumbnailer then read the file plainly, the edition's Qt put the file's own mark on that image as the text `Stereo3DLayout`, and the thumbnail worker sent any such text to the job as `stereo3dLayout`, which cached it as `X-KDE::Stereo3DLayout`: the flat read was announced as a pair.
 
-Design followed (as recorded):
+Design followed:
 - Never touch the user's file (2026-10-23) and the shared per-file store: "A stored packing applies over the file's mark (a declaration can be wrong); with no entry the mark decides." A file set to "Not 3D" is flat everywhere, its thumbnail included, and the file is never written.
 - Full side by side at any resolution (2026-10-22): a pair's thumbnail is a declared pair, each eye whole; a flat file's thumbnail is one picture.
 - Nothing fails silently (2026-11-01): the thumbnail is made flat, not shown as a pair.

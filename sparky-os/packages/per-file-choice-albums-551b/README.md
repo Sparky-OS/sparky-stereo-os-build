@@ -6,7 +6,7 @@ A person's choice for one file (the input packing chosen by hand, Not 3D, the sw
 ORDER 551 put Dolphin, its thumbnailers and Gwenview on it; this order adds Koko, KPhotoAlbum, digiKam and Showfoto.
 The file is never written unless the person chooses "Save the correction into the file".
 
-Design followed (as recorded):
+Design followed:
 - The person's file is never touched: a choice for one file is kept in the program's state, beside the place where playback continues. The program offers to save it to the file; when the person accepts, the file carries it and the choice leaves the store.
 - There are two eye swaps, the output's and the file's; the definitive one is the output's. Koko's swap was one for every picture of its view; it is the file's now.
 - No correction on 2D content: a picture shown flat is offered no swap and no save.
@@ -32,7 +32,7 @@ None of the three kept per-file state of its own (their choices were the session
 
 ## Order, and why
 
-1. stereo-layer 1.19.0 through the gate, under `SPARKY_BUILD_PROFILES=nocheck` as. `libstereo-layer1` depends on `kimageformat6-plugins (>= 6.30.0-1+stereo3d6)`, and the plugin +stereo3d7 was built and staged: the round's repository starts with that round's staged packages (copied, never linked), so no bootstrap is needed here. The link gate compares the new layer with the published 1.17.1: the gate qualifies a previous build against the previous edition's snapshot, which is the published tree, and the staged 1.18.0 beside the published 1.17.1 there is refused ("conflicting supplied package: libstereo-av1; provide one authoritative edition snapshot"). When the round is published, the publisher compares with 1.18.0; 1.19.0 calls everything 1.18.0 called.
+1. stereo-layer 1.19.0 through the gate, under `SPARKY_BUILD_PROFILES=nocheck`. `libstereo-layer1` depends on `kimageformat6-plugins (>= 6.30.0-1+stereo3d6)`, and the plugin +stereo3d7 was built and staged: the round's repository starts with that round's staged packages (copied, never linked), so no bootstrap is needed here. The link gate compares the new layer with the published 1.17.1: the gate qualifies a previous build against the previous edition's snapshot, which is the published tree, and the staged 1.18.0 beside the published 1.17.1 there is refused ("conflicting supplied package: libstereo-av1; provide one authoritative edition snapshot"). When that 1.18.0 is published, the publisher compares with 1.18.0; 1.19.0 calls everything 1.18.0 called.
 2. koko and kphotoalbum, small builds.
 3. digikam, the large one, last.
 

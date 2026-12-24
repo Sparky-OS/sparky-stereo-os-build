@@ -135,7 +135,7 @@ int main(int argc, char **argv)
     QTextStream out(stdout);
 
     if (action == u"--keep"_s || action == u"--clear"_s) {
-        // the steps the maintainer scripts say and keep (the way: the package configures, the problem stays shown)
+        // the steps the maintainer scripts say and keep (the package configures, the problem stays shown)
         const QString key = action == u"--keep"_s ? keepKey : clearKey;
         if (key != u"systemd-reload"_s) {
             return usage(i18nc("@info:shell %1 is what was given; systemd-reload stays as it is", "Not a step: %1 (systemd-reload)", key));

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """link-gate-archive-needs.py ARCHIVE LOG...: the packages the link gate's solves chose (its case logs) that the offline
-archive lacks, one per line: pool path, file name, size, SHA-256. From the m3b-archive-needs.py."""
+archive lacks, one per line: pool path, file name, size, SHA-256. From m3b-archive-needs.py."""
 from pathlib import Path
 import re
 import sys

@@ -5,7 +5,7 @@
 # would install them; the servers (Samba, OpenSSH, an NFS server, rclone's WebDAV, vsftpd) for the guest's own network
 # namespace "srv"; SDDM with a real password login (pam_kwallet opens KDE Wallet with it). No secret is in the image: the
 # person's password and the servers' are set at each boot from the run's secrets folder (guest/setup.sh).
-# Adapted from the tests/sparky-stereo-hotspot/plasma/plasmaguest-build.sh.
+# Adapted from tests/sparky-stereo-hotspot/plasma/plasmaguest-build.sh.
 # usage: guest-build.sh SCRATCH KERNEL_DEB EDITION_TREE   (writes SCRATCH/guest/{root.ext4,initrd.img,vmlinuz,BUILD-INFO})
 # Images: mf681-tools:forky (QEMU, e2fsprogs; built here when missing). Containers: mf681-gbroot, mf681-gbimg.
 set -euo pipefail

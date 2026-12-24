@@ -6,11 +6,11 @@ Three defaults the edition sets by itself, each with the person's own choice kep
 2. **A computer with a touch screen of its own gets KDE's on-screen keyboard as its virtual keyboard**, in the session's language: `../sparky-stereo-hardware` 0.1.27. **It shows only in tablet mode** unless the person switches that off: kwin 4:6.7.4-2+stereo3d57 (`../kwin/prepare-source-57.sh`, `../kwin/overlay-stereo3d57`), on top of ORDER 568's +56; KWin merge request 8592 by Luca Tramonti, open upstream, adapted to 6.7.4.
 3. **While in tablet mode every panel is on automatic hide**, and each goes back to the person's own setting afterwards: plasma-workspace 4:6.7.4-2+stereo3d8 and the switch in plasma-desktop 4:6.7.4-1+stereo3d4, built here.
 
-Design followed (as recorded):
+Design followed:
 - The edition sets the default itself instead of waiting for the person to find the setting.
-- 2026-11-14, on the keyboard: "addition to our script is detect this type of thing to enable on screen keyboard on tablet mode".
-- 2026-11-14, on the panel: "when in tablet mode only, can we make the taskbar autohide?"; "this is the distro defaults ok?".
-- 2026-11-14, on the scale: "it's screen is full hd, but 14' in size, so at least 125% scale as default"; "it should use the correct data".
+- The keyboard: a computer with a tablet mode is recognised, and gets the on-screen keyboard in that mode.
+- The panel hides by itself in tablet mode only.
+- The scale: a full HD panel of about 14 inches starts at 125 % at least, from the right field of the screen's own data.
 
 ## Files
 

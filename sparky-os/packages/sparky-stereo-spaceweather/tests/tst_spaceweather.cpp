@@ -98,7 +98,7 @@ private Q_SLOTS:
         QCOMPARE(grid.cells.size(), 65160);
         QCOMPARE(grid.observation, QDateTime(QDate(2026, 12, 15), QTime(2, 25), QTimeZone::UTC));
         QCOMPARE(grid.forecast, QDateTime(QDate(2026, 12, 15), QTime(3, 27), QTimeZone::UTC));
-        // The study's readings of the same file (STUDY.md section 3): blended values
+        // The values another program read from the same file: blended values
         QCOMPARE(qRound(grid.valueAt(tromso.latitude, tromso.longitude) * 10), 104);
         QCOMPARE(qRound(grid.valueAt(reykjavik.latitude, reykjavik.longitude)), 17);
         QCOMPARE(qRound(grid.valueAt(fairbanks.latitude, fairbanks.longitude)), 3);

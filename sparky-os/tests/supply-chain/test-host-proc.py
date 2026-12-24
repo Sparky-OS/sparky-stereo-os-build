@@ -189,7 +189,7 @@ class HostProc(unittest.TestCase):
         self.green('grep -q "^ReadOnlyPaths=" "$UNIT"')
         self.green(f'sparky_build_serve docker run --ulimit core=1 "${{SPARKY_PROV_ARGS[@]}}" img bash /tools/build-in-container.sh')
 
-    # the second reading of 2026-12-23: forms of the family that passed without a word, one planted red per form
+    # forms of the family that once passed without a word, one planted red per form
     def test_a_launch_that_may_ask_a_registry(self):
         for form in ('docker run img true', 'docker run --pull missing img true', 'docker run --pull=always img true', 'docker create --name x img',
                      'docker run --pull="${PULL:-missing}" img true', 'docker run img sh -c "echo --pull=never"', 'D=docker\n$D run img true'):

@@ -35,7 +35,7 @@ An upgrade run with -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--forc
 The first upgrade to 20261031.1~sparky9~0 or later does the same: its preinst compares each file with what the installed version shipped (its md5sums), sets the unchanged ones aside so dpkg installs the new ones without asking, and leaves a changed one where it is, so dpkg asks about it.
 A file you deleted before that first upgrade comes back once, since the older versions did not mark it as yours; after it, dpkg keeps a deleted conffile deleted.
 
-Plain HTTP was refused for a day, and is not any more:
+Plain HTTP was refused for a day (from 2026-11-04), and is not any more (since 2026-11-06):
 -------------
 CVE-2026-109518 (Debian DSA-6607-1, found by Max Justicz; APT's announcement https://lists.debian.org/deity/2026/11/msg00005.html): with Acquire::Retries set (apt's default since 2.3.2), redirects and transient HTTP server errors let an attacker on the network path make apt overwrite a verified .deb with a chosen payload, which runs as root. The fix is in apt 3.3.6, which is in Debian testing now.
 Versions 20261104.2 and 20261104.3 did both; the block was announced as temporary.

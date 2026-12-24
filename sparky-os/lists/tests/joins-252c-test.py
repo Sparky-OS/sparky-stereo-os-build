@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Created by Daniel Ramos (Capitain Jack) and Claude Sonnet 5.5 2026/11/06
 # Copyright 2026 under the GNU GPL3 License
-# Checks of the 252c joins that live in the lists (study items J16 and J25): the developer task's terminal
+# Checks of the 252c joins that live in the lists: the developer task's terminal
 # set and debsums are in developer.list and in make-lists.py (the list is generated, so a name only in the list is lost
 # at the next run), the list is sorted, its header counts it, and no name is on a list that takes it out.
 # Run: python3 -m unittest -v lists/tests/joins-252c-test.py

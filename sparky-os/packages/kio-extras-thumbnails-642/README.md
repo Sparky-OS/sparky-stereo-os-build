@@ -6,7 +6,7 @@ On a fresh image Dolphin showed no thumbnail for two kinds that the image reads:
 - a FLAC whose embedded picture has the type Other (0), which many taggers write, while the same picture as a front cover (3), an MP3's and an M4A's cover gave one;
 - a Radiance HDR picture (`.hdr`, `image/x-hdr`), which Gwenview shows through KImageFormats' `kimg_hdr`.
 
-## Design followed (as recorded)
+## Design followed
 
 - Fix the engine, not per program (2026-10-24): the thumbnailers every file manager and picker use through KIO, never Dolphin alone.
 - Search upstream first (2026-11-01): the FLAC fix is upstream's, carried as its own commits with their authors' names.

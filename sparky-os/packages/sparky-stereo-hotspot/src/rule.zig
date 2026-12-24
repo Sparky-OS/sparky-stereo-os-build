@@ -3,17 +3,16 @@
 //
 // The channel rule of the edition's hotspot, with no system calls, so `zig test rule.zig` proves it.
 //
-// The channel is as high as possible. Measured on
-// 2026-11-30: on a 5 GHz channel inside another network's 40 or 80 MHz block, or another network's primary, devices
+// The channel is as high as possible. Measured on 2026-11-30: on a 5 GHz channel inside another network's 40 or 80 MHz block, or another network's primary, devices
 // saw the card and their requests to join went unanswered; on 165, which no wide block can cover, they joined at once.
 // So: the highest channel no other network covers, 165 first; when every channel is covered, the one whose strongest
-// overlapping network is weakest, then the fewest networks, then the highest (the kit, nl80211probe.py
-// occupancy). The width is the widest block around the chosen channel whose every 20 MHz channel is
+// overlapping network is weakest, then the fewest networks, then the highest (nl80211probe.py
+// occupancy, in tools/wifi-frames-kit, shows them). The width is the widest block around the chosen channel whose every 20 MHz channel is
 // free and allowed.
 //
 // Channels above 165 (169, 173 and 177: the 5.9 GHz block, U-NII-4) are a second group. Many devices cannot use them:
-// a phone of 2019 with 802.11ac does not scan above 165, so a hotspot there is one it cannot see. Decided in review
-// (after the station's MT7922 listed 169 to 177 as free and the first rule chose 177): 165 first,
+// a phone of 2019 with 802.11ac does not scan above 165, so a hotspot there is one it cannot see. An MT7922
+// listed 169 to 177 as free on 2026-12-01, and a rule by height alone chose 177. So: 165 first,
 // then 161 down to 149, then 48 down to 36; a channel above 165 is ranked only when every channel of the first group
 // has failed this session (its join check, or its start), or when the person chose it (that path does not rank).
 //
@@ -128,7 +127,7 @@ pub fn secondaryAboveOnly(channel: u32) bool {
 }
 
 // NetworkManager asks wpa_supplicant for the secondary channel below where the primary is the upper member of its pair
-// (the edition's network-manager, the ap-secondary-channel-below.patch); Debian's 1.58 asks above only, so there
+// (the edition's network-manager, ap-secondary-channel-below.patch); Debian's 1.58 asks above only, so there
 // such a channel starts at 20 MHz (set by the program from the installed network-manager)
 pub var nm_secondary_below: bool = false;
 

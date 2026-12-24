@@ -5,9 +5,9 @@
 # NetworkManager's settings that keep a Broadcom card connected (Wi-Fi power saving off, its own address while it scans and
 # while it is connected), for every card that Broadcom's wl driver can drive (the BROADCOM-WL rows of network-ids.tsv),
 # whichever driver has the card: the kernel's free driver (b43, brcmsmac, brcmfmac) or wl. No other card's defaults change.
-# With newer kernels power management (powersave = 2) and MAC address randomization make these cards fail, whichever driver has
-# them. NetworkManager
-# matches a section on a device by a device spec (NetworkManager.conf(5), "Device List Format"); none names a
+# With newer kernels power management (powersave = 2) and MAC address randomization tend to make these cards fail with either driver
+# (both tried with their default settings).
+# NetworkManager matches a section on a device by a device spec (NetworkManager.conf(5), "Device List Format"); none names a
 # PCI id, a driver name follows the driver and not the card (b43, brcmsmac and brcmfmac drive many cards wl cannot), and an
 # interface name changes with the driver (b43 wlp3s0b1, wl wlp3s0). So the file is matched on each card's permanent address
 # (mac:, which NetworkManager compares with the address the kernel reports as permanent, IFLA_PERM_ADDRESS), and every

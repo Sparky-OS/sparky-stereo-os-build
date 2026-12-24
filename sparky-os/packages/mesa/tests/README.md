@@ -128,7 +128,7 @@ Round 3 additions: `glx-child-first-pair.c` also takes `PRESENT_TRACE=1` (it sel
 `vk-x11-surface-extent.c` makes a 640x480 window, creates an xcb and an Xlib surface for it with an allocator that fills every allocation with 0xff (a field the driver forgets to set then reads as true, every run), and asks each physical device for the surface's capabilities: `currentExtent`, `minImageExtent` and `maxImageExtent` must be the window's size ("With Xcb, minImageExtent, maxImageExtent, and currentExtent must always equal the window size", VK_KHR_xcb_surface).
 Build with `cc -O2 -Wall -o vk-x11-surface-extent vk-x11-surface-extent.c -lvulkan -lX11 -lX11-xcb -lxcb` (libx11-xcb-dev) and run it on any X server: a plain Xvfb, and Stereo KWin's Xwayland (`kwin_wayland --virtual --xwayland`).
 It prints PASS or FAIL per device and surface kind and exits 1 when one fails.
-Measured: Mesa 26.1.6-1+stereo3d26+lc1 FAIL on RADV (Renoir) and lavapipe, xcb and Xlib, on both servers (320x480 for the 640x480 window); the same source with patch 0047 PASS on all eight.
+Measured on 2026-11-19: Mesa 26.1.6-1+stereo3d26+lc1 FAIL on RADV (Renoir) and lavapipe, xcb and Xlib, on both servers (320x480 for the 640x480 window); the same source with patch 0047 PASS on all eight.
 
 ## egl-declared-pair-lifetime.c and qt-declared-child-hideshow.cpp
 
@@ -144,7 +144,7 @@ egl-declared-pair-lifetime packed|multiview|mono ORDER ROUNDS
 ```
 
 It exits 0 with `DONE rounds=N`; a damaged heap ends it in glibc, a protocol error with libwayland's message (`never-withdrawn` must end with `wl_surface was destroyed before a set_content request`: libstereo-declare keys its declarations by the surface's address).
-Run it under Valgrind's memcheck (`--error-exitcode=99 --undef-value-errors=no`) and against a sanitizer build of this tree; on +stereo3d29 every order was clean on radeonsi, on zink over the NVIDIA card, on llvmpipe and on NVIDIA's own EGL, so it is a regression test, not a red one.
+Run it under Valgrind's memcheck (`--error-exitcode=99 --undef-value-errors=no`) and against a sanitizer build of this tree; on +stereo3d29 every order was clean on radeonsi, on zink over the NVIDIA card, on llvmpipe and on NVIDIA's own EGL (measured on 2026-11-23), so it is a regression test, not a red one.
 
 `qt-declared-child-hideshow.cpp` is OBS's preview without OBS: a native child widget whose display (a heap block with a mutex, like libobs's `obs_display`) is made when its window is shown and freed at `visibleChanged(false)`, drawn on a graphics thread through an EGL display on Qt's own `wl_display` into a window surface twice a view wide, declared with libstereo-declare.
 `old` repeats the stereo module's write into the freed display before its repair, `late` withdraws the declaration after Qt dropped the child's sub-surface without that write, `fixed` withdraws on the child window's own Hide event.

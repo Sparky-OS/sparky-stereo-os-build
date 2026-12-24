@@ -1,11 +1,11 @@
 # Patches to offer upstream (nothing is sent)
 
-Our packages never modify Pawel's files in place. Each fix below ships as our own copy under our own name, and the look selects it. These patches are the same fixes against the originals, kept in the form their projects can take.
+Our packages never modify Pawel's files in place. Each fix below ships as our own copy under our own name, and the look selects it. These patches are the same fixes against the originals.
 
 | Patch | Original | Owner | Our copy |
 |---|---|---|---|
 | `sddm-sparky-black-qt6.patch` | the SDDM theme `sparky-black` (`-p1`, run inside `/usr/share/sddm/themes/`) | Pawel "pavroo" Pijanowski and Daniel Campos (its `metadata.desktop` credits David Edmundson, pavroo, Daniel Campos; Breeze Qt 5 base) | `/usr/share/sddm/themes/sparky-stereo-black` (package `sparky-stereo-look-sparkyblack`) |
-| `sparkyblack-splash-bottomrect.patch` | `org.kde.sparkyblack.desktop/contents/splash/Splash.qml` (`-p1`, run inside the look-and-feel folder) | the edition's own Sparky black (the Sparky-OS organisation); the file is Marco Martin's KDE splash | same global theme, fixed file inside our package |
+| `sparkyblack-splash-bottomrect.patch` | `org.kde.sparkyblack.desktop/contents/splash/Splash.qml` (`-p1`, run inside the look-and-feel folder) | Daniel Ramos's own Sparky black (the Sparky-OS organisation); the file is Marco Martin's KDE splash | same global theme, fixed file inside our package |
 | `oxygen-splash-bottomrect.patch` | `org.kde.oxygen/contents/splash/Splash.qml` | KDE, Debian package `plasma-theme-oxygen` (confirmed with `dpkg -S` in a debian:testing container); this one is for KDE, not for Pawel | `org.sparkystereo.desktop` carries the fixed file (our default look) |
 
 ## How the owners were found

@@ -5,8 +5,8 @@ GRASS GIS 8.5.0-1+stereo3d1+lc1: Debian testing's own source, with the 3D view (
 Design followed:
 - /K3D/CLAUDE.md: every source hands Stereo KWin full side by side, declared once (here a quad buffer, which the edition's Mesa packs and declares); a program's 3D options are only Enable 3D, render resolution per eye and a shortcut to Display Settings; a program that renders its own 3D scene offers no swap.
 - One separation, one place: the separation is the person's depth limits from the desktop, never scaled by the view's width in the program (libstereo-declare 1.11 converts them to the view's pixels).
-- Scenes where we add the two cameras are fitted to the limits. GRASS upstream draws no stereo pair (8.5.0 has none; the audit's "exception" row cited our own October patch), so the October percent setting is gone.
-- stereo-integrations-auto-enable (as the PyMOL recipe quotes it): Enable 3D is on by default; a screen with no stereo visual gives one view and nothing is said; a person who ticks Enable 3D there is told.
+- Scenes where we add the two cameras are fitted to the limits. GRASS upstream draws no stereo pair (8.5.0 has none; the pair came from our own October patch), so that patch's percent setting is gone.
+- stereo-integrations-auto-enable (as the PyMOL recipe has it): Enable 3D is on by default; a screen with no stereo visual gives one view and nothing is said; a person who ticks Enable 3D there is told.
 
 ## Patches (`patches/`, in series order)
 1. to 3. The October work (fork github.com/Sparky-OS/grass, branch stereo3d): the eyes in ogsf's camera, the wxGUI's per-eye draw, and stereo only when the setting asks.

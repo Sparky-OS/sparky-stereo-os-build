@@ -70,7 +70,7 @@ dkms (3.4.4-1+sparky4) unstable; urgency=medium
     next run finds the module installed as it was.
   * The postrm removes the first boot's mark at purge.
   * The check's xargs starts /bin/sh by its path (it searched PATH for
-    sh, nine failed execve per run; the suggestion).
+    sh, nine failed execve per run).
 
  -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Tue, 03 Nov 2026 20:30:00 -0300
 

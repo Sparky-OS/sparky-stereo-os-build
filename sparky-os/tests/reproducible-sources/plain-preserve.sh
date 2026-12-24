@@ -7,7 +7,7 @@
 #   stops, naming the source, when it cannot be carried unchanged; repo/lc-successor.py uses the same two options;
 # - when any option's check fails the tree is left exactly as it was;
 # - check_producers.py names a script that calls plain-from-lc.py without choosing, or saves a plan it never hands back.
-# Red: the plain-from-lc.py of the main (git object df413e35, when the checkout has it) drops the plan silently and
+# Red: the old plain-from-lc.py (commit df413e35, when the checkout has it) drops the plan silently and
 # changes the tree before an option fails; a producers copy without the choice is named.
 # Needs dpkg-dev, devscripts (dch), python3, git, xz; run it in a container, not on the desktop.
 # Usage: bash plain-preserve.sh [SPARKY_OS_DIR]
@@ -149,7 +149,7 @@ python3 "$OS/tests/reproducible-sources/check_producers.py" "$T/pr" >"$T/pr.log"
 { grep -q 'forgets.sh:2: plain-from-lc.py without --save-plan or --drop-plan' "$T/pr.log" && grep -q 'saves-only.sh:2: --save-plan without --preserve-plan' "$T/pr.log" && ! grep -q 'good.sh' "$T/pr.log"; } \
 	&& ok "red: the producers check names a script that forgets the plan and one that saves it and never hands it back, and passes the complete one" || bad "producers red: $(cat "$T/pr.log")"
 
-# 10. red: the plain-from-lc.py (when the checkout has that commit) drops the plan silently and changes the tree before a check fails
+# 10. red: the old plain-from-lc.py, of commit df413e35 (when the checkout has that commit), drops the plan silently and changes the tree before a check fails
 if git -C "$ROOT" cat-file -e df413e35:sparky-os/repo/plain-from-lc.py 2>/dev/null; then
 	git -C "$ROOT" show df413e35:sparky-os/repo/plain-from-lc.py > "$T/old-pfl.py"
 	fresh good

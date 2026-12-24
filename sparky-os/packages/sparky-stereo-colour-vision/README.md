@@ -4,7 +4,8 @@ System Settings' **Colour Vision** page, beside Accessibility.
 One choice (None, Protan, Deutan, Tritan, Monochromacy) and one box for the terminals.
 
 Alternative colour maps for people with a colour vision deficiency.
-The accessibility study of that day measured every surface and proposed the maps; The two contrast failures are fixed for everyone, and the hues are a switch.
+The accessibility study of 2026-10-14 measured every surface and proposed the maps.
+The two contrast failures it found are fixed for everyone, and the hues are a switch.
 
 ## What the choice sets, and how a person's own files are kept
 

@@ -9,7 +9,7 @@ The stereo layer now has it once, with one wording in the ten languages (Stereo:
 Each program keeps how long it lasts, as published: the session in Gwenview, Koko and KPhotoAlbum, its settings in digiKam and Showfoto.
 Alt+Shift+N is that switch in all five.
 
-Design followed (as recorded):
+Design followed:
 - Same ideas, same names in every technology; never a second name for an idea that has one.
 - Never touch the user's file (2026-10-23): the per-file choice lives in the program's per-file state; the switch writes nothing to it.
 - Nothing fails silently: it works, or the person is told. digiKam's own rename that cannot carry a stored choice is told to the person, not only logged.
@@ -29,11 +29,11 @@ The per-file "Not 3D" is an input correction; the program's switch that shows ev
 
 ## Order, and why
 
-1. stereo-layer 1.19.2 through the gate (`SPARKY_BUILD_PROFILES=nocheck`). It replaces both staged layers, 1.19.0 and 1.18.1, and is 1.19.1 of the stereo-layer main branch with Enable3DAction and the QML StereoPicture's hole on whole device pixels (Koko's column of desktop at 125 %, the finding).
+1. stereo-layer 1.19.2 through the gate (`SPARKY_BUILD_PROFILES=nocheck`). It replaces both staged layers, 1.19.0 and 1.18.1, and is 1.19.1 of the stereo-layer main branch with Enable3DAction and the QML StereoPicture's hole on whole device pixels (it ends the column of desktop Koko showed at 125 %).
 2. gwenview, koko and kphotoalbum against it.
 3. digikam, the large one, last: it needs the floor plus about 35 GB free at its start.
 
-The round's repository starts with the dolphin +8 (copied), so the installed proofs have the whole set; the link gate compares each source with its published build.
+The round's repository starts with dolphin +8 (copied), so the installed proofs have the whole set; the link gate compares each source with its published build.
 
 ## Dependencies added or changed
 

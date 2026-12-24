@@ -126,9 +126,8 @@ media-gpu-route (0.2.6) unstable; urgency=medium
 
 media-gpu-route (0.2.5) unstable; urgency=medium
 
-  * Knowing which GPU players use opens no other GPU (found in review on
-    2026-12-06): media_gpu_route_players() listed the GPUs
-    through Vulkan, whose device list opens every GPU of the machine, so
+  * Knowing which GPU players use opens no other GPU:
+    media_gpu_route_players() listed the GPUs through Vulkan, whose device list opens every GPU of the machine, so
     VLC Stereo +stereo3d24 held the NVIDIA card's /dev/nvidiactl,
     /dev/nvidia0 and render node at every film it decoded on the AMD card,
     and a notebook's sleeping GPU would wake for a film it never decodes.

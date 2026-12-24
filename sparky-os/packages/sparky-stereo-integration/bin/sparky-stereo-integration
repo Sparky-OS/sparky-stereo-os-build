@@ -3,8 +3,8 @@
 # Copyright 2026 under the GNU GPL3 License
 # Last update 2026/11/04
 # Runs the actions of the edition's integration packs (Dolphin right click menus) and keeps their one rule:
-# an action whose program is missing runs command-not-found and offers the package it names, with its own message
-# (answer 6). Hiding such actions instead is the person's option, HideMissing.
+# an action whose program is missing runs command-not-found and offers the package it names, with its own message.
+# Hiding such actions instead is the person's option, HideMissing.
 #   sparky-stereo-integration run PACK [ARG...] -- FILE...
 #   sparky-stereo-integration hide-missing [on|off|status|sync]
 #   sparky-stereo-integration packs

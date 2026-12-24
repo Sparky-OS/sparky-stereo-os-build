@@ -167,8 +167,8 @@ sparky-stereo-skills (0.2.14~dev20261029) unstable; urgency=medium
       keeps the core skills always linked;
     - the helper's package-list checks work with GNU AWK, mawk and BusyBox
       AWK, and the message for a skipped skill is in the nine languages;
-    - the package gates were corrected in review, and writing-front-pages is
-      a core skill.
+    - the package gates were corrected, and writing-front-pages is a core
+      skill.
   * The package gate reads dpkg's status word (db:Status-Status in
     dpkg-query(1)), one per architecture. The helper recorded in 0.2.11
     compared the whole Status field, "install ok installed", with

@@ -262,7 +262,7 @@ group('hardware', 'Hardware support', [
     'firmware-intel-sound', 'firmware-sof-signed', 'amd64-microcode', 'intel-microcode',
     'mesa-vulkan-drivers', 'mesa-va-drivers', 'intel-media-va-driver', 'vainfo', 'vdpauinfo',
     'evdi-dkms', 'displaylink-driver',
-    'memtest86+',   # the ISO's Memory Test boot entry
+    'memtest86+',   # the ISO's Memory Test boot entry (Daniel Ramos and Paweł "pavroo" Pijanowski, 2020)
     'debconf-kde-helper',   # apt and dpkg questions as KDE dialogs
     'libfdk-aac2', 'pipewire-bluez5-codec-aac',   # Bluetooth AAC (ours: sparky-os/packages)
     'xpadneo',   # Xbox controllers over Bluetooth (DKMS; ours to package)
@@ -394,7 +394,7 @@ group('developer', 'Developer: code and game engines', kf6_dev + qt6_dev + pysid
     'git', 'git-lfs', 'gitk', 'git-gui', 'tig', 'git-filter-repo', 'git-crypt', 'git-review', 'mercurial', 'subversion',
     'fossil', 'glab', 'tea', 'pre-commit',
     'gh',   # GitHub's CLI: in unstable only (2026-10-16)
-    # The terminal set (study item J25): command-not-found offers each by its Debian name, and names the
+    # The terminal set: command-not-found offers each by its Debian name, and names the
     # program Debian installs under another name first (fd-find runs as fdfind, bat as batcat; no alias).
     # debsums is the tool behind dpkg-stereo --debsums
     'ripgrep', 'fd-find', 'bat', 'fzf', 'tealdeer', 'ncdu', 'btop', 'tmux', 'debsums',

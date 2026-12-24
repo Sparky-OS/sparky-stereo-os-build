@@ -5,7 +5,7 @@ stereo-layer 1.24.1-1+lc1 and gwenview 4:26.04.0-1+stereo3d12+lc1.
 - **W1.** In Gwenview, after "Save the correction into the file" the open picture was shown flat (or with its eyes the other way round) until it was opened again. The stereo view decoded the document's bytes from before the save, while the save had moved the correction from the per-file store into the file.
 - **W2.** The stereo layer's `Picture::saveCorrection()` refused every PNG ("A correction can be saved into JPEG, JPS and MPO pictures only"), although the edition's sView writes PNG's `sTER` chunk.
 
-Design followed (as recorded):
+Design followed:
 - The person's file is written only when they accept the offer to save to it; the choice then leaves the store. After the save the file carries the correction and the stored choice is cleared, so the view must show the file as it now is: the same pair.
 - Nothing fails silently: it works, or the person is told. What `sTER` cannot describe is refused with its reason; nothing is padded, cut or converted.
 - The whole specification, tied to its clause (2026-10-04, 2026-10-05): every value written and every case refused quotes Extensions to the PNG 1.2 Specification, version 1.4.0, section 3.6 (in the layer's `docs/picture-metadata-save.md`).

@@ -42,7 +42,7 @@ for new, before in add.items():
     s = s.replace(before, new + before)
 p.write_text(s)
 SYMBOLS
-# the protocol file the patch adds (MIT-CMU, as libstereo-declare ships it) is listed in debian/copyright
+# the protocol file the patch adds (MIT-CMU, by Daniel Ramos, as libstereo-declare ships it) is listed in debian/copyright
 python3 - <<'COPYRIGHT'
 from pathlib import Path
 p = Path('debian/copyright')

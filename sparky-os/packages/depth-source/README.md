@@ -3,9 +3,9 @@
 qt6-multimedia 6.11.2-3+stereo3d14+lc1 and dragon 4:26.04.0-1+stereo3d7+lc1 (stereo3d6 was staged and never published; stereo3d7 carries its work and the offer to save the 3D correction into the file).
 A picture with its depth map (2D plus depth) is decoded like any other packing and handed to Stereo KWin as full side by side, each eye at the size the video holds.
 
-Design followed (as recorded):
-- Engine, not per program (2026-10-07): "intervene in the engine instead of per case ... qt multimedia it is."
-- Depth is a stereo format (2026-10-16): "it's fundamental, don't you think? LG will like to see it there".
+Design followed:
+- Engine, not per program: the change is in Qt Multimedia, so every player on it has it.
+- Depth is a stereo format, as side by side is one.
 - A program's 3D options are only enable 3D, render resolution per eye and a shortcut to Display Settings; a player adds the input packing and a per-file swap of left and right eyes (2026-10-31).
 - Never touch the user's file (2026-10-23): the packing and the swap are kept in the program's per-file store, and the program offers to save them into the file; it writes only when the person says yes, then unmarks the stored choice (`patches/dragon/0005`, the writers in stereo-layer 1.13.0's `stereo_mark_save`).
 
@@ -153,4 +153,4 @@ A settings read/write failure is visible in the banner, with the file named; med
 
 - stereo-layer 1.24.0 (`stereo-layer-source.sh FORK COMMIT OUT` from Sparky-OS/stereo-layer branch `order148`, on 1.23.4): libstereo-policy gains `stereo-depth.h`, the depth layers' value as text with three decimals in the C locale, each eye's move by half the value (positive behind the screen) and the move of an RGBA picture (a copy for a whole move, a Lanczos window of three lobes for a fractional one), with `autotests/depthlayertest.c`.
 - Build: `build.sh stereo-layer WORK SOURCE PREVIOUS REPO ARCHIVE "" SIBLINGS` with `SPARKY_BUILD_PROFILES=nocheck` (the suite needs the KImageFormats plugin, built later), the published 1.22.0 of round r1123a as the gate's previous set (the staged 1.23.4 is the source this one follows, not a published build: with it the gate refused "conflicting supplied package"), the published round's packages as the siblings, and this tree's gimp `archive-sources.json` as the archive list; the suite of the depth model runs apart from the installed packages. gimp 3.2.8-1+stereo3d2 builds against it.
-- Credits: the stereo layer's own (code derived from Gwenview and the Marble and Krita window pattern keeps its original credits, as the layer's README says); the Lanczos window is Cornelius Lanczos's.
+- Credits: the stereo layer's own (Daniel Ramos (Capitain Jack); code derived from Gwenview and the Marble and Krita window pattern keeps its original credits, as the layer's README says); the Lanczos window is Cornelius Lanczos's.

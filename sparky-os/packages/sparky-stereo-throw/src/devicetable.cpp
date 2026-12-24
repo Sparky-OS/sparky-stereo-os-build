@@ -74,7 +74,7 @@ ModelRow fromJson(const QJsonObject &o)
 DeviceTable::DeviceTable(const QString &path)
 {
     // the first Chromecast's limits: H.264 High up to level 4.1, 1080p at 30 frames a second (Google's media page);
-    // the decision of the review for any model not in the table
+    // for any model not in the table
     m_unknown.generation = QStringLiteral("not in the table: the first Chromecast's limits");
     m_unknown.shortWords = QStringLiteral("not in the table");
     m_unknown.codecs = {CodecRow{QStringLiteral("h264"),

@@ -95,8 +95,8 @@
   Version 20261010.2~sparky9~0 (2026-10-10)
 -------------------------------------------------------------------------------
   * /tmp on disk: tmp.mount masked once at install as Debian's trixie release notes describe
-  * /tmp cleaned at every boot and of files unused for 10 days:
-    removed in 20261103.1
+  * /tmp cleaned at every boot and of files unused for 10 days: this cleaning was no part of the edition's design,
+    which only keeps /tmp on disk, so it was removed in 20261103.1
 
 -------------------------------------------------------------------------------
   Version 20261010.1~sparky9~0 (2026-10-10)

@@ -1,6 +1,6 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-2.0-only
-# dkms-nogcc-inner.sh RELEASE ORDER EXPECT MODE: DKMS with no plain gcc command (the finding, the proof).
+# dkms-nogcc-inner.sh RELEASE ORDER EXPECT MODE: DKMS with no plain gcc command.
 # Clean Debian testing amd64 container; /repo the edition's published repository (a local copy), /lrepo a flat folder with
 # build 15's images and headers. Everything is installed with --no-install-recommends, so dkms's Recommends (gcc) never comes;
 # the headers' Depends brings gcc-N-for-host. openssl is installed by name: DKMS signs with it, and every real system has it

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Build the proof guest: root image (ext4), initramfs and kernel, from the published linux-image package.
 # usage: guest-build.sh SCRATCH KERNEL_DEB PROBLEMS_DEB [OUT]   (on the host, DOCKER_HOST set to the container socket)
-# Sparky Stereo OS; modeled on the tools/guest-build.sh. The guest has what a hotspot meets on a person's
+# Sparky Stereo OS; modeled on the guest build of the Wi-Fi frames work (not in this repository). The guest has what a hotspot meets on a person's
 # machine: NetworkManager and wpa_supplicant as Debian ships them, Docker (Debian's docker.io, which sets the FORWARD
 # policy to drop), polkit, hostapd for the other networks, the upstream-signed regulatory database with Brazil's domain
 # (so 5 GHz 149-165 may serve, as on the station's card), and the published problems engine.

@@ -76,8 +76,8 @@ def read(lines, until):
 def gap_kind(ms, band=None):
     """an acknowledged try waits IEEE80211_AUTH_TIMEOUT_SHORT (100 ms) after its status, so under 90 ms is always
     "no-ack"; a longer gap reads "acknowledged" only on 5 or 6 GHz, where an unacknowledged try reports in about
-    10 ms. At 1 Mb/s on 2.4 GHz the card's unacknowledged tries took 41 to 104 ms and once 477 ms to
-    report, so there, and when the band is not known, such a gap is "unclear" (as peer_steps.py)."""
+    10 ms. At 1 Mb/s on 2.4 GHz the card's unacknowledged tries took 41 to 104 ms and once 477 ms to report
+    (2026-11-30), so there, and when the band is not known, such a gap is "unclear" (as peer_steps.py)."""
     if ms is None:
         return "?"
     if ms < 90:

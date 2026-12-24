@@ -3,7 +3,7 @@
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/10/02
 # Copyright 2026 under the GNU GPL3 License
 # Builds sparky-stereo-console, the console touches of Sparky Stereo OS:
-#   /etc/issue, /etc/issue, /etc/issue.net   the edition's ASCII art (base/*.client, 2019), edition line
+#   /etc/issue, /etc/issue.net   the ASCII art (base/*.client: Daniel Ramos, 2019), edition line
 #                                "Sparky Stereo OS", live system details from getty
 #   /etc/motd                    the Sparky wording of Debian's no-warranty notice
 #   /etc/update-motd.d/10-uname  "Sparky Stereo OS based on" + uname -osnrvm

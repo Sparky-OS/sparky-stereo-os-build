@@ -3,7 +3,7 @@
 family's glass (glass_levels.py) and its texts (strings9.py).
 
 - The loading screen (KSplash), after the classic startup screen (a box in the middle with the system's logo, its name
-  and version in big black letters and a progress bar), under round 4's rules for the family: the boot
+  and version in big black letters and a progress bar), by the family's rules for loading screens: the boot
   splash's clean background; the Sparky logo where the edition's artwork package installs it, the theme's name in its
   place otherwise; the system's name and version from os-release, the theme's name alone when it cannot be read. The box
   is a classic window frame at the family's glass for dialogs; on a 3D screen the background stays at the screen and

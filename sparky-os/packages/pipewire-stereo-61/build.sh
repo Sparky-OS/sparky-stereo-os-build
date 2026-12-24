@@ -53,7 +53,7 @@ s = s.replace(local, '\t\t-Sdebian/pipewire-jack \\\n' + local)
 # On amd64 only, chosen by debian/rules from the host architecture (one source, one version for both architectures, as
 # Multi-Arch: same needs): the converter is part of the camera's node inside the 64-bit PipeWire service, and a 32-bit
 # program is a client of that node, so it needs none of it. Built on i386 too, libspa-0.2-modules:i386 depended on the
-# FFmpeg i386 libraries, and every system with PipeWire's 32-bit library installed 181 more i386 packages (REVIEW-c7).
+# FFmpeg i386 libraries, and every system with PipeWire's 32-bit library installed 181 more i386 packages.
 old = '\t\t-Dffmpeg=disabled \\\n'
 assert s.count(old) == 1
 s = s.replace(old, '\t\t-Dffmpeg=$(SPARKY_FFMPEG) \\\n')

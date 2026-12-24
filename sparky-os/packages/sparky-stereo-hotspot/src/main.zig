@@ -286,7 +286,7 @@ fn personsFirewall(a: Allocator, bus: *nm.Bus) ?[]const u8 {
             if (field(conf, "ENABLED")) |v| if (std.mem.eql(u8, std.mem.trim(u8, v, " \"'"), "yes")) return "ufw";
         }
     }
-    // iptables rules a person saved with iptables-persistent (decided in review, 2026-12-01: read and told the same way)
+    // iptables rules a person saved with iptables-persistent: read and told the same way, since the hotspot's traffic passes Docker's before them
     if (std.mem.eql(u8, bus.unitState("netfilter-persistent.service"), "active")) return "iptables, netfilter-persistent";
     if (std.mem.eql(u8, bus.unitState("nftables.service"), "active")) return "nftables";
     return null;

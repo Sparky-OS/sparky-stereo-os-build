@@ -37,7 +37,7 @@ off at boot, yet available, because the hibernation options are not offered
 without a swap area, and retracted again when that is safe. Version 0.3.0
 adds idle calibration, problems-only logging and enforced weekly rotation.
 
-The rules of the original, kept as written (usr/sbin/cushion-swap, run_cycle):
+The rules of the original (Daniel Ramos, 2026), kept as written (usr/sbin/cushion-swap, run_cycle):
 - Deploy when MemAvailable is below 6 GiB, or below 12 GiB and falling at
   least 1 GiB per 10 seconds (the rate gives the lead time a fast allocation
   would otherwise take away).

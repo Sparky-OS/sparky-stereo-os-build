@@ -7,8 +7,8 @@
 # the session script, the maintainer scripts and the notifier, so the same checks run against an older build (red)
 # and this one (green).
 # BIN: folder with sparky-stereo-gpu-env, sparky-stereo-gpu-record and makefixture. SRC: the package source (its
-# scripts). DEBIAN: the folder of the maintainer scripts (default SRC/share/debian). U22, U52 are the
-# rows of the audit.
+# scripts). DEBIAN: the folder of the maintainer scripts (default SRC/share/debian). U22, U23, U24, U26
+# and U52 are the names of the rows.
 set -u
 BIN=${BIN:?}
 SRC=${SRC:?}

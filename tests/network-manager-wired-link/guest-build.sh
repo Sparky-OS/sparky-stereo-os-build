@@ -5,7 +5,7 @@
 # usage: guest-build.sh SCRATCH KERNEL_DEB PUBLISHED_TREE [OUT]   (on the host, DOCKER_HOST set)
 # Settings: BASE_IMAGE (debian:testing pinned by its amd64 digest), TOOLS_IMAGE (tools-image.sh), PREFIX, CONTAINER_IDS.
 # Writes SCRATCH/OUT/{root.ext4,initrd.gz,vmlinuz,PACKAGES,BUILD-INFO}. Sparky Stereo OS; the shape of
-# the tests/sparky-stereo-hotspot/guest-build.sh.
+# tests/sparky-stereo-hotspot/guest-build.sh.
 set -euo pipefail
 S=${1:?scratch}; deb=${2:?linux-image deb}; pub=${3:?published tree}; out=${4:-guest}
 L=$(cd "$(dirname "$0")" && pwd)

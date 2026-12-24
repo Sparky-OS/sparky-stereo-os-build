@@ -7,7 +7,7 @@ earlier run is never overwritten. A build container of the caller is paused whil
 table of row, expected and found goes to runs/PREFIX-table.txt and the terminal, and the exit status is 1 when any row is
 not as expected (0 when all are). With ROW-SUBSTRINGs only the rows whose names contain one of them run.
 
-Rows: those of rig/c2-rows.sh (: KScreen's page from three programs in two languages, the next start after Enable 3D
+Rows: those of rig/c2-rows.sh (KScreen's page from three programs in two languages, the next start after Enable 3D
 is switched off, an old screenshot stereo mode, the old-setting and old-state notices on both routes and both cards, two
 translated notices, a flat view on Wayland with and without the colour-size rule), the 23 edition rows (rig/g3-batch.sh),
 the red rows on Debian's packages, the two VTK reproducers, the mono views compared with Debian's, apt's upgrade plan on the

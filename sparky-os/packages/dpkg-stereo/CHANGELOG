@@ -713,7 +713,7 @@
     file an older engine projected locally (#line, or every line kept), from
     its exact original; a file the person edited stays theirs, and a file
     whose original is nowhere waits as before.
-  * Measured with the method (instructions:u): against Debian's
+  * Measured in instructions (instructions:u): against Debian's
     libstdc++ headers, preprocessing prog.cc costs 2.9% fewer instructions
     than the authored headers (0.1.19: 1.9% fewer; 0.1.15: 21.5% more), and
     -fsyntax-only on all of them 0.63% fewer; against the kernel 7.3.1

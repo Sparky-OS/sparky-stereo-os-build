@@ -1,8 +1,8 @@
 #!/bin/bash
 # SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
 # SPDX-License-Identifier: GPL-3.0-or-later
-# kwin 4:6.7.4-2+stereo3d72: the one successor of the staged +71, for
-# Every screencast of +70 and +71 gets about 55 of 60 pictures a second (measured by KWin's pacer counts a
+# kwin 4:6.7.4-2+stereo3d72: the one successor of the staged +71.
+# Every screencast of +70 and +71 gets about 55 of 60 pictures a second (measured: KWin's pacer counts a
 # frame interval from the time the last frame finished being sent, exact to the nanosecond since the edition's patch
 # "screencast: render native panel eyes and preserve fractional refresh"). Upstream's 3fad2bbc (fililip s., BUG 524129, merge
 # request 9736, KWin master and Plasma/6.8) counts from a deadline instead; screencast-pacing/ carries it, adapted to the

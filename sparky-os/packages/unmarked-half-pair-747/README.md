@@ -1,6 +1,6 @@
 # An unmarked half pair is shown at its right shape
 
-stereo-layer 1.25.0-1+lc1 and gwenview 4:26.04.0-1+stereo3d13+lc1, on the generation (stereo-layer 1.24.1-1+lc1, gwenview +stereo3d12+lc1).
+stereo-layer 1.25.0-1+lc1 and gwenview 4:26.04.0-1+stereo3d13+lc1, on the generation before it (stereo-layer 1.24.1-1+lc1, gwenview +stereo3d12+lc1).
 
 - **The fault.** A picture with no 3D mark that holds a half-width pair (a 3D television's or a game's capture: 1920x1080 with each eye squeezed to 960x1080), given "Side by side, left eye first" in "3D Input Format", was shown with two narrow eyes; a half-height pair given "Top and bottom" with two flat ones. The eyes were handed over as they are, and nothing said their shown shape.
 - **The change.** A packing the person chose for a picture without a mark is a packing without a size, as a mark without one is (MP4's `st3d`): the layer shows its views by the guess it already makes for such marks, `stereo_policy_video_views_by_shape()` (half when the frame has a single picture's shape, 5:4 to 12:5, named in stereo-layer ec381ca), and the person corrects a wrong guess for the file in the same menu, "Half size views" or "Full size views" (the players' words, Dragon's "Side by Side, Half Size Views"), kept beside the file's choice in the shared per-file store. No eye is resampled: the eyes go to Stereo KWin as they are, and `Picture::oneViewSize()` is the surface's viewport destination, so KWin makes the one resize. A marked file, a picture that is a pair by its shape alone and a video are shown as before.

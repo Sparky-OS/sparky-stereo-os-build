@@ -93,7 +93,7 @@ def main():
                              input="\n".join(json.dumps(x) for x in lines), capture_output=True, text=True,
                              check=True).stdout
         # the same lines on 2.4 GHz, and with no frequency: a 150 ms gap is no witness of an acknowledgement there
-        # (the card's unacknowledged tries at 1 Mb/s reported after 41 to 104 ms)
+        # (2026-11-30: the card's unacknowledged tries at 1 Mb/s reported after 41 to 104 ms)
         out24 = subprocess.run([sys.executable, "-I", TOOL, "--iface", "wlan2", "--windows", w, "--freq", "2412"],
                                input="\n".join(json.dumps(x) for x in lines), capture_output=True, text=True,
                                check=True).stdout

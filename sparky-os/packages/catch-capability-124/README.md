@@ -14,7 +14,7 @@ The time is an argument so a later refusal is told again after a dismissal.
 KRdp Build-Depends and Depends on sparky-stereo-problems (>= 0.2.4) on amd64, builds the catalogs with `sparky-stereo-problems catalog` and clears its records at removal.
 
 Both catalogues keep the bare name Throw in status and failure lines; the no-picture notice of row 927 is corrected too.
-KRdp +stereo3d13 and +stereo3d14 are the held stages, so this successor of row 927's +stereo3d12 is +stereo3d15.
+KRdp +stereo3d13 and +stereo3d14 are staged and held, so this successor of row 927's +stereo3d12 is +stereo3d15.
 
     SOURCE=krdp SOURCE_DATE_EPOCH=... next-source.sh ROW927_STAGE OUT
     SOURCE=krdc SOURCE_DATE_EPOCH=... next-source.sh ROW124_PRESENTATION_STAGE OUT

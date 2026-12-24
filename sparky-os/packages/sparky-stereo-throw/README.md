@@ -30,7 +30,7 @@ The person throws the desktop to it from the Throw page in System Settings or wi
 
 Without the person's Google account: what it says about itself (`/setup/eureka_info?params=device_info,name` and `build_info` on HTTPS 8443, then HTTP 8008, as pychromecast reads it), its receiver's status, and its volume and mute (`SET_VOLUME` on the receiver namespace).
 Everything else the Google Home app changes (name, time zone and language, Wi-Fi, restart and reset, ambient screen, guest mode, speaker groups) needs the device's local key (`cast-local-authorization-token`), which only the Home app's own sign-in obtains.
-KDE's Online Accounts Google account does not give it yet (the study; skill `stereo-serving`, the Throw reference).
+KDE's Online Accounts Google account does not give it yet (skill `stereo-serving`, the Throw reference).
 
 ## The words
 

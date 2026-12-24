@@ -111,7 +111,7 @@ def _build(tree, out, authoring, architecture, build_dependencies):
         (source / "tree-modes.json").write_text(
             json.dumps(tree_modes(tree), sort_keys=True, indent=2) + "\n"
         )
-        # exactly what the checkout tracks, never an untracked note or cache (the rule, lean/tracked.py)
+        # exactly what the checkout tracks, never an untracked note or cache (lean/tracked.py)
         tracked.copy(authoring, source / "authoring")
         kit = source / "release-toolkit"
         (kit / "lean").mkdir(parents=True)

@@ -5,7 +5,7 @@
 # 2). The published +lc1 source unpacked; this folder's patches appended to its series; the
 # dependency texts the new version changes; and the changelog entry of the plain version, then the Lean Code entry,
 # on top of the published history (repo/lc-successor.py --in-place --overlay), so the old changelog stays a byte
-# identical suffix of the new one (dch is not used).
+# identical suffix of the new one (dch, which can rewrite it, is not used).
 #   next-source.sh PACKAGE PUBLISHED.dsc OUT [SYMBOLS_ADD]
 #   PACKAGE: qt6-multimedia | dragon | plank-player
 #   PUBLISHED.dsc: the published +lc1 source (its orig tarball beside it)

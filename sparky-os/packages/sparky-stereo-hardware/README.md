@@ -62,8 +62,7 @@ A known machine (share/known-machines.json, a reference owned by broadcom-wl) ha
 Every card that Broadcom's wl driver can drive (the BROADCOM-WL rows of share/network-ids.tsv) gets, whichever driver has
 it at that moment (the kernel's free driver or wl), Wi-Fi power saving off (wifi.powersave=2), no address change while
 scanning (wifi.scan-rand-mac-address=no) and its permanent address while connected (wifi.cloned-mac-address=permanent)
-(these features make the connection fail with either driver at its default
-settings). Other Wi-Fi cards keep NetworkManager's defaults (since 0.1.40).
+(these features tend to make the connection fail with either driver, both tried with their default settings). Other Wi-Fi cards keep NetworkManager's defaults (since 0.1.40).
 NetworkManager matches a device by its name, permanent address, type or driver, never by a PCI id (NetworkManager.conf(5),
 "Device List Format"); the free drivers' names would also catch 82 device ids that are not BROADCOM-WL rows (the kernel's
 module aliases of b43, b43legacy, brcmsmac, brcmfmac and their buses), and the interface's name changes with the driver

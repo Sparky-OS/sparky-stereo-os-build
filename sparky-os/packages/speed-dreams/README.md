@@ -5,7 +5,7 @@ Speed Dreams `2.4.2+git20261122.15454c9-0+stereo3d1+lc1`: upstream's main (forge
 ## Why this source
 
 The game's original font settings are kept, and the package stays until the upstream project takes the stereo patches.
-The held 2.4.2-1+stereo3d1 carried ten GLF font textures; five (Droid Sans bold and normal, Jura normal, Liberation Sans bold and normal) had no record of the fonts they were made from.
+The held 2.4.2-1+stereo3d1 (2026-10-15) carried ten GLF font textures; five (Droid Sans bold and normal, Jura normal, Liberation Sans bold and normal) had no record of the fonts they were made from.
 Upstream answered it in its own tree: data commits `3f25099`, `69a169f` and `2576822` (2025-11-17) add Droid Sans, Jura and Liberation Sans as TrueType fonts with their licence files, code commit `76dc8890` draws the text with SDL_ttf, and data commit `c1c9e02` (2025-11-18) removes all ten textures.
 No release carries it yet (v2.4.2 is the newest tag), so the source is main at a pinned commit.
 The game's fonts and settings are upstream's; nothing of the game's art or defaults is replaced.

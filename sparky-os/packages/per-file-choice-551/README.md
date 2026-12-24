@@ -5,7 +5,7 @@ stereo-layer 1.18.0-1+lc1, kf6-kimageformats 6.30.0-1+stereo3d7+lc1, kio-extras 
 A person's choice for one file (the input packing chosen by hand, Not 3D, the swap of the eyes) is kept once, in the stereo layer's store, and every program on the layer shows the file by it: Dolphin, its thumbnailers, the information panel and Gwenview.
 The file is never written unless the person chooses "Save the correction into the file".
 
-Design followed (as recorded):
+Design followed:
 - The person's file is never touched: a choice for one file is kept in the program's state, beside the place where playback continues. The program offers to save it to the file; when the person accepts, the file carries it and the choice leaves the store.
 - Corrections for media, declared or not (2026-10-31): a program that shows media files offers the input packing and the swap for every file shown in 3D, because a declaration can be wrong.
 - The shared layer: each viewer keeps only its view adapter, and the 3D menu is the layer's.

@@ -15,8 +15,7 @@ PO_DIR = Path(__file__).resolve().parents[1] / "po"
 PLURAL_COUNT = {"de": 2, "es": 2, "fr": 2, "ja": 1, "ko": 1,
                 "pl": 3, "pt_BR": 2, "zh_CN": 1, "zh_TW": 1}
 # Sentences added after the last translation run: one "CONTEXT|TEXT" per line. They may
-# be untranslated in the eight languages that run writes, and are named in the output; any other gap fails. The translation run
-# empties
+# be untranslated in the eight languages that run writes, and are named in the output; any other gap fails. The translation run empties
 # the file when it delivers them.
 PENDING = Path(__file__).resolve().parents[1] / "po" / "pending-translation.txt"
 PLACEHOLDERS = re.compile(r"%L?(?:[1-9][0-9]*|n)")

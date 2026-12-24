@@ -13,6 +13,10 @@ Presets
 -------
 
 The default presets apply to root and to the person; they are safe and remove no languages.
+BleachBit reads one file, `~/.config/bleachbit/bleachbit.ini` (`bleachbit.options_file`, from `$HOME`); it has no system-wide default.
+So the user's preset is `/etc/skel/.config/bleachbit/bleachbit.ini` (a conffile: every account tool copies it for a new person), and root's is copied to `/root/.config/bleachbit/bleachbit.ini` by the first install, only when root has no file.
+A file that exists is never written, an upgrade writes nothing, and root's file is not written again after root deleted it.
+An existing person has no file made for them: copy `/etc/skel/.config/bleachbit/bleachbit.ini` yourself if you want it.
 Both presets are a workstation's files without their `[list/shred_drives]` (BleachBit's free-space wipe targets, one personal path each; no free-space wipe is ticked) and `[hashpath]`.
 Root's: apt (clean, autoclean, package lists), deepscan (ds_store, thumbs_db, tmp, vim swap), journald, system (cache, memory, rotated logs, tmp), x11 debug logs.
 The user's: evolution cache, firefox (backup, cache, crash reports, vacuum), thunderbird (cache, vacuum), journald, system (cache, rotated logs, tmp).

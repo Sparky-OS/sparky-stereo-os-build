@@ -24,8 +24,7 @@
   * Builds sparky-stereo-look-sparkyblack and sparky-stereo-look-qplatinum at this version (20261129 before).
 
 20261210.685.1~sparky9~0 (2026-12-10)
-  * Panels are
-    translucent. The layout makes a new account's panel translucent (panel.opacity "translucent"), and a
+  * Panels are translucent; a test laptop's panel had been black and barely transparent. The layout makes a new account's panel translucent (panel.opacity "translucent"), and a
     one-time update of Plasma's desktop shell
     (/usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates/sparky-stereo-panel-translucent.js, run once per
     account at the first start of the desktop after this update and recorded in plasmashellrc [Updates] performed) sets
@@ -77,7 +76,7 @@
     activity) gets the wallpaper type and the icons' arrangement named once, in this global theme's defaults:
     [Desktop][org.kde.plasma.desktop] WallpaperPlugin=org.sparky.stereoimage and its [General] group, arrangement=1
     (the icons down the left edge, the edition's default). plasma-workspace's shell sets them as it creates
-    each desktop, whatever type the account's other desktops are on (REVIEW-c3); before, a
+    each desktop, whatever type the account's other desktops are on ; before, a
     second screen and a new activity got Plasma's own Image and the icons along the first line. The layout script sets
     neither now, and the move once per account takes its target from the same WallpaperPlugin line.
   * LOCAL3: the problem Plasma's shell keeps through sparky-stereo-problems when the type named here is not installed,
@@ -117,8 +116,8 @@
     it is not the person's desktop). Found by the account rows; the move's test has the panel as Plasma writes it.
 
 20261210.677~sparky9~0 (2026-12-10)
-  * Built on 20261207.1~sparky9~0 (build main c200b5029) ; the ".677" marks that
-    generation.
+  * Built on 20261207.1~sparky9~0 (build main c200b5029); the ".677" marks this
+    generation of the package.
   * The desktop's wallpaper type is the edition's Stereo Image (org.sparky.stereoimage, plasma-wallpaper-stereo-image,
     now a Depends): a flat picture as on Plasma's Image, a stereo pair in 3D on a 3D screen and as its left view on a 2D
     one. The published image had no Stereo Image at all (the package was on no image list) and a new account got
@@ -322,7 +321,7 @@
 -------------------------------------------------------------------------------
   Version 20261102.1~sparky9~0 (2026-11-02)
 -------------------------------------------------------------------------------
-  * Correct the historical Kubabbar Glass credit: the look is an option, not the edition default; no settings change
+  * Correct the historical Kubabbar Glass credit: the look, Daniel Ramos's, is an option, not the edition default; no settings change
 
 -------------------------------------------------------------------------------
   Version 20261031~sparky9~0 (2026-10-31)
@@ -382,7 +381,7 @@
 -------------------------------------------------------------------------------
   * Widget backgrounds at 91 % alpha, the background only: the default Plasma style is now Sparky Stereo Oxygen, Oxygen's own with every widget, panel, tooltip and dialog background at 91 %, measured 232/255 in the compositor; Oxygen stays installable
   * Blur and contrast are off by default ("it's not blurred - it's alpha channel")
-  * New: sparky-stereo-look-kubabbar-glass, a classic look (colour scheme, Plasma style, window decoration, wallpaper, global theme); GTK coverage and the 3D icons follow; it is an edition option, while Sparky Stereo Oxygen is the edition default
+  * New: sparky-stereo-look-kubabbar-glass, the classic look of Daniel Ramos (colour scheme, Plasma style, window decoration, wallpaper, global theme); GTK coverage and the 3D icons follow; it is an edition option, while Sparky Stereo Oxygen is the edition default
 
 -------------------------------------------------------------------------------
   Version 20261014.4~sparky9~0 (2026-10-14)

@@ -41,10 +41,9 @@ QString hostFor(const Device &device)
                                                                       : device.address.toString();
 }
 
-// a DLNA television's row: H.264 at the modes its own Sink lists, never a row of Cast's device table (finding 18: a Sony
-// whose model name the Cast table lists got that
-// row). A set that says
-// nothing of its pictures gets 1920x1080 at 30 (settled), and its plan says so.
+// a DLNA television's row: H.264 at the modes its own Sink lists, never a row of Cast's device table (a Sony whose
+// model name the Cast table lists got that row). A set that says nothing of its pictures gets 1920x1080 at 30, and its
+// plan says so.
 ModelRow dlnaRow(const Device &device, const QList<Mode> &listed, const QStringList &profiles)
 {
     ModelRow row;
