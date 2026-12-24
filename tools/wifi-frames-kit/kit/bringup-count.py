@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Count bring-ups of the card's access point: seen or unseen by live watchers, each with its own record.
+"""Count bring-ups of the card's access point: seen or unseen by live watchers, each with its own record (row 1019,
+continuation 19).
 
 usage: MAIN_SESSION_RUNS_THIS=1 bringup-count.py --iface IF --channels "149 44 36" --modes "cold hop" --count 10
            --out DIR [--hop-channel H] [--gap 5] [--settle 12] [--reads 2] [--trace [--trace-seconds 8]]
