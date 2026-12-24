@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""Count bring-ups of the card's access point: seen or unseen by live watchers, each with its own record (row 1019,
-continuation 19).
+"""Count bring-ups of the card's access point: seen or unseen by live watchers, each with its own record.
 
 usage: MAIN_SESSION_RUNS_THIS=1 bringup-count.py --iface IF --channels "149 44 36" --modes "cold hop" --count 10
            --out DIR [--hop-channel H] [--gap 5] [--settle 12] [--reads 2] [--trace [--trace-seconds 8]]
@@ -15,7 +14,7 @@ unseen bring-up). Each bring-up has a new network name (never printed) and an op
 With --trace the activation alone runs inside trace-joins.sh (its tracefs instance and probes, nothing else changed)
 for TRACE_SECONDS, so the record holds what the driver told the firmware at the start and what came back, the first
 frames' status records included; bringup-records.py reduces it to DIR/bringup-NNN/record.txt.
-With the direct listener as the A10 command (nl80211probe.py listen, continuation 20) the A10 listens LISTENS times
+With the direct listener as the A10 command (nl80211probe.py listen) the A10 listens LISTENS times
 per start and the share heard per start is reported (listens with a live control); NetworkManager's rescan
 (ssid-seen) is the weak A10 command, kept as an option. The phone reads READS times.
 Then SETTLE seconds, then the reads by the watchers, judged as visibility.py judges them (the run's name, at the

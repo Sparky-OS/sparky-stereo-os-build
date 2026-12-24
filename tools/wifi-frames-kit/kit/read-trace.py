@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Lay out each Wi-Fi join attempt (client role) and each management reply (access-point role) as one line, from a
-trace recorded by trace-joins.sh (row 1019).
+trace recorded by trace-joins.sh.
 
 Input: trace.txt (tracefs text output; addresses already replaced by maskmap.py) and, with --kernel, the kernel's own
 lines of the same run (journalctl -k -o short-monotonic). The two are put on one clock with the markers

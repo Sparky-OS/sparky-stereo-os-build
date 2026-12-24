@@ -2,7 +2,7 @@
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/10/31
 # Copyright 2026 under the GNU GPL3 License
 """check-installable.py: can every package of the edition's repository tree be installed, today,
-on a fresh Sparky Stereo OS, from the archives the edition uses (ORDER 317)?
+on a fresh Sparky Stereo OS, from the archives the edition uses?
 
 A package of ours can become uninstallable after we published it, without any change on our side:
 Debian testing moves a library to a new soname (kdenlive 26.08.1-1+stereo3d5+lc1 depends on
@@ -20,26 +20,25 @@ included) it asks:
 The engines run in that order; dose is used when dose-debcheck is on PATH, unless --engines says otherwise.
 
 It also asks the same of Debian's and deb-multimedia's packages that the edition's policy can break without any
-package of ours depending on them (ORDER 321): those that depend at an exact version on an Architecture: all package
+package of ours depending on them: those that depend at an exact version on an Architecture: all package
 the tree ships (or the policy blocks) at a version the tree does not have. The policy decides which build of such a
 name is the candidate, and apt's solver takes only the candidate for an exact dependency, so blocking or outranking
 Debian's build of a -data package can leave Debian's library unable to install (krdc arm64's kio6, libkf6screen8 and
-their -data packages, ORDER 318). Each such package is asked of apt (and the static engine names the cause), on every
+their -data packages). Each such package is asked of apt (and the static engine names the cause), on every
 profile; with --only, only the relations on the names it lists. A failure counts against the policy when apt-cache
 policy shows the wanted version blocked or our build as the candidate; when another archive's build is the candidate
 (deb-multimedia's kdenlive-data, with its epoch, over Debian's on arm64), it is reported apart.
 
 It also asks, for every Multi-Arch: same package the tree ships for more than one architecture of a profile (amd64 and
-i386), whether its architectures install together, each at the tree's version (ORDER 333). Debian Policy 5.6.34.3: "other
+i386), whether its architectures install together, each at the tree's version. Debian Policy 5.6.34.3: "other
 packages with the exact same name and version, but different architectures, can be installed concurrently", so a twin
 left at an older version installs alone and never beside the other (libplacebo360 amd64 +stereo3d2, i386 +stereo3d1).
 
 Archives: the signed public sources of SPARKY_LC_ARCHIVE_CONFIG (Debian forky, deb-multimedia forky,
 SparkyLinux core and tiamat; sparky-os/lean/archive.md describes the file), and, in the nvidia profile,
 NVIDIA's CUDA repository as the tree's sparky-stereo-cuda-repo ships it (its source, its key and its pins,
-read from the package itself; ORDER 338; the source as its postinst writes it on a system with no other source for
-that repository, ORDER 342). An entry of the file for that repository (the link gate's, ORDER 329)
-is set aside: only the nvidia profile has the repository, added the package's way. A source's architectures
+read from the package itself; the source as its postinst writes it on a system with no other source for
+that repository). An entry of the file for that repository (the link gate's) is set aside: only the nvidia profile has the repository, added the package's way. A source's architectures
 limit it as sources.list's Architectures does. The tree itself is read through its dists only: its Release
 is checked against its own InRelease and key (sparky-stereo-repo.asc in the tree), its indexes against the
 Release, and a copy of the indexes in scratch is what apt reads (nothing in pool/ is copied or linked).

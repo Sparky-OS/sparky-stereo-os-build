@@ -53,11 +53,10 @@ changed since the last try, as the dpkg hooks do; the postinst uses it).
 Environment: DPKG_STEREO_DISABLE=1 makes the dpkg hooks do nothing (an image build that projects in its
 own step); DPKG_STEREO_NO_PROJECT=1 skips the first projection when the package is installed.
 
-Nothing fails silently (Daniel, 2026-11-01: "either it works or not and the user must know"). A step that cannot
-do what it is for says what failed, why and what to do, in the system's language with the English line beside it,
-and the edition's one engine (sparky-stereo-problems) keeps it in /var/lib/sparky-stereo-problems until the step
-next succeeds or --repair fixes it. dpkg's
-hooks still return 0, because dpkg stops its run when a hook fails ("cannot execute hook ... exit code"), and APT's
+Nothing fails silently: either it works or the person is told. A step that cannot do what it is for says what
+failed, why and what to do, in the system's language with the English line beside it, and the edition's one
+engine (sparky-stereo-problems) keeps it in /var/lib/sparky-stereo-problems until the step next succeeds or
+--repair fixes it. dpkg's hooks still return 0, because dpkg stops its run when a hook fails ("cannot execute hook ... exit code"), and APT's
 update hook too, because APT then fails the whole update ("Problem executing scripts APT::Update::Post-Invoke-
 Success"); every file stays its package's original or a checked projection either way. --verify --deep that could
 not compare a file with its package's .deb says so and exits 2, never clean.

@@ -4,7 +4,7 @@
 """catalogue-series-replay.py DSC [--replace NAME=PATCH] [--after NAME=PATCH] [--append PATCH] [--work DIR]
 
 Replays a source package's quilt series one patch at a time, as dpkg-source applies it, with fuzz 0, after changing
-the series as asked: --replace puts another file in a patch's place, --after inserts a patch right after a named one,
+the series as the options say: --replace puts another file in a patch's place, --after inserts a patch right after a named one,
 --append adds a patch at the end (each may be given more than once). Then compiles every gettext catalogue the series
 touched (msgfmt --check --check-format) and reads every desktop-type file it touched for a key given twice in one
 group. It answers whether a catalogue patch lands where the series puts it: a hunk that appends to a catalogue no
