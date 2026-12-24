@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Usage: prepare-source-14.sh PUBLISHED_13_DIR OUT TOOLKIT; SOURCE_DATE_EPOCH is the recipe's date (row 687).
+# Usage: prepare-source-14.sh PUBLISHED_13_DIR OUT TOOLKIT; SOURCE_DATE_EPOCH is the recipe's date.
 # libkscreen 4:6.7.4-1+stereo3d14 on the published +13: an output carries how intense its colours are (the colour
 # intensity, kde_output_device_v2 33 and kde_output_configuration_v2 31 of plasma-wayland-protocols +16), through the
 # serializer and the backend launcher, and kscreen-doctor has the colorIntensity verb and its line.

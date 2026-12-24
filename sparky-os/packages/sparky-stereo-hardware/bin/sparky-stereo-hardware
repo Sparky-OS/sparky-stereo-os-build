@@ -5,7 +5,7 @@
 # Nothing is replaced by something else behind the person's back: a step that fails says what failed, why and what to do
 # (ERROR lines, a summary at the end, the same in a window when the menu started it) and the setup exits non-zero; another
 # path, nouveau instead of the edition's NVIDIA driver, is only the person's own choice (--nvidia nouveau, or the plan
-# window's button). Daniel, 2026-11-01: "either it works or not and the user must know". The edition's NVIDIA driver is the
+# window's button). The edition's NVIDIA driver is the
 # one for the card: its open modules with HDMI 3D on Turing and newer, NVIDIA's 580 driver on Maxwell, Pascal and Volta.
 set -Eeuo pipefail
 if ((EUID != 0)); then echo 'Run as root (use the Hardware Setup menu entry).'; exit 1; fi
@@ -34,16 +34,17 @@ while (($#)); do
 		--broadcom-wl) shift; wl_option=${1:?Missing --broadcom-wl value: ask, yes, no, repair, reset, swap or back} ;;
 		--kernel) shift; kernel_choice=${1:?Missing --kernel value: v3 or base} ;;
 		--nvidia) shift; nvidia_choice=${1:?Missing NVIDIA choice: edition or nouveau}; nvidia_said=true ;;
-		# only the NVIDIA step of the run: the edition's driver for a card this machine has not shown before (ORDER 675)
+		# only the NVIDIA step of the run: the edition's driver for a card this machine has not shown before
 		--nvidia-only) nvidia_only=true ;;
-		# the Repair of an entry held on a metered connection: the person asked for it, so it downloads now (row 793)
+		# the Repair of an entry held on a metered connection: the person asked for it, so it downloads now
 		--metered-ok) metered_ok=yes ;;
 		# the same, kept and said by the engine (the Repair of the problem the card's step keeps)
 		--nvidia-card) exec "$LIB/nvidia-card" install ;;
 		# NVIDIA's i386 libraries at the installed driver's version, for i386 enabled after the driver (the Repair of the
-		# problem dpkg's hook keeps; ORDER 363)
+		# problem dpkg's hook
+		# keeps)
 		--nvidia-i386) exec "$LIB/nvidia-i386" install ;;
-		# packages built for a processor level above this one's, installed again so apt takes the baseline build (the Repair of the notice, ORDER 108)
+		# packages built for a processor level above this one's, installed again so apt takes the baseline build (the Repair of the notice)
 		--variants) exec "$LIB/variant-check" repair ;;
 		--help) echo 'sparky-stereo-hardware [--auto] [--dry-run] [--fixture DIRECTORY] [--rig-driver PACKAGE] [--nvidia edition|nouveau] [--nvidia-only] [--nvidia-card] [--nvidia-i386] [--broadcom-wl ask|yes|no|repair|reset|swap|back] [--kernel v3|base] [--variants]'
 			echo '  --metered-ok: with --auto, download OpenLogi from its maker even on a metered connection (the Repair of the problem kept when an unattended run held it)'
@@ -151,15 +152,15 @@ else
 	for file in board_vendor board_name; do
 		if [[ -r /sys/class/dmi/id/$file ]]; then cat "/sys/class/dmi/id/$file" >"$FACTS/dmi-${file//_/-}"; fi
 	done
-	# OpenLinkHub (not in Debian; the edition's package of upstream's program) owns the Corsair hubs, coolers, lighting nodes and power supplies it shares with OpenRGB and liquidctl (ORDER 108)
+	# OpenLinkHub (not in Debian; the edition's package of upstream's program) owns the Corsair hubs, coolers, lighting nodes and power supplies it shares with OpenRGB and liquidctl
 	# upstream's own install (its scripts put the program in /opt and the unit in /etc) is the person's: the package openlinkhub is not planned beside it
 	if [[ -e /etc/systemd/system/OpenLinkHub.service || -e /usr/lib/systemd/system/OpenLinkHub.service || -e /opt/OpenLinkHub ]]; then echo yes >"$FACTS/openlinkhub"; else echo no >"$FACTS/openlinkhub"; fi
 	if [[ -e /etc/systemd/system/OpenLinkHub.service || -e /opt/OpenLinkHub || -e /etc/udev/rules.d/99-openlinkhub.rules ]]; then echo yes >"$FACTS/openlinkhub-upstream"; else echo no >"$FACTS/openlinkhub-upstream"; fi
-	# a CoreCtrl or a LACT the person installed by hand is theirs: the package lact is not planned beside it (ORDER 108, milestone 10)
+	# a CoreCtrl or a LACT the person installed by hand is theirs: the package lact is not planned beside it
 	if [[ -e /usr/bin/corectrl ]]; then echo yes >"$FACTS/corectrl"; else echo no >"$FACTS/corectrl"; fi
 	if [[ -e /usr/local/bin/lact || -e /usr/local/lib/systemd/system/lactd.service || -e /etc/systemd/system/lactd.service ]]; then echo yes >"$FACTS/lact-local"; else echo no >"$FACTS/lact-local"; fi
 	if [[ -e /usr/local/bin/headsetcontrol ]]; then echo yes >"$FACTS/headsetcontrol-local"; else echo no >"$FACTS/headsetcontrol-local"; fi
-	# a CoolerControl made by upstream's makefile is the person's (milestone 13); the hwmon folders that already hold a fan channel are read, never probed
+	# a CoolerControl made by upstream's makefile is the person's; the hwmon folders that already hold a fan channel are read, never probed
 	if [[ -e /usr/local/bin/coolercontrold || -e /usr/local/lib/systemd/system/coolercontrold.service || -e /etc/systemd/system/coolercontrold.service ]]; then echo yes >"$FACTS/coolercontrol-local"; else echo no >"$FACTS/coolercontrol-local"; fi
 	: >"$FACTS/hwmon-fans"
 	for dir in /sys/class/hwmon/hwmon*; do
@@ -173,7 +174,7 @@ else
 	done
 	python3 "$LIB/logitech.py" capture-video >"$FACTS/usb-video"
 	if command -v openlogi-desktop >/dev/null 2>&1 || [[ $(dpkg-query -W -f '${db:Status-Status}' openlogi 2>/dev/null) == installed ]]; then echo yes >"$FACTS/openlogi-present"; else echo no >"$FACTS/openlogi-present"; fi
-	# Solaar the person installed is theirs (Daniel, 2026-11-07: "If manually installed leave it"): OpenLogi is not put beside it
+	# Solaar the person installed is theirs: OpenLogi is not put beside it
 	if [[ $(dpkg-query -W -f '${db:Status-Status}' solaar 2>/dev/null) == installed ]]; then echo yes >"$FACTS/solaar-present"; else echo no >"$FACTS/solaar-present"; fi
 	: >"$FACTS/input-properties"
 	for file in /sys/class/input/event*; do
@@ -193,7 +194,7 @@ else
 	else
 		echo "nvidia-detect is not installed (it comes with NVIDIA's driver); the plan above is the edition's own detection" >"$FACTS/nvidia-detect"
 	fi
-	# the corrections of the known-machines table that apply to this computer, each with its state (ORDER 665, 669)
+	# the corrections of the known-machines table that apply to this computer, each with its state
 	/usr/bin/sparky-stereo-known-machines --list >"$FACTS/known-machines" 2>"$WORK/known-machines.log" || { cat "$WORK/known-machines.log"; : >"$FACTS/known-machines"; }
 fi
 python3 "$LIB/detect.py" "$FACTS" "$SHARE" >"$WORK/plan"
@@ -296,7 +297,7 @@ if $wl_only; then
 fi
 if ! $auto; then
 	load_strings
-	# A known machine's corrections, in the person's language, each with what it does and its switch (ORDER 665, 669).
+	# A known machine's corrections, in the person's language, each with what it does and its switch.
 	# The first one gets the window's button; every one has the command (sparky-stereo-known-machines --off ID, --on ID).
 	km_button='' km_switch='' km_switch_id=''
 	while IFS=$'\t' read -r km_id km_message km_state km_kind km_value; do
@@ -313,7 +314,7 @@ if ! $auto; then
 	if grep -q $'^offer\topenlogi\t' "$WORK/plan"; then
 		printf 'note\tOpenLogi\t%s\n' "$LOCAL164" >>"$WORK/plan"
 	fi
-	# OpenLogi is in the plan: its note carries what the app center's entry says it will download (row 793)
+	# OpenLogi is in the plan: its note carries what the app center's entry says it will download
 	if grep -q $'^entry\topenlogi\t' "$WORK/plan"; then
 		printf 'note\tOpenLogi\t%s\n' "$(plan_entry_note openlogi)" >>"$WORK/plan"
 	fi
@@ -327,8 +328,8 @@ if ! $auto; then
 	# The plan, and the person's answer: install it, install it but keep nouveau for the NVIDIA graphics (offered only when
 	# the plan installs the edition's NVIDIA driver), or cancel. yad gives 1 for Cancel and 252 for a closed window; any
 	# other code means the window itself failed, which is said, never taken as an answer.
-	# A Broadcom card that the kernel's driver and wl both drive: the plan says which one has it and offers the other
-	# (row 728); the kernel's driver stays unless the person chooses wl here or with --broadcom-wl swap
+	# A Broadcom card that the kernel's driver and wl both drive: the plan says which one has it and offers the
+	# other; the kernel's driver stays unless the person chooses wl here or with --broadcom-wl swap
 	wl_swap_button=
 	if grep -Fxq $'action\tbroadcom-wl-swap' "$WORK/plan"; then
 		swap_card=$(wl_swap_card "$WORK/plan" "$FACTS/lspci")
@@ -411,7 +412,7 @@ failed=0
 if grep -q $'^offer\topenlogi\t' "$WORK/plan"; then
 	log "NOTE $(source "$SHARE/en"; render_message 164)"
 fi
-# The person's own choice between the edition's NVIDIA driver and nouveau is kept for the machine (ORDER 675): a card that
+# The person's own choice between the edition's NVIDIA driver and nouveau is kept for the machine: a card that
 # appears later gets the driver by itself only where nouveau was not chosen. Said choices only (--nvidia, the window's buttons).
 NVIDIA_CHOICE_FILE=/var/lib/sparky-stereo-hardware/nvidia-choice
 if $nvidia_said && grep -Eq $'^action\tnvidia-(open|legacy-580xx)$' "$WORK/plan"; then
@@ -437,7 +438,7 @@ if $nvidia_only; then
 fi
 # the Wi-Fi driver of a Broadcom card no kernel driver drives: the licence and the person's yes first, then the checks
 setup_broadcom_wl "$wl_option" || failed=1
-# a card the kernel's driver and wl both drive: told, or moved to wl or back when the person chose that (row 728)
+# a card the kernel's driver and wl both drive: told, or moved to wl or back when the person chose that
 setup_broadcom_wl_swap "$wl_option" || failed=1
 declare -A package_steps=()
 packages=()

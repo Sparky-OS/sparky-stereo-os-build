@@ -2,10 +2,10 @@
 # Created by Daniel Ramos (Capitain Jack) 2026/12/10
 # Copyright 2026 under the GNU GPL3 License
 # Builds a successor of plasma-workspace in which a desktop Plasma creates takes the wallpaper type and the settings the
-# global theme names, and a named type that is not installed is said (row 677, continuations 3 and 4). The predecessor
+# global theme names, and a named type that is not installed is said. The predecessor
 # and the version come from build-later-desktops.sh: LATER_VERSION, LATER_PREDECESSOR (its .dsc in /predecessor) and
 # LATER_PREDECESSOR_SHA256; the patch is overlay-later-desktops/, added after the predecessor's own series.
-# Last update 2026/12/10 (continuation 4: the type without condition, the settings, the problem said)
+# Last update 2026/12/10 (the type without condition, the settings, the problem said)
 set -euo pipefail
 trap 'chown -R 1000:1000 /work' EXIT
 : "${SOURCE_DATE_EPOCH:?}" "${SOURCE_DATE_RFC2822:?}"

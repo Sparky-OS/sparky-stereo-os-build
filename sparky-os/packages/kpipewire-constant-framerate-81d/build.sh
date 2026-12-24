@@ -1,17 +1,17 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/25
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, queue row 81 part D: makes kpipewire 6.7.4-1+stereo3d10 with next-source.sh and builds its packages through
+# Makes kpipewire 6.7.4-1+stereo3d10 with next-source.sh and builds its packages through
 # Lean Code (the link and start gate of debian/sparky-lean, then lean.release check-debs, which writes the build record), in one
 # container of the Lean Code migration image, after ../kpipewire-740/build.sh.
 # Usage: build.sh BASE_DIR WORK PUBLISHED_TREE ARCHIVE_DIR PREVIOUS_DIR
-#   BASE_DIR: ORDER 740's kpipewire_6.7.4-1+stereo3d9 source (.dsc, Debian tarball, orig tarball), read only
+#   BASE_DIR: the kpipewire_6.7.4-1+stereo3d9 source (.dsc, Debian tarball, orig tarball), read only
 #   WORK: an empty folder; it receives src/ (the new .dsc, Debian tarball, orig tarball, both changelogs, the successor report)
 #     and lc/ (the packages, buildinfo, changes and the build record), build.log and build-dep.log
 #   PUBLISHED_TREE: the signed published tree the build dependencies come from (read only)
 #   ARCHIVE_DIR: the link gate's folder (sources.json and its keyrings, sparky-os/lean/archive.md), read only
-#   PREVIOUS_DIR: the packages this build follows (ORDER 740's +stereo3d9), for the link gate
-# Environment: SPARKY_BUILD_IMAGE (default sparky-lc-migration:20261020; a lane names its own tag of it), BUILD_NAME_PREFIX
+#   PREVIOUS_DIR: the packages this build follows (+stereo3d9), for the link gate
+# Environment: SPARKY_BUILD_IMAGE (default sparky-lc-migration:20261020; a caller names its own tag of it), BUILD_NAME_PREFIX
 # (container name, default kpw81d-build), THREADS (default 4).
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)

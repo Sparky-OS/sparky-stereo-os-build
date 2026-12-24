@@ -1,5 +1,5 @@
 #!/bin/bash
-# Stage a reviewable payload; the main session integrates the look package.
+# Stage a reviewable payload; the look package is integrated apart.
 # Workstation paths come from the local configuration: sparky-os/config/build.conf.example.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)

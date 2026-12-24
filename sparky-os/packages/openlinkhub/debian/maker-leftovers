@@ -2,7 +2,7 @@
 # Created by Daniel Ramos (Capitain Jack) 2026/12/13
 # Copyright 2026 under the GNU GPL3 License
 # What OpenLinkHub's maker's own packages leave outside their package when the edition's openlinkhub takes their place, and
-# the settings they kept in /opt/OpenLinkHub (queue row 766). The maker's release .deb (Package: OpenLinkHub, which dpkg
+# the settings they kept in /opt/OpenLinkHub. The maker's release .deb (Package: OpenLinkHub, which dpkg
 # records as openlinkhub) installs the program in /opt and its postinst writes /etc/systemd/system/OpenLinkHub.service and
 # /etc/udev/rules.d/99-openlinkhub.rules; it has no prerm and no postrm, so both stay when dpkg replaces it, and the unit,
 # which wins over this package's, starts a program that is gone (203/EXEC at every boot). The program kept its settings in
@@ -11,7 +11,7 @@
 #     - the unit and the rules: a file whose SHA-256 is one the maker's packages wrote (the table below, each with the
 #       releases that wrote it) is set aside, unchanged, into /var/backups/openlinkhub/STAMP/PATH, with the enable links
 #       that point at it, when the program it starts is gone; any other file at those names is the person's own: left, and
-#       kept as a notice with what to do (Daniel, 2026-11-07: "If manually installed leave it");
+#       kept as a notice with what to do;
 #     - the settings: what the preinst copied while the maker's package was still there (/var/lib/.openlinkhub-carry), or,
 #       when a leftover unit shows that an earlier run replaced the maker's package without carrying them, the files the
 #       program made in /opt/OpenLinkHub; carried once into /var/lib/openlinkhub, all or nothing, only when the edition's

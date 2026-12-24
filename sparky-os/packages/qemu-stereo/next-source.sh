@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/16
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS: the next +lc1 source of qemu, +stereo3d8 (ORDER 156b): the published +stereo3d7+lc1 source unpacked,
+# Sparky Stereo OS: the next +lc1 source of qemu, +stereo3d8: the published +stereo3d7+lc1 source unpacked,
 # patches stereo3d/0012 to 0021 appended to its series (Sparky-OS/qemu order156-depth over +stereo3d7: the five commits the
 # depth work stands on, then the depth work), libstereo-dibr-dev added to the build dependencies of debian/control and of
 # the debian/control-in template it is regenerated from, and the changelog entry of the plain version then the Lean Code

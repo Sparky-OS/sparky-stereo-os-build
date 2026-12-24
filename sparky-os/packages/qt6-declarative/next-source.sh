@@ -1,11 +1,11 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/13
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS: the next +lc1 source of qt6-declarative, +stereo3d3 (ORDER 555): the published +stereo3d2+lc1 source
+# Sparky Stereo OS: the next +lc1 source of qt6-declarative, +stereo3d3: the published +stereo3d2+lc1 source
 # unpacked, patch s3-0001 appended to its series, and the changelog entry of the plain version then the Lean Code entry on
 # top of the published history (repo/lc-successor.py --in-place --overlay), so the old changelog stays a byte identical
 # suffix. build.sh and build-in-container.sh stay the +stereo3d1 recipe (from Debian's 6.11.2+dfsg-3). +stereo3d2 was made
-# the same way as this one, by ORDER 311's run (lc-successor.py --in-place with an overlay holding s2-0001 and the series,
+# the same way as this one, by the run (lc-successor.py --in-place with an overlay holding s2-0001 and the series,
 # Lean Code toolkit 0.1.28); its entry is kept in changelog-stereo3d2.txt as the published source has it.
 #   next-source.sh PUBLISHED.dsc OUT
 #   PUBLISHED.dsc: the published +stereo3d2+lc1 source (its orig tarball beside it)
@@ -15,7 +15,7 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../../repo" && pwd)
 DSC=$(readlink -f "$1") OUT=$2
-# the date of this source is its recipe's: SOURCE_DATE_EPOCH, else the last commit touching this folder (ORDER 421b)
+# the date of this source is its recipe's: SOURCE_DATE_EPOCH, else the last commit touching this folder
 SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(python3 "$REPO/reproducible.py" epoch "$HERE")}
 export SOURCE_DATE_EPOCH
 export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com

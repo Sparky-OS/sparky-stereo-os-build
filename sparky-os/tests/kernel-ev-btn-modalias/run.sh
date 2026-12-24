@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/25
 # Copyright 2026 under the GNU GPL3 License
-# ORDER 664: the modalias functions of drivers/input/input.c, their own text, against a shim that has the kernel's
+# The modalias functions of drivers/input/input.c, their own text, against a shim that has the kernel's
 # size check of vsnprintf() (lib/vsprintf.c: "if (WARN_ON_ONCE(size > INT_MAX)) return 0;"). No kernel is built.
 #   run.sh INPUT_C            prints "warnings N measured M printed P" for a device with 1 and with 128 buttons
 #   exit status 0 when no call warned and the measured length equals the printed one, else 1

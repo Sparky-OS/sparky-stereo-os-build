@@ -41,7 +41,7 @@ if [ "$1" = "install" ] || [ "$1" = "upgrade" ]; then
         dpkg-divert --quiet --package "$package" --add --rename --divert "$f.debian" "$f"
         # The owning package unpacked earlier in this dpkg run keeps its conffile as $f.dpkg-new until it is
         # configured; our own $f is unpacked through that same name and would replace it, so the owner's conffile
-        # would never be installed (rows 629/802). It goes where dpkg now installs the owner's copy.
+        # would never be installed. It goes where dpkg now installs the owner's copy.
         if [ -z "$before" ] && [ -e "$f.dpkg-new" ] && [ ! -e "$f.debian.dpkg-new" ]; then
             mv "$f.dpkg-new" "$f.debian.dpkg-new"
         fi

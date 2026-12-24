@@ -1,4 +1,4 @@
-# TCP over loopback through the paths series group 46 changed (ORDER 627): the established lookups of IPv4 and IPv6
+# TCP over loopback through the paths series group 46 changed: the established lookups of IPv4 and IPv6
 # (4e2b3ef19e0e and its series) and the SYN cookie path (tcp_syncookies=2 makes the listener answer every SYN with a cookie,
 # so each connection is completed by cookie_v4_check or cookie_v6_check and tcp_get_cookie_sock). An ordinary connection and
 # a payload compared byte for byte, once without cookies and once with; with cookies the kernel's SyncookiesRecv counter must

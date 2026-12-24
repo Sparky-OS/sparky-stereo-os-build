@@ -2,12 +2,12 @@
 # Created by Daniel Ramos (Capitain Jack) 2026/12/12
 # Copyright 2026 under the GNU GPL3 License
 #
-# Downloads this package's digiKam model files from KDE while the package is set up (queue row 748), through
+# Downloads this package's digiKam model files from KDE while the package is set up, through
 # sparky-stereo-apt's model-profilectl: the size is checked before the transfer, each file against its SHA-256, and a
 # file is put in place only whole. The problems engine keeps what did not happen, with a Repair that runs the same
 # download (as root, through pkexec), and the package stays installed:
-# - a metered connection (NetworkManager says so): nothing is downloaded, kept with the size (this row's decision by the
-#   main session, not Daniel's words: it protects every install way, also the ones that show no announcement; the control
+# - a metered connection (NetworkManager says so): nothing is downloaded, kept with the size (the hold protects
+#  every install way, also the ones that show no announcement; the control
 #   field Sparky-Install-Download-Metered: hold tells apt and Stereo APTus, which say it before the installation);
 # - no network, a server error, a file that does not match: kept with model-profilectl's own output.
 # Files already in place and whole are not downloaded again (an upgrade or a reinstall).

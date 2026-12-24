@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sparky Stereo OS, ORDER 50 step 2: pymol 3.1.0+dfsg-1+stereo3d1+lc1, Debian unstable's own source plus patches/stereo-1.
+# Pymol 3.1.0+dfsg-1+stereo3d1+lc1, Debian unstable's own source plus patches/stereo-1.
 #   build.sh DEBIAN.dsc WORK   (disposable container with the build dependencies, bubblewrap, python3, devscripts; TREE mounted)
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)

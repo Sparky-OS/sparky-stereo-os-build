@@ -1,5 +1,5 @@
 #!/bin/bash
-# Row 681: in the guest, at each boot, as root.
+# In the guest, at each boot, as root.
 # 1. The person's login password from the run's secrets (never in the image, never on a command line).
 # 2. The network namespace "srv" (10.68.1.2, "fileserver") joined to the guest by a veth pair (10.68.1.1), so a server
 #    can be stopped (a refused connection) or made silent (its packets dropped inside srv) like a computer on a network.

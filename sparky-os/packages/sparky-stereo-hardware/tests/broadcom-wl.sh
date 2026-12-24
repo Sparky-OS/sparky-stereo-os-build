@@ -1,5 +1,5 @@
 #!/bin/bash
-# Created by Daniel Ramos (Capitain Jack) 2026/11/16 (ORDER 614)
+# Created by Daniel Ramos (Capitain Jack) 2026/11/16
 # Copyright 2026 under the GNU GPL3 License
 # The Broadcom wl step (lib/broadcom-wl.sh) with doubles for every command that would touch the machine: the licence is
 # shown before anything is installed, the installed file is the file whose licence was read, each step is checked, and each
@@ -52,7 +52,7 @@ scenario() {
 	ROOT=$T/s/root WORK=$T/s/work FACTS=$T/s/facts WL_POOL=$T/s/pool WL_WAIT=1
 	LOCALE_FILE=$T/s/locale
 	export ROOT WORK FACTS WL_POOL WL_WAIT LOCALE_FILE
-	# the writer of NetworkManager's settings (row 728b) has its own test; here only its call is written
+	# the writer of NetworkManager's settings has its own test; here only its call is written
 	printf '#!/bin/sh\necho "broadcom-wl-settings $*" >>%q\n' "$T/s/calls" >"$T/s/settings"
 	chmod +x "$T/s/settings"
 	WL_SETTINGS=$T/s/settings

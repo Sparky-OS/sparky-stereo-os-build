@@ -1,5 +1,5 @@
 #!/bin/bash
-# Prove set c18's address blanking without the card (row 1019, continuation 11): take the debugfs function exactly as
+# Prove set c18's address blanking without the card: take the debugfs function exactly as
 # the patch adds it, compile it in user space against stubs (seq_file to stdout, the efuse read from a made map), run
 # it on three made maps and check what the file would print.
 #   efuse-blank-test.sh PATCH      (candidates/patches/0001-wifi-mt76-mt7921-diagnostic-a-read-only-debugfs-dump.patch)

@@ -1,8 +1,8 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/14
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS: the next +lc1 source of xwayland, 24.1.15 +stereo3d3 (ORDER 561b): the 24.1.15 +stereo3d2+lc1 source
-# (rebase-source.py, ORDER 562) unpacked, patch 0014 appended to its series, and the changelog entry of the plain version
+# Sparky Stereo OS: the next +lc1 source of xwayland, 24.1.15 +stereo3d3: the 24.1.15 +stereo3d2+lc1 source
+# (rebase-source.py) unpacked, patch 0014 appended to its series, and the changelog entry of the plain version
 # then the Lean Code entry on top of that source's history (repo/lc-successor.py --in-place --overlay), so the old
 # changelog stays a byte identical suffix. No build dependency changes: the suite's test, which 0014 extends, already runs.
 #   next-source-24.1.15-stereo3d3.sh PREVIOUS.dsc OUT
@@ -14,7 +14,7 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../../repo" && pwd)
 DSC=$(readlink -f "$1") OUT=$2
-# the date of this source is its recipe's: SOURCE_DATE_EPOCH, else the last commit touching this folder (ORDER 421b)
+# the date of this source is its recipe's: SOURCE_DATE_EPOCH, else the last commit touching this folder
 SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(python3 "$REPO/reproducible.py" epoch "$HERE")}
 export SOURCE_DATE_EPOCH
 export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com

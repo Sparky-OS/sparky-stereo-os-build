@@ -1,6 +1,6 @@
 #!/bin/bash
 # the test clips of this round that the earlier rounds did not have (the others: kde-sei-wave's mkclips.sh and plank-player's clips),
-# in clips/ of the lane's work dir. Frame numbers and LEFT/RIGHT colours come from the earlier clips; these are for depth, chroma and scaling.
+# in clips/ of the work dir. Frame numbers and LEFT/RIGHT colours come from the earlier clips; these are for depth, chroma and scaling.
 # Workstation paths come from the local configuration: sparky-os/config/build.conf.example.
 set -e
 cd ${SPARKY_SCRATCH:?}/qtmm-lane/clips

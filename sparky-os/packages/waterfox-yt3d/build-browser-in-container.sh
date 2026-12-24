@@ -8,7 +8,7 @@ set -euo pipefail
 : "${SOURCE_DATE_EPOCH:?a source is dated by its recipe, never by the clock: run this through build-provenance.sh (sparky_provenance_init) or export SOURCE_DATE_EPOCH}" "${SOURCE_DATE_RFC2822:?see SOURCE_DATE_EPOCH}"
 export DEBIAN_FRONTEND=noninteractive DEB_BUILD_OPTIONS=parallel=${BROWSER_JOBS:-4}
 export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com
-# +stereo3d23 (row 820) starts from the published +stereo3d22+lc1 source; the engine commit is the same.
+# +stereo3d23 starts from the published +stereo3d22+lc1 source; the engine commit is the same.
 OLD=6.7.5-0+stereo3d22+lc1 NEW=6.7.5-0+stereo3d23 COMMIT=4c092853d72c6f47f7e9448c3108030590685bde OLDCOMMIT=4c092853d72c6f47f7e9448c3108030590685bde
 ORIG=sparky-stereo-browser_6.7.5.orig.tar.xz
 XITE=sparky-stereo-browser_6.7.5.orig-xite.tar.xz
@@ -29,7 +29,7 @@ for patch in /patches/0040-*.patch; do
     cp "$patch" debian/patches/
     basename "$patch" >> debian/patches/series
 done
-# WebGPU on by default (row 820): the block goes into the package's own defaults beside the WebXR lines, as pref(), so a person's
+# WebGPU on by default: the block goes into the package's own defaults beside the WebXR lines, as pref(), so a person's
 # own value in about:config or in a profile wins.
 python3 - <<'PY'
 p = 'debian/package-prefs.js'
@@ -50,7 +50,7 @@ assert old.startswith('sparky-stereo-browser (6.7.5-0+stereo3d22+lc1)')
 open('debian/changelog', 'w').write(lc + top + old)
 PY
 # The package's languages: the nine of the edition and the four Spanish locales (Spanish is the tenth required language; Mozilla's
-# locales carry a territory, and ORDER 473u round 3b gives the same Spanish text to all four). +stereo3d14's source already lists them.
+# locales carry a territory, and the edition gives the same Spanish text to all four). +stereo3d14's source already lists them.
 grep -q -- '--locales en-US pl pt-BR fr de ja ko zh-CN zh-TW es-ES es-MX es-AR es-CL$' debian/build.sh
 grep -q "^MOZ_SOURCE_CHANGESET=$OLDCOMMIT\$" debian/browser-build.env
 sed -i "s/^MOZ_SOURCE_CHANGESET=.*/MOZ_SOURCE_CHANGESET=$COMMIT/" debian/browser-build.env
@@ -123,7 +123,7 @@ runuser -u builder -- env SPARKY_BROWSER_TOOLCHAIN_ROOT=/browser-toolchains dpkg
 cp .sparky-lc/source.json /work/native-source.json
 cd /work/build
 PYTHONPATH=/toolkit python3 -m lean.release check-debs /work/build/*+lc1_*.deb
-# The link gate (ORDER 414b): the browser's libraries resolve in the public archives and the edition's published tree, with the
+# The link gate: the browser's libraries resolve in the public archives and the edition's published tree, with the
 # unpublished libstereo-policy1 of /sib as its sibling, and the program starts (LD_BIND_NOW=1, no display).
 if [ -d /sib ]; then
     printf '# package\tprogram\targuments\nsparky-stereo-browser\t/usr/lib/sparky-stereo-browser/sparky-stereo-browser-bin\t--version\n' > /work/browser-smoke.tsv

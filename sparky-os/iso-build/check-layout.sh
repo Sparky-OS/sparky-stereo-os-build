@@ -1,5 +1,5 @@
 #!/bin/sh
-# Created by Daniel Ramos (Capitain Jack) 2026/11/16 (ORDER 614; lane 597 found the guard missing)
+# Created by Daniel Ramos (Capitain Jack) 2026/11/16
 # Copyright 2026 under the GNU GPL3 License
 # Last update 2026/11/16
 # The USB stick's layout of a packed ISO, read from xorriso -indev ISO -report_system_area plain: an isohybrid MBR with its

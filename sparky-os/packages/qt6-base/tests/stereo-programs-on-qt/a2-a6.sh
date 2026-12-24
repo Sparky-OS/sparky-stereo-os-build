@@ -1,5 +1,5 @@
 #!/bin/bash
-# a2-a6.sh RESULTS PUB_IMAGE Q24_IMAGE -- row 863 part A, rows A2 to A6, one after the other (one container at a time):
+# a2-a6.sh RESULTS PUB_IMAGE Q24_IMAGE -- Part A, rows A2 to A6, one after the other (one container at a time):
 #   films  VLC's own tests/mkclips2.py makes the marked 3D film (x264-fsbs.mp4) in a container of PUB_IMAGE
 #   A2     a2.sh (VLC Stereo, the Qt 5 probe)
 #   A3     a3.sh (Krita's stereo canvas layer) and its known bad case: the layer moved 40 px from the canvas widget

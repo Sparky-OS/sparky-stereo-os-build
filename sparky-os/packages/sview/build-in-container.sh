@@ -1,8 +1,8 @@
 #!/bin/bash
-# Sparky Stereo OS: sview 26.9+stereo3d5+lc1 from Sparky-OS/sview (ORDER 312: Stereo KWin's output only; ORDER 349:
-# the review corrections of the JPS save and the frame-sequence eye order; ORDER 349b: the reasons said in nine
-# languages, PNG's sTER and the save into videos; ORDER 529: shared JPEG/MPO codec and verified temporary
-# replacement for every per-file correction, ten languages), built with Lean Code.
+# Sparky Stereo OS: sview 26.9+stereo3d5+lc1 from Sparky-OS/sview (Stereo KWin's output only; the review corrections of
+# the JPS save and the frame-sequence eye order; the reasons said in nine languages, PNG's sTER and the save into videos;
+# shared JPEG/MPO codec and verified temporary replacement for every per-file correction, ten
+# languages), built with Lean Code.
 # Created by Daniel Ramos (Capitain Jack) 2026/10/24, +stereo3d2 2026/10/31, +stereo3d3 and +stereo3d4 2026/11/02
 # Copyright 2026 under the GNU GPL3 License
 # Runs inside the Lean Code migration container; build.sh starts it. /work is the job folder, /fork the sview clone,
@@ -20,7 +20,7 @@ printf 'deb https://deb.debian.org/debian testing contrib non-free non-free-firm
 printf 'Package: *\nPin: release o=Sparky Stereo OS\nPin-Priority: 1001\n' > /etc/apt/preferences.d/edition
 # Read-only bind of the source; trust only this explicit clone, without changing git configuration.
 export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0=/fork
-# A native source is dated by its commit, never by the clock (ORDER 421b); the build record says so.
+# A native source is dated by its commit, never by the clock; the build record says so.
 SOURCE_DATE_EPOCH=$(git -C /fork log -1 --format=%ct "$REV")
 export SOURCE_DATE_EPOCH SPARKY_SOURCE_DATE_BASIS="the commit $REV of the source repository"
 test "$(git -C /fork show "$REV":debian/changelog | head -1)" = "sview ($NEWV) UNRELEASED; urgency=medium"
@@ -55,7 +55,7 @@ cd /work/lc/source
 bash /run/as-build-user.sh builder env SPARKY_LC_PREVIOUS_DIR=/prev SPARKY_LC_ARCHIVE_CONFIG="$SPARKY_LC_ARCHIVE_CONFIG" SPARKY_LC_SCRATCH="$SPARKY_LC_SCRATCH" dpkg-buildpackage -us -uc -j4
 cd /work/lc
 PYTHONPATH=/toolkit python3 -m lean.release check-debs /work/lc/*+lc1_*.deb
-# the renderer label and digest of every package against the version table (lean 0.1.24, ORDER 352a)
+# the renderer label and digest of every package against the version table (lean 0.1.24)
 PYTHONPATH=/toolkit python3 -m lean.release check-identity /work/lc/*+lc1_*.deb
 # one output, Stereo KWin's: no other output module, shader, language file or OpenVR
 python3 /tools/check-one-output.py /work/lc/sview_"$NEWV"+lc1_amd64.deb

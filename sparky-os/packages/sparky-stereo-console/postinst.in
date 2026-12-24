@@ -41,8 +41,8 @@ dist_of() {
 # it never wrote. A file the person changed, replaced or removed is what ucf asks about; its question's default is
 # "keep the local version", with the new default written beside it as PATH.ucf-dist, and debconf's noninteractive
 # frontend takes that default without asking. UCF_FORCE_CONFFOLD cannot do this: it also keeps an untouched file
-# from the new default, and dpkg's --force-confdef (DPKG_FORCE) overrides it and makes ucf ask (row 813, measured
-# with ucf 3.0056). The new default beside a kept file is said once, in the person's language.
+# from the new default, and dpkg's --force-confdef (DPKG_FORCE) overrides it and makes ucf ask (measured with ucf
+# 3.0056). The new default beside a kept file is said once, in the person's language.
 keep_through_ucf() {
     dist=$1.ucf-dist
     before=
@@ -50,7 +50,7 @@ keep_through_ucf() {
     created=
     [ -e "$1" ] || [ -L "$1" ] || created=1
     # --package: ucf follows a dpkg diversion unless it is the diverting package's own (ucf(1) -P); without it, ucf
-    # judged and wrote the owning package's copy at the diverted name (measured, row 813)
+    # judged and wrote the owning package's copy at the diverted name (measured)
     DEBIAN_FRONTEND=noninteractive ucf --package "$package" "$defaults$1" "$1"
     ucfr "$package" "$1"
     # ucf copies a default it creates with the default's mode; a motd script runs only when executable, and the
@@ -67,7 +67,7 @@ keep_through_ucf() {
 if [ "$1" = "configure" ]; then
     # 20261102 and older diverted @GIVEN_BACK@; dpkg has removed our copy at this unpack, so the owning package's own
     # goes back to its name with whatever the person changed in it. In the postinst: a preinst removal would make
-    # dpkg delete that file as one our old version shipped (measured, rows 629/802).
+    # dpkg delete that file as one our old version shipped (measured).
     for f in @GIVEN_BACK@; do
         if [ "$(dpkg-divert --listpackage "$f")" = "$package" ]; then
             dpkg-divert --quiet --package "$package" --remove --rename --divert "$f.debian" "$f"

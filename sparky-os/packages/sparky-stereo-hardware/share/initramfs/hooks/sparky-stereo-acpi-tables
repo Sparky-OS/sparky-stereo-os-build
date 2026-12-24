@@ -5,7 +5,7 @@
 # image's early part (kernel/firmware/acpi), where the kernel adds or upgrades them before it reads the firmware's own
 # tables (Documentation/admin-guide/acpi/initrd_table_override.rst; CONFIG_ACPI_TABLE_UPGRADE). A computer that is not
 # in the table gets nothing. What went into each kernel's image is recorded, so sparky-stereo-known-machines --apply
-# knows which images are behind (ORDER 665).
+# knows which images are behind.
 PREREQ=""
 prereqs() { echo "$PREREQ"; }
 case ${1:-} in prereqs) prereqs; exit 0 ;; esac

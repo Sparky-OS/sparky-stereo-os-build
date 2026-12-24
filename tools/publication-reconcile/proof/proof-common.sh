@@ -1,4 +1,4 @@
-# ORDER 384 (310 proof-common.sh, with the whole pin directory copied; Opus 2026-11-04: the image's debconf answers and grub stubs): sourced inside each fresh container (root, its own APT state).
+# With the whole pin directory copied (the image's debconf answers and grub stubs): sourced inside each fresh container (root, its own APT state).
 # file: source, either /base (the copy equal to the live tree, official key) or /cand (the candidate, throwaway key).
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
@@ -46,7 +46,7 @@ setup_sources() {
 }
 edition() {
     # The candidate is a copied, unsigned pool over the independently indexed published base.
-    # Trusted applies only to this lane's hash-verified local pool, never a public archive.
+    # Trusted applies only to the caller's hash-verified local pool, never a public archive.
     printf 'Types: deb\nURIs: file:/base\nSuites: mashtabba\nComponents: main\nSigned-By: /base/sparky-stereo-repo.asc\n' \
         >/etc/apt/sources.list.d/sparky-stereo.sources
     if [ "$1" = /cand ]; then

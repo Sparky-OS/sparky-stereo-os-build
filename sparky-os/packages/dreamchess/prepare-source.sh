@@ -1,6 +1,6 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/11. Copyright 2026 under the GNU GPL3 License.
-# Sparky Stereo OS, queue row 692: Debian testing's dreamchess 0.3.0-3 source, the base of the edition's DreamChess.
+# Debian testing's dreamchess 0.3.0-3 source, the base of the edition's DreamChess.
 # Usage: prepare-source.sh OUT_DIR   (an empty folder; HTTPS only, from Debian's own archive)
 # The three files are checked against source.sha256 (the .dsc's own Checksums-Sha256 lines name the other two, and apt
 # verified the .dsc against testing's signed Sources when it was first read, 2026-12-11).

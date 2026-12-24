@@ -1,5 +1,5 @@
 #!/bin/bash
-# sparky-stereo-wine's checks (ORDER 252c, J21), in a throwaway container (root): the generated Dolphin entry, and the
+# sparky-stereo-wine's checks, in a throwaway container (root): the generated Dolphin entry, and the
 # worker against a recording stand-in for wine. Usage: run.sh   (the recipe is the folder above this one)
 # Each failure is planted on purpose and has its control.
 set -u

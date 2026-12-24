@@ -1,6 +1,6 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/22. Copyright 2026 under the GNU GPL3 License.
-# Sparky Stereo OS: marble 4:26.04.0-2+stereo3d9+lc1, the successor of the published +stereo3d6+lc1 (queue row 1323).
+# Sparky Stereo OS: marble 4:26.04.0-2+stereo3d9+lc1, the successor of the published +stereo3d6+lc1.
 # +stereo3d7 was the same rebuild without the catalogues, and +stereo3d8 had the text of Marble Maps' button in Marble's
 # catalogue (marble) instead of the one Marble Maps reads (marble-maps, src/apps/marble-maps/main.cpp), so it was English in
 # every language; neither was published and this one takes their place.
@@ -9,9 +9,10 @@
 # on an installed one it holds back Qt WebEngine and all of Debian's abseil 20260817 rebuilds (re2, Arrow, ONNX Runtime,
 # Konqueror). The program's code is unchanged: this is the published source with one changelog entry, made by
 # repo/lc-successor.py --in-place and built against today's archives, as PipeWire's make-source-14.sh was for libcamera.
-# One patch joins the end of its series: ../../translations/marble-order46c-catalogues.patch (ORDER 46c, 20 November 2026), the
-# four 3D sentences in nine languages. packages/catalogue-rebuilds named it for a +stereo3d5 that was never built; the +stereo3d5
-# of row 1159 and the +stereo3d6 of row 818 were made from the published source, whose series never had it, so every published
+# One patch joins the end of its series: ../../translations/marble-order46c-catalogues.patch, the
+# four 3D sentences in nine languages. packages/catalogue-rebuilds named it for a +stereo3d5 that was never built; the later +stereo3d5
+# and +stereo3d6
+# were made from the published source, whose series never had it, so every published
 # Marble shows those sentences in English.
 # Usage: make-source-9.sh PUBLISHED.dsc NEW_OUTPUT_DIR IMAGE
 #   PUBLISHED.dsc: marble_26.04.0-2+stereo3d6+lc1.dsc of the published tree (checked by its sum below), its debian.tar.xz

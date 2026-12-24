@@ -43,7 +43,7 @@ text = text.replace(old, 'Maintainer: Daniel Ramos (Capitain Jack) <Capitain_Jac
 text = text.replace('Homepage: https://invent.kde.org/system/plasma-discover',
                     'Homepage: https://sparkylinux.org\nBugs: https://github.com/Sparky-OS/sparky-stereo-os/issues', 1)
 path.write_text(text)
-# the failures of the cache compile are kept by the edition's one engine of problems (ORDER 380), with the texts in the nine
+# the failures of the cache compile are kept by the edition's one engine of problems, with the texts in the nine
 # languages built into journal catalogs; it is also a build dependency, for the catalog command
 engine = 'sparky-stereo-problems (>= 0.1.2)'
 text = text.replace('Build-Depends: ', 'Build-Depends: ' + engine + ', ', 1)

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/17
 # Copyright 2026 under the GNU GPL3 License
-# The session defaults (ORDER 668) as KConfig reads them: /etc/xdg/ksmserverrc below the person's own file, and the
+# The session defaults as KConfig reads them: /etc/xdg/ksmserverrc below the person's own file, and the
 # layout's launcher. Needs kreadconfig6 (libkf6config-bin). usage: session-defaults.sh PACKAGE_FOLDER|none
 set -u
 SRC=${1:?usage: session-defaults.sh PACKAGE_FOLDER|none}

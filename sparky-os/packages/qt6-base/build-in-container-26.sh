@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sparky Stereo OS: build qt6-base 6.11.2+dfsg-5+stereo3d26 or 27 through Lean Code, inside build-26.sh's container (queue row 121).
+# Sparky Stereo OS: build qt6-base 6.11.2+dfsg-5+stereo3d26 or 27 through Lean Code, inside build-26.sh's container.
 # Created by Daniel Ramos (Capitain Jack) 2026/11/26. Copyright 2026 under the GNU GPL3 License.
 # /src holds the new source; /prev the previous binaries; /repo, /extra, /toolkit as build-26.sh says.
 # After the packages, the build tree builds and runs tst_qwidgetrepaintmanager (Debian builds no tests): its log is

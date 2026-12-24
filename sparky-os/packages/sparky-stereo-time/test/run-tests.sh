@@ -139,7 +139,7 @@ printf '#!/bin/sh\necho run >>%s/runs\n' "$F" >"$F/tool"; chmod +x "$F/busctl" "
 SPARKY_TIME_BUSCTL=$F/busctl SPARKY_TIME_TOOL=$F/tool "$W"; rc=$?
 [ "$(wc -l <"$F/runs" 2>/dev/null)" = 2 ] && echo "PASS watcher runs the tool once per Timezone signal, not for NTP" || { echo "FAIL watcher: $(cat "$F/runs" 2>/dev/null)"; FAILS=$((FAILS + 1)); }
 [ "$rc" = 1 ] && echo "PASS watcher exits 1 when the monitor ends (systemd restarts it)" || { echo "FAIL watcher exit $rc"; FAILS=$((FAILS + 1)); }
-# ---- ORDER 346c: nothing fails silently (Daniel, 2026-11-01). Each case below fails on 20261029~sparky9~0.
+# ---- Nothing fails silently. Each case below fails on 20261029~sparky9~0.
 ok() { if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; FAILS=$((FAILS + 1)); fi; }
 kept() { [ -s "$(rec "$1")" ] && grep -q "\"message\":\"$2\"" "$(rec "$1")"; }
 # a new, empty engine root for the next case

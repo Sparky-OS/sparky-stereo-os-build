@@ -3,7 +3,7 @@
 #   installed.sh DISK VARS OUTDIR [sb|ovmf] [stereo|std]
 # sb: Secure Boot firmware (VARS should have the edition's key enrolled); ovmf: plain UEFI.
 # stereo: QEMU's stereo virtio-vga at 1920x1080 and QEMU's own trace of every scanout and mode set
-# (OUTDIR/qemu-trace.log, the boot chain lane's events); std: the standard VGA.
+# (OUTDIR/qemu-trace.log); std: the standard VGA.
 # OUTDIR gets qmp.sock, serial.sock (a getty there needs serial-getty@ttyS0 enabled in the system),
 # VARS.fd (a copy), cmdline.txt and qemu.log. FW_DIR: the unpacked firmware (default fw/ here). EXTRA_DISK: a further
 # raw disk, read-only (packages to install, for instance). Nothing touches a display.

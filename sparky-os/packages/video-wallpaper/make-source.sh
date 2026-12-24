@@ -2,7 +2,7 @@
 # Created by Daniel Ramos (Capitain Jack) 2026/11/25
 # Copyright 2026 under the GNU GPL3 License
 # The video wallpaper and lock screen plugin org.kde.video, by Jeromy Streets: his Plasma 6 port as merged in
-# Sparky-OS/org.kde.video (branch stereo3d, pull request 26), packaged unchanged (queue row 96). This script makes the
+# Sparky-OS/org.kde.video (branch stereo3d, pull request 26), packaged unchanged. This script makes the
 # unpacked source and its orig tarball from a clone of that repository, and refuses any other commit or tree: the commit,
 # its tree and the SHA-256 of `git archive` are pinned below. No patch of ours is applied; debian/ is the recipe's.
 # Usage: make-source.sh CLONE WORK    (makes WORK/SOURCE and WORK/NAME_UPSTREAM.orig.tar.xz for release/build-dh-lean.sh)

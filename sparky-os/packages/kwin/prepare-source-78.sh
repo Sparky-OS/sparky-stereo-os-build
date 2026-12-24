@@ -1,10 +1,10 @@
 #!/bin/bash
 # SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
 # SPDX-License-Identifier: GPL-3.0-or-later
-# kwin 4:6.7.4-2+stereo3d78: the successor of the staged +77 (row 688, its continuation 1), for row 687
-# (overlay-stereo3d78/). Daniel, 2026-11-18: what he missed: "digital vibrance"; every screen gets a colour
+# kwin 4:6.7.4-2+stereo3d78: the successor of the staged +77
+# (overlay-stereo3d78/). Every screen gets a colour
 # intensity, a chroma scale in Oklab applied once in the output pass, in each eye alike (r687-0001 to r687-0005, the
-# accepted probe of milestone 1, with its autotest); clients see and set it through kde_output_device_v2 33 and
+# accepted probe, with its autotest); clients see and set it through kde_output_device_v2 33 and
 # kde_output_configuration_v2 31 (r687-0006, the in-tree protocol copies); a DRM output offers it where OpenGL draws it
 # and a stereo pair keeps one value (r687-0007); the iZ3D pair gets it on each eye (r687-0008); the store saves it at
 # the protocol's step (r687-0009).

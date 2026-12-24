@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Usage: prepare-source-13.sh PUBLISHED_12_DIR OUT TOOLKIT; SOURCE_DATE_EPOCH is the recipe's date (row 1034).
+# Usage: prepare-source-13.sh PUBLISHED_12_DIR OUT TOOLKIT; SOURCE_DATE_EPOCH is the recipe's date.
 # libkscreen 4:6.7.4-1+stereo3d13 on the published +12: a phone's or headset's screen carries its transmission size (the
 # size its picture is sent at over its link: empty for automatic, the panel's bound, the size sent now) and automatic
 # mode (kde_output_device_v2 32, kde_output_configuration_v2 30 of plasma-wayland-protocols +15), through the

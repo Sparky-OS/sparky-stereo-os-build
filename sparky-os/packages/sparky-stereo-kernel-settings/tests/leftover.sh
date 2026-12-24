@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/11/08
 # Copyright 2026 under the GNU GPL3 License
-# ORDER 463 in the systemd test container (root, throwaway; sparky-stereo-problems and systemd-zram-generator installed, no
+# Proof in the systemd test container (root, throwaway; sparky-stereo-problems and systemd-zram-generator installed, no
 # swap is ever started: containers have no zram). Usage: leftover.sh OLD.deb NEW.deb
 #   OLD (20261106.1) is installed, the leftover state of an upgraded edition is made (generator automatic, the marker the
 #   preinst writes), then NEW is installed over it. With NEW = OLD every check after the install fails: the red run.

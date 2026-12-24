@@ -1,7 +1,7 @@
 #!/bin/bash
 # Build Kubabbar Glass 9's package and stage it with SHA256SUMS. Run inside the build image (it has dpkg-deb and the
-# problems engine), as the lane user.
-#   sparky-stereo-look-kubabbar-glass-9   the classic variant of Kubabbar Glass (queue row 147): its Look and Feel, colour
+# problems engine), as the calling user.
+#   sparky-stereo-look-kubabbar-glass-9   the classic variant of Kubabbar Glass: its Look and Feel, colour
 #                                         schemes, Kvantum themes, window decoration, Plasma style, wallpaper, the
 #                                         fontconfig aliases for the classic font names, and the session helper
 # The family's icons, cursors and loading screen come from sparky-stereo-look-kubabbar-glass, a dependency.

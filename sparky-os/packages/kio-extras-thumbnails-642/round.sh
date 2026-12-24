@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/07
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, queue row 642: builds kio-extras 4:26.08.3-1+stereo3d2+lc1, whose audio and image thumbnailers give a FLAC picture of any
+# Builds kio-extras 4:26.08.3-1+stereo3d2+lc1, whose audio and image thumbnailers give a FLAC picture of any
 # type and a Radiance HDR picture a thumbnail, through Lean Code with the link and start gate (../depth-source/build.sh), after ../not-3d-thumbnail-581/round.sh:
 #   1. kio-extras (next-source.sh from the published +stereo3d1+lc1), built against the published stereo layer
 # Usage: round.sh WORK PUBLISHED_TREE ARCHIVE_DIR [STEP...]

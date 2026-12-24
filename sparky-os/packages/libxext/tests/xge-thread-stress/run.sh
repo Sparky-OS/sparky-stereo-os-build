@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright 2026 Daniel Campos Ramos
 # usage: run.sh OUT [RUNS]  - run in a throwaway container started with --ulimit core=1 and on two CPUs (--cpuset-cpus A,B),
-# where the libxext6 under test is installed with libxrandr-dev, libx11-dev, gcc and xvfb (queue row 762c).
+# where the libxext6 under test is installed with libxrandr-dev, libx11-dev, gcc and xvfb.
 # The X server: with DISPLAY unset the runner starts its own, Xvfb with -nolisten tcp on the first free display (Xvfb names it
 # through -displayfd once it accepts clients), and stops it at the end; with DISPLAY set it uses that server (a session's
 # Xwayland). Builds xrr-stress.c (four threads opening, querying RandR on and closing their own X displays at once), runs it RUNS

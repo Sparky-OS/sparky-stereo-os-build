@@ -1,5 +1,5 @@
 #!/bin/sh
-# usage: pkg-image.sh TAG DEBDIR...  -- a fresh container from the lane image with the staged debs installed (apt-get install ./x.deb)
+# usage: pkg-image.sh TAG DEBDIR...  -- a fresh container from the test image with the staged debs installed (apt-get install ./x.deb)
 export DOCKER_HOST=unix:///K3D/partners/queue/nvidia-gl-stereo-146b/docker.sock
 TAG=$1; shift
 M=""; for d in "$@"; do M="$M -v $d:/debs/$(basename $d):ro"; done

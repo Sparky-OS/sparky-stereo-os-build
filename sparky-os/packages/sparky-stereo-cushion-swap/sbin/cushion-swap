@@ -4,10 +4,10 @@
 # Last update 2026/11/02
 #
 # Cushion Swap File: the swap area stays off, is deployed under memory
-# pressure and retracted only when that is safe. Daniel Ramos's design, his
-# "Dynamic Swap Parachute" (cgm_swap_parachute.sh, 2026-08-01): "swap is a
-# rescue parachute, never a floor". His decision rules and arithmetic are
-# kept as he wrote them; README.md lists what the edition added around them.
+# pressure and retracted only when that is safe. Daniel Ramos's
+# "Dynamic Swap Parachute" (cgm_swap_parachute.sh, 2026-08-01): swap is a rescue parachute, never a floor. Its decision rules and
+# arithmetic are kept as
+# written; README.md lists what the edition added around them.
 #
 #   cushion-swap [--dry-run] [--once] [--interval N]   the daemon (his options)
 #   cushion-swap --thresholds        the values for this machine and why
@@ -24,7 +24,7 @@
 #   cushion-swap --notify            starts the session's notifier, which shows every kept problem
 #   cushion-swap --say KEY [ARG...]  one message of the language files, for the maintainer scripts
 #
-# Nothing fails silently (Daniel, 2026-11-01: "either it works or not and the user must know"). Whatever keeps
+# Nothing fails silently. Whatever keeps
 # the daemon from protecting memory, or from protecting it the way it was set, is a problem kept by the edition's one
 # engine for this boot (sparky-stereo-problems; what, why and what to do), named in the status (PROTECTION=yes, degraded or no,
 # PROBLEMS, REASON), said once in the journal and shown once per session as a notification; it clears when it
@@ -42,13 +42,13 @@
 # CMDLINE_PATH DEV_DISK_DIR SYS_BLOCK_DIR SYS_POWER_DIR
 # FINDMNT_BIN FILEFRAG_BIN BTRFS_BIN CUSHION_SWAP_LANG_DIR SYSTEMCTL_BIN BUSCTL_BIN.
 set -u
-# Not set -e: a long-running daemon must survive one failed command
-# (Daniel's rule); every command whose failure matters is checked.
+# Not set -e: a long-running daemon must survive one failed
+# command; every command whose failure matters is checked.
 
 readonly KIB_PER_MIB=1024
 readonly KIB_PER_GIB=1048576
-# MemTotal from which Daniel's values apply exactly as he set them: his
-# machine has 96 GB (MemTotal 93.42 GiB); every 96 GB machine reports
+# MemTotal from which the original values apply exactly: the machine they were set on
+# has 96 GB (MemTotal 93.42 GiB); every 96 GB machine reports
 # 92 to 95 GiB, so 90 GiB keeps all of them on his exact values.
 readonly REFERENCE_KIB=$((90 * KIB_PER_GIB))
 
@@ -77,10 +77,10 @@ SAFETY_TICK_SEC=${SAFETY_TICK_SEC:-10}
 GAME_OPENING_MAX_SEC=${GAME_OPENING_MAX_SEC:-180}
 STEADY_SEC=${STEADY_SEC:-10}
 LAUNCHERS=${LAUNCHERS:-reaper steam-launch-wr pressure-vessel pv-bwrap umu-run powerprofilesct proton wine-preloader wine64-preloade lutris-wrapper gamemoderun legendary gogdl}
-# Problems only by default (Daniel, 2026-10-10 22:47). yes records every
+# Problems only by default (2026-10-10 22:47). yes records every
 # cycle's arithmetic in the file; actions and failures also reach the journal.
 LOG_EVERY_CYCLE=${LOG_EVERY_CYCLE:-no}
-# headroom (the default, Daniel 2026-10-10): the next sample comes before
+# headroom (the default): the next sample comes before
 # memory could fall to the early-warning floor at MAX_ALLOC_MIB_S, never
 # sooner than MIN_INTERVAL_SEC unless the hard floor requires it, and
 # never later than the normal interval (his
@@ -108,7 +108,7 @@ STATE_DIR=${STATE_DIR:-/run/cushion-swap}
 STATE_FILE=$STATE_DIR/state
 STATUS_FILE=$STATE_DIR/status
 HIBERNATE_MARK=$STATE_DIR/hibernate-deployed
-# the problems are kept by the edition's one engine, sparky-stereo-problems, for this boot (ORDER 350): one record per
+# the problems are kept by the edition's one engine, sparky-stereo-problems, for this boot: one record per
 # problem in its /run store, its code the record's key; its session notifier shows them
 PROBLEMS_BIN=${PROBLEMS_BIN:-sparky-stereo-problems}
 PROBLEM_PKG=sparky-stereo-cushion-swap
@@ -295,7 +295,7 @@ problem_clear() {
 	unset "PROBLEM_BODY[$code]"
 	if ((!DRY_RUN)) && [[ -e $file ]]; then
 		"$PROBLEMS_BIN" clear --boot "$PROBLEM_PKG" "$code" 2>/dev/null || log_err "cannot clear the problem $code ($PROBLEMS_BIN clear failed)"
-		# the default log has only real problems (Daniel, 2026-10-10): that one is gone shows in the status, and
+		# the default log has only real problems: that one is gone shows in the status, and
 		# in the log only with every-cycle logging
 		[[ $LOG_EVERY_CYCLE == yes ]] && log_cycle "resolved: $code"
 	fi
@@ -348,7 +348,7 @@ gib_into() {
 	printf -v "$1" '%d.%02dGiB' "$(($2 / KIB_PER_GIB))" "$((($2 % KIB_PER_GIB) * 100 / KIB_PER_GIB))"
 }
 
-# Whole GiB as Daniel wrote them ("20GiB"), other values with two decimals.
+# Whole GiB as the original writes them ("20GiB"), other values with two decimals.
 label_into() {
 	if (($2 % KIB_PER_GIB == 0)); then
 		printf -v "$1" '%dGiB' "$(($2 / KIB_PER_GIB))"
@@ -407,8 +407,9 @@ read_meminfo() {
 	return 0
 }
 
-# Daniel's thresholds below the reference scale with MemTotal: each one is
-# the same share of RAM as on his machine. A value in the settings file wins;
+# The original thresholds below the reference scale with MemTotal: each one is
+# the same share of RAM as on the reference machine. A value in the settings file
+# wins;
 # his own GiB names are accepted too.
 setting_kib() {
 	local out=$1 mib_name=$2 gib_name=$3 base_gib=$4 floor_mib=$5 value total=$MEM_TOTAL_KIB
@@ -632,7 +633,7 @@ run_cycle_unlocked() {
 	CYCLE=$((CYCLE + 1))
 
 	if ! read_meminfo; then
-		# Daniel's fail-safe: no action without the numbers; and the person is told memory is not protected
+		# The fail-safe: no action without the numbers; and the person is told memory is not protected
 		problem_set meminfo no LOCAL3 "$MEMINFO_PATH" "$MEMINFO_WHY"
 		((DRY_RUN)) || write_status unknown
 		return 0
@@ -657,7 +658,7 @@ run_cycle_unlocked() {
 	label_into rate_l "$RATE_KIB"
 	label_into margin_l "$RETRACT_MARGIN_KIB"
 
-	# --- DEPLOY evaluation (Daniel's) ---------------------------------------
+	# --- DEPLOY evaluation (the original's) ---------------------------------------
 	local hard_trigger=0 rate_trigger=0 rate_reason=""
 	((MEM_AVAILABLE_KIB < DEPLOY_HARD_KIB)) && hard_trigger=1
 
@@ -689,7 +690,7 @@ run_cycle_unlocked() {
 	fi
 	((deploy_trigger)) && LAST_DANGER_EPOCH=$now
 
-	# --- RETRACT evaluation (Daniel's, plus an unused area) ------------------
+	# --- RETRACT evaluation (the original's, plus an unused area) ------------------
 	local swap_active_rc=0
 	area_state
 	swap_active_rc=$?
@@ -709,9 +710,9 @@ run_cycle_unlocked() {
 		LAST_DANGER_EPOCH=$now
 		quiet_elapsed=0
 	fi
-	# His rule: something in swap, MemAvailable above it plus the margin
-	# (swapoff reads every swapped page back), quiet for the window. Daniel,
-	# 2026-10-10: an area that is on and holds nothing goes off after the
+	# The rule: something in swap, MemAvailable above it plus the margin
+	# (swapoff reads every swapped page back), quiet for the window.
+	# An area that is on and holds nothing goes off after the
 	# quiet window too; swapoff then reads nothing back. Never while a
 	# hibernation is using the area.
 	if ((((swap_used_kib > 0 && MEM_AVAILABLE_KIB > margin_kib) || area_empty) && quiet_elapsed >= QUIET_SECONDS && !hold)); then
@@ -802,7 +803,7 @@ run_cycle_unlocked() {
 	CYCLE_AVAIL_KIB=$MEM_AVAILABLE_KIB
 }
 
-# The wake-up (Daniel, 2026-10-10): the kernel's PSI trigger where the kernel has PSI, else his poller
+# The wake-up: the kernel's PSI trigger where the kernel has PSI, else his poller
 # (compatibility mode). That a kernel has no PSI, or that PSI=off was chosen, is said in MODE_REASON and is no
 # problem; a kernel that has PSI while the trigger cannot be armed or is lost is one: the poller keeps memory
 # protected meanwhile, as before, and the person is told, with PSI=off to make that mode their choice and a
@@ -918,7 +919,7 @@ update_game_opening() {
 	local avail=${CYCLE_AVAIL_KIB:-0} moved
 	moved=$((avail - STEADY_REF_KIB))
 	((moved < 0)) && moved=$((-moved))
-	# Steady: moving slower than Daniel's rate threshold for STEADY_SEC.
+	# Steady: moving slower than the rate threshold for STEADY_SEC.
 	if ((moved * RATE_WINDOW_SEC >= RATE_KIB * STEADY_SEC)); then
 		STEADY_REF_KIB=$avail
 		STEADY_REF_MS=$now_millis
@@ -1126,8 +1127,8 @@ initramfs_generator() {
 	done < <("$DPKG_QUERY_BIN" -W -f='${Package} ${db:Status-Status}\n' initramfs-tools dracut 2>/dev/null)
 }
 
-# Where the hibernation image goes (Daniel, 2026-10-10: "pointing to the
-# file"). With initramfs-tools, first the installer's
+# Where the hibernation image
+# goes. With initramfs-tools, first the installer's
 # /etc/initramfs-tools/conf.d/resume: RESUME= names the device
 # (initramfs.conf(5)), RESUME_OFFSET= the swap file's first page on it;
 # RESUME=none means no hibernation. With dracut, whose initramfs resumes only
@@ -1619,8 +1620,8 @@ notify_session() {
 	"$SYSTEMCTL_BIN" --user start sparky-stereo-problems-notifier.service
 }
 
-# --adopt installer|upgrade|mine (0.3.5, ORDER 572): the installer's swap area becomes the Cushion Swap area.
-# Daniel's design: swap off until memory runs short. The edition's installer (Calamares' fstab step) writes the swap
+# --adopt installer|upgrade|mine (0.3.5): the installer's swap area becomes the Cushion Swap area.
+# The design: swap off until memory runs short. The edition's installer (Calamares' fstab step) writes the swap
 # area it made as an always-on line ("defaults"), so swapon -a switched it on at every boot and the daemon, which takes
 # only AREA= or a line marked noauto, had no area ("no swap area is configured").
 #   installer: called by the installer in the new system right after it wrote /etc/fstab: the first swap line is the

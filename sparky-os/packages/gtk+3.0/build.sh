@@ -1,8 +1,9 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/26
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS: builds gtk+3.0 3.24.52-3+stereo3d2+lc1 (queue row 137, GIMP milestone 3: the deep and HDR canvas;
-# +stereo3d1 was made by build-stereo3d1.sh from Debian's 3.24.52-3): make-source-2.sh, the successor of +stereo3d1, then
+# Sparky Stereo OS: builds gtk+3.0 3.24.52-3+stereo3d2+lc1 (for GIMP's deep and HDR canvas; +stereo3d1 was made by
+# build-stereo3d1.sh from Debian's
+# 3.24.52-3): make-source-2.sh, the successor of +stereo3d1, then
 # release/build-from-lc-dsc.sh with the Lean Code link and start gate, compared with the +stereo3d1 build. The gate's
 # archive list is this folder's archive-sources.json (Debian testing, deb-multimedia, the edition's tree) unless
 # SPARKY_LC_ARCHIVE_DIR names one.
@@ -12,7 +13,7 @@
 #             which the gate compares with
 #   REPO      the edition's repository, mounted read-only
 #   IMAGE     the build image (default sparky-lc-migration:20261020)
-# GTK's own test suite is not run in this build (nocheck): the lane's proof runs it on the tree before and after the
+# GTK's own test suite is not run in this build (nocheck): the proof runs it on the tree before and after the
 # patches, as Debian's build runs it.
 # libgtk-3-0-udeb is not built (noudeb, as +stereo3d1's build-in-container.sh): Debian-Installer's GTK front end, which
 # the edition's installer, Calamares, does not use; its udeb dependencies cannot be solved with the deb packages in one

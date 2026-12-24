@@ -370,7 +370,7 @@ PY
 		chmod 755 "$B/shim/dpkg-shlibdeps"
 		SHIM="$B/shim"
 	fi
-	# 4b. the link check (ORDER 402). The FFmpeg source carries Lean Code's gate, which refuses to qualify a build unless it is
+	# 4b. the link check. The FFmpeg source carries Lean Code's gate, which refuses to qualify a build unless it is
 	#     given signed archives to resolve the build's dependencies from and a private scratch folder (lean/archive.md). On this
 	#     computer the archives are its own: the sources of apt that serve what the build depends on, with the keys apt trusts for
 	#     them (link-config). The reference build is the edition's own FFmpeg of the same version, which the repository serves:
@@ -390,8 +390,7 @@ PY
 	chown "$BUILD_USER" "$LC/previous.list"
 	note "link check: reference build: $(wc -l <"$LC/previous.list") packages"
 
-	# every processor, at normal priority, the rebuild after an update too (Daniel, 2026-11-02: "any build at update
-	# time - DO NEVER CAP EXECUTION")
+	# every processor, at normal priority, the rebuild after an update too
 	cores=$(nproc 2>/dev/null || echo 1)
 	jobs=$cores
 	DBO="nocheck parallel=$jobs"
@@ -401,7 +400,7 @@ PY
 	if [ $? -ne 0 ]; then
 		cp "$B/build.log" "$STATE/last-build.log" 2>/dev/null
 		tail -n 25 "$B/build.log"
-		# the cause, said as it is: a retry does not mend a fault of this package (ORDER 462)
+		# the cause, said as it is: a retry does not mend a fault of this package
 		cause=$(explain_build_failure "$STATE/last-build.log") || cause=
 		case "$cause" in
 		LOCAL85\ *) fail LOCAL85 "$VER" "${cause#LOCAL85 }" "$STATE/last-build.log" ;;

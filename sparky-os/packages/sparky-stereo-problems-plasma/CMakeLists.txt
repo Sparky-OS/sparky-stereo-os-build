@@ -30,7 +30,7 @@ install(FILES sparky-stereo-problems.notifyrc DESTINATION ${KDE_INSTALL_KNOTIFYR
 install(FILES systemd/user/sparky-stereo-problems-notifier.service systemd/user/sparky-stereo-problems-notifier.path
         DESTINATION ${KDE_INSTALL_SYSTEMDUSERUNITDIR})
 
-# The Problems page of System Settings (ORDER 468), beside the notifier: the same engine, the same dismissals
+# The Problems page of System Settings, beside the notifier: the same engine, the same dismissals
 add_subdirectory(kcm)
 
 if(BUILD_TESTING)

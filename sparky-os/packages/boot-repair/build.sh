@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sparky Stereo OS: builds boot-repair 4ppa200+stereo3d2+lc1 from SparkyLinux's 4ppa200 source package (queue row 890).
+# Sparky Stereo OS: builds boot-repair 4ppa200+stereo3d2+lc1 from SparkyLinux's 4ppa200 source package.
 # Created by Daniel Ramos (Capitain Jack) 2026/12/18
 # Copyright 2026 under the GNU GPL3 License
 # The shape of packages/calamares (a patch folder, a run script that mounts the recipe and the source) and of
@@ -9,7 +9,7 @@
 #   SRC_DIR  the folder holding boot-repair_4ppa200.dsc and boot-repair_4ppa200.tar.xz (from the pool of repo.sparkylinux.org; build-in-container.sh checks their sha256)
 # Needs SPARKY_LC_ARCHIVE_DIR (the link gate's folder: sources.json and the keyrings it names, sparky-os/lean/archive.md)
 # (SPARKY_PUBLISHED_TREE, optional: the published tree, mounted read only at /repo for a sources.json that names file:/repo)
-# and an image with the build tools: IMAGE (default sparky-lc-migration:20261020; a lane builds its own from debian:testing with build-essential, debhelper, devscripts, dpkg-dev, fakeroot, python3, python3-yaml, bubblewrap, nodejs, node-acorn, perl, gcc, quilt, patch, xz-utils).
+# and an image with the build tools: IMAGE (default sparky-lc-migration:20261020; a caller builds its own from debian:testing with build-essential, debhelper, devscripts, dpkg-dev, fakeroot, python3, python3-yaml, bubblewrap, nodejs, node-acorn, perl, gcc, quilt, patch, xz-utils).
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/../../repo/build-provenance.sh"

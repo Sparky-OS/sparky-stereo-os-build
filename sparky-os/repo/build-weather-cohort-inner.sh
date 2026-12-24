@@ -47,8 +47,9 @@ case "$COMPONENT" in
                   --preserve-source 'templates/kirigami6/*' 'KDevelop installs these templates as authored.')
         ;;
     plasma-runners-addons)
-        # +stereo3d7 (queue row 857, continuation 3: the aurora and the Sun's state) on the published +stereo3d5+lc1 (row
-        # 769), which already carries the icon, location and forecast patches; the space weather patch goes after them in
+        # +stereo3d7 (the aurora and the Sun's state) on the published
+        # +stereo3d5+lc1, which already carries the icon, location and forecast patches; the space weather patch goes after
+        # them in
         # its series. +stereo3d6 (the aurora alone) was staged and never published.
         base=kdeplasma-addons_6.7.4-1+stereo3d5+lc1.dsc
         digest=f8b7c54a76b3b4904cdbc0145634eb3140fba9d5c1192755621dfe84cb5cbf34
@@ -150,15 +151,15 @@ if sys.argv[2] == 'plasma-runners-addons':
     if control.count(old) != 1:
         raise ValueError('Missing Plasma widgets package')
     paragraph = control.split(old, 1)[1].split('\n\n', 1)[0]
-    # The aurora over the widget's place reads NOAA's forecast through org.sparky.spaceweather (queue row 857): a QML
+    # The aurora over the widget's place reads NOAA's forecast through org.sparky.spaceweather: a QML
     # import of the applet's main file, so a Depends; the Sun's state needs the module's replaced and iconFor() of 0.1.2
     if 'sparky-stereo-spaceweather' not in paragraph:
         control = control.replace(old, old + ' sparky-stereo-spaceweather (>= 0.1.2),', 1)
         paragraph = control.split(old, 1)[1].split('\n\n', 1)[0]
     if 'sparky-stereo-weather-icons' not in paragraph:
         control = control.replace(old, old + ' sparky-stereo-weather-icons,\n         qml6-module-org-kde-kirigami (>= 6.32.0-1+stereo3d2+lc1),\n        ', 1)
-    # Weather Report finds its place through GeoClue, whose package also starts GeoClue's agent in a Plasma session
-    # (queue row 769); a Recommends, so a person who removes the location service keeps the widgets
+    # Weather Report finds its place through GeoClue, whose package also starts GeoClue's agent in a Plasma
+    # session; a Recommends, so a person who removes the location service keeps the widgets
     old = 'Recommends: plasma-systemmonitor (>= 6.2.90~),'
     if 'geoclue-2.0' not in paragraph:
         if control.count(old) != 1:

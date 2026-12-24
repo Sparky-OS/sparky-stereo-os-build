@@ -4,7 +4,7 @@ set -euo pipefail
 repo=$PWD
 apt_dir=$repo/out/packages/apt
 mkdir -p "$apt_dir/keyring"
-# apt over HTTPS only (ORDER 400b, CVE-2026-109518): this container mounts the host's CA bundle at /run/host-ca.crt and
+# apt over HTTPS only (CVE-2026-109518): this container mounts the host's CA bundle at /run/host-ca.crt and
 # tools/https-only-apt.sh at /run/https-only-apt.sh (read-only); not root, so its settings go to a file apt is pointed at
 HTTPS_ONLY_APT_CONF=$apt_dir/https-only-apt.conf sh /run/https-only-apt.sh
 export APT_CONFIG=$apt_dir/https-only-apt.conf

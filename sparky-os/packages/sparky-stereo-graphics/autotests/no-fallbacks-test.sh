@@ -2,13 +2,13 @@
 # SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# ORDER 346a: every way a GPU choice or a step of the package can fail is said and kept, never replaced by another
-# GPU (Daniel, 2026-11-01: "either it works or not and the user must know"). Black box: the command line, the wrapper,
+# Every way a GPU choice or a step of the package can fail is said and kept, never replaced by another
+# GPU. Black box: the command line, the wrapper,
 # the session script, the maintainer scripts and the notifier, so the same checks run against an older build (red)
 # and this one (green).
 # BIN: folder with sparky-stereo-gpu-env, sparky-stereo-gpu-record and makefixture. SRC: the package source (its
-# scripts). DEBIAN: the folder of the maintainer scripts (default SRC/share/debian). U22, U23, U24, U26, U52 are the
-# rows of ORDER 343's audit.
+# scripts). DEBIAN: the folder of the maintainer scripts (default SRC/share/debian). U22, U52 are the
+# rows of the audit.
 set -u
 BIN=${BIN:?}
 SRC=${SRC:?}
@@ -46,7 +46,7 @@ export DBUS_SYSTEM_BUS_ADDRESS=unix:path=$T/no-system-bus LANG=C.UTF-8
 unset LANGUAGE LC_ALL LC_MESSAGES WAYLAND_DISPLAY DISPLAY DRI_PRIME MESA_VK_DEVICE_SELECT VK_LOADER_DRIVERS_SELECT __NV_PRIME_RENDER_OFFLOAD
 mkdir -p "$XDG_CONFIG_HOME" "$T/none"
 CFG=$XDG_CONFIG_HOME/sparky-stereo-graphicsrc
-# the problems are kept by the edition's one engine (ORDER 350), its messages from catalogs of the page's .po files
+# the problems are kept by the edition's one engine, its messages from catalogs of the page's .po files
 PROBLEMS=$XDG_STATE_HOME/sparky-stereo-problems
 rec() { echo "$PROBLEMS/sparky-stereo-graphics_$1.json"; }
 sparky-stereo-problems catalog sparky-stereo-graphics "$SRC/po" "$T/catalog" --domain kcm_sparkystereo_graphics \
@@ -97,7 +97,7 @@ has "a render node the account may not open: said" "$T/err" "cannot be used by y
 rm -f "$CFG"
 
 echo "== U24: a power profile that cannot be read is said, never Balanced"
-# Automatic is a rule, not the person's choice (ORDER 346g): it cannot place browsers then, said and kept, exit status 5, so
+# Automatic is a rule, not the person's choice: it cannot place browsers then, said and kept, exit status 5, so
 # Plasma's launcher never refuses a program the person placed nowhere
 check "browsers on Automatic without a readable profile: exit 5" "$(rc_of env_for host --category browsers --print gpu)" 5
 has "browsers on Automatic without a readable profile: said" "$T/err" "follows the power profile, and the power profile could not be read: the system bus cannot be reached."

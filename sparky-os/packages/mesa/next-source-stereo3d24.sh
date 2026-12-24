@@ -2,7 +2,7 @@
 # Created by Daniel Ramos (Capitain Jack) 2026/11/15
 # Copyright 2026 under the GNU GPL3 License
 # +stereo3d24 from the one +23+lc1 source, preserving its history and Lean Code toolkit.
-# ORDER 573: the stereo declaration follows the Vulkan swapchain that is current on the surface (patch 0040).
+# The stereo declaration follows the Vulkan swapchain that is current on the surface (patch 0040).
 # Usage: next-source-stereo3d24.sh PREVIOUS.dsc OUT
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)

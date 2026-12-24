@@ -3,7 +3,7 @@
 set -euo pipefail
 mkdir -p /build/home
 rm -f /etc/apt/apt.conf.d/docker-clean
-# apt over HTTPS only (ORDER 400b, CVE-2026-109518): in-rootfs.sh binds the helper and the host CA bundle into this root
+# apt over HTTPS only (CVE-2026-109518): in-rootfs.sh binds the helper and the host CA bundle into this root
 sh /run/https-only-apt.sh
 dpkg --configure -a
 apt-get -y update

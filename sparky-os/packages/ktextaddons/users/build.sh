@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/14
 # Copyright 2026 under the GNU GPL3 License
-# A Debian source that uses ktextaddons, rebuilt by the edition against ktextaddons 2.3.0 (row 1229). Upstream 2.2 and 2.3
+# A Debian source that uses ktextaddons, rebuilt by the edition against ktextaddons 2.3.0. Upstream 2.2 and 2.3
 # changed class layouts and removed exported symbols under unchanged SONAMEs; Debian rebuilt six KDE PIM sources for it
 # ("Rebuild against ktextaddons 2.3.0 as it contains an ABI break", 4:26.08.2-3) and not these. The rebuild is Debian's
 # own: its source unchanged, the one changelog entry, Build-Depends on libktextaddons-dev (>= 2.3.0~) as Debian's -3

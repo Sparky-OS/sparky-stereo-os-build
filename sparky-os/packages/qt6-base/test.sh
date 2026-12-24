@@ -7,7 +7,7 @@
 #   the repository's pool/main/q/qt6-base; the word debian tests Debian's own qt6-base from Debian testing instead, the
 #   control; RESULTS: an empty folder for test.log, summary.txt and a log per failing case). The build's packages are
 #   installed first, their dependencies from the edition's tree (SPARKY_REPO_DIR) and Debian testing.
-# +stereo3d13 fails it: its QtCore module header includes five headers no package ships (ORDER 308).
+# +stereo3d13 fails it: its QtCore module header includes five headers no package ships.
 # Workstation paths come from the local configuration: sparky-os/config/build.conf.example.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)

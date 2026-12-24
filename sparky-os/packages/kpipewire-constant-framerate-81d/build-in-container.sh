@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/25
 # Copyright 2026 under the GNU GPL3 License
-# Runs inside the Lean Code migration container; build.sh starts it. /base is ORDER 740's source, /work the job folder, /repo
+# Runs inside the Lean Code migration container; build.sh starts it. /base is the source, /work the job folder, /repo
 # the signed published tree, /prev the packages this build follows, /toolkit the build tree's sparky-os.
 trap 'chown -R 1000:1000 /work' EXIT
 set -euo pipefail

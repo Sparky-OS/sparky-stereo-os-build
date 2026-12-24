@@ -6,7 +6,7 @@
 #   in to frame-sequential stereo) and runs each subtest of IGT's kms_frame_sequential from IGT_ROOT
 #   (build-igt-root.sh), passing IGT ARGUMENTS (--swap-eyes for the negative control). Writes OUT/console.log,
 #   the IGT logs, the stereo link logs and OUT/dp-fs.decode.txt; check.py OUT reads them.
-# Runs inside an image with qemu-system-x86, busybox-static, cpio, edid-decode and python3 (the lane's bench
+# Runs inside an image with qemu-system-x86, busybox-static, cpio, edid-decode and python3 (the bench
 # image), as the invoking user; nothing touches the host's displays. VKMS only ever runs in the guest.
 set -euo pipefail
 K=$(readlink -f "$1"); ROOT=$(readlink -f "$2"); OUT=$(mkdir -p "$3" && readlink -f "$3"); shift 3

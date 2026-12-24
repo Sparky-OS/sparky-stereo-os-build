@@ -1,5 +1,5 @@
 #!/usr/bin/make -f
-# Stereo Werkkzeug (row 1012). The tree's own builds first: the core, the partners' server and the drawing process by
+# Stereo Werkkzeug. The tree's own builds first: the core, the partners' server and the drawing process by
 # stereo_werkkzeug/build.sh, the fitter by stereo_werkkzeug/fitter/pixels/build.sh, both in Zig (cgm-zig) and both
 # with the font libraries compiled in from the source package's components; then the KDE editor by CMake, which
 # installs every program. The font libraries are named the way the two builds look for them.

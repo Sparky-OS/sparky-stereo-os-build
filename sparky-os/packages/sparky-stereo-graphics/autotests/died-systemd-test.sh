@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# ORDER 467 against a real systemd user manager (not part of ctest: it needs PID 1 systemd in a container, see the package
+# Against a real systemd user manager (not part of ctest: it needs PID 1 systemd in a container, see the package
 # README, "Dying at start"). Programs are started the way KIO starts them (systemdprocessrunner.cpp: a transient service
 # app-NAME@ID.service, Type=simple, ExitType=cgroup, Slice=app.slice, SourcePath the desktop file, the environment the
 # resolver printed), then die, hand over, or are closed. Run as the logged-in user with XDG_RUNTIME_DIR set, the package

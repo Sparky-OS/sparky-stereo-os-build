@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/26
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS: the +lc1 source of Krita 1:6.0.4.1+dfsg-1+stereo3d1 (queue row 148, Krita's milestone 1): Debian's
+# Sparky Stereo OS: the +lc1 source of Krita 1:6.0.4.1+dfsg-1+stereo3d1 (Krita's stereo canvas): Debian's
 # 1:5.3.4.1+dfsg-1 source package (checked against source.sha256), whose tarball is upstream's krita-6.0.4.1 tree, built
 # as Krita's Qt 6 flavour (Krita 6.0.4.1; on Qt 5 the canvas cannot pass 8 bits per channel and has no stereo surface):
 # its orig tarball carried under that version's name (the same bytes), Debian's packaging moved to Qt 6 and KDE

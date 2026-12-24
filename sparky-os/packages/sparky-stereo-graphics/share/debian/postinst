@@ -1,7 +1,7 @@
 #!/bin/sh
 # postinst script
 # Paths and the record tool follow DPKG_ROOT, dpkg's root for the maintainer scripts.
-# Nothing fails silently (Daniel, 2026-11-01). The machine's record of a known model that cannot be written fails the
+# Nothing fails silently. The machine's record of a known model that cannot be written fails the
 # configuration: sparky-stereo-gpu-record says why in the system's language and keeps it for the Graphics page and the
 # notification at login, and dpkg --configure -a does the step again (Debian Policy 6.1: a maintainer script exits
 # non-zero when it fails). systemd's reload is said and kept and the package configures, as debhelper's own reload does

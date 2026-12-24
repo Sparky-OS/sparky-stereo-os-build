@@ -22,7 +22,7 @@ D=$W/$PKG
 mkdir -p "$D/DEBIAN" "$D/usr/bin" "$D/etc/xdg/autostart" "$D/usr/share/sparky/$PKG" "$D/usr/share/sparky-stereo/integrations.d" "$D/usr/share/doc/$PKG" "$D/usr/lib/sparky-stereo" "$D/usr/share/krunner/dbusplugins" "$D/usr/share/dbus-1/services"
 install -m755 "$HERE/bin/sparky-stereo-integration" "$D/usr/bin/"
 install -m755 "$HERE/krunner/missing-program" "$D/usr/lib/sparky-stereo/krunner-missing-program"
-# the problem kept while command-not-found's index was empty ends when an apt update fills it (row 667)
+# the problem kept while command-not-found's index was empty ends when an apt update fills it
 install -m755 "$HERE/bin/sparky-stereo-integration-suggestions" "$D/usr/lib/sparky-stereo/integration-suggestions"
 install -D -m644 "$HERE/share/apt/60sparky-stereo-integration" "$D/etc/apt/apt.conf.d/60sparky-stereo-integration"
 install -m644 "$HERE/share/sparky-stereo-missing-program.desktop" "$D/usr/share/krunner/dbusplugins/"
@@ -34,7 +34,7 @@ ln -s ../sparky-stereo-integration.path "$D/usr/lib/systemd/user/default.target.
 install -m644 "$HERE/share/sparky-stereo-integrationrc" "$D/etc/xdg/"
 install -m644 "$HERE/share/sparky-stereo-integration-sync.desktop" "$D/etc/xdg/autostart/"
 install -m644 "$HERE"/lang/* "$D/usr/share/sparky/$PKG/"
-# the engine's messages (ORDER 346f-3): the same language files, as journal catalogs
+# the engine's messages: the same language files, as journal catalogs
 mkdir -p "$D/usr/lib/systemd/catalog"
 sparky-stereo-problems catalog "$PKG" "$HERE/lang" "$D/usr/lib/systemd/catalog" --subject LOCAL1
 install -m644 "$HERE/copyright" "$D/usr/share/doc/$PKG/copyright"
@@ -45,7 +45,7 @@ cat >"$D/DEBIAN/postinst" <<'X'
 #!/bin/sh
 # command-not-found's index is filled by its own apt update hook (/etc/apt/apt.conf.d/50command-not-found); here it is
 # filled at once from the package lists apt already has, when it is still empty. A refresh that fails, or leaves the index
-# empty, is told and kept by the edition's problem engine with a repair that runs it again (ORDER 346f-3, U38);
+# empty, is told and kept by the edition's problem engine with a repair that runs it again;
 # the package stays configured, as debhelper's own scripts complete after a failed refresh.
 set -e
 db=/var/lib/command-not-found/commands.db

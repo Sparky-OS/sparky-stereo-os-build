@@ -5,7 +5,7 @@ workspace=$(cd "$(dirname "$0")/../.." && pwd)
 test -e /.dockerenv
 test "$(id -u)" = 1000
 build=/mnt/build/gl-stereo
-# apt over HTTPS only (ORDER 400b, CVE-2026-109518): the container mounts the host's CA bundle at /run/host-ca.crt and
+# apt over HTTPS only (CVE-2026-109518): the container mounts the host's CA bundle at /run/host-ca.crt and
 # tools/https-only-apt.sh at /run/https-only-apt.sh (read-only); the scripts that run apt in this root start with the helper
 test -r /run/host-ca.crt && test -r /run/https-only-apt.sh
 export PROOT_NO_SECCOMP=1

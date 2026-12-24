@@ -1,12 +1,12 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright 2026 Daniel Campos Ramos
-# Makes the image the users of ktextaddons are rebuilt in with no network (row 1229): the ktextaddons builder image
+# Makes the image the users of ktextaddons are rebuilt in with no network: the ktextaddons builder image
 # (../builder.sh: Debian testing over HTTPS, deb-multimedia, the edition's published tree pinned first, the Lean Code tools)
 # plus the edition's ktextaddons 2.3.0 from its stage, served as one more "Sparky Stereo OS" source, and Debian's build
 # dependencies of every source named, fetched over HTTPS (tools/https-only-apt.sh), then committed as an image.
 # Usage: builder.sh IMAGE_NAME SOURCE_DIR KTEXTADDONS_STAGE LOG_DIR SOURCE...
-#   IMAGE_NAME          the image to make (a lane gives its prefix)
+#   IMAGE_NAME          the image to make (a caller gives its prefix)
 #   SOURCE_DIR          the folder holding Debian's source packages (each recipe's source.sha256 is checked here)
 #   KTEXTADDONS_STAGE   the stage of the edition's ktextaddons 2.3.0 (its SHA256SUMS is checked)
 #   LOG_DIR             a new folder for the logs and the list of what the image holds

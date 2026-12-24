@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-only
-# Proves the edition's linux-libc-dev (kernel/lean/libc-dev.py) in a clean Debian forky amd64 container (ORDER 222):
+# Proves the edition's linux-libc-dev (kernel/lean/libc-dev.py) in a clean Debian forky amd64 container:
 #   1. control: with Debian's linux-libc-dev, a program that includes <drm/drm_mode.h> and uses struct drm_hdmi_3d_metadata does not compile
 #      (libdrm-dev ships copies of drm.h and drm_mode.h of its own in /usr/include/libdrm: a program that includes those sees libdrm'"'"'s sync, not
 #      the kernel package; the script prints whether libdrm'"'"'s copy has the structure);

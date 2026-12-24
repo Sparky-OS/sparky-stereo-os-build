@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/11/08
 # Copyright 2026 under the GNU GPL3 License
-# ORDER 460: ClamAV's two updaters, with the real clamav-freshclam, the real systemd and the real engine.
+# ClamAV's two updaters, with the real clamav-freshclam, the real systemd and the real engine.
 # DESTRUCTIVE FIXTURE: root in a throwaway systemd-PID-1 container only (clamav-freshclam, sparky-stereo-problems and
 # the package OLD installed or installable; no network is needed: freshclam only has to hold its log lock).
 # Usage: clamav-updaters.sh OLD.deb NEW.deb [MORE.deb...]   (0.1.5 Breaks Debian's urfkill, so the edition's urfkill debs go with it)

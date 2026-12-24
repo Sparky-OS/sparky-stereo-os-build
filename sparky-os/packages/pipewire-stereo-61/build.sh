@@ -48,7 +48,7 @@ s = s.replace(old, old + '\t\t$(if $(filter pipewire-tests,$(built_binaries)),-p
 local = '\t\t-Ldebian/pipewire-jack.shlibs.local'
 assert s.count(local) == 1
 s = s.replace(local, '\t\t-Sdebian/pipewire-jack \\\n' + local)
-# Row 682: PipeWire's own FFmpeg converter (videoconvert-ffmpeg.c) is built, linked to the edition's FFmpeg, so a camera
+# PipeWire's own FFmpeg converter (videoconvert-ffmpeg.c) is built, linked to the edition's FFmpeg, so a camera
 # node made through the video adapter can decode its held Motion-JPEG mode for a program that takes only uncompressed video.
 # On amd64 only, chosen by debian/rules from the host architecture (one source, one version for both architectures, as
 # Multi-Arch: same needs): the converter is part of the camera's node inside the 64-bit PipeWire service, and a 32-bit
@@ -119,7 +119,7 @@ PYTHONPATH="$TOOLKIT" python3 -m lean.debian_prepare . "$LC_VERSION" \
 # Every architecture of these Multi-Arch: same packages ships these four files, and dpkg wants their bytes equal across
 # architectures. On a machine with Debian's twin pair, dpkg-stereo projects them and records the authored original, and
 # the edition dpkg's shared-file check then wants that original from our second architecture: shipped projected, it
-# stopped with "trying to overwrite shared" (queue row 1119; lean/LC-PACKAGES.md, files kept as their authors ship them).
+# stopped with "trying to overwrite shared" (lean/LC-PACKAGES.md, files kept as their authors ship them).
 python3 - debian/sparky-lean-payload-preserve.json <<'PYPLAN'
 import json, sys
 why = ('every architecture of this Multi-Arch: same package ships it and dpkg compares their bytes; as authored it '

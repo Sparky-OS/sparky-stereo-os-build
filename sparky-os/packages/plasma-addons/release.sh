@@ -9,7 +9,7 @@ case "$name" in
         digest=29bce34ff76b8716a67cd6cbb511c12c636928586f7a27710160ef054e9eb78a ;;
     plasma-widget-radioglobe)
         # rcspam's main after his v0.3.1 tag (7d14d04, README changes only) with the Marble globe in files of its own:
-        # branch marble-globe of the edition's clone of rcspam/radioglobe (row 818), the commit prepared for his review
+        # branch marble-globe of the edition's clone of rcspam/radioglobe, the commit prepared for his review
         ref=8ffcee251d3335305f4700f18faec6948929004d
         upstream=0.3.1+git20261214.8ffcee2
         commit=8ffcee251d3335305f4700f18faec6948929004d

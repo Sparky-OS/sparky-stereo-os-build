@@ -1,10 +1,10 @@
 #!/bin/bash
-# ORDER 413: starts one proof container: run.sh MODE   (MODE: red | green | modified; container r413-MODE, removed at the end)
+# Starts one proof container: run.sh MODE   (MODE: red | green | modified; container r413-MODE, removed at the end)
 #   red       the published 20261104.3 as the "new" package: every check of the removal must fail (exit 1)
 #   green     the new package over 20261104.3, block file unmodified: exit 0
 #   modified  the new package over 20261104.3, block file edited by a person: exit 0
 # Paths come from the environment: OLD (folder with the published 20261104.3 and the two keyring debs), NEW (folder with the built
-# package), EVID (where the log goes). Needs the https-only helper of /K3D/partners (ORDER 400): every container with apt starts with it.
+# package), EVID (where the log goes). Needs the https-only helper of /K3D/partners: every container with apt starts with it.
 set -u
 MODE=$1
 T=$(cd "$(dirname "$0")" && pwd)

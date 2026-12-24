@@ -1,9 +1,9 @@
 #!/bin/bash
-# Sparky Stereo OS: kdeconnect 26.04.3-2+stereo3d6 (queue row 797), the phone's location over KDE Connect.
+# Sparky Stereo OS: kdeconnect 26.04.3-2+stereo3d6, the phone's location over KDE Connect.
 # Created by Daniel Ramos (Capitain Jack) 2026/12/14
 # Copyright 2026 under the GNU GPL3 License
 # The published +stereo3d5+lc1 source with three patches last in its series, built by the catalogue-rebuilds route:
-# Daniels Šatcs's geolocation plugin (kdeconnect-kde merge request 1032 at babf3970, credited, his design unchanged),
+# Daniels Šatcs's geolocation plugin (kdeconnect-kde merge request 1032 at babf3970, credited, unchanged),
 # the edition's sentences that say what the sharing does, and the catalogues of both in ten languages
 # (sparky-os/translations/kdeconnect-order797.po.patch). The code half is this folder's series, in its order.
 # Usage: build.sh WORK SOURCE_DIR PREVIOUS_DIR

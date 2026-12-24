@@ -1,5 +1,5 @@
 #!/bin/bash
-# sparky-stereo-firewall-apps' checks (ORDER 252c, J19), in a throwaway container (root, no NET_ADMIN) that has ufw,
+# sparky-stereo-firewall-apps' checks, in a throwaway container (root, no NET_ADMIN) that has ufw,
 # iptables and sparky-stereo-problems: the installed package against a profile that arrives later through a dpkg trigger.
 # ufw writes /etc/ufw/user.rules and user6.rules without touching the kernel's firewall while it is off, which is what is read.
 # Usage: DEB=/path/package.deb PROFILE_DEB=/path/kdeconnect.deb run.sh      (the profile is the one the kdeconnect package ships)

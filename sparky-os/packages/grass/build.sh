@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sparky Stereo OS, ORDER 50 step 3: grass 8.5.0-1+stereo3d1+lc1, Debian testing's own source plus the five patches of
+# Grass 8.5.0-1+stereo3d1+lc1, Debian testing's own source plus the five patches of
 # patches/ (the 3D view's stereo pair, fitted to the person's depth limits) and the ten-language sentences of
 # ../../translations/grass-3d-view-stereo.po.patch.
 #   build.sh DEBIAN.dsc WORK   (disposable container with the build dependencies, bubblewrap, clang, python3, devscripts;

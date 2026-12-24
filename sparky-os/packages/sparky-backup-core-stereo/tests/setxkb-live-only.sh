@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright 2026 Daniel Campos Ramos
-# Sparky SetXKB's autostart unit: skipped on an installed system, run in a live session (ORDER 755, queue 758).
+# Sparky SetXKB's autostart unit: skipped on an installed system, run in a live session (queue 758).
 # Run as root in a throwaway container with systemd as PID 1 (docker run -d --cgroupns=private --security-opt writable-cgroups=true
 # --tmpfs /run --tmpfs /tmp IMAGE /lib/systemd/systemd). A container cannot replace /proc/cmdline, so the kernel command line
 # of the case is given to the user manager through systemd's own $SYSTEMD_PROC_CMDLINE (systemd(1)). Needs systemd, dbus and

@@ -2,7 +2,7 @@
 # Created by Daniel Ramos (Capitain Jack) 2026/12/12
 # Copyright 2026 under the GNU GPL3 License
 #
-# digiKam's model files, one package per feature (queue row 748): digikam-models-faces, -aesthetics, -aitools and
+# digiKam's model files, one package per feature: digikam-models-faces, -aesthetics, -aitools and
 # -autotags. Each package is small; it carries the edition's install-download declaration (size and source), a model
 # profile for sparky-stereo-apt's model-profilectl (digiKam's own file names, sizes and SHA-256 from its
 # dnnmodels.conf, KDE's own addresses), and links from /usr/share/digikam/facesengine, where digiKam and Showfoto

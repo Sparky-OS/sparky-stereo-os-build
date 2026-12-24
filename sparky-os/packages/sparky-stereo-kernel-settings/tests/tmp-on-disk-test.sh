@@ -6,8 +6,8 @@
 # /tmp on disk, as root in a disposable container: the package's maintainer
 # scripts (DEB = the built package) mask tmp.mount once and leave an
 # administrator's choice alone, and ship no /tmp rule: /tmp keeps its files across
-# boots (Daniel, 2026-11-02: "I never asked for a wipe"), and ship /etc/tmpfiles.d/tmp.conf, which keeps them
-# between boots too: no age cleanup (Daniel, 2026-11-06: "make sure the tmp cleaner is really off").
+# boots, and ship /etc/tmpfiles.d/tmp.conf, which keeps them
+# between boots too: no age cleanup.
 # OLD = the previously published package, installed in the container (the upgrade proof); datefudge moves the clock (libfaketime would shift the files' own times too).
 set -u
 DEB=${DEB:?built package}

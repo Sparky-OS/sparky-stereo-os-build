@@ -1,10 +1,10 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/10
 # Copyright 2026 under the GNU GPL3 License
-# Rows 679 and 680: a pinned launcher whose program is not installed is hidden, and the Default Applications page's Defaults
+# A pinned launcher whose program is not installed is hidden, and the Default Applications page's Defaults
 # selects the Stereo Browser. Usage: IMAGE=BUILDER REPO=PUBLISHED_TREE SPARKY_LC_ARCHIVE_DIR=DIR
 #        build-launchers.sh WORK PREDECESSOR SIBLINGS PREVIOUS
-# PREDECESSOR holds the published plasma-workspace source closure (+stereo3d14, row 190). SIBLINGS holds the edition
+# PREDECESSOR holds the published plasma-workspace source closure (+stereo3d14). SIBLINGS holds the edition
 # packages the binaries need beside Debian's (Qt, KDE Frameworks, KWin, the screensavers and their family, as apt picks them
 # with Debian first). PREVIOUS holds the predecessor's binaries for the link gate. The container is removed when the script
 # ends, also after a failed step; its full ID stays in WORK/container.id.

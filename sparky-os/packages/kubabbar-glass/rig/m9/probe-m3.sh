@@ -1,6 +1,6 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-only
-# DESKTOP_PROBE for the stereo-proof-rig's login-splash/login.sh, Kubabbar Glass 9 milestone 3: STEPS is a list of
+# DESKTOP_PROBE for the stereo-proof-rig's login-splash/login.sh, Kubabbar Glass 9 STEPS is a list of
 # session3.py steps ("bars greeter-family dock") and of session2.py's ("panels:NAME panelshot:NAME") run in this login.
 set -u
 M9=${M9:-/m9}

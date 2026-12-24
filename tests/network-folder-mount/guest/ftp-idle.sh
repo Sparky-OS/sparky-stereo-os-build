@@ -1,5 +1,5 @@
 #!/bin/bash
-# Row 681, in the guest as root: an rclone FTP mount left idle, then listed again, with rclone's options as given
+# In the guest as root: an rclone FTP mount left idle, then listed again, with rclone's options as given
 #   ftp-idle.sh LABEL IDLE_SECONDS RCLONE_OPTIONS...
 set -u
 . /kit/guest/lib.sh

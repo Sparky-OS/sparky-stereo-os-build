@@ -74,7 +74,7 @@ License: LGPL-2+
 p.write_text(s.replace(anchor, stanza + anchor))
 COPYRIGHT
 # stereo areas load libstereo-declare when the first one asks; they are a designed feature, so libgtk-3-0t64 depends on it
-# (memory design-check-every-default: a dependency a designed feature needs is a Depends); 1.7.0 declares X11 children
+# (a dependency a designed feature needs is a Depends); 1.7.0 declares X11 children
 # and their place, which this build uses with the Wayland declaration
 python3 - <<'CONTROL'
 from pathlib import Path

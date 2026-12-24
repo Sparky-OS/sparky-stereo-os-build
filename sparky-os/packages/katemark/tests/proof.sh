@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/20
 # Copyright 2026 under the GNU GPL3 License
-# The proof of ORDER 51, one fresh session per case: runs run-proof.sh in an image with no network at all.
+# The proof, one fresh session per case: runs run-proof.sh in an image with no network at all.
 # Usage: proof.sh IMAGE OUTDIR SKILL_SCRIPTS ENABLE   (IMAGE the -red or -green image of rig-image.sh; SKILL_SCRIPTS the stereo-proof-rig scripts folder)
 set -euo pipefail
 STEPS=${5:-steps-preview.txt}

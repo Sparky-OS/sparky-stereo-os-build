@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/06
 # Copyright 2026 under the GNU GPL3 License
-# ORDER 265c: run vlc-stereo3d19-build.sh in a container of IMAGE (the published set with VLC Stereo's build dependencies),
+# Run vlc-stereo3d19-build.sh in a container of IMAGE (the published set with VLC Stereo's build dependencies),
 # with the build's provenance recorded (build-provenance.sh) and apt over HTTPS only (tools/https-only-apt.sh).
 # Usage: SPARKY_LC_ARCHIVE_DIR=DIR vlc-stereo3d19-run.sh IMAGE OUT [REPO]
 #   DIR    the link gate's folder, mounted at /archive: sources.json (Debian forky, deb-multimedia forky and the edition's published tree as file:/repo) and the public keyrings it names

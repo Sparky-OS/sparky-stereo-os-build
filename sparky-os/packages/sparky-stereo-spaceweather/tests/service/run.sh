@@ -210,7 +210,7 @@ nm_pid=$!; sleep 0.5
 due_now; fetch > /dev/null
 check C14-known-again "$([ "$(state networkManager)" = True ]; echo $?)" "networkManager=$(state networkManager)"
 
-# The cases of 0.1.1 (queue row 857, continuation 2): helpers
+# The cases of 0.1.1: helpers
 delay_s() { python3 -I -c 'import json,sys,datetime as d; s=json.load(open(sys.argv[1])); n=d.datetime.fromisoformat(s["next"].replace("Z","+00:00")); a=d.datetime.fromisoformat(s["attempt"]["time"].replace("Z","+00:00")); print(int((n-a).total_seconds()))' $CACHE/state.json 2>/dev/null || echo none; }
 forecast_s() { python3 -I -c 'import json,sys,datetime as d; s=json.load(open(sys.argv[1])); n=d.datetime.fromisoformat(s["grid"]["forecast"].replace("Z","+00:00")); a=d.datetime.fromisoformat(s["attempt"]["time"].replace("Z","+00:00")); print(int((n-a).total_seconds()))' $CACHE/state.json 2>/dev/null || echo none; }
 # next == five minutes (one timer tick) before the forecast's own time, to the second (the attempt's time is written

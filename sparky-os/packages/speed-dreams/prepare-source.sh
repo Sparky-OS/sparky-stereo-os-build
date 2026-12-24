@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/11
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, queue row 706: the upstream source of Speed Dreams as speed-dreams_2.4.2+git20261122.15454c9.orig.tar.xz.
+# The upstream source of Speed Dreams as speed-dreams_2.4.2+git20261122.15454c9.orig.tar.xz.
 #   prepare-source.sh OUTDIR [CODE_CLONE DATA_CLONE FREESOLID_CLONE]
 # Upstream's newest release, v2.4.2, still carries ten GLF font textures (five without a record of their original
 # fonts); upstream's main draws its text with TrueType fonts, each with its licence file, since 2025-11-17. So the

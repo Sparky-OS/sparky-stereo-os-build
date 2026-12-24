@@ -1,5 +1,5 @@
 #!/bin/bash
-# a3.sh RESULTS PUB_IMAGE Q24_IMAGE FILES -- row 863 part A3: Krita with its "Stereo 3D" canvas (stereo3DCanvas=true in
+# a3.sh RESULTS PUB_IMAGE Q24_IMAGE FILES -- Part A3: Krita with its "Stereo 3D" canvas (stereo3DCanvas=true in
 # kritadisplayrc, as Krita's own proof set it) and a side-by-side document open (FILES/krita-pair.png, 1600x700): the
 # canvas is shown through KisStereoCanvasLayer, a child QWindow of the main window (a QtWayland subsurface) that Krita
 # moves to the canvas widget's rectangle from a 100 ms timer (patch 0005). The probe watches the canvas widget and reads

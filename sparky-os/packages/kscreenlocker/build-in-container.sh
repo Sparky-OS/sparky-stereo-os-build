@@ -16,7 +16,7 @@ printf 'deb https://deb.debian.org/debian testing contrib non-free non-free-firm
 printf 'Package: *\nPin: release o=Sparky Stereo OS\nPin-Priority: 1001\n' > /etc/apt/preferences.d/edition
 cd /work
 mkdir s3 && cd s3
-# the plain +stereo3d2 source package, the one the +stereo3d2+lc1 build was made from (ORDER 291, source-plain); its .dsc
+# the plain +stereo3d2 source package, the one the +stereo3d2+lc1 build was made from (source-plain); its .dsc
 # pins the files
 echo '4e55eda6ed08ef568ebdfeb2f9f8eaac99640fd51b0929d2abdd2c6051ab15ac  /src/kscreenlocker_6.7.4-1+stereo3d2.dsc' | sha256sum -c
 cp /src/kscreenlocker_6.7.4-1+stereo3d2.dsc /src/kscreenlocker_6.7.4-1+stereo3d2.debian.tar.xz /src/kscreenlocker_6.7.4.orig.tar.xz /src/kscreenlocker_6.7.4.orig.tar.xz.asc .

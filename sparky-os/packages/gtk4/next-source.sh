@@ -5,10 +5,10 @@
 # appended to its series, any new symbols in libgtk-4-1's list, the changelog entry of the plain version then the Lean
 # Code entry on top of that history (repo/lc-successor.py --in-place --overlay), so the old changelog stays a byte
 # identical suffix. The steps:
-#   +stereo3d2+lc1 (published; build.sh made it from Debian's 4.24.1+ds-1) to +stereo3d3 (queue row 137, milestone 3):
+#   +stereo3d2+lc1 (published; build.sh made it from Debian's 4.24.1+ds-1) to +stereo3d3:
 #     four patches (the size of a stereo area's views, the OpenGL way to an X11 area's window, the format and the color
 #     state of the picture, the description of a subsurface's picture on Wayland) and their six symbols;
-#   +stereo3d3+lc1 (row 137's) to +stereo3d4 (queue row 147, milestone 3): GtkScrollbar's steppers, no new symbol.
+#   +stereo3d3+lc1 to +stereo3d4: GtkScrollbar's steppers, no new symbol.
 #   next-source.sh PREDECESSOR.dsc OUT
 #   PREDECESSOR.dsc: the source the next one is made from (its orig tarball beside it)
 #   OUT: receives the new .dsc, Debian tarball, both changelogs and the successor report

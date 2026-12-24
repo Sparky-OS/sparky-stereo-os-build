@@ -1,8 +1,8 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/23
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS: the Oxygen widget style for Qt 5 programs, part of the whole Oxygen suite (queue row 59; Daniel,
-# 2026-10-14: "we need the entire oxygen suite from kde", said after a Debian update dropped Oxygen pieces on his laptop).
+# Sparky Stereo OS: the Oxygen widget style for Qt 5 programs, part of the whole Oxygen
+# suite.
 # KDE still builds it: plasma/oxygen keeps option(BUILD_QT5 "Build Qt5 style" ON) at v6.7.4 and on master. Debian's
 # oxygen 4:6.6.3-1 dropped it ("Drop Qt5/KF5 support", Aurélien Couderc) and the binaries left unstable on 2026-04-08 as
 # "[auto-cruft] NBS (no longer built by oxygen, no reverse dependencies)"; trixie still has them (4:6.3.4-1).

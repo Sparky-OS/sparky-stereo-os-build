@@ -1,5 +1,5 @@
 #!/bin/bash
-# Row 681, in the guest as root: the sleeping NAS (guest/sleepy.py at "sleepy", 10.68.1.3) against each route's
+# In the guest as root: the sleeping NAS (guest/sleepy.py at "sleepy", 10.68.1.3) against each route's
 # patience. Every row puts the NAS to sleep first, then times the first answer a person would wait for.
 #   sleepy-rows.sh DELAY [CONTIMEOUT TIMEOUT]   (DELAY: seconds the NAS takes to wake; rclone's two timeouts, default
 #                                                 the launcher's 15s and 40s)

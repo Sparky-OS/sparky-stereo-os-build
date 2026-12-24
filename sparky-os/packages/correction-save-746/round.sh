@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/12
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, ORDER 746: builds the two sources of the row as packages, each through Lean Code with the link and
+# Builds the two sources of the row as packages, each through Lean Code with the link and
 # start gate (../depth-source/build.sh), and collects them in a flat repository for the next one:
 #   1. stereo-layer 1.24.1-1+lc1 from the fork clone (a correction saved into a PNG as its sTER chunk)
 #   2. gwenview 4:26.04.0-1+stereo3d12+lc1 from the published +stereo3d11+lc1 (the stereo view reads the file again after
@@ -87,13 +87,13 @@ in_container() { # in_container NAME ARGS...: a recipe script inside the migrati
 for step in $STEPS; do
 	[ ! -f "$W/$step.done" ] || { echo "== $step: done before"; continue; }
 	echo "== $step"
-	# The date of a source is its own recipe's: a date exported for one step must not reach the next (ORDER 551)
+	# The date of a source is its own recipe's: a date exported for one step must not reach the next
 	if [ -n "$ROUND_EPOCH" ]; then export SOURCE_DATE_EPOCH=$ROUND_EPOCH; else unset SOURCE_DATE_EPOCH; fi
 	case $step in
 	layer)
 		rm -rf "${W:?}/stereo-layer-src"; mkdir -p "$W/stereo-layer-src"
 		# stereo-layer's tests need the KImageFormats plugin, which needs the layer's policy library: nocheck here, the
-		# whole suite is run on the same commit outside the package build (the lane's rig/layer-test.sh)
+		# whole suite is run on the same commit outside the package build (the rig/layer-test.sh)
 		SOURCE_NAME=${BUILD_NAME_PREFIX}-source-stereo-layer "$DEPTH/stereo-layer-source.sh" "$FORK" "$REV" "$W/stereo-layer-src" | tail -3
 		build stereo-layer "$W/stereo-layer-src" nocheck
 		;;

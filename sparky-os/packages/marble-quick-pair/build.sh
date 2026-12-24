@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sparky Stereo OS: marble 4:26.04.0-2+stereo3d6, the published +stereo3d5 source with one patch of its own (queue row 818):
+# Sparky Stereo OS: marble 4:26.04.0-2+stereo3d6, the published +stereo3d5 source with one patch of its own:
 # the Qt Quick item's stereo globe fitted to the person's depth limits, in any window (Plasma's shell included).
 # Created by Daniel Ramos (Capitain Jack) 2026/12/14
 # Copyright 2026 under the GNU GPL3 License

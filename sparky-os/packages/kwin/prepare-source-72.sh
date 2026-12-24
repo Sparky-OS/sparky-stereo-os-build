@@ -1,15 +1,15 @@
 #!/bin/bash
 # SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
 # SPDX-License-Identifier: GPL-3.0-or-later
-# kwin 4:6.7.4-2+stereo3d72: the one successor of the staged +71 (rows 1001 and 1092), for rows 1098 and 1097.
-# Row 1098: every screencast of +70 and +71 gets about 55 of 60 pictures a second (measured by row 1034: KWin's pacer counts a
+# kwin 4:6.7.4-2+stereo3d72: the one successor of the staged +71, for
+# Every screencast of +70 and +71 gets about 55 of 60 pictures a second (measured by KWin's pacer counts a
 # frame interval from the time the last frame finished being sent, exact to the nanosecond since the edition's patch
 # "screencast: render native panel eyes and preserve fractional refresh"). Upstream's 3fad2bbc (fililip s., BUG 524129, merge
 # request 9736, KWin master and Plasma/6.8) counts from a deadline instead; screencast-pacing/ carries it, adapted to the
 # edition's nanosecond interval (its header says how), after the upstream commit it follows, cf504925 (David Weber, "Timestamp
 # frames at capture time"): with the deadline alone a frame recorded before the output presented it kept the previous
 # presentation's time and KPipeWire dropped it as a duplicate.
-# Row 1097: kwin-dev Depends on extra-cmake-modules and libdrm-dev, which KWinConfig.cmake finds (the same versions as the
+# kwin-dev Depends on extra-cmake-modules and libdrm-dev, which KWinConfig.cmake finds (the same versions as the
 # source's Build-Depends); KWinConfig.cmake finds Qt6Widgets and Qt6DBus, which KWin::kwin links (dev-config/); and
 # stereo-capture.patch gets its DEP-3 header (dev-config/stereo-capture.dep3), its diff unchanged (checked below).
 set -euo pipefail

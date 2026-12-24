@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
 # SPDX-License-Identifier: MIT
-# A dpkg run that changes nothing costs dpkg-stereo's hooks no rewrite and no read of a package's files (ORDER 367),
+# A dpkg run that changes nothing costs dpkg-stereo's hooks no rewrite and no read of a package's files,
 # and every rule of the runs that do change something stays, in a throwaway Debian container (root) with the edition's
 # dpkg and dpkg-stereo installed:
 #   A. `dpkg --configure -a` with nothing to configure: no projected conffile is written again (0.1.28 put every lean

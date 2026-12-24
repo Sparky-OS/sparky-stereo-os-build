@@ -2,10 +2,10 @@
 #
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/10/02
 # Copyright 2026 under the GNU GPL3 License
-# Builds sparky-stereo-console, Daniel's console touches for Sparky Stereo OS:
-#   /etc/issue, /etc/issue.net   his ASCII art (base/*.client, 2019), edition line
+# Builds sparky-stereo-console, the console touches of Sparky Stereo OS:
+#   /etc/issue, /etc/issue, /etc/issue.net   the edition's ASCII art (base/*.client, 2019), edition line
 #                                "Sparky Stereo OS", live system details from getty
-#   /etc/motd                    his Sparky wording of Debian's no-warranty notice
+#   /etc/motd                    the Sparky wording of Debian's no-warranty notice
 #   /etc/update-motd.d/10-uname  "Sparky Stereo OS based on" + uname -osnrvm
 #   SSH banner                   sshd_config.d drop-in: Banner /etc/issue.net
 #   /etc/skel/.bash_aliases      read by Debian's skel .bashrc ("put all your additions into a separate file like
@@ -14,16 +14,16 @@
 #   fastfetch                    the neofetch layout with the Sparky leaf; `neofetch` runs it
 #   command-not-found            a dependency; its index is filled at build time and by its own apt update hook; bash and fish
 #                                call it already (Debian's /etc/bash.bashrc, fish's own handler); zsh does not, so /etc/zsh/zshrc is
-#                                diverted and ours sources Debian's, then /etc/zsh_command_not_found (ORDER 251)
-# Debian's /etc/issue, /etc/issue.net, 10-uname, nanorc and zshrc are diverted to *.debian (their owners offer no
-# place of their own for these; rows 629/802) and given back when the package is removed. A diversion is added
+#                                diverted and ours sources Debian's, then /etc/zsh_command_not_found
+# Debian's /etc/issue, /etc/issue.net, 10-uname, nanorc and zshrc are diverted to *.debian (their owners offer no place of their own for
+# these) and given back when the package is removed. A diversion is added
 # before its owner's conffile may be installed: the preinst moves the owner's pending PATH.dpkg-new to the diverted
 # name, so our file at PATH never replaces it (Debian Policy, appendix 7: "dpkg does not handle it well").
-# Up to 20261102 the skel .bashrc was diverted too; the postinst gives bash's own back (rows 629/802).
-# A person's change to a file under /etc is kept across upgrades (Debian Policy 10.7.3; row 813): /etc/motd and the
+# Up to 20261102 the skel .bashrc was diverted too; the postinst gives bash's own back.
+# A person's change to a file under /etc is kept across upgrades (Debian Policy 10.7.3): /etc/motd and the
 # two skel files are conffiles; the five at diverted names are kept through ucf by the postinst from the defaults in
 # /usr/share/sparky-stereo-console/defaults, because a conffile there takes the owning package's hash and cannot be
-# removed again (measured with dpkg 1.23.11, row 813); ucf's records let dpkg-stereo --verify name a person's change
+# removed again (measured with dpkg 1.23.11); ucf's records let dpkg-stereo --verify name a person's change
 # to them. Up to 20261121.1 all eight were plain files.
 # Last update 2026/11/22
 # Workstation paths come from the local configuration: sparky-os/config/build.conf.example.
@@ -104,8 +104,8 @@ wr(f'{d}/etc/xdg/fastfetch/config.jsonc', json.dumps(j, indent=4, ensure_ascii=F
 PY
 
 # Debian's skel .bashrc reads ~/.bash_aliases after it has made the prompt and the ls alias, so a new account gets
-# what our own copy of that .bashrc gave up to 20261102, with bash's .bashrc left as bash ships it (rows 629/802).
-# Sparky Stereo OS (Daniel, 2026-10-14: "I love colored console", "my editor of choice in terminal is nano"): the file
+# what our own copy of that .bashrc gave up to 20261102, with bash's .bashrc left as bash ships it.
+# Sparky Stereo OS: the file
 # lands in every new account's home, so it says only what its lines do.
 cat >"$D/etc/skel/.bash_aliases" <<'BASH'
 # Sparky Stereo OS: read by Debian's ~/.bashrc, after it has made the prompt.
@@ -149,7 +149,7 @@ ZSH
 chmod 644 "$D/etc/zsh/zshrc"
 DIVERTED="/etc/issue /etc/issue.net /etc/update-motd.d/10-uname /etc/nanorc /etc/zsh/zshrc"
 GIVEN_BACK=/etc/skel/.bashrc
-# Row 813: the conffiles from this version on, the files the maintainer scripts keep through ucf at the diverted
+# The conffiles from this version on, the files the maintainer scripts keep through ucf at the diverted
 # names (their defaults ship under $S/defaults), and the first version with either: the preinst sets the older plain files
 # aside before the unpack, so dpkg asks nothing and removes nothing of the person's.
 CONFF="/etc/motd /etc/skel/.bash_aliases /etc/skel/.selected_editor"
@@ -163,15 +163,17 @@ done
 # The package keeps owning every folder it puts a file into: /etc/update-motd.d and /etc/zsh stay in its data, empty,
 # so dpkg never removes them under the files ucf keeps there. On a system without zsh-common the console was the only
 # owner of /etc/zsh; 20261122 dropped the folder with its plain file, dpkg removed it at the unpack, and the postinst's
-# ucf could not create /etc/zsh/zshrc (continuation 14, measured on an installed machine; Debian's dpkg-maintscript-helper(1):
-# directories a package needs "need to be shipped in the new packages, or dpkg will not be able to remove them on purge").
+# ucf could not create /etc/zsh/zshrc (measured on an installed machine; Debian's dpkg-maintscript-helper(1): directories a package
+# needs "need to be shipped in the new packages, or dpkg will not be able to remove them on
+# purge").
 subst() { # subst DIVERTED TEMPLATE: the maintainer-script template with this package's names
 	sed -e "s|@PACKAGE@|$PKG|g" -e "s|@DIVERTED@|$1|g" -e "s|@GIVEN_BACK@|$GIVEN_BACK|g" -e "s|@CONFF@|$CONFF|g" \
 		-e "s|@MANAGED@|$MANAGED|g" -e "s|@FIRST@|$FIRST|g" "$2"
 }
 subst "$DIVERTED" "$HERE/preinst.in" >"$D/DEBIAN/preinst"
-# 20261102 and older diverted $GIVEN_BACK: the postinst gives the owning package's file back (a preinst removal would
-# make dpkg delete it as one our old version shipped, measured, rows 629/802)
+# 20261102 and older diverted $GIVEN_BACK: the postinst gives the owning package's file back (a preinst removal would make
+# dpkg delete it as one our old version shipped,
+# measured)
 subst "$DIVERTED" "$HERE/postinst.in" >"$D/DEBIAN/postinst"
 subst "$DIVERTED $GIVEN_BACK" "$HERE/postrm.in" >"$D/DEBIAN/postrm"
 chmod 755 "$D/DEBIAN/preinst" "$D/DEBIAN/postinst" "$D/DEBIAN/postrm"

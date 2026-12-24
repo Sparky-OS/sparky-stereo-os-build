@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 # SPDX-License-Identifier: GPL-2.0-or-later
-# The home's head pose rows (row 1301, continuation 3; row 1308): the plugin's own HeadPose and Problems, built alone
+# The home's head pose rows: the plugin's own HeadPose and Problems, built alone
 # with ASan and UBSan, on a real socket and the real problems engine. Not part of the package's build (the top
 # CMakeLists.txt does not add this folder): it is configured by hand, as the edition's rig does:
 #   cmake -S tests -B /tmp/rows -G Ninja [-DHOME_PLUGIN_DIR=/an/older/plugin] && cmake --build /tmp/rows

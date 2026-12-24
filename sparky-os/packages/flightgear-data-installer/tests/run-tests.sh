@@ -161,7 +161,7 @@ check "--check: exit status 0 while the data is whole" test $? -eq 0
 rm -f "$DATA/Nasal/a.nas"
 "$BIN" --check
 check "--check: exit status is not 0 when a file is missing" test $? -ne 0
-# our own damaged data is put right by the next install, not taken for someone else's (ORDER 645's early conflict check must not stop it)
+# our own damaged data is put right by the next install, not taken for someone else's (the early conflict check must not stop it)
 conf "file://$W/FlightGear-2024.1.5-data.txz"
 run install
 check "damaged data of ours: the next install repairs it (exit $RC, a.nas back)" bash -c "[ $RC -eq 0 ] && [ -f $DATA/Nasal/a.nas ] && grep -q 'is installed in' $OUTF"
@@ -245,7 +245,7 @@ unset CURL_CA_BUNDLE
 conf "file://$W/FlightGear-2024.1.5-data.txz"
 
 
-# 6c ORDER 645: Debian's data already holds the data, and a Timezone folder that is a link out of FlightGear's folder is never followed
+# 6c Debian's data already holds the data, and a Timezone folder that is a link out of FlightGear's folder is never followed
 mkdir -p "$W/fakebin" "$W/zi/America"
 cat >"$W/fakebin/sparky-stereo-problems" <<'EOT'
 #!/bin/bash

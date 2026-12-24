@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/28
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS: builds krita 1:6.0.4.1+dfsg-1+stereo3d2+lc1 (queue row 148, Krita's milestone 2: the depth layers):
+# Sparky Stereo OS: builds krita 1:6.0.4.1+dfsg-1+stereo3d2+lc1 (Krita with the depth layers):
 # make-source-2.sh from the staged 1:6.0.4.1+dfsg-1+stereo3d1+lc1, then release/build-from-lc-dsc.sh with the Lean Code
 # link and start gate. The stereo layer 1.24.0 (libstereo-policy's stereo-depth.h) is not published yet: its packages
 # are the build's siblings, installed before the build dependencies and taken by the link gate as edition siblings.
@@ -13,7 +13,7 @@
 #   SIBLINGS         a folder with the stereo layer 1.24.0's .deb files (libstereo-{av,dibr,layer,policy}1 and -dev)
 #   PREVIOUS         a folder with the published 1:6.0.4+dfsg-1+stereo3d7+lc1 packages the gate compares with ("" for none)
 #   IMAGE            the build image (default sparky-lc-migration:20261020)
-# Krita's own test suite is not built (BUILD_TESTING=OFF in Debian's rules, as Debian builds it); the lane's proof runs
+# Krita's own test suite is not built (BUILD_TESTING=OFF in Debian's rules, as Debian builds it); the proof runs
 # the program from the installed packages.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)

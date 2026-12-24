@@ -2,7 +2,7 @@
 # Created by Daniel Ramos (Capitain Jack) 2026/11/26
 # Copyright 2026 under the GNU GPL3 License
 # thermald on a processor that is not Intel's goes only when removing it removes it alone and brings nothing in: apt's plan
-# is read by every kind of line (ORDER 675, continuation 3). Doubles for dpkg-query, apt-mark and apt-get; the step's own
+# is read by every kind of line. Doubles for dpkg-query, apt-mark and apt-get; the step's own
 # answer read from its check, which says nothing when there is nothing to do. Run in a container whose processor is not an
 # Intel one (the check reads /proc/cpuinfo).
 #   thermald-plan.sh PATH/TO/sparky-stereo-hardware-recipe

@@ -30,7 +30,7 @@ for p in power-saver balanced performance; do
 	check "a10 players $p -> the R5 M430" "$(env_for a10 --category players --profile $p --print render-node)" "/dev/dri/renderD129"
 done
 check "browsers balanced -> main GPU, no variables" "$(env_for host --category browsers --profile balanced | wc -l)" 0
-# split by kind (Daniel, 2026-10-24): other programs on the GPU that draws the desktop in every profile, browsers by the profile, games measured
+# split by kind: other programs on the GPU that draws the desktop in every profile, browsers by the profile, games measured
 for p in power-saver balanced performance; do
 	check "other $p -> the desktop's GPU, no variables" "$(env_for host --category other --profile $p | wc -l) $(env_for host --category other --profile $p --print reason)" "0 desktop"
 	check "a10 games $p -> the R5 M430" "$(env_for a10 --category games --profile $p --print render-node)" "/dev/dri/renderD129"
@@ -139,7 +139,7 @@ check "wrapper: no option, the command runs" "$(wrapped host balanced printf ok)
 check "wrapper: -- ends the options" "$(wrapped host performance -- printf ok)" ok
 check "wrapper: no command exits 2" "$(wrapped host balanced >/dev/null 2>&1; echo $?)" 2
 check "wrapper: option without value exits 2" "$(wrapped host balanced --category >/dev/null 2>&1; echo $?)" 2
-# nothing fails silently (ORDER 346a, U22): a resolver that fails, or none at all, stops the program and says so
+# nothing fails silently: a resolver that fails, or none at all, stops the program and says so
 check "wrapper: a resolver that fails stops the program" "$( (export PATH=$T/broken:/usr/bin:/bin; mkdir -p $T/broken; printf '#!/bin/sh\nexit 1\n' >$T/broken/sparky-stereo-gpu-env; chmod +x $T/broken/sparky-stereo-gpu-env; sh "$RUN" --category games printf ran 2>/dev/null; echo " rc=$?") )" " rc=1"
 check "wrapper: no sparky-stereo-gpu-env at all stops the program" "$( (export PATH=/usr/bin:/bin; sh "$RUN" --category games printf ran 2>/dev/null; echo " rc=$?") )" " rc=127"
 echo "cli: $pass passed, $fail failed"

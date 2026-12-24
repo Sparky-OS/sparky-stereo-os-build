@@ -1,8 +1,8 @@
 #!/bin/bash
 # SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
 # SPDX-License-Identifier: MIT
-# dpkg-stereo 0.1.27 with the edition's dpkg (1.23.11+stereo3d1+lc1) and the shared files of a Multi-Arch: same package
-# (ORDER 363), in a throwaway Debian container (root) where both are installed and dpkg has i386: a package for amd64 and
+# dpkg-stereo 0.1.27 with the edition's dpkg (1.23.11+stereo3d1+lc1) and the shared files of a Multi-Arch: same
+# package, in a throwaway Debian container (root) where both are installed and dpkg has i386: a package for amd64 and
 # i386 whose /usr/share scripts and conffile both architectures share is built here; its amd64 instance is installed and
 # projected, the person edits its conffile; then the i386 instance installs, both reinstall, the recorded instance is
 # removed and installed again, and both are purged. Every shared file stays projected and recorded once, as on disk, the

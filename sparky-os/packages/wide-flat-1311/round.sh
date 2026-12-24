@@ -1,16 +1,16 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/20
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, rows 1311 and 1314: builds, through Lean Code with the link and start gate (../depth-source/build.sh), in a
+# Builds, through Lean Code with the link and start gate (../depth-source/build.sh), in a
 # flat repository:
 #   1. layer: stereo-layer 1.26.0-1+lc1 from the fork clone (an unmarked picture in the shape of a pair is flat when its halves
-#      are certainly two pictures; halves that match are not taken for red-cyan), row 747's layer step
+#      are certainly two pictures; halves that match are not taken for red-cyan), the layer step
 #   2. kio-extras: kio-extras 4:26.08.3-1+stereo3d6+lc1 (next-source-kio-extras.sh from the published +stereo3d5+lc1), whose
 #      image and JPEG thumbnailers' versions go up so the thumbnails cached under 1.25.0's rule are made again, built
-#      against step 1's layer (its Depends on libstereo-layer1 then reads >= 1.26.0); row 681's kio-extras step
+#      against step 1's layer (its Depends on libstereo-layer1 then reads >= 1.26.0); the kio-extras step
 # No other program needs a rebuild for 1.26.0 (README.md says why).
-# The bases are the newest generations in the published tree and in the accepted stages: stereo-layer 1.25.0-1+lc1 (row 747)
-# and kio-extras 4:26.08.3-1+stereo3d5+lc1 (row 681); the link gate compares with the published builds of PUBLISHED_TREE, which
+# The bases are the newest generations in the published tree and in the accepted stages: stereo-layer 1.25.0-1+lc1
+# and kio-extras 4:26.08.3-1+stereo3d5+lc1; the link gate compares with the published builds of PUBLISHED_TREE, which
 # hold those same generations.
 # Usage: round.sh WORK STEREO_LAYER_CLONE REV PUBLISHED_TREE [STEP...]
 #   WORK: the round's folder; a step that left its .done file is not run again
@@ -70,7 +70,7 @@ build() { # build SOURCE SOURCE_DIR ROUND_SOURCES [PROFILES]
 	local name=${1:?}
 	index
 	rm -rf "${BW:?}/${name}-work"
-	# no flat repository while it holds no package (an empty folder gave the pattern itself to the link gate, row 746)
+	# no flat repository while it holds no package (an empty folder gave the pattern itself to the link gate)
 	local new=
 	! compgen -G "$W/new/*.deb" >/dev/null || new=$W/new
 	ROUND_SOURCES=$3 SPARKY_BUILD_PROFILES=${4:-} "$DEPTH/build.sh" "$name" "$BW/$name-work" "$2" "$(previous "$name")" "$TREE" "$W/archive" "$new" "$W/siblings.txt" \
@@ -86,13 +86,13 @@ in_container() { # in_container NAME SCRIPT ARGS...: a recipe script inside the 
 for step in $STEPS; do
 	[ ! -f "$W/$step.done" ] || { echo "== $step: done before"; continue; }
 	echo "== $step"
-	# The date of a source is its own recipe's: a date exported for one step must not reach the next (ORDER 551)
+	# The date of a source is its own recipe's: a date exported for one step must not reach the next
 	if [ -n "$ROUND_EPOCH" ]; then export SOURCE_DATE_EPOCH=$ROUND_EPOCH; else unset SOURCE_DATE_EPOCH; fi
 	case $step in
 	layer)
 		rm -rf "${W:?}/stereo-layer-src"; mkdir -p "$W/stereo-layer-src"
 		# stereo-layer's tests need the KImageFormats plugin, which needs the layer's policy library: nocheck here, the
-		# whole suite is run on the same commit outside the package build (the lane's layer-test.sh)
+		# whole suite is run on the same commit outside the package build (the layer-test.sh)
 		SOURCE_NAME=${BUILD_NAME_PREFIX}-source-stereo-layer "$DEPTH/stereo-layer-source.sh" "$FORK" "$REV" "$W/stereo-layer-src" | tail -3
 		build stereo-layer "$W/stereo-layer-src" '' nocheck
 		;;

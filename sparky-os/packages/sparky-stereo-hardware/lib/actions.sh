@@ -4,7 +4,7 @@
 # Last update 2026/11/03
 # Nothing here falls back to something else on its own: a step that cannot do what it is for says what failed, why and
 # what to do on an ERROR line and returns non-zero, and another path (nouveau for an NVIDIA card) is only ever the
-# person's own choice (Daniel, 2026-11-01: "either it works or not and the user must know").
+# person's own choice.
 
 log() { printf '%s\n' "$*"; }
 
@@ -376,8 +376,8 @@ unneeded_packages() {
 # remove_previous_stack_leftovers BEFORE CLOSURE: after a switch from one NVIDIA stack to the other, the previous stack's
 # leftovers go: the packages that were unneeded by nothing before the switch and are needed by nothing now, among those the
 # previous stack's packages needed (firmware-nvidia-gsp 615 after a switch to 580, libnvidia-egl-wayland1 after a switch back).
-# Never a general autoremove (system-self-prunes, Daniel 2026-10-07: it would remove what the person installed, CUDA on his
-# own host): a package the person installed, and every unneeded package the NVIDIA stack never needed, stay. The removal is
+# Never a general autoremove (system-self-prunes, it would remove what the person installed, CUDA on his own
+# host): a package the person installed, and every unneeded package the NVIDIA stack never needed, stay. The removal is
 # simulated first and must remove exactly these and install nothing; what is removed is said.
 remove_previous_stack_leftovers() {
 	local before=$1 closure=$2 package plan
@@ -544,7 +544,7 @@ setup_nvidia() {
 }
 
 # The SMBus of a desktop board, for OpenRGB's motherboard and memory lights: i2c-dev loaded now and at every boot (OpenRGB's own udev rule
-# gives the seat's user the access once the module has made /dev/i2c-N). ORDER 108, milestone 6.
+# gives the seat's user the access once the module has made /dev/i2c-N).
 setup_i2c_dev() {
 	local modules module failed=0
 	modules=$(awk -F '\t' '$1 == "fact" && $2 == "smbus-modules" {print $3}' "$1")

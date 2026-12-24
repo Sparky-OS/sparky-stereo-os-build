@@ -8,12 +8,12 @@
 # When a desktop session is reachable it also says what each display is doing now, read
 # with kscreen-doctor -o (read-only). Nothing here changes a mode or a setting.
 # A probe that is missing, times out or fails is said in the stack block ("could not be read" or
-# "could not be checked", with the tool and why), never left out or reported as "not announced"
-# (ORDER 346f-3, U41; Daniel, 2026-11-01: "either it works or not and the user must know").
+# "could not be checked", with the tool and why), never left out or reported as "not
+# announced".
 
 set -eu
 
-# The person-readable text is in the edition's nine languages (ORDER 346f-3b; memory required-languages): the same lang/ files
+# The person-readable text is in the edition's nine languages: the same lang/ files
 # as every shell tool of the edition (LOCAL1="..."), found by LANGUAGE (KInfoCenter's rule for the tools it runs), then
 # LC_ALL, LC_MESSAGES and LANG: the whole code, then the bare language (a list that starts with English, en_US:pt_BR, is English),
 # then English. English is always read first, so a

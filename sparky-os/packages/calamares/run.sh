@@ -12,7 +12,7 @@
 #   OUT            an empty folder: the source package, the .deb files, .changes, .buildinfo, the build record, SHA256SUMS
 # SPARKY_LC_ARCHIVE_DIR (required): sources.json and its keyrings, mounted at /archive (sparky-os/lean/archive.md).
 # SPARKY_LC_PREVIOUS_DIR (optional): the published +lc1 packages the gate compares with, mounted at /prev.
-# IMAGE (default sparky-lc-migration:20261020), CPUS (default 4), SPARKY_CONTAINER_PREFIX (a lane's own prefix).
+# IMAGE (default sparky-lc-migration:20261020), CPUS (default 4), SPARKY_CONTAINER_PREFIX (a caller's own prefix).
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 TREE=$(cd "$HERE/../../.." && pwd)

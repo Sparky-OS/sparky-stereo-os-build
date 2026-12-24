@@ -1,5 +1,5 @@
 #!/bin/bash
-# ORDER 428: red and green runs of proof-checks.sh on planted logs, so the checks can be seen to fail.
+# Red and green runs of proof-checks.sh on planted logs, so the checks can be seen to fail.
 # Run in a container:  docker run --rm --network none -v PROOF_SCRIPTS:/proof:ro IMAGE bash /proof/test-checks.sh
 set -u
 T=$(mktemp -d); O=$T/out; mkdir -p $O; PASSED=0

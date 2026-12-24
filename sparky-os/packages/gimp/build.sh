@@ -1,8 +1,8 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/26
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS: builds gimp 3.2.8-1+stereo3d3+lc1 (queue row 137, the stereo GIMP's milestone 3, the deep and HDR
-# canvas; milestone 1's +stereo3d1 was made by make-source.sh from Debian's 3.2.8-1, milestone 2's +stereo3d2 by
+# Sparky Stereo OS: builds gimp 3.2.8-1+stereo3d3+lc1 (the stereo GIMP with the deep and HDR canvas; +stereo3d1, the canvas per
+# eye, was made by make-source.sh from Debian's 3.2.8-1, and +stereo3d2, the depth layers, by
 # make-source-2.sh): make-source-3.sh, the successor of +stereo3d2, then release/build-from-lc-dsc.sh with the Lean Code
 # link and start gate. The gate's archive list is
 # this folder's archive-sources.json (Debian testing, deb-multimedia, the edition's tree) unless SPARKY_LC_ARCHIVE_DIR
@@ -15,7 +15,7 @@
 #                  stereo-layer 1.24.0-1+lc1 (libstereo-policy1, libstereo-policy-dev); empty once a round carries them
 #   REPO           the edition's repository, mounted read-only
 #   IMAGE          the build image (default sparky-lc-migration:20261020)
-# GIMP's own test suite is not run in this build (nocheck): the lane's proof runs it on the tree before and after the
+# GIMP's own test suite is not run in this build (nocheck): the proof runs it on the tree before and after the
 # patches. The earlier build to compare with is the staged +stereo3d2+lc1.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)

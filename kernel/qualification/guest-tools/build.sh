@@ -8,7 +8,7 @@
 # the scheduler is CO-RE, so it loads on the kernel being qualified.
 # Run it in a container that has make, gcc, clang, llvm, libelf-dev, zlib1g-dev, libzstd-dev and pkg-config, as an ordinary
 # user; SOURCE_DIR may be read-only (the build goes to OUT_DIR/build).
-# Until ORDER 627 this folder was a fixture of the kernel-soul lane (bench-run/r2/initrd-tree/guest), removed with that lane.
+# Earlier, this folder was built elsewhere (bench-run/r2/initrd-tree/guest).
 set -eu
 SRC=${1:?usage: build.sh SOURCE_DIR VMLINUX_BTF OUT_DIR}
 BTF=${2:?usage: build.sh SOURCE_DIR VMLINUX_BTF OUT_DIR}

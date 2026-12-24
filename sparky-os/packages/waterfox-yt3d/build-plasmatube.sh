@@ -1,6 +1,6 @@
 #!/bin/bash
 # Sparky Stereo OS: plasmatube 26.08.1-1+stereo3d5+lc1, the +stereo3d4 plain source plus patch 0006 (the yt3d keywords read by
-# libstereo-policy 1.13), built with Lean Code (ORDER 193, 6a-2).
+# libstereo-policy 1.13), built with Lean Code.
 # Created by Daniel Ramos (Capitain Jack) 2026/11/05
 # Copyright 2026 under the GNU GPL3 License
 # Usage: SPARKY_LC_ARCHIVE_DIR=ARCHIVE build-plasmatube.sh WORK PUB PREVIOUS_DIR SOURCE_DIR EXTRA_DIR

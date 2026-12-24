@@ -10,7 +10,7 @@ HERE=$(dirname "$(readlink -f "$0")")
 OUT=$(readlink -f "${1:-.}")
 PKG=sparky-stereo-boot
 VERSION=0.1.17+lc1
-# the host's facts for the build record, and the source date from the recipe's last commit (ORDER 394b, ORDER 421b)
+# the host's facts for the build record, and the source date from the recipe's last commit
 . "$HERE/../../repo/build-provenance.sh"
 sparky_provenance_init "${SPARKY_BUILD_IMAGE:-plymouth-481-base:1}" "$HERE"
 for ((i = 0; i < ${#SPARKY_PROV_ARGS[@]}; i++)); do
@@ -30,7 +30,7 @@ for u in sparky-stereo-boot.socket sparky-stereo-boot@.service sparky-stereo-boo
 done
 install -D -m 644 "$HERE/systemd/system/plymouth-quit.service.d/sparky-stereo-boot.conf" "$D/usr/lib/systemd/system/plymouth-quit.service.d/sparky-stereo-boot.conf"
 install -D -m 644 "$HERE/systemd/system/sddm.service.d/sparky-stereo-boot.conf" "$D/usr/lib/systemd/system/sddm.service.d/sparky-stereo-boot.conf"
-# the restart and shutdown splash with the main screen's choice saved now (0.1.12, ORDER 639): each of Plymouth's
+# the restart and shutdown splash with the main screen's choice saved now (0.1.12): each of Plymouth's
 # shutdown units starts plymouthd through sparky-stereo-boot plymouth-shutdown, with that unit's own mode
 for u in reboot:reboot poweroff:shutdown halt:shutdown kexec:shutdown; do
 	install -d "$D/usr/lib/systemd/system/plymouth-${u%%:*}.service.d"
@@ -42,7 +42,7 @@ mkdir -p "$D/usr/lib/systemd/system/sockets.target.wants" "$D/usr/lib/systemd/sy
 	"$D/usr/lib/systemd/user/default.target.wants" "$D/usr/lib/systemd/catalog"
 ln -s ../sparky-stereo-boot.socket "$D/usr/lib/systemd/system/sockets.target.wants/sparky-stereo-boot.socket"
 ln -s ../sparky-stereo-boot-check.service "$D/usr/lib/systemd/system/multi-user.target.wants/sparky-stereo-boot-check.service"
-# after a start that did not finish (0.1.11, ORDER 572b): the login screen's service counts for systemd's
+# after a start that did not finish (0.1.11): the login screen's service counts for systemd's
 # boot-complete.target, and once that is reached (and after a resume from hibernation, as Debian's grub2-common.service)
 # the start is recorded as finished wherever GRUB's flag is kept
 mkdir -p "$D/usr/lib/systemd/system/boot-complete.target.requires"
@@ -51,10 +51,10 @@ for t in multi-user hibernate hybrid-sleep suspend-then-hibernate; do
 	mkdir -p "$D/usr/lib/systemd/system/$t.target.wants"
 	ln -s ../sparky-stereo-boot-finished.service "$D/usr/lib/systemd/system/$t.target.wants/sparky-stereo-boot-finished.service"
 done
-# this computer's DKMS key (0.1.8, ORDER 374): beside shim and checked against the MOK list at every boot, and placed
+# this computer's DKMS key (0.1.8): beside shim and checked against the MOK list at every boot, and placed
 # when DKMS makes it (the first boot's signing)
 ln -s ../sparky-stereo-boot-secureboot.service "$D/usr/lib/systemd/system/multi-user.target.wants/sparky-stereo-boot-secureboot.service"
-# the anti-cheat start (0.1.17, row 190): its GRUB entry, the one-time restart Plasma asks for through pkexec and
+# the anti-cheat start (0.1.17): its GRUB entry, the one-time restart Plasma asks for through pkexec and
 # polkit, what Easy Anti-Cheat would see, the guard that never lets it run over a hibernated system, and the notice at
 # login that it has no hibernation (the unit runs only with sparky_stereo.anticheat=1 on the kernel line)
 ln -s ../sparky-stereo-boot-anticheat.service "$D/usr/lib/systemd/system/multi-user.target.wants/sparky-stereo-boot-anticheat.service"
@@ -72,7 +72,7 @@ for u in sparky-stereo-boot-export.path sparky-stereo-boot-export.service; do
 	ln -s ../$u "$D/usr/lib/systemd/user/default.target.wants/$u"
 done
 # the boot's messages, word for word, as journal catalogs: the edition's one engine keeps the boot's problems and its
-# session notifier shows them (0.1.6, ORDER 350)
+# session notifier shows them (0.1.6)
 # (the engine runs in a container: it is a package program)
 docker run --rm --name "${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINER_PREFIX-}catalog-$PKG" --ulimit core=1 --cpus "${CPUS:-4}" --network none --platform linux/amd64 \
 	--user "$(id -u):$(id -g)" "${SPARKY_PROV_ARGS[@]}" -e HOME=/tmp -v "$HERE/lang":/lang:ro -v "$D":"$D" "${SPARKY_BUILD_IMAGE:-plymouth-481-base:1}" \
@@ -90,11 +90,11 @@ install -D -m 644 "$HERE/lib/secureboot.py" "$D/usr/lib/sparky-stereo-boot/secur
 # what failed, why and what to do, kept until it is repaired (0.1.5)
 install -D -m 644 "$HERE/lib/problems.py" "$D/usr/lib/sparky-stereo-boot/problems.py"
 install -D -m 755 "$HERE/grub/35_sparky_stereo_secureboot" "$D/etc/grub.d/35_sparky_stereo_secureboot"
-# the menu is never drawn without a loaded font (0.1.10, ORDER 572): right after Debian's 00_header
+# the menu is never drawn without a loaded font (0.1.10): right after Debian's 00_header
 install -D -m 755 "$HERE/grub/01_sparky_stereo_menu" "$D/etc/grub.d/01_sparky_stereo_menu"
-# after a start that did not finish (0.1.11, ORDER 572b): each Linux entry records its start through the load_video
+# after a start that did not finish (0.1.11): each Linux entry records its start through the load_video
 # call Debian's 10_linux writes into it (01_sparky_stereo_menu, 0.1.13), so grub2-common's 10_linux is no longer
-# diverted (rows 629/802: Debian Policy, appendix 7, "Do not attempt to divert a conffile"); the menu's last entry
+# diverted (Debian Policy, appendix 7, "Do not attempt to divert a conffile"); the menu's last entry
 # says why the menu is shown
 install -D -m 755 "$HERE/lib/login-check" "$D/usr/lib/sparky-stereo-boot/login-check"
 install -D -m 755 "$HERE/grub/90_sparky_stereo_start" "$D/etc/grub.d/90_sparky_stereo_start"
@@ -133,7 +133,7 @@ if [ "$1" = install ] || [ "$1" = upgrade ]; then
 	dpkg-divert --package sparky-stereo-boot --add --rename --divert "$f.debian" "$f" >/dev/null
 	# initramfs-tools unpacked earlier in this dpkg run keeps its conffile as $f.dpkg-new until it is configured; our
 	# link at $f is unpacked through that same name and would replace it, so initramfs-tools' conffile would never be
-	# installed (rows 629/802: dpkg recorded it "newconffile"). It goes where dpkg now installs initramfs-tools' copy.
+	# installed (dpkg recorded it "newconffile"). It goes where dpkg now installs initramfs-tools' copy.
 	if [ -z "$before" ] && [ -e "$f.dpkg-new" ] && [ ! -e "$f.debian.dpkg-new" ]; then
 		mv "$f.dpkg-new" "$f.debian.dpkg-new"
 	fi
@@ -176,7 +176,7 @@ if [ "$1" = configure ]; then
 	# text has one size for every screen (0.1.7), the menu has the entry for this computer's DKMS key (0.1.8), and it is
 	# hidden when this is the only system, with a font the signed GRUB loads under Secure Boot (0.1.10); a
 	# failed update-grub fails the package, as grub2's postinst does
-	# 0.1.10 (ORDER 572): the menu is hidden when this is the only system and shown when another one is found. The
+	# 0.1.10: the menu is hidden when this is the only system and shown when another one is found. The
 	# installer looks for another system and turns os-prober on (sparky-stereo-dual-boot.cfg); a system installed
 	# before that rule was never looked at for another Linux, so an upgrade looks once, on the running system only
 	# (not while an image is built), and writes the same file when it finds one. A failed os-prober is said; the
@@ -199,7 +199,7 @@ if [ "$1" = configure ]; then
 			echo "sparky-stereo-boot: os-prober failed (exit $?); whether another system is on this computer was not checked" >&2
 		fi
 	fi
-	# 0.1.13 (rows 629/802): grub2-common's 10_linux, diverted by 0.1.11 and 0.1.12, goes back to its name with whatever
+	# 0.1.13: grub2-common's 10_linux, diverted by 0.1.11 and 0.1.12, goes back to its name with whatever
 	# the person changed in it. Here and not in the preinst: a preinst removal would make dpkg delete grub2-common's file
 	# as the link our older version shipped at that name (measured). dpkg removed that link at this unpack, so until
 	# here the name was empty; the update-grub below writes the menu again from grub2-common's own file.
@@ -211,11 +211,11 @@ if [ "$1" = configure ]; then
 			--divert /etc/sparky-stereo-boot/10_linux.debian /etc/grub.d/10_linux >/dev/null
 		rmdir /etc/sparky-stereo-boot 2>/dev/null || :
 	fi
-	# 0.1.11 (ORDER 572b): the Linux entries record each start and the menu shows by itself after one that did not
+	# 0.1.11: the Linux entries record each start and the menu shows by itself after one that did not
 	# finish; 0.1.13 records it through load_video and 0.1.14 names a person's GRUB_GFXPAYLOAD_LINUX=text (LOCAL102), so
-	# the menu and that problem are written again, as the last step; 0.1.15 (ORDER 666) writes the Secure Boot enrolment
+	# the menu and that problem are written again, as the last step; 0.1.15 writes the Secure Boot enrolment
 	# entries only where the firmware has Secure Boot, 0.1.16 sets the normal-entry console log level and 0.1.17 adds
-	# the anti-cheat start (row 190)
+	# the anti-cheat start
 	if { [ -z "$2" ] || dpkg --compare-versions "$2" lt 0.1.17; } && [ -x /usr/sbin/update-grub ] && [ -e /boot/grub/grub.cfg ]; then
 		python3 $P run update-grub LOCAL21 -- update-grub || failed=1
 	fi
@@ -279,7 +279,7 @@ remove|abort-install|abort-upgrade)
 		dpkg-divert --package sparky-stereo-boot --remove --rename \
 			--divert /etc/initramfs-tools/update-initramfs.conf.debian /etc/initramfs-tools/update-initramfs.conf >/dev/null
 		# initramfs-tools unpacked in this same dpkg run waits to be configured with its conffile at the diverted name:
-		# it goes back to the name dpkg will now look for (the preinst's move, undone; rows 629/802)
+		# it goes back to the name dpkg will now look for (the preinst's move, undone)
 		f=/etc/initramfs-tools/update-initramfs.conf
 		if [ -e "$f.debian.dpkg-new" ] && [ ! -e "$f.dpkg-new" ]; then
 			mv "$f.debian.dpkg-new" "$f.dpkg-new"
@@ -309,7 +309,7 @@ remove)
 	# back by now, and its default rebuilds only the newest); without update-initramfs the boot images are another
 	# generator's, as Debian's initramfs-tools hook leaves them
 	if command -v update-initramfs >/dev/null; then must update-initramfs -u -k all; fi
-	# a problem of a package that is gone cannot be repaired by it (ORDER 350): the engine lets go of the boot's
+	# a problem of a package that is gone cannot be repaired by it: the engine lets go of the boot's
 	if command -v sparky-stereo-problems >/dev/null; then must sparky-stereo-problems clear --all sparky-stereo-boot; fi
 	;;
 purge)
@@ -379,7 +379,7 @@ CONTROL
 chmod 644 "$D/DEBIAN/control" "$D/DEBIAN/md5sums" "$D/DEBIAN/conffiles"
 # the gate runs in a container that is given the host's facts; the source package is built again with dpkg-buildpackage
 # (repo/rebuild-script-source.py: payload and controls equal, the genuine .buildinfo and .changes kept, as
-# sparky-stereo-look does), so check-debs writes the complete build record (ORDER 639)
+# sparky-stereo-look does), so check-debs writes the complete build record
 IMAGE=${SPARKY_BUILD_IMAGE:-plymouth-481-base:1}
 TREE=$(cd "$HERE/../../.." && pwd)
 docker run --rm --name "${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINER_PREFIX-}lean-standalone-sparky-stereo-boot" --ulimit core=1 --cpus "${CPUS:-4}" --network none --platform linux/amd64 \

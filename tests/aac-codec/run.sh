@@ -1,5 +1,5 @@
 #!/bin/bash
-# Check a built pipewire-bluez5-codec-aac against the PipeWire it is pinned to, without a Bluetooth device (rows 944, 935):
+# Check a built pipewire-bluez5-codec-aac against the PipeWire it is pinned to, without a Bluetooth device:
 # the codec installs with apt beside that libspa-0.2-bluetooth, PipeWire's Bluetooth monitor loads it, a 1 kHz tone
 # survives the codec's encode and decode, and the decoder refuses a buffer smaller than a frame (codec-check.c). The
 # same monitor and tone checks run on PipeWire's own SBC and SBC-XQ, so nothing of the Bluetooth set goes unseen.

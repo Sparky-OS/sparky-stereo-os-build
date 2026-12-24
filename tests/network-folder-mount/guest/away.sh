@@ -1,5 +1,5 @@
 #!/bin/bash
-# Row 681: a mounted network folder whose server goes away. In the guest, as root, in the background:
+# A mounted network folder whose server goes away. In the guest, as root, in the background:
 #   away.sh LABEL MOUNTS [SECONDS] [MODE]      MOUNTS: one mounted path, or NAME=PATH,NAME=PATH,...
 # MODE drop (default): the server's namespace drops every packet (a computer switched off or out of reach);
 # MODE stop: the Samba server is stopped (the computer answers, the service refuses).

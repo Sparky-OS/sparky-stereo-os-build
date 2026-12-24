@@ -8,7 +8,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 out=$(realpath -m "$1")
 input=$(realpath "$2")
 toolkit=$(realpath "$3")
-# ORDER 421: the source's date is the recipe's, the date of its own changelog entry: no clock, zone, umask or checkout time
+# The source's date is the recipe's, the date of its own changelog entry: no clock, zone, umask or checkout time
 # reaches the bytes (SOURCE_DATE_EPOCH for dpkg-source's tar times, debian/ and its include-binaries normalized before each dpkg-source -b).
 entry_date=$(sed -n 's/^ -- [^>]*>  //p' "$HERE/changelog-stereo3d48.txt" | head -1)
 SOURCE_DATE_EPOCH=$(date -u -d "$entry_date" +%s)
@@ -34,8 +34,8 @@ done
 # Names only in the headers of the commits carried from upstream: the invent commit URL in Origin: carries the full record, and
 # no third-party address is kept in our files. s47-0001..0003 are written so; the published s41-0001 is rewritten here.
 sed -i -E '1,40{/^(From|Author|Co-authored-by): /s/ *<[^>]*>//}' debian/patches/s41-0001-*.patch
-# ORDER 451: the patches of ours, for the copyright file (provenance.sh): read from each patch's header, a carried upstream
-# commit (s41-0001, s47-0001..0003) stays its author's; s48-0001 and s48-0002 are Daniel's
+# The patches of ours, for the copyright file (provenance.sh): read from each patch's header, a carried upstream
+# commit (s41-0001, s47-0001..0003) stays its author's; s48-0001 and s48-0002 are the edition's
 python3 "$toolkit/repo/provenance-files.py" . 's??-????-*.patch'
 dpkg-source --before-build .
 python3 - "$HERE/changelog-stereo3d44.txt" "$HERE/changelog-stereo3d45.txt" "$HERE/changelog-stereo3d46.txt" "$HERE/changelog-stereo3d47.txt" "$HERE/changelog-stereo3d48.txt" <<'CHANGELOG'
@@ -44,7 +44,7 @@ import sys
 p = Path('debian/changelog')
 old = p.read_text()
 assert old.startswith('kwin (4:6.7.4-2+stereo3d43) unstable;')
-# +stereo3d44 (ORDER 418), +stereo3d45 (ORDER 424), +stereo3d46 (ORDER 442) and +stereo3d47 (ORDER 449) were never published on their own: this source carries their entries and patches, then +stereo3d48
+# +stereo3d44, +stereo3d45, +stereo3d46 and +stereo3d47 were never published on their own: this source carries their entries and patches, then +stereo3d48
 entry44 = Path(sys.argv[1]).read_text()
 entry45 = Path(sys.argv[2]).read_text()
 entry46 = Path(sys.argv[3]).read_text()

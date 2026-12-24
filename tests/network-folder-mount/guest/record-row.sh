@@ -1,5 +1,5 @@
 #!/bin/bash
-# Row 681, in the guest as root: the helper's record cannot be written (its folder a 4 KiB tmpfs already full, so the
+# In the guest as root: the helper's record cannot be written (its folder a 4 KiB tmpfs already full, so the
 # record's file is made and its one line cannot be written). The helper must not report success with a mount it can
 # never unmount: it undoes the mount and says so with its own code (22).
 #   record-row.sh LABEL HELPER       (HELPER: the helper binary under test)

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/07
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, queue row 642: the next +lc1 source of kio-extras, whose audio thumbnailer takes a FLAC's picture of any type
+# The next +lc1 source of kio-extras, whose audio thumbnailer takes a FLAC's picture of any type
 # (upstream's bc8424f6 and 59b0a050) and whose image thumbnailer lists Radiance HDR, after the way of
 # ../not-3d-thumbnail-581/next-source.sh: the published +lc1 source unpacked; this folder's patches appended to its series; and
 # the plain entry, then the Lean Code entry, on top of the published history (repo/lc-successor.py --in-place --overlay), so
@@ -12,7 +12,7 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../../repo" && pwd)
 DSC=$(readlink -f "$1") OUT=$2
-# the date of this source is its recipe's: SOURCE_DATE_EPOCH, else the last commit touching this folder (ORDER 421b)
+# the date of this source is its recipe's: SOURCE_DATE_EPOCH, else the last commit touching this folder
 SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(python3 "$REPO/reproducible.py" epoch "$HERE")}
 export SOURCE_DATE_EPOCH
 export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com

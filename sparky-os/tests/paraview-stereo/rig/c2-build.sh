@@ -1,5 +1,5 @@
 #!/bin/bash
-# Continuation 2 (row 50f): the three successors with kcmshell6 and KScreen's page as Depends, built one after another at four
+# the three successors with kcmshell6 and KScreen's page as Depends, built one after another at four
 # threads: paraview +stereo3d2, jmol +stereo3d3, stereo-matplotlib 0.1.2. Each is staged as a source closure, compared with
 # the package it replaces (and paraview with Debian's too), and its build tree removed.
 set -u

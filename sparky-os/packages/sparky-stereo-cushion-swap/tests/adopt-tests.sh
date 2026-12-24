@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/11/14
 # Copyright 2026 under the GNU GPL3 License
-# Tests of cushion-swap --adopt (0.3.5, ORDER 572) on fstab fixtures, as an ordinary user in a container:
+# Tests of cushion-swap --adopt (0.3.5) on fstab fixtures, as an ordinary user in a container:
 # the installer's line is taken, a hand-made line is left on an upgrade, the person's word takes it, an area that is
 # already named is untouched, and the daemon then finds the area.
 #   adopt-tests.sh [CUSHION_SWAP]     the program under test (default: ../sbin/cushion-swap)

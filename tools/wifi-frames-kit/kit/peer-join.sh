@@ -14,7 +14,7 @@
 #   --ip dhcp   connected only once an address came by DHCP from the access point (NetworkManager's shared mode on
 #               the card's side): adds step 5, which is not about the radio (in the guest, a second join a few
 #               seconds after the first sometimes waited past 30 s for its address)
-#   --hold S    (row 1019, continuation 22: a join as a person makes it) --joins N becomes up to N calm tries, --calm-pause
+#   --hold S    (a join as a person makes it) --joins N becomes up to N calm tries, --calm-pause
 #               seconds apart (default 30) after a failed one; the first that connects is held S seconds: a ping to the
 #               access point every second the whole time, and with iperf3 on both ends TCP to and from it for 20 s each and
 #               a steady UDP stream of 20 Mbit/s for 60 s (the access point's address is never printed); then it leaves.

@@ -1,8 +1,8 @@
 #!/bin/bash
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/12/11
 # Copyright 2026 under the GNU GPL3 License
-# Debian's apt source in the deb822 format on every machine (queue row 705; Daniel, 2026-11-18: "also missing - debian is
-# complaining some sources could be modernized - we should do it"). apt 3 prints "Some sources can be modernized" while a
+# Debian's apt source in the deb822 format on every
+# machine. apt 3 prints "Some sources can be modernized" while a
 # one-line source without signed-by is configured (apt 3.3.7, apt-private/private-update.cc). An installed edition from an
 # image built before 2026-11-17 has one: the bootstrap's /etc/apt/sources.list (mmdebstrap's line, owned by no package).
 # This moves that file, and only that file, to /etc/apt/sources.list.d/debian.sources: the same archive, suite and

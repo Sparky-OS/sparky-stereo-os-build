@@ -90,7 +90,7 @@ if command -v kreadconfig6 >/dev/null 2>&1; then
 	printf '[Windows]\nFocusPolicy=ClickToFocus\n' > "$XDG_CONFIG_HOME/kwinrc"
 	check "convertible, a kwinrc of the person's without the key" "$(read_im $T/convertible)" "$K"
 	check "and the person's other keys stay" "$(XDG_CONFIG_DIRS=$D:/etc/xdg kreadconfig6 --file kwinrc --group Windows --key FocusPolicy)" ClickToFocus
-	# Plasma Keyboard for Fcitx 5 (row 71): on a computer with a touch screen of its own, nothing elsewhere; the person's choice wins
+	# Plasma Keyboard for Fcitx 5: on a computer with a touch screen of its own, nothing elsewhere; the person's choice wins
 	read_fx() { (SPARKY_STEREO_SYSFS=$1; export SPARKY_STEREO_SYSFS; SPARKY_STEREO_HAS_TABLET_MODE=$HERE/bin/sparky-stereo-has-tablet-mode SPARKY_STEREO_TABLET_MODE_DIR=$D
 		unset XDG_CONFIG_DIRS; . "$HERE/share/plasma-env/sparky-stereo-tablet-mode.sh"
 		kreadconfig6 --file plasmakeyboardrc --group General --key showWithFcitx --default false); }

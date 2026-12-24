@@ -1,5 +1,5 @@
 #!/bin/bash
-# runs in the container kwin-forky-builddeps:6.7.4 (Daniel's host library versions): builds ./stereo-icon-sheet
+# runs in the container kwin-forky-builddeps:6.7.4 (the build host's library versions): builds ./stereo-icon-sheet
 set -e
 cd "$(dirname "$0")"
 X=/usr/share/wayland-protocols/stable/xdg-shell/xdg-shell.xml

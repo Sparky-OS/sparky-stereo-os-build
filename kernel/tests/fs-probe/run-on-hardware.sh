@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-2.0-only
-# run-on-hardware.sh STEP [CARD CONNECTOR]: the hardware run of ORDER 257 milestone 5, one step at a time, each
-# only when Daniel says go. Every step writes its output to ./fs-STEP-<date>.txt as well.
+# run-on-hardware.sh STEP [CARD CONNECTOR]: the hardware run, one step at a time, each
+# started by hand. Every step writes its output to ./fs-STEP-<date>.txt as well.
 #
 #   check  CARD CONNECTOR  read-only, in the normal desktop session (sudo for debugfs): the connector's status,
 #                          its stereo_state file and Stereo KWin's frame-sequential probe lines. Changes nothing.

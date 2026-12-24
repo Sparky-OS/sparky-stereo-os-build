@@ -3,7 +3,7 @@
 # Copyright 2026 under the GNU GPL3 License
 # libsdl3 3.4.18+ds-1+stereo3d4: the plain source of the next version, from the published +stereo3d3+lc1 source
 # (dpkg-source --skip-patches -x, then plain-from-lc.py --build-depends-at-end), the recipe's patches and series
-# (sparky-os/media/libsdl3/stereo3d4) and its changelog entry, dated by the recipe (ORDER 421).
+# (sparky-os/media/libsdl3/stereo3d4) and its changelog entry, dated by the recipe.
 # release/build-dh-lean.sh WORK libsdl3-3.4.18+ds NEXT+lc1 REPO then builds it.
 # Usage: make-plain.sh PUBLISHED_DSC WORK       (WORK is empty or new; the plain tree lands in WORK/libsdl3-3.4.18+ds)
 # Last update 2026/11/07

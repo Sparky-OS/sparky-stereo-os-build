@@ -3,8 +3,8 @@
 # Created by Daniel Ramos (Capitain Jack) and Claude Sonnet 5.5 2026/11/06
 # Copyright 2026 under the GNU GPL3 License
 # Builds sparky-stereo-firewall-apps (hand-assembled .deb, Paweł's formula): KDE Connect, and any other listed ufw
-# application profile, allowed once from the local network when ufw and the profile are both on the system (ORDER 252c,
-# study item J19). A dpkg trigger on /etc/ufw/applications.d runs it; a failure is kept by the edition's one engine,
+# application profile, allowed once from the local network when ufw and the profile are both on the system (study item
+# J19). A dpkg trigger on /etc/ufw/applications.d runs it; a failure is kept by the edition's one engine,
 # sparky-stereo-problems. Needs dpkg-deb and sparky-stereo-problems; run it in a throwaway container or on any Debian.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -37,7 +37,7 @@ cat >"$D/DEBIAN/postrm" <<'EOS'
 #!/bin/sh
 # postrm script
 set -e
-# a problem of a package that is gone cannot be repaired by it (ORDER 350): the engine lets go of them. The rules stay: they
+# a problem of a package that is gone cannot be repaired by it: the engine lets go of them. The rules stay: they
 # are the person's firewall settings now.
 if [ "$1" = "remove" ] && command -v sparky-stereo-problems >/dev/null; then
 	sparky-stereo-problems clear --all sparky-stereo-firewall-apps || :

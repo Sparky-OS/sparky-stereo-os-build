@@ -1,8 +1,8 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/23
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS: the Oxygen fonts, part of the whole Oxygen suite (queue row 59; Daniel, 2026-10-14: "we need the
-# entire oxygen suite from kde"). Debian removed oxygen-fonts from unstable on 2025-02-28 ("ROM; Abandoned upstream",
+# Sparky Stereo OS: the Oxygen fonts, part of the whole Oxygen
+# suite. Debian removed oxygen-fonts from unstable on 2025-02-28 ("ROM; Abandoned upstream",
 # #1099100); bookworm is the last release that has it. KDE keeps the tree as unmaintained/oxygen-fonts, whose master has
 # one font change after the last release, 5.4.3: Miro Hrončok's "Fix ď and ť in regular and bold fonts" (2e3c79fd, 2018),
 # carried as a patch. Debian's 01_add-metainfo.patch is already upstream's 4966db2c (Matthias Klumpp).

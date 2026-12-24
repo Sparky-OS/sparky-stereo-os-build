@@ -4,7 +4,7 @@
 # package (dmo's source plus the nine patches), then lays the edited files of the build tree over its debian/.
 set -eu
 export HOME=/tmp/home; mkdir -p $HOME
-# A source is dated by its own changelog entry, and its tree is normalized so the checkout time and the umask stay out (ORDER 421b)
+# A source is dated by its own changelog entry, and its tree is normalized so the checkout time and the umask stay out
 REPRO=${REPRO:-/run/reproducible.py}
 S=/w/srcpkg2
 rm -rf $S; mkdir -p $S; cd $S

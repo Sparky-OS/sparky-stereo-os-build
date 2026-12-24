@@ -1,12 +1,12 @@
 #!/bin/bash
-# Row 1016: the catalogue-rebuilds recipe (sparky-os/packages/catalogue-rebuilds/build.sh) with its inner script run in
-# the build guest instead of a container with seccomp, AppArmor and the system paths unconfined (this lane's brief
-# forbids those; skill lean-code says the gate's bubblewrap needs them in Docker). Everything else is build.sh's: the
+# The catalogue-rebuilds recipe (sparky-os/packages/catalogue-rebuilds/build.sh) with its inner script run in
+# the build guest instead of a container with seccomp, AppArmor and the system paths unconfined (those rights are not given
+# here; skill lean-code says the gate's bubblewrap needs them in Docker). Everything else is build.sh's: the
 # same arguments, the same optional environment (CODE_PATCH, CONTROL_PACKAGE, CONTROL_FIELD, CONTROL_ADD, SIBLINGS_DIR),
 # the same settings (SPARKY_PUBLISHED_TREE, SPARKY_LC_ARCHIVE_DIR, SPARKY_BUILD_IMAGE), the .dsc's checksum from
 # SHA256SUMS or the published Sources, the provenance of build-provenance.sh, and build-in-container.sh unchanged.
 # usage: catalogue-in-guest.sh WORK SOURCE_DIR DSC PREVIOUS_DIR ENTRY PATCH [PLAIN_OPTION]
-# The QEMU container (${PREFIX}-catguest) is confined: the lane's user, /dev/kvm only, 4 CPUs, Docker's default network
+# The QEMU container (${PREFIX}-catguest) is confined: the calling user, /dev/kvm only, 4 CPUs, Docker's default network
 # (QEMU's user networking reaches apt and the gate's public archives through it).
 set -euo pipefail
 : "${DOCKER_HOST:?the Docker socket to use}"; export DOCKER_HOST

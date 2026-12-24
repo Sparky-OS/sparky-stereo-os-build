@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/17
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, ORDER 17: f3d 3.5.0+dfsg-3+stereo3d1+lc1, libf3d3 and libf3d-dev, built from Debian's own source package with
+# f3d 3.5.0+dfsg-3+stereo3d1+lc1, libf3d3 and libf3d-dev, built from Debian's own source package with
 # the nine patches of branch order17-stereo of Sparky-OS/f3d (patches/), this folder's debian additions (overlay.py,
 # debian-add/), and Lean Code (lean.debian_prepare, the toolkit of this tree).
 #   build.sh DEBIAN.dsc WORK
@@ -13,7 +13,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 TREE=$(cd "$HERE/../.." && pwd)
 DSC=$(readlink -f "$1") WORK=$2
 REPRO=$TREE/repo/reproducible.py
-# the date of the source is its recipe's (ORDER 421b)
+# the date of the source is its recipe's
 SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(python3 "$REPRO" epoch "$HERE")}
 export SOURCE_DATE_EPOCH
 export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL='Capitain_Jack@yahoo.com'

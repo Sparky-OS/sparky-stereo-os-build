@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/22
 # Builds the edition's first build of a Debian source with patches of ours, with build-job-stereo3d1.sh:
-# plasma-integration 6.7.4-1+stereo3d1+lc1 (queue row 77 milestone 2), or, run as packages/kf6-kirigami/build.sh,
+# plasma-integration 6.7.4-1+stereo3d1+lc1, or, run as packages/kf6-kirigami/build.sh,
 # kf6-kirigami 6.32.0-1+stereo3d1+lc1. The package is the recipe folder's name; its .dsc is pinned below.
 # usage: build.sh WORK DEBIAN_SOURCE_DIR DEBIAN_BINARY_DIR PUBLISHED_TREE ARCHIVE_DIR
 #   WORK               empty scratch folder for the build

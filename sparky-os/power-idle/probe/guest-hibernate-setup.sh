@@ -13,7 +13,7 @@
 #   guest-hibernate-setup.sh --cmdline [AREA]
 #       the same, plus resume= and resume_offset= on the kernel command line
 #   guest-hibernate-setup.sh --partition DEVICE [AREA]
-#       Daniel's layout: the Cushion area stays a swap file, the image goes to
+#       The original's layout: the Cushion area stays a swap file, the image goes to
 #       the swap partition DEVICE (mkswap, no line in /etc/fstab), named in
 #       the file by RESUME=UUID=<its UUID>
 #   guest-hibernate-setup.sh --undo [AREA]

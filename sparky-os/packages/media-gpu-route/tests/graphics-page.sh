@@ -3,7 +3,7 @@
 # The Graphics page names the GPU players use (sparky-stereo-gpu-env --category players). A caller that
 # copies its decoded pictures back decodes there, and on another GPU that can unless the person turned that off
 # ([Decoding] OtherGpu, MEDIA_GPU_ROUTE_OTHER_GPU); a page that fails, answers nothing or names a GPU that
-# is not here is said and nothing decodes on another GPU (ORDER 346a). A caller that imports decoded
+# is not here is said and nothing decodes on another GPU. A caller that imports decoded
 # surfaces, and media_gpu_route_default, keep the graphics stack's order: the renderer draws on the GPU
 # the program was started on. Needs two GPUs that decode H.264 in the container; a fake
 # sparky-stereo-gpu-env stands in for the page. With AV1=1, one of them must decode AV1 and the other not.
@@ -83,7 +83,7 @@ fake ":"
 check "page answers nothing: said, no other GPU" "$(unresolved)" "result=unresolved"
 if [ "${AV1:-}" = 1 ]; then
 	# AV1: the GPU that cannot decode it is named for players; another GPU that can decodes it, unless the person turned
-	# Decode on another GPU off for this test; Daniel's default is on (2026-11-02); then software. Both are said.
+	# Decode on another GPU off for this test; the default is on; then software. Both are said.
 	av1() { run MEDIA_GPU_ROUTE_COPY_BACK=true "$@" "$QUERY" --decoder av1 0 8 1920x1080 copy 2>"$T/av1-err"; }
 	rm -rf "$T/bin"
 	able=$(av1 | sed -n 's/^result=hardware .* gpu=//p')

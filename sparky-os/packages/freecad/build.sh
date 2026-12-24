@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sparky Stereo OS, row 50 step 5: freecad 1.1.3+dfsg-3+stereo3d3+lc1, Debian testing's own source plus the patches of
+# Freecad 1.1.3+dfsg-3+stereo3d3+lc1, Debian testing's own source plus the patches of
 # patches/ (the 3D view in stereo: two cameras fitted to the person's depth limits, a translucent pixel at the weighted
 # mean of what it shows, the viewport a declared 3D area in every render type, Enable 3D and the desktop's display
 # settings as its 3D options) and the ten-language sentences of ../../translations/freecad-3d-view-stereo.ts.patch.

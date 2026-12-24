@@ -1,8 +1,8 @@
 #!/bin/bash
-# Sparky Stereo OS looks (Daniel, 2026-10-02), as three packages:
+# Sparky Stereo OS looks, as three packages:
 #   sparky-stereo-look             the default: Oxygen in dark mode, whole (colours, Plasma
 #                                  style, icons, cursor, application style and window
-#                                  decoration), Daniel's transparency, glide and wobbly windows
+#                                  decoration), transparency, glide and wobbly windows
 #   sparky-stereo-look-sparkyblack Sparky black, fixed (splash set, the real cursor name,
 #                                  no QtCurve): global theme, Plasma style, icons and
 #                                  cursor, Plymouth sparky-lines, SDDM sparky-stereo-black, the
@@ -10,7 +10,7 @@
 #   sparky-stereo-look-qplatinum   the System 8 look: QPlatinum (Platinum) style, colours and window
 #                                  decoration (Zinjanthr0pus), with Sparky black's icons,
 #                                  cursor and splash
-# The art comes from where it is installed on Daniel's system (the edition's build host);
+# The art comes from where it is installed on edition's build host;
 # the theme definitions and fixes are in this folder.
 # Usage: build.sh [all|default]   (packages land in $OUT, default ${SPARKY_REPO_DIR})
 # Version history in CHANGELOG; fixes offered to Pawel in upstream-patches/.
@@ -18,20 +18,20 @@
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=$(mkdir -p "${OUT:-${SPARKY_REPO_DIR:?}}" && cd "${OUT:-${SPARKY_REPO_DIR:?}}" && pwd)
-# the host's facts for the build record, and the source date from the recipe's last commit (ORDER 394b, ORDER 421b)
+# the host's facts for the build record, and the source date from the recipe's last commit
 . "$HERE/../../repo/build-provenance.sh"
 IMAGE=${SPARKY_BUILD_IMAGE:-sparky-lc-migration:20261020}
 sparky_provenance_init "$IMAGE" "$HERE"
 TREE=$(cd "$HERE/../../.." && pwd)
 VERSION=${VERSION:-20261210.685.3~sparky9~0+lc1}   # generation-tied (skill); sorts above the first 1.0~dev1 builds
 case ${1:-all} in all|default) ;; *) echo 'Usage: build.sh [all|default]' >&2; exit 2 ;; esac
-# the picture defaults of default/xdg/kde-mimeapps.list are what picture-defaults/readers.txt gives (queue row 642)
+# the picture defaults of default/xdg/kde-mimeapps.list are what picture-defaults/readers.txt gives
 python3 "$HERE/picture-defaults/make.py" --check
-# and its sound defaults what sound-defaults/types.txt, elisa.txt and others.txt give (queue row 642)
+# and its sound defaults what sound-defaults/types.txt, elisa.txt and others.txt give
 python3 "$HERE/sound-defaults/make.py" --check
-# and its web and torrent defaults what internet-defaults/programs.txt gives (queue rows 679 and 680)
+# and its web and torrent defaults what internet-defaults/programs.txt gives
 python3 "$HERE/internet-defaults/make.py" --check
-# and the once-per-account move to Stereo Image does what its tests say (queue rows 676 and 677)
+# and the once-per-account move to Stereo Image does what its tests say
 (cd "$HERE" && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -q tests/wallpaper-type/test-move.py)
 WORK=$(mktemp -d "${TMPDIR:-${SPARKY_SCRATCH:?}/sparky-os}/look-build.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT
@@ -45,7 +45,7 @@ LNF=usr/share/plasma/look-and-feel
 # OXYGEN may name another copy of KDE's Oxygen global theme (its contents/previews are all that is taken from it)
 OXYGEN=${OXYGEN:-/usr/share/plasma/look-and-feel/org.kde.oxygen}
 # Sparky black's and QPlatinum's art: where it is installed on the build host by default; each variable may name another
-# copy, such as the tree/ of the published packages' sources (the authored files they were built from, queue row 685)
+# copy, such as the tree/ of the published packages' sources (the authored files they were built from)
 SB=${SB:-/usr/share/plasma/look-and-feel/org.kde.sparkyblack.desktop}
 SB_STYLE=${SB_STYLE:-/usr/share/plasma/desktoptheme/sparkyblack}
 SB_ICONS=${SB_ICONS:-/usr/share/icons/sparkyblack}
@@ -89,7 +89,7 @@ lines[1:end] = [f'{key}={value}\n' for key, value in fields.items()] + [
 target.write_text(''.join(lines))
 PYTHON
 }
-# docker run, with each container's full ID appended to the file CONTAINER_IDS names when it is set (a partner lane's record);
+# docker run, with each container's full ID appended to the file CONTAINER_IDS names when it is set (the caller's record);
 # the core limit of exactly 1 is set here, for every container the recipe starts (tests/supply-chain/check-container-core.py)
 drun() {
 	if [ -z "${CONTAINER_IDS:-}" ]; then docker run --pull=never --ulimit core=1 "$@"; return; fi
@@ -111,7 +111,7 @@ build() { # dir package [build dependency]: the Lean Code package and its source
 		sh "$1" "$OUT" "$RECIPE" "$2" "$VERSION" "${3:-}"
 }
 
-# and the panels' opacity does what its tests say (queue row 685): the update script runs under Node, a package program,
+# and the panels' opacity does what its tests say: the update script runs under Node, a package program,
 # so the test runs in the build image
 drun --rm --pull="${SPARKY_BUILD_PULL:-never}" --name "${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINER_PREFIX-}panel-opacity-test" --cpus 4 --network none --platform linux/amd64 \
 	--user "$(id -u):$(id -g)" -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 -v "$RECIPE/..":"$RECIPE/..":ro "$IMAGE" \
@@ -121,15 +121,17 @@ drun --rm --pull="${SPARKY_BUILD_PULL:-never}" --name "${SPARKY_CONTAINER_PREFIX
 D=$WORK/sparky-stereo-look
 T=$D/$LNF/org.sparkystereo.desktop
 mkdir -p "$T/contents" "$D/etc/xdg" "$D/usr/share/kglobalaccel" "$D/usr/share/plasma/desktoptheme" "$D/usr/share/color-schemes"
-cp "$HERE/default/color-schemes/SparkyStereoOxygenDark.colors" "$D/usr/share/color-schemes/"   # Oxygen Dark, every text at 4.5:1 or more (row 68)
-# Konsole's Breeze (Konsole 26.08.3, data/color-schemes/Breeze.colorscheme) with its intense red at 4.5:1 on its background
-# (queue row 68); Konsole looks for a scheme in the data folders before its built-in copy, and a person's own copy wins
+cp "$HERE/default/color-schemes/SparkyStereoOxygenDark.colors" "$D/usr/share/color-schemes/"   # Oxygen Dark, every text at 4.5:1 or more
+# Konsole's Breeze (Konsole 26.08.3, data/color-schemes/Breeze.colorscheme) with its intense red at 4.5:1 on its
+# background; Konsole looks for a scheme in the data folders before its built-in copy, and a person's own copy wins
 install -D -m 644 "$HERE/default/konsole/Breeze.colorscheme" "$D/usr/share/konsole/Breeze.colorscheme"
 # KDE's original Breeze stays selectable under its own name, "Breeze (KDE's original colours)" (the file above shadows the
-# built-in one of the same name; Daniel, 2026-10-08: "do not remove functionality")
+# built-in one of the same
+# name)
 install -D -m 644 "$HERE/default/konsole/BreezeKDEOriginal.colorscheme" "$D/usr/share/konsole/BreezeKDEOriginal.colorscheme"
-# Sparky Stereo Oxygen: Oxygen's Plasma style with its backgrounds at Sparky Black's levels (queue row 125; solid and
-# opaque variants at 91 %), foreground inherited from Oxygen
+# Sparky Stereo Oxygen: Oxygen's Plasma style with its backgrounds at Sparky Black's levels (solid and opaque variants at
+# 91
+# %), foreground inherited from Oxygen
 cp -a "$HERE/default/desktoptheme/sparky-stereo-oxygen" "$D/usr/share/plasma/desktoptheme/"
 cp "$HERE/default/kglobalaccel/org.sparkystereo.systemmonitor.desktop" "$D/usr/share/kglobalaccel/"
 cp "$HERE/default/org.sparkystereo.desktop/metadata.json" "$T/"
@@ -138,9 +140,10 @@ cp -a "$HERE/default/org.sparkystereo.desktop/contents/layouts" "$T/contents/"
 # the global theme's previews are Oxygen's; the splash's preview is ours, a capture of our loading screen
 cp -a "$OXYGEN/contents/previews" "$T/contents/"
 cp "$HERE/default/previews/splash.png" "$T/contents/previews/splash.png"
-# Daniel's Sparky Black splash, with the logo explicitly at twice the popped limit (ORDER 672).
+# The Sparky Black splash, with the logo explicitly at twice the popped limit.
 cp -a "$HERE/default/splash" "$T/contents/"
-# ORDER 571 remains a separate choice on System Settings' Splash Screen page.
+# The boot-picture splash remains a separate choice on System Settings' Splash Screen
+# page.
 R=$D/$LNF/org.sparkystereo.boot-picture
 mkdir -p "$R/contents"
 cp "$HERE/retained-splash/metadata.json" "$R/"
@@ -153,7 +156,7 @@ install -D -m 755 "$HERE/default/first-login-desktop-shortcuts" "$D/usr/lib/spar
 install -D -m 644 "$HERE/default/desktop-shortcuts.json" "$D/usr/share/sparky-stereo-look/desktop-shortcuts.json"
 install -D -m 644 "$HERE/default/xdg/plasma-workspace/env/20-sparky-stereo-desktop-shortcuts.sh" "$D/etc/xdg/plasma-workspace/env/20-sparky-stereo-desktop-shortcuts.sh"
 # the edition's wallpaper type, Stereo Image: a desktop still on Plasma's Image is moved to it once per account, with its
-# settings, before plasmashell starts (queue rows 676 and 677); a move that cannot be made is kept in sparky-stereo-problems
+# settings, before plasmashell starts; a move that cannot be made is kept in sparky-stereo-problems
 install -D -m 755 "$HERE/default/first-login-wallpaper-type" "$D/usr/lib/sparky-stereo-look/first-login-wallpaper-type"
 install -D -m 644 "$HERE/default/xdg/plasma-workspace/env/30-sparky-stereo-wallpaper-type.sh" \
 	"$D/etc/xdg/plasma-workspace/env/30-sparky-stereo-wallpaper-type.sh"
@@ -163,7 +166,7 @@ drun --rm --pull="${SPARKY_BUILD_PULL:-never}" --name "${SPARKY_CONTAINER_PREFIX
 	--user "$(id -u):$(id -g)" -e HOME=/tmp -v "$HERE/problems-lang":/lang:ro -v "$D":"$D" "$IMAGE" \
 	sparky-stereo-problems catalog sparky-stereo-look /lang "$D/usr/lib/systemd/catalog" --subject LOCAL1
 # every panel of an account whose panel opacity was never set becomes translucent, once per account, through Plasma's
-# own update scripts for the desktop shell (queue row 685); a new account's panels are made translucent by the layout
+# own update scripts for the desktop shell; a new account's panels are made translucent by the layout
 install -D -m 644 "$HERE/default/shell-updates/sparky-stereo-panel-translucent.js" \
 	"$D/usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates/sparky-stereo-panel-translucent.js"
 install -D -m 755 "$HERE/default/first-login-input-method" "$D/usr/lib/sparky-stereo-look/first-login-input-method"
@@ -256,16 +259,16 @@ cp "$HERE/sparkyblack/splash/Splash.qml" "$D/$LNF/org.kde.sparkyblack.desktop/co
 cp "$HERE/sparkyblack/metadata.json" "$D/$LNF/org.kde.sparkyblack.desktop/"
 cp "$HERE/sparkyblack/defaults" "$D/$LNF/org.kde.sparkyblack.desktop/contents/defaults"
 # its serialized layout names no panel opacity, and Plasma's loader then writes Adaptive over the look's default: name it
-# there, as the edition's other layouts do (queue row 685)
+# there, as the edition's other layouts do
 python3 "$HERE/sparkyblack/layout-panel-opacity.py" "$D/$LNF/org.kde.sparkyblack.desktop/contents/layouts/org.kde.plasma.desktop-layout.js"
 # Sparky Stereo Oxygen: Debian's KDE Oxygen colours with every text at 4.5:1 or more, under its own name; Debian's Oxygen
-# stays selectable (queue row 68)
+# stays selectable
 install -D -m 644 "$HERE/sparkyblack/color-schemes/SparkyStereoOxygen.colors" "$D/usr/share/color-schemes/SparkyStereoOxygen.colors"
 cp -a "$SB_STYLE" "$D/usr/share/plasma/desktoptheme/sparkyblack"
-# the panel's opacity is the person's choice in its settings, as in every look of the edition (queue row 685): libplasma
+# the panel's opacity is the person's choice in its settings, as in every look of the edition: libplasma
 # reads the style's plasmarc, whose [AdaptiveTransparency] enabled=true lets Plasma's Opacity choice work
 install -m 644 "$HERE/sparkyblack/desktoptheme/plasmarc" "$D/usr/share/plasma/desktoptheme/sparkyblack/plasmarc"
-# the Plasma style's own colours with every text at 4.5:1 or more on its backgrounds (queue row 68)
+# the Plasma style's own colours with every text at 4.5:1 or more on its backgrounds
 install -m 644 "$HERE/sparkyblack/desktoptheme/colors" "$D/usr/share/plasma/desktoptheme/sparkyblack/colors"
 localize_theme "$D/usr/share/plasma/desktoptheme/sparkyblack/metadata.desktop" "$HERE/sparkyblack/plasma-style-l10n.ini"
 rsync -a --no-owner --no-group --exclude=.directory "$SB_ICONS/" "$D/usr/share/icons/sparkyblack/"   # .directory: a root-only folder-view file
@@ -306,12 +309,11 @@ cp "$HERE/qplatinum/org.sparkystereo.qplatinum/contents/defaults" "$T/contents/"
 cp -a "$SB/contents/splash" "$T/contents/"
 cp "$HERE/sparkyblack/splash/Splash.qml" "$T/contents/splash/Splash.qml"   # bottomRect fix
 cp -a "$QP" "$D/usr/share/plasma/desktoptheme/QPlatinum"
-# the panel's opacity is the person's choice in its settings, as in every look of the edition (queue row 685)
+# the panel's opacity is the person's choice in its settings, as in every look of the edition
 install -m 644 "$HERE/qplatinum/desktoptheme/plasmarc" "$D/usr/share/plasma/desktoptheme/QPlatinum/plasmarc"
 cp -a "$QPDECO" "$D/usr/share/aurorae/themes/QPlatinum22p"
-# Zinjanthr0pus's four colour schemes with every text at 4.5:1 or more (queue row 68), from this recipe, the look's default;
-# and beside them each as its author made it, under its own name ("... (zinjanthr0pus's original colours)") (Daniel,
-# 2026-11-25: "on qplatinum - offer both, our is default")
+# Zinjanthr0pus's four colour schemes with every text at 4.5:1 or more, from this recipe, the look's default;
+# and beside them each as its author made it, under its own name ("... (zinjanthr0pus's original colours)")
 cp "$HERE"/qplatinum/color-schemes/*.colors "$D/usr/share/color-schemes/"
 cp "$HERE"/qplatinum/color-schemes-original/*.colors "$D/usr/share/color-schemes/"
 control "$D" sparky-stereo-look-qplatinum \
@@ -335,6 +337,6 @@ Global theme definition: Copyright 2026 Daniel Ramos (Capitain Jack), GPL-3.0-or
 EOF
 build "$D" sparky-stereo-look-qplatinum
 
-# 4. Kubabbar Glass is built from its own source since milestone 2: ../kubabbar-glass/tools/build_packages.sh
+# 4. Kubabbar Glass is built from its own source: ../kubabbar-glass/tools/build_packages.sh
 #    (sparky-stereo-look-kubabbar-glass and sparky-stereo-gtk).
 

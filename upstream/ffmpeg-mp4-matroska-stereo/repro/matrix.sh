@@ -1,5 +1,5 @@
 #!/bin/sh
-# For every Matroska fixture of the ArtCraft lane: how FFmpeg reads it (SAR, stereo side data), then the remux to MP4 with
+# For every Matroska fixture of this folder: how FFmpeg reads it (SAR, stereo side data), then the remux to MP4 with
 # -c copy (default strictness and -strict unofficial), what boxes the muxer wrote, and how FFmpeg reads the result back.
 cd /out
 ffmpeg -version | head -1

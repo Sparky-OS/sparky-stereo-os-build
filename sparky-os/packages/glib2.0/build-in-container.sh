@@ -45,7 +45,7 @@ mkdir -p /work/lc && cd /work/lc
 cp ../s1/glib2.0_2.90.1-2+stereo3d1.dsc ../s1/glib2.0_2.90.1-2+stereo3d1.debian.tar.xz ../s1/glib2.0_2.90.1.orig.tar.xz ../s1/glib2.0_2.90.1.orig-unicode-data.tar.xz .
 dpkg-source -x glib2.0_2.90.1-2+stereo3d1.dsc /work/lc/source >/dev/null
 cd /work/lc/source
-# Headers kept as written (ORDER 768b, way 1): g-ir-scanner reads 297 headers of this tree (the file lists of Debian's
+# Headers kept as written (way 1): g-ir-scanner reads 297 headers of this tree (the file lists of Debian's
 # configured build.ninja); the projection changes 95 of them, and in these 32 it moves a line the scanner records
 # (<source-position filename line> in GLib-2.0.gir or Gio-2.0.gir, which gi-docgen turns into the [src] links of the
 # reference pages). Kept, both introspection files and the 530 pages equal Debian's. In the other 63 every recorded line

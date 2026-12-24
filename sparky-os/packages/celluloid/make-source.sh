@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/25
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS: the first +lc1 source of Celluloid, 0.29-3+stereo3d1 (queue row 137): Debian's 0.29-3 source package
+# Sparky Stereo OS: the first +lc1 source of Celluloid, 0.29-3+stereo3d1: Debian's 0.29-3 source package
 # (checked against source.sha256) unpacked, this folder's patch after Debian's series, the build and run-time dependencies
 # of the 3D menu in debian/control, the changelog entry, then the Lean Code source (lean.debian_prepare) packed next to
 # Debian's orig tarball. Nothing is built here: release/build-from-lc-dsc.sh builds the .dsc, with the staged gtk4

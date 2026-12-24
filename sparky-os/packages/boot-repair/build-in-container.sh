@@ -1,7 +1,7 @@
 #!/bin/bash
 # Sparky Stereo OS: boot-repair 4ppa200+stereo3d2+lc1 (binaries boot-sav, boot-repair, boot-info, boot-sav-extra and
-# os-uninstaller), SparkyLinux's 4ppa200 with one patch for the repair chroot (queue row 890)
-# and one for the use counter (queue row 1323).
+# os-uninstaller), SparkyLinux's 4ppa200 with one patch for the repair chroot
+# and one for the use counter.
 # Created by Daniel Ramos (Capitain Jack) 2026/12/18
 # Copyright 2026 under the GNU GPL3 License
 # Runs inside the build container; build.sh starts it. /work is the job folder, /src SparkyLinux's source package
@@ -40,7 +40,7 @@ c.write_text(text.replace(old, ' debhelper-compat (= 12)\n'))
 Path('debian/rules').write_text(Path('debian/rules').read_text().rstrip('\n') + '\n\noverride_dh_installchangelogs:\n\tdh_installchangelogs --no-trim\n')
 p = Path('debian/changelog')
 assert p.read_text().startswith('boot-repair (4ppa200) ')
-# the staged +stereo3d1 (row 890, never published) keeps the entry and the date it was built with; the new one is dated by the recipe
+# the staged +stereo3d1 (never published) keeps the entry and the date it was built with; the new one is dated by the recipe
 for number, date in ((1, 'Fri, 18 Dec 2026 04:35:09 +0000'), (2, os.environ['SOURCE_DATE_RFC2822'])):
     entry = Path(f'/tools/changelog-stereo3d{number}.txt').read_text()
     assert entry.startswith(f'boot-repair (4ppa200+stereo3d{number}) unstable;'), entry[:60]

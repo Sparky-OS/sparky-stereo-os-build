@@ -2,8 +2,8 @@
 # Created by Daniel Ramos (Capitain Jack) 2026/11/25
 # Copyright 2026 under the GNU GPL3 License
 # Sparky Stereo OS: builds the next gtk4 after its predecessor: next-source.sh makes the source from the predecessor's
-# (+stereo3d2+lc1, published, makes +stereo3d3+lc1, queue row 137 milestone 3; +stereo3d3+lc1, row 137's, makes
-# +stereo3d4+lc1, queue row 147 milestone 3), release/build-from-lc-dsc.sh builds it with the Lean Code link and start gate
+# (+stereo3d2+lc1, published, makes +stereo3d3+lc1; +stereo3d3+lc1, makes
+# +stereo3d4+lc1), release/build-from-lc-dsc.sh builds it with the Lean Code link and start gate
 # against the predecessor's packages. As for +stereo3d2, Debian's own test suite is not run in the build (nocheck: the
 # proofs run GTK's tests from the installed gtk-4-tests) and libgtk-4-1-udeb is not built (noudeb: Debian-Installer's
 # front end, which the edition's installer does not use, cannot share a link-gate root with libgtk-4-1).

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/25
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS: builds celluloid 0.29-3+stereo3d1+lc1 (queue row 137): make-source.sh, then
+# Sparky Stereo OS: builds celluloid 0.29-3+stereo3d1+lc1: make-source.sh, then
 # release/build-from-lc-dsc.sh with the Lean Code link and start gate. The gate's archive list is this folder's
 # archive-sources.json (Debian testing, deb-multimedia, the edition's tree) unless SPARKY_LC_ARCHIVE_DIR names one.
 #   build.sh WORK DEBIAN_SOURCE SIBLINGS REPO [IMAGE]

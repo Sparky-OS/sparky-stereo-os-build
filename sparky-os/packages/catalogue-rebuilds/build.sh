@@ -4,7 +4,7 @@
 # Copyright 2026 under the GNU GPL3 License
 # The edition's translated strings live in sparky-os/translations/*.po.patch and reach a person only through a package whose
 # debian/patches/series names the patch (dpkg-source(1): the series "lists all patches that have to be applied"; a patch no
-# series names never ships). Six of them were never named by any build (ORDER 391). This is the build that names one:
+# series names never ships). Six of them were never named by any build. This is the build that names one:
 # the published source back to its plain form (sparky-os/repo/plain-from-lc.py), the patch last in the series, one changelog
 # entry (entries/NAME_VERSION.txt), the Lean Code source (lean.debian_prepare), then the build with the link and start gate.
 # No code, default or dependency changes. Candidates stay in WORK/lc.
@@ -16,7 +16,7 @@
 #   PLAIN_OPTION: as plain-from-lc.py documents.
 # Optional environment: SPARKY_CONTAINER_NAME and SPARKY_CONTAINER_CIDFILE (docker run --name and --cidfile), CODE_PATCH (paths under sparky-os separated by spaces, the code half, put before the translations in the series),
 #   CONTAINER_IDS (a file: the build container is then named PREFIX-catalogue-PID, kept until it ends and its full ID
-#   appended there, for a lane's crash check; not together with SPARKY_CONTAINER_NAME),
+#   appended there, for a caller's crash check; not together with SPARKY_CONTAINER_NAME),
 #   CONTROL_PACKAGE, CONTROL_FIELD (Depends or Recommends) and CONTROL_ADD (a package added first to that field of that binary
 #   package: the dependency the code half needs).
 #   INSTALL_PACKAGE and INSTALL_ADD (dh_install lines separated by ";", appended to that binary package's
@@ -72,7 +72,7 @@ sys.exit('not in SHA256SUMS or the published Sources: ' + dsc)
 PY
 DSC_SHA256=$(cat "$WORK/dsc.sha256")
 sparky_provenance_init "$SPARKY_BUILD_IMAGE"
-# A caller that must name its containers (a lane's prefix) or keep their ids (a crash told as its own after removal)
+# A caller that must name its containers (a prefix of its own) or keep their ids (a crash told as its own after removal)
 # sets SPARKY_CONTAINER_NAME and SPARKY_CONTAINER_CIDFILE (a file that must not exist yet), or CONTAINER_IDS with PREFIX.
 NAMING=()
 [ -z "${SIBLINGS_DIR:-}" ] || NAMING+=(-v "$(cd "$SIBLINGS_DIR" && pwd)":/siblings:ro)

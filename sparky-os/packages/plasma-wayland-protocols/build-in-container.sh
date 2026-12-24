@@ -14,7 +14,7 @@ printf 'deb https://deb.debian.org/debian testing contrib non-free non-free-firm
 printf 'Package: *\nPin: release o=Sparky Stereo OS\nPin-Priority: 1001\n' > /etc/apt/preferences.d/edition
 cd /work
 mkdir s10 && cd s10
-# the plain +stereo3d9 source package as it was built (ORDER 238); its .dsc pins the files, and plain-from-lc.py gives the
+# the plain +stereo3d9 source package as it was built; its .dsc pins the files, and plain-from-lc.py gives the
 # same tree from the published +lc1 source
 echo 'ee1b1c1cc508584f83f9e1d43898bb3c7a2411136685f82d9471fd82dda65169  /src/plasma-wayland-protocols_1.21.0-1+stereo3d9.dsc' | sha256sum -c
 cp /src/plasma-wayland-protocols_1.21.0-1+stereo3d9.dsc /src/plasma-wayland-protocols_1.21.0-1+stereo3d9.debian.tar.xz /src/plasma-wayland-protocols_1.21.0.orig.tar.xz /src/plasma-wayland-protocols_1.21.0.orig.tar.xz.asc .

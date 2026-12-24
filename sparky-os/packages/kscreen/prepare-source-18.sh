@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Usage: prepare-source-18.sh STAGED_17_DIR OUT TOOLKIT; SOURCE_DATE_EPOCH is the recipe's date (row 1034).
+# Usage: prepare-source-18.sh STAGED_17_DIR OUT TOOLKIT; SOURCE_DATE_EPOCH is the recipe's date.
 # kscreen 4:6.7.4-1+stereo3d18 on the staged +17: the page of a phone's or headset's screen says the desktop's size per eye
 # in its resolution list (as the transmission resolution does) and its split-eye refresh entry asks nothing to be turned on
 # by hand; an ordinary screen keeps its labels; the two new strings in the ten languages.

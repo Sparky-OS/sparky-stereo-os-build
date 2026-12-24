@@ -1,6 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-only
-# rerun-m2.sh IMAGE OUT [CASE...]: Kubabbar Glass 9 milestone 2's proof, from the packages installed in a proof rig image
+# rerun-m2.sh IMAGE OUT [CASE...]: Kubabbar Glass 9's proof of sessions and toolkits, from the packages installed in a proof rig
+# image
 # (the stereo-proof-rig's login-splash/mkrig.sh, with the stage's packages). Every case is a fresh login in a container of
 # its own (login-splash/run-case.sh), KWin on the NVIDIA card through CDI, the session's programs on Mesa's software
 # renderer; then measure-m2.py turns the results into PASS and FAIL rows (OUT/summary.txt); exit 1 when one fails.
@@ -11,7 +12,7 @@
 #   splash-black/white  the loading screen over a black and a white background: its box's glass read back
 #   greeter-2d/3d the login screen (SDDM's greeter in test mode, a Wayland window): the window, then the password box;
 #                 measured over a noise picture in the pattern's place (greeter-3d-look: the real pattern, for looking)
-#   qt5-carry     a Qt 5 program with the edition's Qt 5 platform theme (row 59's carry), and the GTK themes the session loads
+#   qt5-carry     a Qt 5 program with the edition's Qt 5 platform theme, and the GTK themes the session loads
 #   qt5-nocarry   the same with the platform theme hidden (red: Qt 5 alone does not take the look)
 # Env: DOCKER_HOST (your socket), NAME_PREFIX, RENDER_GROUP (default 125), BIN (a folder with fakeinput and gallery-gtk2
 # built for the image, default /var/lib/sparky-lanes/kubabbar-glass-9/work/bin), RIG (the stereo-proof-rig scripts).

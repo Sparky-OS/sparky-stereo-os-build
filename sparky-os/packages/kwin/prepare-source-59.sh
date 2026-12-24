@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/18
 # Copyright 2026 under the GNU GPL3 License
-# kwin 4:6.7.4-2+stereo3d59+lc1: the published +58 source and overlay-stereo3d59, the depth limits on every declared child window (ORDER 17, milestone 5 round 2).
+# kwin 4:6.7.4-2+stereo3d59+lc1: the published +58 source and overlay-stereo3d59, the depth limits on every declared child window.
 # Usage: prepare-source-59.sh STAGED_SOURCE_DIR OUT TOOLKIT   (SOURCE_DATE_EPOCH: the recipe's date)
 set -euo pipefail
 export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com

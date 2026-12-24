@@ -1,11 +1,11 @@
 #!/bin/bash
-# ORDER 768b: plain-from-lc.py undoes the kept-hook form that lean.debian_prepare writes when Debian's own debian/rules already
+# plain-from-lc.py undoes the kept-hook form that lean.debian_prepare writes when Debian's own debian/rules already
 # defines execute_before_dh_auto_configure or execute_before_dh_auto_clean (glib2.0 2.90.1-2: `execute_before_dh_auto_configure:
 # cross-tools`). For a kept configure hook, a kept clean hook (one with a recipe), a kept hook with a preserve plan, and a source
 # with neither: lean.debian_prepare makes the +lc1 tree, plain-from-lc.py makes it plain again (the original tree byte for byte),
 # and lean.debian_prepare on that plain tree gives the same +lc1 tree byte for byte. A rules tail that is not what the step writes
 # for that rules file still stops, and the tree is left as it was.
-# Red: the plain-from-lc.py before ORDER 768b (commit 665fd06a00, when the checkout has it) stops on the kept form with "the rules
+# Red: the plain-from-lc.py in earlier versions (commit 665fd06a00, when the checkout has it) stops on the kept form with "the rules
 # file does not end with the lc1 targets".
 # Needs dpkg-dev, devscripts (dch), python3, git; run it in a container, not on the desktop.
 # Usage: bash plain-kept-hook.sh [SPARKY_OS_DIR]
@@ -67,7 +67,7 @@ if python3 "$PFL" --drop-plan "$T/e" >"$T/e.log" 2>&1; then bad "an edited kept-
 		&& ok "an edited kept-hook tail stops with the rules message and the tree is left as it was" || bad "edited tail: $(tail -1 "$T/e.log")"
 fi
 
-# red: plain-from-lc.py before ORDER 768b stops on the kept form
+# red: plain-from-lc.py in earlier versions stops on the kept form
 ROOT=$(cd "$OS/.." && pwd)
 if git -C "$ROOT" cat-file -e 665fd06a00:sparky-os/repo/plain-from-lc.py 2>/dev/null; then
 	git -C "$ROOT" show 665fd06a00:sparky-os/repo/plain-from-lc.py > "$T/old-pfl.py"

@@ -1,15 +1,15 @@
 #!/bin/bash
 # SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
 # SPDX-License-Identifier: GPL-3.0-or-later
-# kwin 4:6.7.4-2+stereo3d71: the one successor of two accepted lines (queue row 1001, the round after r1128a).
-# Row 121's +70 (the paper depth: the element limit per display and on the 3D Depth page) and row 192's
-# +68+recording1 (full side-by-side recording streams for the recorder, row 773) were built apart, each without the
-# other; row 192's Spectacle needs kwin-stereo-recording. This takes the +70 source and adds the recording patch and its
+# kwin 4:6.7.4-2+stereo3d71: the one successor of two lines (the round after r1128a).
+# +70 (the paper depth: the element limit per display and on the 3D Depth page) and
+# +68+recording1 (full side-by-side recording streams for the recorder) were built apart, each without the
+# other; Spectacle needs kwin-stereo-recording. This takes the +70 source and adds the recording patch and its
 # Provides exactly as recording/prepare-source.sh adds them to +68.
-# Row 1092 (Plasma Stereo VR Home) adds its eight patches after the recording patch (vr-home/, made on top of +70 with
+# Plasma Stereo VR Home adds its eight patches after the recording patch (vr-home/, made on top of +70 with
 # the recording patch applied): a window thumbnail with one eye's view, a QuickSceneEffect on chosen outputs that leaves
 # input to the desktop, merge request 8671's hovered-window finder and pointer position limiter (Stanislav Aleksandrov,
-# carried), the two headers of row 1093 installed, SceneView's limits with the output's display factor (row 1094), and
+# carried), its two headers installed, SceneView's limits with the output's display factor, and
 # their tests.
 set -euo pipefail
 here=$(cd -- "$(dirname -- "$0")" && pwd)

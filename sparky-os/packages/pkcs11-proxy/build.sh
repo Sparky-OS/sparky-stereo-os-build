@@ -2,8 +2,8 @@
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/11/02
 # Copyright 2026 under the GNU GPL3 License
 # Sparky Stereo OS: Debian's pkcs11-proxy 0.4.1-5 whose daemon serves the PKCS#11 library the edition decides from the
-# hardware (row 498; Daniel, 2026-11-10, on Debian #1152864: "it's our job to set a reasonable default based on harwdare
-# and offer a config place inside the settings pannels"). sparky-stereo-hardware's drop-in starts pkcs11-daemon with the
+# hardware (on Debian
+# #1152864). sparky-stereo-hardware's drop-in starts pkcs11-daemon with the
 # library decided from the tokens, readers and libraries present; /etc/default/pkcs11-daemon stays Debian's file, read
 # by the unit and never rewritten. So pkcs11-daemon depends on sparky-stereo-hardware (>= 0.1.48~), recommends
 # opensc-pkcs11 (readers and most tokens), libpkcs11-proxy0 (the client the settings page reads the slots back
@@ -11,7 +11,7 @@
 # #1152864. SoftHSM is used only with no token and no reader, never as the answer for a person with a token, and can be
 # left out or removed; Recommends (not Suggests) is what keeps it where an earlier version's Depends brought it in, since
 # apt's autoremove keeps what an installed package recommends and removes what it only suggests (measured). The
-# 0.4.1-5+sparky1 entry (ORDER 346c, item 140: Depends on libsofthsm2) is kept in the changelog before this one.
+# 0.4.1-5+sparky1 entry (item 140: Depends on libsofthsm2) is kept in the changelog before this one.
 # Debian's packaging stays as Debian has it; we add the relations, our changelog entries and the maintainer fields,
 # then Lean Code at +lc1.
 # Run inside a clean distribution build container with the source dependencies installed.

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/14
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, ORDER 551b: the next +lc1 source of koko, kphotoalbum or digikam with the per-file 3D choice of the
+# The next +lc1 source of koko, kphotoalbum or digikam with the per-file 3D choice of the
 # stereo layer (its one menu and its shared store), after the way of ../per-file-choice-551/next-source.sh: the published
 # +lc1 source unpacked; this folder's patches appended to its series; the layer's version in Build-Depends; and the plain
 # entry, then the Lean Code entry, on top of the published history (repo/lc-successor.py --in-place --overlay), so the
@@ -12,15 +12,16 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../../repo" && pwd)
 PKG=$1 DSC=$(readlink -f "$2") OUT=$3
-# the date of this source is its recipe's: SOURCE_DATE_EPOCH, else the last commit touching this folder (ORDER 421b)
+# the date of this source is its recipe's: SOURCE_DATE_EPOCH, else the last commit touching this folder
 SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(python3 "$REPO/reproducible.py" epoch "$HERE")}
 export SOURCE_DATE_EPOCH
 export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com
 PUBLISHED_VERSION=$(sed -n 's/^Version: //p' "$DSC")
 # Each of the three is built against the layer that holds the menu's QML form and the store, and stops when it is
 # older: the version in Build-Depends, and CMake's own switch -DCMAKE_REQUIRE_FIND_PACKAGE_StereoLayer=ON, which the
-# published rules of all three already pass (without it an older libstereo-layer-dev is "not found", CMake prints no
-# error and the program is built without stereo, ORDER 512).
+# published rules of all three already pass (without it an older libstereo-layer-dev is "not found", CMake prints no error
+# and the program is built without
+# stereo).
 case $PKG in
 koko)
 	[ "$PUBLISHED_VERSION" = '26.04.0-1+stereo3d1+lc1' ] || { echo "koko: the successor is made from +stereo3d1+lc1, not $PUBLISHED_VERSION" >&2; exit 2; }

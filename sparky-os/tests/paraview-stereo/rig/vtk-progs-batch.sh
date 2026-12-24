@@ -1,10 +1,10 @@
 #!/bin/bash
-# The brief's rows for a shared library: every edition program that loads vtk9 starts and draws on the edition's vtk9, F3D
+# The rows for a shared library: every edition program that loads vtk9 starts and draws on the edition's vtk9, F3D
 # first. Images (made here when missing, one CPU; / is shared with other lanes, so Debian's side is kept to F3D):
 #   sci50f-rig:progs-red    sci50f-rig:1 (Debian's vtk9) + f3d +stereo3d3 (published)
 #   sci50f-rig:progs-green  sci50f-rig:green-vtk (the edition's vtk9) + f3d +stereo3d3, sparky-stereo-plasma-theme-studio
 #                           0.3.0 (published) and freecad (Debian's)
-#   sci50f-rig:staged-green sci50f-rig:green-vtk + f3d and libf3d3 +stereo3d5 and sparky-stereo-model-viewer 0.1.2 (row 750b's stage)
+#   sci50f-rig:staged-green sci50f-rig:green-vtk + f3d and libf3d3 +stereo3d5 and sparky-stereo-model-viewer 0.1.2
 # Runs prog-<program>-<red|green>[-nv]; the build container, if running, is paused meanwhile. Summary: runs/prog-summary.txt.
 set -u
 S=/var/lib/sparky-lanes/science-paraview-50f; cd $S

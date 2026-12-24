@@ -1,8 +1,8 @@
 #!/bin/bash
 # SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
 # SPDX-License-Identifier: GPL-3.0-or-later
-# kwin 4:6.7.4-2+stereo3d77: the successor of the staged +76 (row 688, its accepted milestone 1), for row 688's
-# continuation 1 (overlay-stereo3d77/). Only the notice's sentence LOCAL11 changes, in the ten languages: "getting it
+# kwin 4:6.7.4-2+stereo3d77: the successor of the staged +76
+# (overlay-stereo3d77/). Only the notice's sentence LOCAL11 changes, in the ten languages: "getting it
 # needs you: Get the profile starts it." read badly; it says now "but you have to fetch it: press Get the profile to
 # start.", each translation naming the button exactly as LOCAL12 does. No patch and no code change.
 #   prepare-source-77.sh STAGED_76_DIR OUT     (SOURCE_DATE_EPOCH: the recipe commit's time)

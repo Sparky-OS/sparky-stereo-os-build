@@ -1,6 +1,6 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/11. Copyright 2026 under the GNU GPL3 License.
-# Sparky Stereo OS, queue row 692: dreamchess 0.3.0-3+stereo3d1+lc1, Debian testing's source with the three patches of
+# Dreamchess 0.3.0-3+stereo3d1+lc1, Debian testing's source with the three patches of
 # patches/ (upstream's picking framebuffer at the window's size; the interface's text as UTF-8 with the glyphs of the
 # edition's sentences; the board in stereo, fitted to the person's depth limits), built through Lean Code.
 # Usage: build.sh WORK SOURCE_DIR REPO_DIR ARCHIVE_DIR PREVIOUS_SIBLINGS_FILE SIBLINGS_FILE

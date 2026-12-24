@@ -21,7 +21,7 @@ if [ -r "$_sp_conf" ] && [ "$(sed -n 's/^desktop=//p' "$_sp_conf" | tail -n1)" =
 	# A failed read is not evidence that KWin will be isolated by systemd.
 	# kreadconfig6's string path can also return zero for an unreadable file.
 	# The subshell keeps IFS, globbing and return status out of startplasma's shell.
-	# A problem kept here has no Repair (row 1024): the override reaches the session only at login, and the text says so.
+	# A problem kept here has no Repair: the override reaches the session only at login, and the text says so.
 	_sp_read_startkderc() (
 		set -f
 		IFS=:

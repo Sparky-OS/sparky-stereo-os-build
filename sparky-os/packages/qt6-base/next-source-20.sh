@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/14
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS: the next +lc1 source of qt6-base, +stereo3d20 (ORDER 518 and 554, Widgets painted on the graphics card):
+# Sparky Stereo OS: the next +lc1 source of qt6-base, +stereo3d20 (Widgets painted on the graphics card):
 # the published +stereo3d16+lc1 source unpacked, the painting patches appended to its series, the three baked shaders under
 # debian/painting-shaders (a quilt patch cannot carry them; debian/source/include-binaries lists them), the manifest of the
 # patches that are ours, and the changelog entry of the plain version then the Lean Code entry on top of the published

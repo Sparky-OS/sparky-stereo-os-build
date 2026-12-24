@@ -1,6 +1,6 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/22
-# plasma-integration 6.7.4-1+stereo3d2+lc1 (queue row 77 milestone 3): the staged +stereo3d1 source plus
+# plasma-integration 6.7.4-1+stereo3d2+lc1: the staged +stereo3d1 source plus
 # patches/s2-0001 (when KScreen cannot give a screen's mode, the platform theme says so once per screen in the log).
 # Same shape as packages/kf6-kiconthemes/build-job-stereo3d3.sh: one step on from a predecessor pinned by hash.
 # Copyright 2026 under the GNU GPL3 License

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/12
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, queue row 748: the next +lc1 source of digikam (and showfoto), 4:9.1.0-1+stereo3d6, from the
+# The next +lc1 source of digikam (and showfoto), 4:9.1.0-1+stereo3d6, from the
 # published 4:9.1.0-1+stereo3d5+lc1, after the way of ../album-programs-551c/next-source.sh: the published source
 # unpacked, this folder's patch put into its series before the translation catalogue (which stays last,
 # ../../translations/README.md), and the plain entry, then the Lean Code entry, on top of that source's history

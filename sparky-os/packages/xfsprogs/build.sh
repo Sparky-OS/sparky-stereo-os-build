@@ -1,8 +1,9 @@
 #!/bin/bash
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/11/02
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS: Debian's xfsprogs 7.2.0-1 with upstream's fix for xfs_healer@- on a root that is not XFS (ORDER
-# 346c, item 140: "xfs_healer@- (xfsprogs starts it on an ext4 /)"). xfsprogs' postinst enables xfs_healer@.service,
+# Sparky Stereo OS: Debian's xfsprogs 7.2.0-1 with upstream's fix for xfs_healer@- on a root that is not XFS (item 140:
+# "xfs_healer@- (xfsprogs starts it on an ext4
+# /)"). xfsprogs' postinst enables xfs_healer@.service,
 # whose DefaultInstance=- is /, and "xfs_healer --supported /" ended with status 255 there, a failure at every boot.
 # Upstream fixed it in v7.2.1 (Debian bug #1149571, reported by Michael Biebl): d28edf8 "xfs_healer: correct xfd_ API
 # usage" and fde1eee "xfs_healer: fail earlier on non-xfs filesystems", both by Darrick J. Wong, reviewed by Andrey

@@ -1,8 +1,8 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/26
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS: the first +lc1 source of GIMP, 3.2.8-1+stereo3d1 (queue row 137 with row 148, the stereo GIMP's
-# milestone 1): Debian's 3.2.8-1 source package (checked against source.sha256) unpacked, this folder's patches after
+# Sparky Stereo OS: the first +lc1 source of GIMP, 3.2.8-1+stereo3d1 (the stereo GIMP's canvas per
+# eye): Debian's 3.2.8-1 source package (checked against source.sha256) unpacked, this folder's patches after
 # Debian's series, the build and run-time dependencies of the stereo canvas in debian/control, the copyright of its new
 # files, the changelog entry, then the Lean Code source (lean.debian_prepare) packed next to Debian's orig tarball.
 # Nothing is built here: release/build-from-lc-dsc.sh builds the .dsc, with the staged gtk+3.0 +stereo3d1 packages as

@@ -3,7 +3,7 @@
 # Copyright 2026 under the GNU GPL3 License
 # karton 0.1~prealpha+git20260905.08e13cf-1+stereo3d4: the plain source of the next version, from the published
 # +stereo3d3+lc1 source (dpkg-source --skip-patches -x, then plain-from-lc.py), the recipe's patch and series
-# (sparky-os/media/karton/stereo3d4) and its changelog entry, dated by the recipe (ORDER 255i).
+# (sparky-os/media/karton/stereo3d4) and its changelog entry, dated by the recipe.
 # release/build-dh-lean.sh WORK karton-tree NEXT+lc1 REPO then builds it.
 # Usage: make-plain.sh PUBLISHED_DSC WORK       (WORK is empty or new; the plain tree lands in WORK/karton-tree)
 # Last update 2026/11/07

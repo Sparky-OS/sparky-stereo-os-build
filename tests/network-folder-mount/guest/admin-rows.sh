@@ -1,5 +1,5 @@
 #!/bin/bash
-# Row 681, in the guest as root: the kernel route's helper (kio-mount-folder-admin) on its own, as pkexec runs it (root,
+# In the guest as root: the kernel route's helper (kio-mount-folder-admin) on its own, as pkexec runs it (root,
 # PKEXEC_UID naming the person), green and red. Each row prints its exit code and what the kernel's table holds after it.
 # The polkit side (the administrator's password asked in the session) is proved separately, through the action.
 set -u

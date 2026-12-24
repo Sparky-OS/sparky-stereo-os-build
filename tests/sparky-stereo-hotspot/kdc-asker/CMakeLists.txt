@@ -1,5 +1,5 @@
-# Row 1016's two-daemon proof (tests/sparky-stereo-hotspot): built inside a copy of KDE Connect's tree as its
-# tests/hotspotasker folder (tools/kdc-build.sh in the lane adds the subdirectory), never installed.
+# The two-daemon proof (tests/sparky-stereo-hotspot): built inside a copy of KDE Connect's tree as its
+# tests/hotspotasker folder (the build script adds the subdirectory), never installed.
 kcoreaddons_add_plugin(kdeconnect_hotspotasker SOURCES askerplugin.cpp INSTALL_NAMESPACE kdeconnect-asker)
 target_link_libraries(kdeconnect_hotspotasker kdeconnectcore KF6::CoreAddons)
 # its own folder, so the asker loads this plugin and none of the computer's

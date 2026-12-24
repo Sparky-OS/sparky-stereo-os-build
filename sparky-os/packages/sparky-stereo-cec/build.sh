@@ -23,7 +23,7 @@ strip "$D/usr/bin/$PACKAGE"
 install -Dm644 "$HERE/share/sparky-stereo-cec.desktop" "$D/etc/xdg/autostart/sparky-stereo-cec.desktop"
 install -Dm644 "$HERE/share/70-sparky-stereo-cec.rules" "$D/usr/lib/udev/rules.d/70-sparky-stereo-cec.rules"
 install -Dm644 "$HERE/copyright" "$D/usr/share/doc/$PACKAGE/copyright"
-# what fails is kept by the edition's one engine and shown in the session (ORDER 346f-1): the messages as journal catalogs
+# what fails is kept by the edition's one engine and shown in the session: the messages as journal catalogs
 mkdir -p "$D/usr/lib/systemd/catalog"
 sparky-stereo-problems catalog "$PACKAGE" "$HERE/lang" "$D/usr/lib/systemd/catalog" --subject LOCAL1
 mkdir -p "$W/debian" "$D/DEBIAN"
@@ -133,7 +133,7 @@ clean:
 build:
 RULES
 chmod +x "$S/debian/rules"
-# A native package is dated by its own newest changelog entry (ORDER 421b); the tree is normalized so the checkout time and the umask stay out
+# A native package is dated by its own newest changelog entry; the tree is normalized so the checkout time and the umask stay out
 SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(python3 "$REPRO" changelog "$S/debian/changelog")}
 export SOURCE_DATE_EPOCH
 python3 "$REPRO" normalize "$SOURCE_DATE_EPOCH" "$S"

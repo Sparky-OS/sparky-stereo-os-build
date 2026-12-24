@@ -1,5 +1,5 @@
 #!/bin/bash
-# Row 681, in the guest as root, started before the person logs in at SDDM: when the session starts, when the desktop
+# In the guest as root, started before the person logs in at SDDM: when the session starts, when the desktop
 # is usable (the loading screen, ksplashqml, has ended and plasmashell answers on its bus), and when each "Mount again
 # at login" unit is active, failed or still starting; then the notifications the mounts sent.
 #   login-watch.sh LABEL [SECONDS]      (writes /tmp/login-LABEL.txt)

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sparky Stereo OS: the +lc1 source of stereo-layer 1.21.0-1 (ORDER 579) from a clone of the layer at the commit that carries
+# Sparky Stereo OS: the +lc1 source of stereo-layer 1.21.0-1 from a clone of the layer at the commit that carries
 # debian/changelog's 1.21.0-1 entry, on the earlier +lc1 source's Lean Code toolkit and preserve plan.
 # Created by Daniel Ramos (Capitain Jack) 2026/11/15
 # Copyright 2026 under the GNU GPL3 License

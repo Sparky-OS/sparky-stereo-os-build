@@ -2,7 +2,7 @@
 # Make the tools image the guest is built and run with: QEMU, e2fsprogs, busybox-static, cpio, kmod, xz-utils, zstd.
 # usage: tools-image.sh   (settings: BASE_IMAGE, a debian:testing image pinned by its amd64 digest; TOOLS_IMAGE, the
 # name:tag to make; PREFIX for the container name; CONTAINER_IDS, a file that collects container IDs; DOCKER_HOST)
-# Sparky Stereo OS, row 671.
+# Sparky Stereo OS.
 set -euo pipefail
 L=$(cd "$(dirname "$0")" && pwd)
 : "${BASE_IMAGE:?a debian:testing image pinned by its amd64 digest}"

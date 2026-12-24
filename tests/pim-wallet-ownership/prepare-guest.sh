@@ -111,6 +111,6 @@ tar -C / --xattrs --xattrs-include='security.capability' --one-file-system \
     --exclude=./bench --exclude=./repo --exclude='./proc/*' --exclude='./sys/*' \
     --exclude='./dev/*' --exclude='./run/*' --exclude='./tmp/*' --exclude=./var/lib/apt/lists \
     -cf - . | mke2fs -q -F -t ext4 -d - -L pim66-guest /bench/root.img 7G
-# Keep the guest tree out of the hand-back. It can be reconstructed from the image recipe.
+# Keep the guest tree out of the results. It can be reconstructed from the image recipe.
 chown "${PIM66_UID:?}:${PIM66_GID:?}" /bench/{root.img,vmlinuz,initrd,installed.tsv,guest-login}
 date -u

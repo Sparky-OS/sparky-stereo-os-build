@@ -11,8 +11,8 @@
 # Sparky Welcome's page (/usr/lib/sparky-welcome/index.html, sparky-welcome) is diverted the same way
 # and regenerated with the edition's heading and credit line (welcome-header.html) in place of
 # SparkyLinux's release name; the rest of the page is Sparky's own.
-# KDE's Welcome Center (plasma-welcome) is the edition's first run (ORDER 63 and 720, Daniel 2026-11-18: "change sparky
-# first run to our custom kde first run"; its pages: sparky-stereo-welcome): from 20261125 this package no longer writes
+# KDE's Welcome Center (plasma-welcome) is the edition's first run (its pages:
+# sparky-stereo-welcome): from 20261125 this package no longer writes
 # /etc/xdg/plasma-welcomerc, which gave new accounts a LastSeenVersion so that the Welcome Center's first-run window
 # waited (20261016.1 to 20261104.1), and removes the file those versions wrote, when it still carries their mark.
 # KInfoCenter's About page reads /etc/xdg/kcm-about-distrorc, which Debian's desktop-base sets to Debian's
@@ -35,7 +35,7 @@ cp "$HERE/edition" "$D/usr/share/$PKG/edition"
 cp "$HERE/welcome-header.html" "$D/usr/share/$PKG/welcome-header.html"
 install -m 644 "$HERE/kcm-about-distrorc" "$D/usr/share/$PKG/kcm-about-distrorc"
 install -m 755 "$HERE/stereo-display-info" "$D/usr/bin/stereo-display-info"
-# stereo-display-info's text in the nine languages (ORDER 346f-3b), the edition's lang/ files
+# stereo-display-info's text in the nine languages, the edition's lang/ files
 install -m 644 "$HERE"/lang/* "$D/usr/share/sparky/$PKG/"
 
 cat >"$D/DEBIAN/preinst" <<'EOF'

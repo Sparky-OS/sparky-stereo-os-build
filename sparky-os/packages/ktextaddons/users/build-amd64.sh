@@ -3,14 +3,14 @@
 # Copyright 2026 Daniel Campos Ramos
 # Rebuilds one user of ktextaddons for amd64 with no network, in the image users/builder.sh made: users/build.sh as an
 # ordinary user, then its release gate, whose link gate reads a local signed archive (sparky-os/repo/
-# link-gate-offline-archive.py's layout) (row 1229).
+# link-gate-offline-archive.py's layout).
 # Usage: build-amd64.sh RECIPE WORK SOURCE_DIR ARCHIVE
 #   RECIPE      the source's recipe folder (sparky-os/packages/NAME: recipe.conf, source.sha256)
 #   WORK        a new folder; the stage lands in WORK/out (the source closure, the build record, SHA256SUMS), the logs in WORK
 #   SOURCE_DIR  the folder holding Debian's source package (build.sh checks the sums)
 #   ARCHIVE     the link gate's offline archive: sources.json, its keyrings and the file: archives it names
 # IMAGE (required): the builder image. SPARKY_EDITION_REPO (required): the edition's published tree, mounted at /round.
-# SPARKY_BUILD_CONTAINER (the container's name; a lane gives its prefix), SPARKY_CONTAINER_IDS (optional), JOBS (default 4).
+# SPARKY_BUILD_CONTAINER (the container's name; a caller gives its prefix), SPARKY_CONTAINER_IDS (optional), JOBS (default 4).
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd -P)
 . "$HERE/../../../repo/build-provenance.sh"

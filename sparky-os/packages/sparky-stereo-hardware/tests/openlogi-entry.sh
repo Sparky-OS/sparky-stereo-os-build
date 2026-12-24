@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Claude Sonnet 5.5 for Daniel Ramos (Capitain Jack), 2026/12/18
 # Copyright 2026 under the GNU GPL3 License
-# Row 793: Hardware Setup installs OpenLogi through the app center's own entry for a Logitech device.
+# Hardware Setup installs OpenLogi through the app center's own entry for a Logitech device.
 # Run as root in a disposable container that has sparky-stereo-hardware and sparky-aptus-stereo-appcenter installed, the journal and
 # udevd started (the problems service and the maker's postinst need them), and, for the rows that download, the maker's release
 # addresses reachable. The device is a fixture (a USB line of lsusb), never a real one. One argument, the row:
@@ -16,7 +16,7 @@
 #                    (the translation of 0.1.57, restored in 0.1.59, with the size sentence after it), not English
 #   metered-menu     a metered connection, started from the menu (the person saw the plan): goes on
 #   metered-repair   the Repair of the held problem (--metered-ok): installs
-# Continuation 1 (the review of the first hand-back), rows that read the state as a computer does (a busctl in front of the real one,
+# Rows that read the state as a computer does (a busctl in front of the real one,
 # no fixture file "metered"):
 #   busctl-yes       NetworkManager says metered (u 1): held, and the kept problem says what it would download (read from the maker)
 #   busctl-no        not metered (u 2): installs, nothing said about it

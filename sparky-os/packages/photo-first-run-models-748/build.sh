@@ -1,8 +1,8 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/12
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, queue row 748, continuation 1: digikam 4:9.1.0-1+stereo3d7+lc1 (with showfoto) from the staged
-# +stereo3d6+lc1 of milestone 1: next-source.sh where dpkg-source and quilt are, then release/build-from-lc-dsc.sh in
+# Digikam 4:9.1.0-1+stereo3d7+lc1 (with showfoto) from the staged
+# +stereo3d6+lc1: next-source.sh where dpkg-source and quilt are, then release/build-from-lc-dsc.sh in
 # its container with the link and start gate against the +stereo3d6+lc1 packages. The gate's archive list is this
 # folder's archive-sources.json (Debian testing, deb-multimedia, the edition's tree) unless SPARKY_LC_ARCHIVE_DIR
 # names one.
@@ -10,7 +10,7 @@
 #   WORK   an empty folder on a disk with room (digiKam's build takes about 35 GB): source/ (the .dsc and its files),
 #          out/ (packages, buildinfo, changes, build record, SHA256SUMS), archive/ and prev/
 #   REPO   the published edition tree the build's dependencies come from, mounted read-only
-#   STAGE  the folder with digikam 4:9.1.0-1+stereo3d6+lc1's source closure and packages (milestone 1's stage)
+#   STAGE  the folder with digikam 4:9.1.0-1+stereo3d6+lc1's source closure and packages (the staged ones)
 #   IMAGE  the build image (default sparky-lc-migration:20261020)
 # Environment: SPARKY_CONTAINER_PREFIX (container names), CPUS (default 4).
 set -euo pipefail

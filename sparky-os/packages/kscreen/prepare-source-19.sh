@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Usage: prepare-source-19.sh PUBLISHED_18_DIR OUT TOOLKIT; SOURCE_DATE_EPOCH is the recipe's date (row 687).
+# Usage: prepare-source-19.sh PUBLISHED_18_DIR OUT TOOLKIT; SOURCE_DATE_EPOCH is the recipe's date.
 # kscreen 4:6.7.4-1+stereo3d19 on the published +18: every screen whose compositor applies it gets a Color intensity row
 # below Brightness (libkscreen +stereo3d14), KWin's own sRGB setting stays beside the color profile as Stretch sRGB colors;
 # the new strings in the ten languages.

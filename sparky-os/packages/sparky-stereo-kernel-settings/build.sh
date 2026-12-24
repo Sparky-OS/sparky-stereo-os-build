@@ -35,7 +35,7 @@ cat >"$D/usr/lib/systemd/system/dev-zram0.swap.d/50-sparky-migration.conf" <<'EO
 # The generator orders this swap after its setup service, which evaluates the guard.
 ConditionPathExists=!/run/sparky-stereo-kernel-settings/blocked-zram0
 EOF
-# ORDER 463: the leftover generator is removed once (after the apt run, or at the next boot), and a failed zram unit is told
+# The leftover generator is removed once (after the apt run, or at the next boot), and a failed zram unit is told
 # without the engine's generic Repair, which would start a unit the edition did not set up.
 SYSTEMD=$D/usr/lib/systemd/system
 cat >"$SYSTEMD/sparky-stereo-kernel-settings-zram-leftover.service" <<'EOF'
@@ -90,7 +90,7 @@ printf '%s\n' /etc/security/limits.d/20-sparky-audio.conf /etc/tmpfiles.d/tmp.co
 cat >"$D/DEBIAN/postinst" <<'EOT'
 #!/bin/sh
 set -e
-# /tmp on disk (Daniel), the way Debian's trixie release notes describe it (5.1.6: systemctl mask tmp.mount, then reboot).
+# /tmp on disk, the way Debian's trixie release notes describe it (5.1.6: systemctl mask tmp.mount, then reboot).
 # Once, when this version first arrives; an administrator's own tmp.mount is left alone, and unmasking it is respected.
 if [ "$1" = configure ] && dpkg --compare-versions "${2:-0}" lt 20261010.2~sparky9~0 && [ ! -e /etc/systemd/system/tmp.mount ]; then
 	systemctl mask tmp.mount >/dev/null 2>&1 || ln -s /dev/null /etc/systemd/system/tmp.mount
@@ -101,7 +101,7 @@ if [ "$1" = configure ]; then
 	/usr/libexec/sparky-stereo/tmp-on-disk
 	# Stop/reset only the edition’s former Auto zram0, never a person’s choice.
 	sparky-stereo-problems run --machine sparky-stereo-kernel-settings zram-migration LOCAL5 -- /usr/libexec/sparky-stereo/zram-migration --migrate || :
-	# ORDER 463: a generator left by the old package is purged once when the person did not choose it; the apt run that is
+	# A generator left by the old package is purged once when the person did not choose it; the apt run that is
 	# configuring this package still holds the locks, so the unit waits for it
 	if [ -f /var/lib/sparky-stereo-kernel-settings/leftover-zram-generator ] && [ -d /run/systemd/system ] && [ -z "${DPKG_ROOT:-}" ]; then
 		systemctl --no-block start sparky-stereo-kernel-settings-zram-leftover.service || sparky-stereo-problems say sparky-stereo-kernel-settings LOCAL28
@@ -129,7 +129,7 @@ rm -f /var/lib/sparky-stereo-kernel-settings/retire-owned-zram0
 			sparky-stereo-problems say sparky-stereo-kernel-settings LOCAL6
 		fi
 	fi
-	# ORDER 358: installed settings remain configured after a failed live reload.
+	# Installed settings remain configured after a failed live reload.
 	# debhelper 14.5 autoscripts/postinst-systemd-restart similarly completes:
 	# systemctl --system daemon-reload >/dev/null || true
 	# We show and keep the failure instead. Policy 6 has no reload exception.

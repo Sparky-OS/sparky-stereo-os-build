@@ -1,10 +1,10 @@
 #!/bin/sh
-# ORDER 707: the verifier's trust check meets a folder an early dpkg-stereo left group-writable.
+# The verifier's trust check meets a folder an early dpkg-stereo left group-writable.
 # Usage: modes-test.sh DPKG-STEREO.deb WORKDIR [DEBS]   (a throwaway ds707- container, root, no network, the published
 # edition installed: dpkg 1.23.11+stereo3d3+lc1 and a dpkg-stereo; DEB is the one under test)
 # Red on 0.1.41 (reinstalling it leaves the folders as they are, the refusal does not name the folder, repair cannot
 # settle), green on its successor. Every scenario ends with its packages purged.
-# DEBS (rows 629 and 802): the published edition lost nano's and initramfs-tools' conffiles under a diversion, and
+# DEBS: the published edition lost nano's and initramfs-tools' conffiles under a diversion, and
 # from 0.1.44 every --repair installs them by reinstalling those packages. With no network that repair rightly keeps
 # its 'diverted' problem, and the rows below that expect no problem fail for that reason, not for the folders. DEBS
 # names a folder with those packages' .deb files at their installed versions: they go into APT's cache before the

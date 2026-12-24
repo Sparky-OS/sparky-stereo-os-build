@@ -6,7 +6,7 @@
 #   KIND lag:      with WAYLAND_DEBUG=client, then lag.py over the wire log
 # LIBDIR (optional): a folder whose libraries come first (LD_LIBRARY_PATH), for a development build's libQt6Widgets.so.6
 # and libQt6WaylandClient.so.6. OUTPUT_SCALE (optional, 1.25 or 1.5): the output's scale, set as Display Settings sets
-# it, by kscreen-doctor in a setup KWin before the case's own (row 50's second round; the image needs libkscreen-bin).
+# it, by kscreen-doctor in a setup KWin before the case's own (the second round; the image needs libkscreen-bin).
 # Results in /out/KIND-MODE.
 set -u
 KIND=$1 MODE=$2 STEPS=$3 WAIT=$4

@@ -5,7 +5,7 @@ export DEBIAN_FRONTEND=noninteractive
 mkdir -p /build/proof-home
 export HOME=/build/proof-home
 rm -f /etc/apt/apt.conf.d/docker-clean
-# apt over HTTPS only (ORDER 400b, CVE-2026-109518): in-rootfs.sh binds the helper and the host CA bundle into this root
+# apt over HTTPS only (CVE-2026-109518): in-rootfs.sh binds the helper and the host CA bundle into this root
 sh /run/https-only-apt.sh
 printf 'Package: *\nPin: release o=Sparky Stereo OS\nPin-Priority: 1001\n' >/etc/apt/preferences.d/stereo-rig
 apt-get -y update

@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Usage: prepare-source-17.sh PUBLISHED_16_DIR OUT TOOLKIT; SOURCE_DATE_EPOCH is the recipe's date (row 1034).
+# Usage: prepare-source-17.sh PUBLISHED_16_DIR OUT TOOLKIT; SOURCE_DATE_EPOCH is the recipe's date.
 # kscreen 4:6.7.4-1+stereo3d17 on the published +16: the page of a phone's or headset's screen has "Automatic" first in
 # its resolution list (the compositor's choice, the default) and a "Transmission resolution" beside it (Automatic, or
 # the panel's own size and its shape at 3/4, 2/3, 1/2 and 1/3, never above the panel), in the ten languages.

@@ -1,6 +1,6 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Build ffmpeg-dmo +stereo3d18 for amd64 (and Architecture: all) from its one source package (queue row 916).
+# Build ffmpeg-dmo +stereo3d18 for amd64 (and Architecture: all) from its one source package.
 # Usage: build-stereo3d18.sh IMAGE WORK PUBLISHED_REPOSITORY
 #   WORK/source: the .dsc that make-source-stereo3d18.py wrote, with every file it names;
 #   WORK/x265-build: the cohort's libx265-30219 and libx265-dev .debs (ABI 30219 is not published yet);

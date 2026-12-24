@@ -1,8 +1,8 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/26
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS: the source of gimp-stereo-pictures 0.3.0-1+lc1 (queue row 137 with row 148, the stereo GIMP's
-# milestone 1), the stereo pictures plug-in for GIMP 3. Its upstream is Sparky-OS/PhotoGIMP (branch order137e): the
+# Sparky Stereo OS: the source of gimp-stereo-pictures
+# 0.3.0-1+lc1, the stereo pictures plug-in for GIMP 3. Its upstream is Sparky-OS/PhotoGIMP (branch order137e): the
 # commit and the two trees named in source.pin are taken by git archive (the plug-in's folder as plug-in/, without its
 # compiled catalogues, which the build makes from the .po files, and its tests as tests/) into the orig tarball, made
 # reproducibly (names sorted, the commit's date, owner 0, no extra fields); this folder's debian/ and changelog entry
@@ -52,7 +52,7 @@ sys.path.insert(0, "/toolkit/repo")
 import reproducible
 entry = Path(sys.argv[2]).read_text()
 assert entry.startswith("gimp-stereo-pictures (0.3.0-1) unstable;"), entry[:50]
-# the history: 0.2.0-1 as it was published (row 137, milestone 1)
+# the history: 0.2.0-1 as it was published
 older = Path(sys.argv[3]).read_text()
 assert older.startswith("gimp-stereo-pictures (0.2.0-1) unstable;"), older[:50]
 trailer = "\n\n -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  "

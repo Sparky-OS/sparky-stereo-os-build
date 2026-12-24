@@ -1,5 +1,5 @@
 #!/bin/bash
-# Created by Daniel Ramos (Capitain Jack) 2026/11/23 (row 728)
+# Created by Daniel Ramos (Capitain Jack) 2026/11/23
 # Copyright 2026 under the GNU GPL3 License
 # The step for a Broadcom card that a free driver and wl both drive (setup_broadcom_wl_swap in lib/broadcom-wl.sh), with
 # doubles for every command that would touch the machine (tests/broadcom-wl-swap-doubles.sh, and apt, dpkg and dkms here):

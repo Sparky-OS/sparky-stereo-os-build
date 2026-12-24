@@ -1,5 +1,5 @@
 #!/bin/bash
-# Milestone 2 checks that need no compositor: run after the capture cases (see evidence/commands.txt) and after tools/icons3d renders.
+# Checks that need no compositor: run after the capture cases (see evidence/commands.txt) and after tools/icons3d renders.
 # Needs the fixture image with Blender and numpy (classic-look-blender) so the icon checks can read the 16-bit renders.
 set -euo pipefail
 lane=$(cd "$(dirname "$0")/../../.." && pwd)

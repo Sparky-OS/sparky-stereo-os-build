@@ -4,7 +4,7 @@
 # Look and Feel applied by Plasma's own plasma-apply-lookandfeel, the 9's session helper run as at login, then the
 # gallery (rig/m9/gallery.py) offscreen: Qt 6 through KDE's platform theme (the style and palette the look applies);
 # Qt 5 with the look's style named, because this image has no Qt 5 platform theme of KDE's (Debian removed
-# plasma5-integration; the edition's carry is row 59's) and the scheme's palette given to it.
+# plasma5-integration; the edition carries its own) and the scheme's palette given to it.
 set -euo pipefail
 OUT=$1
 M9=$(cd "$(dirname "$0")" && pwd)

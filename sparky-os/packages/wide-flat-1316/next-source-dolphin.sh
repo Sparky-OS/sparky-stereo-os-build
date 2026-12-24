@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/20
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, rows 1316 and 1318: the next +lc1 source of dolphin, 4:26.08.0-1+stereo3d15 (+stereo3d11 to +stereo3d14 were built
+# The next +lc1 source of dolphin, 4:26.08.0-1+stereo3d15 (+stereo3d11 to +stereo3d14 were built
 # and never accepted, so their numbers are not used again), from the published
 # 4:26.08.0-1+stereo3d10+lc1, after the way of ../correction-save-746/next-source.sh: the given source unpacked; this
 # folder's patch appended to its series ("3D Input Format" on every unmarked picture in the shape of a pair, flat or not, found
@@ -26,7 +26,7 @@ NEXT=4:26.08.0-1+stereo3d15
 W=$(mktemp -d "${TMPDIR:-/tmp}/wide-flat-1316-XXXXXX")
 trap 'rm -rf "${W:?}"' EXIT
 dpkg-source --skip-patches -x "$DSC" "$W/given" >/dev/null
-# without it an older libstereo-layer-dev is "not found", CMake prints no error and Dolphin is built without stereo (ORDER 512)
+# without it an older libstereo-layer-dev is "not found", CMake prints no error and Dolphin is built without stereo
 grep -q -- '-DCMAKE_REQUIRE_FIND_PACKAGE_StereoLayer=ON' "$W/given/debian/rules" || { echo "dolphin: debian/rules does not require the stereo layer" >&2; exit 2; }
 mkdir -p "$W/overlay/patches"
 cp "$W/given/debian/patches/series" "$W/overlay/patches/series"

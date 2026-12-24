@@ -1,7 +1,7 @@
 #!/bin/sh
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/11/27
 # Copyright 2026 under the GNU GPL3 License
-# The anti-cheat start never runs over a hibernated system (sparky-stereo-boot 0.1.17, row 190).
+# The anti-cheat start never runs over a hibernated system (sparky-stereo-boot 0.1.17).
 # Under lockdown=integrity hibernation_available() is false, so the kernel's resume_store() returns without reading the
 # image (kernel/power/hibernate.c), and nohibernate sets noresume. The image would stay on the swap area while this
 # start changes the file systems, and the next usual start would restore memory that no longer matches its disks.

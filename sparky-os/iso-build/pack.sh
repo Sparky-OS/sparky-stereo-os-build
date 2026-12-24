@@ -6,7 +6,7 @@
 # Runs as root inside beta-iso-lutz-build:1 (privileged). Mounts as rootfs.sh, plus /work (the packer's
 # work tree) and /out (the ISO and its files), both outside the root file system.
 # Environment: LABEL (menu label), ISONAME (file name), SIGNED_MODULES (optional: a folder whose
-# lib/modules/... files replace the DKMS modules, signed with the edition's key by the main session),
+# lib/modules/... files replace the DKMS modules, signed with the edition's key),
 # SIGNED_KERNEL (optional: the linux-image package signed with the edition's key, installed over the tree's),
 # MOKCERT_FILE (optional: the edition's public Secure Boot certificate, DER, for the EFI image; default: the packer
 # package's copy), EDITION_REPO (live or flat, as rootfs.sh),
@@ -37,7 +37,7 @@ inr() { chroot $R "$@"; }
 apt_in() { chroot $R apt-get -y -o Dpkg::Use-Pty=0 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$@"; }
 mounts() {
 	mountpoint -q $R/proc || mount -t proc proc $R/proc
-	# the kernel is the build host's: no package's script in the chroot writes its settings (row 1358). procps's own is stopped by
+	# the kernel is the build host's: no package's script in the chroot writes its settings. procps's own is stopped by
 	# ischroot; this stops every other one. No step of these scripts writes there. Two commands in the braces, never `&&`: set -e
 	# does not see a failure before `&&` (tests/supply-chain/test-build-loops.sh)
 	mountpoint -q $R/proc/sys || { mount --bind $R/proc/sys $R/proc/sys; mount -o remount,bind,ro $R/proc/sys; }
@@ -107,7 +107,7 @@ if [ "$STEP" = configure ] || [ "$STEP" = all ]; then
 	KV=$(inr dpkg-query -W -f '${Depends}' linux-image-sparky-stereo | sed -n 's/^linux-image-\([^ ,]*\).*/\1/p')
 	[ -n "$KV" ] && [ -f $R/boot/vmlinuz-$KV ] || { echo "!! the edition's kernel release ($KV) is not in /boot"; exit 1; }
 	echo "   the edition's kernel: $KV"
-	# the ISO ships one kernel (ORDER 297): an edition kernel published after the root file system was built comes in
+	# the ISO ships one kernel: an edition kernel published after the root file system was built comes in
 	# beside the older one through the meta's new Depends, and nothing removes the older one; it goes here with its
 	# module tree (DKMS's own kernel hooks remove its DKMS builds)
 	cp /build/old-kernels.py $R/tmp/
@@ -126,7 +126,7 @@ if [ "$STEP" = configure ] || [ "$STEP" = all ]; then
 		sparky-stereo-look-kubabbar-glass sparky-stereo-look-kubabbar-glass-menubar
 	# Create Stereo in the file menus, which the installer's slides show (stereo-create, in no list yet)
 	apt_in install stereo-create
-	# Lean Code (ORDER 14): dpkg-stereo in both packs of a pair, so they differ only by the projection
+	# Lean Code: dpkg-stereo in both packs of a pair, so they differ only by the projection
 	apt_in install dpkg-stereo
 	echo "== $(date -u +%T) Plasma Login Manager as the display manager (Daniel's preference); SDDM stays installed, not started"
 	echo "plasma-login-manager shared/default-x-display-manager select plasma-login-manager" | inr debconf-set-selections
@@ -139,9 +139,9 @@ if [ "$STEP" = configure ] || [ "$STEP" = all ]; then
 	rm_list=$(grep -v '^#' /edition-lists/base-remove.list | while read -r p; do
 		if [ -n "$p" ] && inr dpkg-query -W -f '${Status}' "$p" 2>/dev/null | grep -q 'ok installed'; then echo "$p"; fi; done)
 	[ -z "$rm_list" ] || apt_in remove $rm_list
-	# usbguard blocks USB keyboards and pointers present at boot (the boot lane's dev VM); it never goes in
+	# usbguard blocks USB keyboards and pointers present at boot (a development VM); it never goes in
 	if inr dpkg-query -W -f '${Status}' usbguard 2>/dev/null | grep -q 'ok installed'; then apt_in purge usbguard; fi
-	# the Stereo boot splash is the default (Daniel, 2026-10-24: "default plymouth, approved to stereo"): from
+	# the Stereo boot splash is the default: from
 	# sparky-stereo-plymouth 20261025 the package makes it the distribution's default; with an older one the
 	# recipe sets it and names it in sparkyos-plymouth's record, so that package's trigger puts it back
 	if [ "$(inr plymouth-set-default-theme)" != sparky-stereo-lines ]; then
@@ -191,8 +191,8 @@ if [ "$STEP" = configure ] || [ "$STEP" = all ]; then
 		}
 	done
 
-	# the driver pool (ORDER 614; Daniel, 2026-10-05: "Debian's unmodified broadcom-sta-dkms goes on the ISO and is installed
-	# only for a matching card, with its licence shown"): the packages of lists/driver-pool.list and the headers of every
+	# the driver
+	# pool: the packages of lists/driver-pool.list and the headers of every
 	# kernel in the image, as Debian's own .deb files, in their own folder with their own index. sparky-stereo-hardware
 	# installs broadcom-sta-dkms from here, with the network cut, only for a Broadcom card no kernel driver drives, after
 	# the person has read the licence and said yes. The folder is not the installer's offline folder (offline-packages
@@ -242,9 +242,9 @@ if [ "$STEP" = configure ] || [ "$STEP" = all ]; then
 	apt_in clean
 	echo "== $(date -u +%T) the image's apt sources: the build's own sources go; Debian, SparkyLinux (sparky-apt), deb-multimedia and NVIDIA's CUDA repository (sparky-stereo-cuda-repo) stay"
 	rm -f $R/etc/apt/sources.list.d/beta-build-*.sources $R/etc/apt/sources.list.d/sparky-stereo-build.sources $R/etc/apt/preferences.d/beta-build-*
-	# Debian's source in the format apt asks for (ORDER 660): apt says "some sources can be modernized" while the bootstrap's
+	# Debian's source in the format apt asks for: apt says "some sources can be modernized" while the bootstrap's
 	# one-line /etc/apt/sources.list is there. sparky-stereo-apt moves it when it is installed on it, here as on installed
-	# machines (queue row 705): /etc/apt/sources.list.d/debian.sources, the same suite and components in the deb822 format. The
+	# machines: /etc/apt/sources.list.d/debian.sources, the same suite and components in the deb822 format. The
 	# package is the one writer; the image takes its file, checked against the package's own (debian-source print), and
 	# stops when the package left the old file or wrote another one. The copy the package kept of the build's file goes: it
 	# records this build, not the machine the image is installed on.
@@ -292,13 +292,14 @@ if [ "$STEP" = configure ] || [ "$STEP" = all ]; then
 	cp /build/zfs-check.py $R/tmp/
 	inr python3 /tmp/zfs-check.py / || { echo "!! ZFS is not ready in the image; see validation errors above" >&2; exit 1; }
 	rm -f $R/tmp/zfs-check.py
-	# nothing of zram or zswap of ours in the image, and the zram packages not installed (HOUSE-RULES "zram and zswap:
-	# never ours, never on by default; the person may opt in"): every finding names its file and line
+	# nothing of zram or zswap of ours in the image, and the zram packages not installed (zram and zswap are never on by
+	# default; the person may opt
+	# in): every finding names its file and line
 	cp /build/zram-check.py $R/tmp/
 	inr python3 /tmp/zram-check.py / || { echo "!! zram or zswap is in the image; see the gate's findings above" >&2; exit 1; }
 	rm -f $R/tmp/zram-check.py
 	# nothing that downloads data while it is installed (a package declaring Sparky-Install-Download-Size, FlightGear's data): the games and
-	# their data come when the person chooses them while installing, never on the ISO (Daniel, 2026-11-04; ORDER 399b)
+	# their data come when the person chooses them while installing, never on the ISO
 	cp /build/check-no-install-downloads.py $R/tmp/
 	inr python3 /tmp/check-no-install-downloads.py / || { echo "!! a package that downloads data while it is installed, or FlightGear's data, is in the image; see the gate's findings above" >&2; exit 1; }
 	rm -f $R/tmp/check-no-install-downloads.py

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build the milestone 3 package and stage it with SHA256SUMS. Run inside the fixture image (it has dpkg-deb), as the lane user.
+# Build the menu bar and dock package and stage it with SHA256SUMS. Run inside the fixture image (it has dpkg-deb), as the calling user.
 #   sparky-stereo-look-kubabbar-glass-menubar   the menu bar and dock layout variant: Look and Feel with its layout, splash and strings,
 #                                               the launcher logo, and kubabbar-glass-minimize (Magic Lamp or Squash)
 # Workstation paths come from the local configuration: sparky-os/config/build.conf.example.
@@ -60,7 +60,7 @@ Free Software Foundation; version 3 of the License.
 On Debian systems, the complete text of the GNU General Public License version 3 can be found in /usr/share/common-licenses/GPL-3.
 COPYRIGHT
 cp "$repo/ABOUT.md" "$repo/README.md" "$k/usr/share/doc/$p/"
-# The messages of kubabbar-glass-minimize for sparky-stereo-problems, in the nine languages (ORDER 346f-5, U39).
+# The messages of kubabbar-glass-minimize for sparky-stereo-problems, in the nine languages.
 sparky-stereo-problems catalog "$p" "$repo/lang/apply" "$k/usr/lib/systemd/catalog" --subject LOCAL1
 mkdir -p "$k/DEBIAN"
 cat > "$k/DEBIAN/postrm" <<'POSTRM'
@@ -77,7 +77,7 @@ chmod 755 "$k/DEBIAN/postrm"
 	echo "Architecture: all"
 	echo "Maintainer: Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>"
 	echo "Installed-Size: $(du -sk "$k" | cut -f1)"
-	# the splash imports QtQuick, org.kde.coreaddons (KOSRelease) and org.sparky.stereo (StereoDepth) (queue row 125)
+	# the splash imports QtQuick, org.kde.coreaddons (KOSRelease) and org.sparky.stereo (StereoDepth)
 	echo "Depends: sparky-stereo-look-kubabbar-glass (>= $base), plasma-workspace, plasma-desktop, kwin-wayland, libkf6config-bin, dbus-bin, sparky-stereo-problems, qml6-module-qtquick, qml6-module-org-kde-coreaddons, libstereo-layer1 (>= 1.20.0)"
 	# Earlier base packages accidentally included this optional variant's files.
 	# Allow their ownership to move here in either unpack order.
@@ -95,7 +95,7 @@ chmod 755 "$k/DEBIAN/postrm"
 (cd "$k" && find . -type f ! -path './DEBIAN/*' -printf '%P\n' | LC_ALL=C sort | xargs -d '\n' md5sum > DEBIAN/md5sums)
 chmod -R go-w "$k"
 PYTHONPATH="$RECIPE/../..${PYTHONPATH:+:$PYTHONPATH}" python3 -m lean.standalone "$k" "$dest" --authoring "$RECIPE" --build-dependency sparky-stereo-problems
-# the source closure, as build_packages.sh makes it (queue row 125): the genuine .buildinfo and .changes from a rebuild of
+# the source closure, as build_packages.sh makes it: the genuine .buildinfo and .changes from a rebuild of
 # the retained source, then the gate that writes the build record (the provenance facts come from build-provenance.sh)
 python3 "$RECIPE/../../repo/rebuild-script-source.py" "$dest/${p}_$version.dsc"
 (cd "$dest" && PYTHONPATH="$RECIPE/../..${PYTHONPATH:+:$PYTHONPATH}" python3 -m lean.release check-debs ./"$p"_"$version"_all.deb ./"$p"-lc-hr_"$version"_all.deb)

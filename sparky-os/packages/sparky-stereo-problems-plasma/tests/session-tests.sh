@@ -184,7 +184,7 @@ invoke "$sumid" "Alle verwerfen"
 check "Dismiss all dismisses every problem of the summary for the person" "waitfor '[ -z \"\$(open_keys)\" ]' 20"
 check "and says how many, in German" "waitfor 'nf -1 summary | grep -q \"Probleme verworfen\"' 20"
 check "the summary is closed" "closed $sumid"
-# the record only (memory performance-is-not-a-gate): the notifier's memory while it shows a session's problems
+# the record only: the notifier's memory while it shows a session's problems
 pid=$(ux systemctl --user show -p MainPID --value sparky-stereo-problems-notifier.service)
 if [ -n "$pid" ] && [ "$pid" != 0 ]; then
 	echo "MEASURE notifier pid $pid: $(grep -E '^VmRSS' /proc/$pid/status | tr -s ' ') ; $(grep -E '^(Pss|Private_Dirty):' /proc/$pid/smaps_rollup | tr -s ' ' | tr '\n' ';') problems shown: $(n) notifications this session"
