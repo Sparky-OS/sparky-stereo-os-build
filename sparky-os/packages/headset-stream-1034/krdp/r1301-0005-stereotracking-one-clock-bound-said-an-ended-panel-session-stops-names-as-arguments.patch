@@ -49,7 +49,7 @@ index 9ac5d62..0e66d57 100644
      CHECK(mapped->uncertaintyNs >= 2000000 && mapped->uncertaintyNs < 2100000);
      // Row 1301 c2, clock limit: 11 s after the best exchange the drift allowance makes the time uncertain by about 13 ms;
 -    // that is delivered (it was refused at 10 ms before), and only beyond 100 ms is the time unavailable.
-+    // that is delivered (it was refused at 10 ms before); beyond 50 ms the time is unavailable (continuation 3).
++    // that is delivered (it was refused at 10 ms before); beyond 50 ms the time is unavailable.
      const auto later = clock.map(now + offset, now + 11000000000ULL);
      CHECK(later && later->uncertaintyNs > 10000000 && later->uncertaintyNs < 14000000);
      CHECK(!clock.map(now + offset, now + 100000000000ULL));

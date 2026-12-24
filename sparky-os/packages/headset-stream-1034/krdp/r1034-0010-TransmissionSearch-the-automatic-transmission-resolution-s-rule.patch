@@ -284,15 +284,15 @@ index 00000000..e4a5574c
 +    quint64 dropped = 0;
 +};
 +
-+// The automatic transmission resolution (row 1034, milestone 3; Daniel, 2026-12-04: "in the transmission is where we
-+// first try the same res as the desktop for 2 seconds in a "calibrating auto resolution" phase before settling the
-+// transmission mode, the thing measure droped frames on the target and final framerate, then, change as needed on the
-+// transmission side, not on the desktop/game side"; "the auto mode must find the higher possible one holding those
-+// quality numbers").
++// The automatic transmission resolution: the transmission first tries the desktop's own resolution, in a phase the
++// person is told of as "calibrating auto resolution", before it settles its mode. It measures the pictures dropped on
++// the target and the rate reached there, and changes what is needed on the transmission's side, never on the
++// desktop's or the game's side; the automatic mode finds the highest resolution that holds the quality numbers
++// it is given.
 +// It starts at the picture's own size (the desktop's, as the compositor fits it to the panel), and steps down the shapes
 +// Display Settings offers (the whole, three quarters, two thirds, a half, a third: never above the panel) until one holds
 +// the ordinary numbers; when none does, it tries the same sizes again at 30 pictures a second for the second numbers.
-+// Ours, not his words: a size is measured for 2 s after a lead-in (2 s at the stream's start, the encoder's and the
++// A size is measured for 2 s after a lead-in (2 s at the stream's start, the encoder's and the
 +// window's warm-up; 1 s after a size change), and the rate is held when the window is at most two pictures short.
 +class TransmissionSearch
 +{

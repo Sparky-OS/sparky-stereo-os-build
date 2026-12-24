@@ -143,7 +143,7 @@ index f686a401..6ca57661 100644
 +        return;
 +    }
      if (d->calibratingText.isEmpty()) {
-         // "calibrating auto resolution" (Daniel, 2026-12-04), in the person's language from KRdp's catalogue
+         // "calibrating auto resolution", in the person's language from KRdp's catalogue
          QProcess say;
 @@ -1682,8 +1729,8 @@ void VideoStream::stopTransmissionSearch(const QString &why)
      const bool wasRunning = d->searchState == Private::SearchState::LeadIn || d->searchState == Private::SearchState::Measuring;

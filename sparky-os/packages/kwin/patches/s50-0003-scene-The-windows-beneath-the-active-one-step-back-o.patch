@@ -28,7 +28,7 @@ index 779a89de62..c27998300b 100644
  
 +// The windows beneath the active one step back one layer each; a layer is this fraction of the sunk limit, and the stack stops at
 +// the limit, the wallpaper's depth: the windows beyond this many share the deepest level and never go behind the wallpaper
-+// (Daniel, 2026-11-08)
++// in depth.
 +static constexpr int s_sunkLayers = 5;
 +
  // how long a change of level lasts at the default animation speed: towards the viewer quickly, so

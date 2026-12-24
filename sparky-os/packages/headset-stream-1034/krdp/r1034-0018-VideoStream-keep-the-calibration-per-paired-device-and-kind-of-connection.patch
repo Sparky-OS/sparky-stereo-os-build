@@ -735,8 +735,8 @@ index 5be2cedb..51b9e025 100644
 +
 +void VideoStream::tellTransmission(bool held, const QSize &sent, const QSize &desktop)
 +{
-+    // Daniel, 2026-12-04: "When the res can not be transmitted, inform the user that the auto mode answer to some
-+    // requirements, and that he's free to change it in the KDE Monitor setings". Told through the edition's problems engine
++    // When the desktop's resolution cannot be transmitted, the person is told that the automatic mode answers to some
++    // requirements and that it can be changed in Display Settings. Told through the edition's problems engine
 +    // in the person's language (LOCAL9 to LOCAL12 of debian/catch-capability-lang), with the way there and a new
 +    // calibration; kept again with the same message it keeps its first time and the person's hide, so it is told once.
 +    const auto engine = QStringLiteral("/usr/bin/sparky-stereo-problems");

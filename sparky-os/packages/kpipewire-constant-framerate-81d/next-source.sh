@@ -40,7 +40,7 @@ echo kpipewire-constant-framerate.patch >> "$W/overlay/patches/series"
 cp "$W/base/debian/libkpipewirerecord6.symbols" "$W/overlay/libkpipewirerecord6.symbols"
 printf ' _ZN25PipeWireBaseEncodedStream20setConstantFramerateEb@Base %s\n _ZNK25PipeWireBaseEncodedStream17constantFramerateEv@Base %s\n' \
     "$NEXT" "$NEXT" >> "$W/overlay/libkpipewirerecord6.symbols"
-# the files of debian/ that are ours (repo/provenance.sh reads it for the copyright file): the lines and this patch
+# the files of debian/ that are ours (repo/provenance.sh reads it for the copyright file): the base's own lines and this patch
 cp "$W/base/debian/sparky-provenance-files" "$W/overlay/sparky-provenance-files"
 echo 'debian/patches/kpipewire-constant-framerate.patch' >> "$W/overlay/sparky-provenance-files"
 mapfile -t items < <(python3 - "$HERE/changelog/kpipewire.items" <<'PY'

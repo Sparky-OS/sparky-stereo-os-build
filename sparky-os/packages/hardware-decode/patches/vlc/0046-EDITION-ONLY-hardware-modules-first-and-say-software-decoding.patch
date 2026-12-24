@@ -41,7 +41,7 @@ Assisted-by: Claude Opus 5.5
 +#ifdef HAVE_MEDIA_GPU_ROUTE
 +/* Why this film is not decoded by the hardware decoder of the GPU chosen for players, in the person's language:
 + * written to the log and handed to the interface (the input's "decoding-said"), which shows it once on the picture.
-+ * Nothing changes decoder or GPU without telling (Daniel, 2026-11-01: "either it works or not and the user must know"). */
++ * Nothing changes decoder or GPU without telling: either it works or the person is told. */
 +static void SayDecoding(decoder_t *dec, const char *text)
 +{
 +    decoder_sys_t *sys = dec->p_sys;

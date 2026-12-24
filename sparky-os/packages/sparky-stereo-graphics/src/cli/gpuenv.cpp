@@ -22,7 +22,7 @@
 //                                       kept problems
 //   sparky-stereo-gpu-env --use KEY GPU "Use NAME" of a kept problem: saves GPU as the person's choice for KEY
 //   sparky-stereo-gpu-env --died UNIT   run by the session's systemd when an application's service fails (the drop-in
-// app-.service.d/10-sparky-stereo-graphics.conf): when a program this page
+//                                       app-.service.d/10-sparky-stereo-graphics.conf): when a program this page
 //                                       sent to a GPU stopped right after it started, say so and keep it
 //   sparky-stereo-gpu-env --survived UNIT  run when such a service ends cleanly: a program that ran past the window on
 //                                       its GPU ends the kept death of that program

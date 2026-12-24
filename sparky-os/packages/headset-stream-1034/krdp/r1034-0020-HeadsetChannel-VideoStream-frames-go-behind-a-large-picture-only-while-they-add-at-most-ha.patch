@@ -76,9 +76,9 @@ index e35dbfde..e065440d 100644
 +bool HeadsetChannel::behindLarge(quint64 nextBytes) const
  {
 -    // The window, and beside it the frames that may go behind a large picture while it crosses the link
--    // (HeadsetWindow::excused; ours, continuation 19).
+-    // (HeadsetWindow::excused; ours).
 +    // beside the window, a frame may go behind a large picture while it crosses the link (HeadsetWindow::mayGoBehind;
-+    // ours, continuation 19)
++    // ours)
      quint64 largest = 0;
 +    quint64 all = 0;
      for (const quint64 bytes : m_sentBytes) {
@@ -163,7 +163,7 @@ index 566a9b7e..95d17fae 100644
      }
      std::lock_guard lock(d->pendingFramesMutex);
 -    // the window, and beside it the frames that may go behind a large picture while it crosses the link (HeadsetWindow::excused;
--    // ours, continuation 19)
+-    // ours)
 +    // the window, and beside it a frame may go behind a large picture while it crosses the link (HeadsetWindow::mayGoBehind; the
 +    // next frame's bytes are
 +    // not known here)

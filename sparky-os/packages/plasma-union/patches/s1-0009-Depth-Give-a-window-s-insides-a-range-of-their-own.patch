@@ -811,7 +811,7 @@ index 2de8dd88..80e9440e 100644
          using S = Element::State;
          const auto none = QStringList{};
 -
--        // Daniel's rules (2026-10-07, ORDER 208 answers 1A and 4A): enabled and unpressed is
+-        // The depth of a control follows its state: enabled and unpressed is
 -        // raised, by the button's own shadow; pressed is flat; toggled or selected is sunk;
 -        // disabled is at the screen; hovering moves nothing but a flat tool button; the current
 -        // item of a menu or a list stays where it is.
@@ -1530,7 +1530,7 @@ index 4c5e1ed7..db723fc1 100644
          m_plugin = static_cast<PlatformPlugin *>(instance);
  
 -        QCOMPARE(m_plugin->depthLimits(), (Depth::Limits{.sunk = 10.0, .popped = 4.0}));
-+        // The elements inside a window: one pixel each way (Daniel, 2026-10-23).
++        // The elements inside a window: one pixel each way.
 +        QCOMPARE(m_plugin->depthLimits(), (Depth::Limits{.sunk = 10.0, .popped = 4.0, .element = 1.0}));
  
          // Nothing tells a window it may show depth yet, so every window is drawn as on a 2D output.

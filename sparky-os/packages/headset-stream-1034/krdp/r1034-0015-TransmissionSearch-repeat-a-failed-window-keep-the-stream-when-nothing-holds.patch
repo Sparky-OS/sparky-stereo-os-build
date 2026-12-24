@@ -73,7 +73,7 @@ index 9f6e3f5c..a935bba3 100644
 -    void nothingHoldsTheSmallestIsSentAndNotHeld()
 +    void nothingHoldsTheStreamStaysAsBefore()
      {
-+        // the main session's ruling (2026-12-07): never the smallest size at the lower rate; the picture's own size at
++        // when nothing holds: never the smallest size at the lower rate; the picture's own size at
 +        // the panel's refresh, as before the search, and the person is told
          TransmissionSearch search;
          search.start(QSize(1920, 1080), 60);
@@ -154,13 +154,13 @@ index e4a5574c..69ba0d16 100644
 @@ -51,7 +72,11 @@ struct TransmissionWindow {
  // Display Settings offers (the whole, three quarters, two thirds, a half, a third: never above the panel) until one holds
  // the ordinary numbers; when none does, it tries the same sizes again at 30 pictures a second for the second numbers.
- // Ours, not his words: a size is measured for 2 s after a lead-in (2 s at the stream's start, the encoder's and the
+ // A size is measured for 2 s after a lead-in (2 s at the stream's start, the encoder's and the
 -// window's warm-up; 1 s after a size change), and the rate is held when the window is at most two pictures short.
 +// window's warm-up; 1 s after a size change), and the rate is held when the window is at most two pictures short; the
 +// encoder's steering (RateSteering_p.h) is at work while a size is measured, and the caller extends a lead-in while it is
 +// trying a new bit rate; a window that fails is measured once more before the search steps down (one bad window does not
 +// lower the result); when no size holds either set of numbers, the stream stays as it was before the search: the picture's
-+// own size at the panel's refresh (the main session's ruling, 2026-12-07: never the smallest size at the lower rate).
++// own size at the panel's refresh (never the smallest size at the lower rate).
  class TransmissionSearch
  {
  public:

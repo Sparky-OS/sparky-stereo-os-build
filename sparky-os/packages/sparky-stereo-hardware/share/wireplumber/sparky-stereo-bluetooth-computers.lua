@@ -1,9 +1,7 @@
 -- Created by Daniel Ramos (Capitain Jack) and Paweł "pavroo" Pijanowski 2026/11/29
 -- Copyright 2026 under the GNU GPL3 License
--- Sound between two computers over Bluetooth uses a music codec, never the headset (call) profile by itself (the best codec both
--- computers share, never the headset profile; SBC-XQ first, by default only between computers, or when a person chooses it for a
---
--- headset).
+-- Sound between two computers over Bluetooth uses a music codec, never the headset (call) profile by itself: the best codec
+-- both computers share, SBC-XQ first, by default only between computers, or when a person chooses it for a headset.
 -- 51-sparky-stereo-bluetooth-computers.conf gives computers their profile order, which WirePlumber applies only when the
 -- device appears. Bluetooth settings' Connect brings the hands-free profile first: WirePlumber then finds none of the order
 -- and takes the call profile, and when A2DP arrives its Bluetooth autoswitch restores its own first A2DP profile (aptX HD),

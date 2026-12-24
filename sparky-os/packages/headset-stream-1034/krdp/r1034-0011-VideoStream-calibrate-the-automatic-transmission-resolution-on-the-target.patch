@@ -635,7 +635,7 @@ index e32aacf5..4de15115 100644
 +        return;
 +    }
 +    if (d->calibratingText.isEmpty()) {
-+        // "calibrating auto resolution" (Daniel, 2026-12-04), in the person's language from KRdp's catalogue
++        // "calibrating auto resolution", in the person's language from KRdp's catalogue
 +        QProcess say;
 +        say.start(QStringLiteral("/usr/bin/sparky-stereo-problems"), {QStringLiteral("say"), QStringLiteral("krdp"), QStringLiteral("LOCAL8")});
 +        say.waitForFinished(3000);

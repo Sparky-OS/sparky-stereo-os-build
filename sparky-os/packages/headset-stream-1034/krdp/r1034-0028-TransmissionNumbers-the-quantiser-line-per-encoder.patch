@@ -147,7 +147,7 @@ index 6e4d8b0f..aa32fc75 100644
      // Per encoder, the highest ceiling that holds the line (photograph p90; the game next): hevc_nvenc 24 (5.9 %) and 23
      // (1.2 %); hevc_vaapi 23 (9.95 %) and 22 (2.6 %); h264_nvenc 21 (5.1 %) and 20 (1.3 %); h264_vaapi 22 (9.1 %) and 21
 -    // (3.7 %). KPipeWire does not say which encoder it opened, so each codec takes the stricter of its two (ours).
-+    // (3.7 %). Until continuation 23 KPipeWire did not say which encoder it opened, so each codec took the stricter of its
++    // (3.7 %). While KPipeWire did not say which encoder it opened, each codec took the stricter of its
 +    // two (ours); since then each encoder has its own row (below).
      //
      // Row 1034, continuations 21 and 22: the line per transmission size. A picture sent below the desktop's size is the
@@ -155,7 +155,7 @@ index 6e4d8b0f..aa32fc75 100644
      // more than at the desktop's own size (the bench below: at 640x360 VA-API HEVC holds 10 % only up to 21), and the VA-API HEVC
 -    // line of 23 was past the 10 % at 1920x1080 itself (14.5 and 33.6 % in the worst tenth on the router and the hotspot).
 +    // line of 23 was past the 10 % at 1920x1080 itself (14.5 and 33.6 % in the worst tenth on the router and the hotspot;
-+    // continuation 23 found those were rows whose steering had lowered the target, so the ceiling bound: in rows where it
++    // a later bench found those were rows whose steering had lowered the target, so the ceiling bound: in rows where it
 +    // did not, both 23 and 21 read about 1 %).
      // Measured per size of the search's ladder (a share of the desktop's picture width) with the bench qbench-sized.py:
      // each eye of the canvas the area mean of the panning photograph, encoded with the ceiling binding, the decoded eye

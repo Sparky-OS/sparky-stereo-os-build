@@ -12,7 +12,7 @@ sub-menu moves nothing above it, each level is drawn above its parent, a dialog
 is a level of the chain (a combo box's list or a menu opened in it is the level
 beyond it), and the chain stops growing at six levels. A popup with no parent
 (an X11 override-redirect menu) is the n-th such popup in the stacking order.
-Notifications and on-screen displays are as ORDERs 424 and 442 built them; the
+Notifications and on-screen displays keep the depth they had before this patch; the
 edge rule and the larger-than-the-room exception stay.
 
 Assisted-by: Claude Sonnet 5.5 via Claude Code
@@ -26,7 +26,7 @@ index c27998300b..5042589a7e 100644
 --- a/src/scene/stereodepth.cpp
 +++ b/src/scene/stereodepth.cpp
 @@ -42,6 +42,12 @@ static constexpr qreal s_pinnedStackSpan = 1.0;
- // (Daniel, 2026-11-08)
+ // in depth.
  static constexpr int s_sunkLayers = 5;
  
 +// A chain of popups (a menu, its sub-menu, the next) stacks one popped limit per level from its base, whatever the length of the

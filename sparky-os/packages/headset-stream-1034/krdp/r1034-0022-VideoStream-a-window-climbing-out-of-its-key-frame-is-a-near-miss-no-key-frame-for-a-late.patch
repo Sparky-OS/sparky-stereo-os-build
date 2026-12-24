@@ -146,8 +146,8 @@ index 8b5c7c5a..ab75062e 100644
          d->searchState = Private::SearchState::Measuring;
 @@ -1816,11 +1825,20 @@ void VideoStream::transmissionSearchTick()
          const double refreshHz = (d->panelRefreshMilliHz ? *d->panelRefreshMilliHz : d->requestedRefreshMilliHz.load()) / 1000.0;
-         // a window that can no longer come within a near miss of its number ends at once (the main session's review of
-         // continuation 18)
+         // a window that can no longer come within a near miss of its number ends at once, which keeps the
+         // search short
 +        d->windowSamples.append({now, counters.shown});
 +        while (d->windowSamples.size() > 1 && now - d->windowSamples.at(1).first >= 250) {
 +            d->windowSamples.removeFirst();

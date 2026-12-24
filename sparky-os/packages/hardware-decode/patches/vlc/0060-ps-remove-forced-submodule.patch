@@ -13,7 +13,7 @@ thanks to this forced submodule.
 
 It's better to fail early than trying to parse garbage.
 
-[Carried onto VLC 3.0.24 for VLC Stereo, queue the remaining
+[Carried onto VLC 3.0.24 for VLC Stereo: the remaining
 module keeps 3.0's priority 8, and a demuxer forced by name (--demux ps,
 a DVD) still opens a stream that does not start like one, through
 p_this->obj.force, which master restores in dc839a318b (François
