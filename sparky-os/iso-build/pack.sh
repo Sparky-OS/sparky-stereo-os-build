@@ -107,7 +107,7 @@ if [ "$STEP" = configure ] || [ "$STEP" = all ]; then
 	KV=$(inr dpkg-query -W -f '${Depends}' linux-image-sparky-stereo | sed -n 's/^linux-image-\([^ ,]*\).*/\1/p')
 	[ -n "$KV" ] && [ -f $R/boot/vmlinuz-$KV ] || { echo "!! the edition's kernel release ($KV) is not in /boot"; exit 1; }
 	echo "   the edition's kernel: $KV"
-	# the ISO ships one kernel: an edition kernel published after the root file system was built comes in
+	# the ISO ships one kernel (ORDER 297): an edition kernel published after the root file system was built comes in
 	# beside the older one through the meta's new Depends, and nothing removes the older one; it goes here with its
 	# module tree (DKMS's own kernel hooks remove its DKMS builds)
 	cp /build/old-kernels.py $R/tmp/
@@ -191,8 +191,7 @@ if [ "$STEP" = configure ] || [ "$STEP" = all ]; then
 		}
 	done
 
-	# the driver
-	# pool: the packages of lists/driver-pool.list and the headers of every
+	# the driver pool (ORDER 614): the packages of lists/driver-pool.list and the headers of every
 	# kernel in the image, as Debian's own .deb files, in their own folder with their own index. sparky-stereo-hardware
 	# installs broadcom-sta-dkms from here, with the network cut, only for a Broadcom card no kernel driver drives, after
 	# the person has read the licence and said yes. The folder is not the installer's offline folder (offline-packages

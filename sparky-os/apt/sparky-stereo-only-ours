@@ -30,7 +30,7 @@ Package: deb-multimedia-keyring:any libunibreak-dev:any libunibreak-doc:any libu
 Pin: release o=Sparky Stereo OS
 Pin-Priority: 400
 
-# deb-multimedia's packages that ship files of one of ours under another name (apt/shadowed.py): libmlt7-data owns
+# deb-multimedia's packages that ship files of one of ours under another name (apt/shadowed.py, ORDER 458): libmlt7-data owns
 # our MLT data, libmlt-7-7 and melt7 take our MLT out, libavcodec-6-dev and the like our FFmpeg development files. Blocked by
 # name, for the architectures ours is shipped for; the rest of deb-multimedia stays. A person who put one there by hand keeps it
 # (sparky-stereo-apt's shadowed-by-dmo says so and removes only one apt installed by itself).
