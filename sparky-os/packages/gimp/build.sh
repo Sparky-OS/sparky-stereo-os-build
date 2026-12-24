@@ -15,7 +15,7 @@
 #                  stereo-layer 1.24.0-1+lc1 (libstereo-policy1, libstereo-policy-dev); empty once a round carries them
 #   REPO           the edition's repository, mounted read-only
 #   IMAGE          the build image (default sparky-lc-migration:20261020)
-# GIMP's own test suite is not run in this build (nocheck): the proof runs it on the tree before and after the
+# GIMP's own test suite is not run in this build (nocheck): the lane's proof runs it on the tree before and after the
 # patches. The earlier build to compare with is the staged +stereo3d2+lc1.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)

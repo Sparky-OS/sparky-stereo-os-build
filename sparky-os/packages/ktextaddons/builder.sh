@@ -6,7 +6,7 @@
 # Lean Code checks need, abidiff for the ABI comparison, and Debian's build dependencies of the source build.sh takes,
 # all fetched over HTTPS (tools/https-only-apt.sh), then committed as an image (after kamoso's build-amd64.sh).
 # Usage: builder.sh IMAGE_NAME SOURCE_DIR LOG_DIR
-#   IMAGE_NAME  the image to make (a caller gives its prefix), for example kt1229-builder:20261213
+#   IMAGE_NAME  the image to make (a lane gives its prefix), for example kt1229-builder:20261213
 #   SOURCE_DIR  the folder holding Debian's ktextaddons_2.3.0-2.dsc and its archives (its sum is checked here)
 #   LOG_DIR     a new folder for the logs and the list of what the image holds
 # SPARKY_EDITION_REPO (required): the edition's published tree (dists/, pool/, sparky-stereo-repo.asc), mounted at /repo.

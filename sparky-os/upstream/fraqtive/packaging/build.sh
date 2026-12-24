@@ -9,7 +9,7 @@
 #   folder (sources.json and keyrings/, sparky-os/lean/archive.md). Environment: SPARKY_BUILD_IMAGE (the Lean Code migration
 #   image, default sparky-lc-migration:20261020), BUILD_NAME_PREFIX (container names), THREADS (default 4).
 # NEW_DIR (environment): a flat repository of debs built earlier in the round (libstereo-declare 1.11 for +stereo3d3).
-# Needs a committed recipe: the source is dated by the last commit touching sparky-os/upstream/fraqtive.
+# Needs a committed recipe: the source is dated by the last commit touching sparky-os/upstream/fraqtive (ORDER 421b).
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/../../../repo/build-provenance.sh"

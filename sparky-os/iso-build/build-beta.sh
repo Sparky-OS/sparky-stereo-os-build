@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the Sparky Stereo OS ISO in containers, the way beta 1 was built:
+# Builds the Sparky Stereo OS ISO in containers, the way the beta-iso-lutz lane built beta 1:
 #   rootfs  the root file system (rootfs.sh): SparkyLinux 2026.09 KDE's package set on today's Debian testing,
 #           the edition's metas with their Recommends, the edition's kernel and no other, NVIDIA 615
 #   pack    sparkybackup-stereo in a chroot of it (pack.sh): the staged packages, the image's apt sources, the ISO

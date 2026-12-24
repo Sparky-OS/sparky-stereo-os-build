@@ -15,7 +15,7 @@
 # The image is SPARKY_SUPPLY_CHAIN_IMAGE (default sparky-supply-chain-tools:1, built from release/supply-chain-image).
 # A DEST made of symlinks (a publication copy that links the pool) needs the folders its links point into:
 # SPARKY_SUPPLY_CHAIN_MOUNTS="/abs/dir /abs/dir2" mounts each read only at the same path.
-# ROUND_BUILD_COMMIT (optional but set by official-part1.sh): the full commit of the build repository the round
+# ROUND_BUILD_COMMIT (ORDER 428, optional but set by official-part1.sh): the full commit of the build repository the round
 # ran from (round-worktree.sh). It is written into OUT/publish/round-toolkit-ROUND.json, which SHA256SUMS lists, so the
 # detached signature covers the statement of which toolkit made the tree. Without it the file is not made and the run says so.
 # Last update 2026/11/06

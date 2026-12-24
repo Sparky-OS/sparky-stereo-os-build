@@ -55,7 +55,7 @@ Kubabbar Glass 9 (`kubabbar-glass-9`, its own package) is the family's classic v
 
 ## The name
 
-Kubabbar Glass is our own name for this look.
+Kubabbar Glass is our own name for this look, chosen by Daniel Ramos on 14 October 2026.
 SparkyLinux names its releases after the sky and its oldest stories, and two of them come from Mesopotamia: Sparky 5 "Nibiru" and Sparky 9 "Tiamat", the release this edition is built on.
 Sparky Stereo OS 9 is "Mashtabba", the Twins of the Babylonian star lists.
 This look follows the same line: kù-babbar is the Sumerian word for silver, written with the signs for metal and shining.

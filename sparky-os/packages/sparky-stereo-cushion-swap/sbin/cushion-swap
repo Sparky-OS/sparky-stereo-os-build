@@ -4,12 +4,12 @@
 # Last update 2026/11/02
 #
 # Cushion Swap File: the swap area stays off, is deployed under memory
-# pressure and retracted only when that is safe. Daniel Ramos's
-# "Dynamic Swap Parachute" (cgm_swap_parachute.sh, 2026-08-01): swap is a rescue parachute, never a floor. Its decision rules and
-# arithmetic are kept as
-# written; README.md lists what the edition added around them.
+# pressure and retracted only when that is safe. Daniel Ramos's design, his
+# "Dynamic Swap Parachute" (cgm_swap_parachute.sh, 2026-08-01): "swap is a
+# rescue parachute, never a floor". His decision rules and arithmetic are
+# kept as he wrote them; README.md lists what the edition added around them.
 #
-#   cushion-swap [--dry-run] [--once] [--interval N]   the daemon (the original's options)
+#   cushion-swap [--dry-run] [--once] [--interval N]   the daemon (his options)
 #   cushion-swap --thresholds        the values for this machine and why
 #   cushion-swap --adopt installer|upgrade|mine   the installer's swap line in /etc/fstab becomes the area (noauto)
 #   cushion-swap --status            the state file the System Settings page reads; exit 0 protecting,
@@ -24,7 +24,7 @@
 #   cushion-swap --notify            starts the session's notifier, which shows every kept problem
 #   cushion-swap --say KEY [ARG...]  one message of the language files, for the maintainer scripts
 #
-# Nothing fails silently. Whatever keeps
+# Nothing fails silently (Daniel, 2026-11-01: "either it works or not and the user must know"). Whatever keeps
 # the daemon from protecting memory, or from protecting it the way it was set, is a problem kept by the edition's one
 # engine for this boot (sparky-stereo-problems; what, why and what to do), named in the status (PROTECTION=yes, degraded or no,
 # PROBLEMS, REASON), said once in the journal and shown once per session as a notification; it clears when it

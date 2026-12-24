@@ -12,7 +12,7 @@
 #   REPO           the edition's repository, mounted read-only
 #   PREVIOUS       a folder with the published 1:6.0.4+dfsg-1+stereo3d7+lc1 packages the gate compares with ("" for none)
 #   IMAGE          the build image (default sparky-lc-migration:20261020)
-# Krita's own test suite is not built (BUILD_TESTING=OFF in Debian's rules, as Debian builds it); the proof runs
+# Krita's own test suite is not built (BUILD_TESTING=OFF in Debian's rules, as Debian builds it); the lane's proof runs
 # the program from the installed packages.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)

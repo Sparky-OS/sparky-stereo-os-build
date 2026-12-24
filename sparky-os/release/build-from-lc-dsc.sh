@@ -13,12 +13,12 @@
 #   REPO   the edition's repository (a flat tree with dists/mashtabba), mounted read-only
 #   OUT    receives the .deb, .changes, .buildinfo and build-record files and a SHA256SUMS
 # SPARKY_LC_ARCHIVE_DIR (sources.json and its keyrings, mounted at /archive) is required, as for build-dh-lean.sh;
-# SPARKY_CONTAINER_PREFIX (optional) starts the container name (a caller's own prefix). SPARKY_LC_PREVIOUS_DIR (earlier +lc1 builds the gate compares with) is optional. CPUS (default 4).
+# SPARKY_CONTAINER_PREFIX (optional) starts the container name (a lane's own prefix). SPARKY_LC_PREVIOUS_DIR (earlier +lc1 builds the gate compares with) is optional. CPUS (default 4).
 # SPARKY_LC_SIBLINGS_DIR (optional): a folder of .deb files built for this one and not published yet (a library whose new
 # version it depends on); the link gate takes them as edition siblings (lean/debhelper.py, SPARKY_LC_SIBLINGS_FILE).
 # SPARKY_LC_INSTALL_SIBLINGS=1 (optional, with SPARKY_LC_SIBLINGS_DIR): the siblings are also installed, and kept at their
 # version, before the build dependencies, for a source whose Build-Depends names a version the repository has not published yet
-# (a staged library of the round).
+# (a staged library of the round, ORDER 61f).
 # SPARKY_DEB_BUILD_OPTIONS (optional): more words for DEB_BUILD_OPTIONS after parallel=4 (nocheck for a source whose own
 # test suite the recipe runs elsewhere); SPARKY_DEB_BUILD_PROFILES (optional): DEB_BUILD_PROFILES (noudeb for a source
 # whose installer package cannot share a link-gate root with its own library). Both are the recipe's to name and to say why.

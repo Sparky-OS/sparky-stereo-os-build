@@ -1,6 +1,6 @@
 #!/bin/bash
 # Hands the RTX 3060 (01:00.0 and its HDMI audio 01:00.1) to the development VM while the host
-# runs, and takes it back; nothing persists, a reboot also gives it back.
+# runs, and takes it back; nothing persists, a reboot also gives it back (Daniel, 2026-10-02).
 # The VM then drives the TV on the card's HDMI port (the KDL-46EX725) with the edition's own
 # NVIDIA stack: the hardware path tested on real hardware.
 # KWin must not hold the card: log in with ~/.config/plasma-workspace/env/kwin-igpu.sh

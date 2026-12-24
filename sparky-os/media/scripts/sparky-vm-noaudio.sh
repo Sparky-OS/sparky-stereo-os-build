@@ -1,9 +1,8 @@
 #!/bin/bash
 # The Sparky Stereo OS development VM: an installed Sparky KDE where the edition is
-# assembled and its ISOs are packed with Sparky's own tool. Generous on purpose (the whole machine
-# is for this
-# work): 10 of the 12 threads (two stay as the host's safe
-# lane), 64 GB of RAM.
+# assembled and its ISOs are packed with Sparky's own tool. Generous on purpose (Daniel,
+# 2026-10-02: the whole machine is for this work): 10 of the 12 threads (two stay as the
+# host's safe lane, Daniel), 64 GB of RAM.
 # The VM's disk lives on / (the faster NVMe, room to grow); the repo, packages and ISO
 # outputs stay on /K3D and are shared into the VM over virtiofs.
 #

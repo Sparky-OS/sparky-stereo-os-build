@@ -7,7 +7,7 @@
 # published .deb is the pinned input (see build-tool.py).
 # Usage: build.sh OUT INPUTS     (OUT an empty folder; INPUTS the folder make-orig.sh filled, never in git)
 # Needs SPARKY_LC_ARCHIVE_DIR (the folder of the link gate, mounted at /archive: sources.json and the keyrings it names, sparky-os/lean/archive.md)
-# and an image with the build tools: IMAGE (default sparky-lc-migration:20261020; a caller builds its own from debian:testing with
+# and an image with the build tools: IMAGE (default sparky-lc-migration:20261020; a lane builds its own from debian:testing with
 # build-essential, debhelper, devscripts, dpkg-dev, fakeroot, python3, python3-yaml, bubblewrap, nodejs, node-acorn, perl, gcc, patch).
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)

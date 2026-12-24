@@ -38,20 +38,20 @@
 #   extra.deb: more packages to include (for example the sparky-stereo-keyring package).
 # With a key that has a passphrase, gpg-agent asks for it once (run from a terminal); it
 # stays cached for the run. A key without a passphrase signs without asking.
-# Installability: before Release is signed, check-installable.py asks whether every package of the new tree
+# Installability (ORDER 317): before Release is signed, check-installable.py asks whether every package of the new tree
 # installs on a fresh edition from the archives it uses (SPARKY_LC_ARCHIVE_CONFIG; the CUDA repository too). Its report
 # goes to SPARKY_INSTALLABLE_REPORT (default SPARKY_LC_SCRATCH/installable/report-<time>). SPARKY_INSTALLABLE=report (the
 # default) prints it and goes on; refuse stops before signing when a package fails that SPARKY_INSTALLABLE_KNOWN
 # (package<TAB>version or *<TAB>reason) does not list; off skips the check.
-# AppStream: every run makes the DEP-11 catalogues with Debian's appstream-generator, in the image
+# AppStream (ORDER 252b): every run makes the DEP-11 catalogues with Debian's appstream-generator, in the image
 # SPARKY_APPSTREAM_IMAGE (default sparky-appstream-generator:<the version appstream/Dockerfile pins>, which
 # appstream/build-image.sh builds), as SPARKY_APPSTREAM_USER (default: the user running this), with no network and the
 # selected archives read-only. A missing image or a failed generator stops before DEST changes and says what to do.
 # SPARKY_APPSTREAM=0 publishes without them, says so, and removes earlier ones from DEST; any other value is refused.
 # SPARKY_APPSTREAM_MAX_BYTES (optional) bounds the generator's workspace.
-# zram and zswap never ours, the person may opt in: iso-build/zram-check.py refuses the selection before anything
+# zram and zswap never ours, the person may opt in (ORDER 361): iso-build/zram-check.py refuses the selection before anything
 # is copied or signed.
-# Last update 2026/11/16 (the amd64v3 variant index; the zram and zswap gate, its tear-down notes; AppStream catalogues; installability report)
+# Last update 2026/11/16 (the amd64v3 variant index, ORDER 108; the zram and zswap gate, ORDER 361, its tear-down notes, ORDER 558; AppStream catalogues, ORDER 252b; installability report, ORDER 317)
 # Workstation paths come from the local configuration: sparky-os/config/build.conf.example.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)

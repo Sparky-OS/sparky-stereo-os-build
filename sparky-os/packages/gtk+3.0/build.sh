@@ -13,7 +13,7 @@
 #             which the gate compares with
 #   REPO      the edition's repository, mounted read-only
 #   IMAGE     the build image (default sparky-lc-migration:20261020)
-# GTK's own test suite is not run in this build (nocheck): the proof runs it on the tree before and after the
+# GTK's own test suite is not run in this build (nocheck): the lane's proof runs it on the tree before and after the
 # patches, as Debian's build runs it.
 # libgtk-3-0-udeb is not built (noudeb, as +stereo3d1's build-in-container.sh): Debian-Installer's GTK front end, which
 # the edition's installer, Calamares, does not use; its udeb dependencies cannot be solved with the deb packages in one

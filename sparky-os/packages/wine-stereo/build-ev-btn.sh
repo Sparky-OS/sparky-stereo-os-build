@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/07
 # Copyright 2026 under the GNU GPL3 License
-# wine 10.0~repack-12+stereo3d8+lc1 (the winebus EV_BTN patch): the published +stereo3d7+lc1 source plus
+# wine 10.0~repack-12+stereo3d8+lc1 (ORDER 15, the winebus EV_BTN patch): the published +stereo3d7+lc1 source plus
 # patches/wine-ev-btn-udev.patch and one changelog entry (prepare-ev-btn.py), one source package, then each
 # architecture built from that source in a throwaway container with the link and start gate of Lean Code.
 #   build-ev-btn.sh source WORK PUBLISHED_DSC             makes WORK/source/wine_*.dsc and its tarballs

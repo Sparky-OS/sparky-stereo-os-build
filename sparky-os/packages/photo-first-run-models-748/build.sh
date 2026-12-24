@@ -10,7 +10,7 @@
 #   WORK   an empty folder on a disk with room (digiKam's build takes about 35 GB): source/ (the .dsc and its files),
 #          out/ (packages, buildinfo, changes, build record, SHA256SUMS), archive/ and prev/
 #   REPO   the published edition tree the build's dependencies come from, mounted read-only
-#   STAGE  the folder with digikam 4:9.1.0-1+stereo3d6+lc1's source closure and packages (the staged ones)
+#   STAGE  the folder with digikam 4:9.1.0-1+stereo3d6+lc1's source closure and packages (milestone 1's stage)
 #   IMAGE  the build image (default sparky-lc-migration:20261020)
 # Environment: SPARKY_CONTAINER_PREFIX (container names), CPUS (default 4).
 set -euo pipefail

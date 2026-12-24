@@ -1,7 +1,7 @@
 #!/bin/bash
-# The steps on a workstation, paced as a person uses the hotspot. Installs nothing itself
-# and never reads a password of the person's (not from NetworkManager, not into a pipe).
-#   station-step.sh dry-run IFACE [STAGE]     the staged package unpacked into the scratch (not installed): what a
+# Row 1016: the step for the main session on the station, paced as a person uses the hotspot. Installs nothing itself
+# and never reads a password of Daniel's (not from NetworkManager, not into a pipe).
+#   station-step.sh dry-run IFACE [STAGE]     the staged package unpacked into the lane's scratch (not installed): what a
 #                                             start would choose now from the card's own scan, channel by channel; the
 #                                             card must not be serving the hotspot (NetworkManager cannot scan then)
 #   station-step.sh saved IFACE PROFILE       the saved hotspot brought up by NetworkManager itself, with its own secret
@@ -10,16 +10,16 @@
 #                                             (name "Sparky-hotspot-test", a secret this step makes and keeps in
 #                                             /run/sparky-stereo-hotspot-step, root only, gone at stop); CHANNEL 0 or
 #                                             absent: the engine measures and chooses
-#   station-step.sh peer-lines IFACE          the four lines the peer-join.sh reads on standard input (the test
+#   station-step.sh peer-lines IFACE          the four lines row 1019's peer-join.sh reads on standard input (the test
 #                                             network's name, its secret, the card's address, the frequency), only into a
 #                                             pipe (refused on a terminal): station-step.sh peer-lines IF | ssh BENCH ...
 #   station-step.sh look IFACE                while it runs: what the engine says of the hotspot (also one another
 #                                             program started), the life unit, Docker's rules, the stations and their
 #                                             flags, the kept sentences; changes nothing; never stops at a step
-#   station-step.sh restart IFACE             with a hotspot up and a phone joined: NetworkManager
+#   station-step.sh restart IFACE             (continuation 6) with a hotspot up and a phone joined: NetworkManager
 #                                             restarted as its upgrade does; before and after, what the engine says, the
 #                                             access point, the life and the kept sentences; waits up to 120 s for it back
-#   station-step.sh sleep IFACE [SECONDS]     the same around a suspend through logind, the computer
+#   station-step.sh sleep IFACE [SECONDS]     (continuation 7) the same around a suspend through logind, the computer
 #                                             woken by its own clock after SECONDS (default 60)
 #   station-step.sh crash IFACE               the same around NetworkManager killed (systemd restarts
 #                                             it, as after a crash)

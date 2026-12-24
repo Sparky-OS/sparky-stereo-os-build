@@ -16,7 +16,7 @@
 #   PLAIN_OPTION: as plain-from-lc.py documents.
 # Optional environment: SPARKY_CONTAINER_NAME and SPARKY_CONTAINER_CIDFILE (docker run --name and --cidfile), CODE_PATCH (paths under sparky-os separated by spaces, the code half, put before the translations in the series),
 #   CONTAINER_IDS (a file: the build container is then named PREFIX-catalogue-PID, kept until it ends and its full ID
-#   appended there, for a caller's crash check; not together with SPARKY_CONTAINER_NAME),
+#   appended there, for a lane's crash check; not together with SPARKY_CONTAINER_NAME),
 #   CONTROL_PACKAGE, CONTROL_FIELD (Depends or Recommends) and CONTROL_ADD (a package added first to that field of that binary
 #   package: the dependency the code half needs).
 #   INSTALL_PACKAGE and INSTALL_ADD (dh_install lines separated by ";", appended to that binary package's

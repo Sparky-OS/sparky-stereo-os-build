@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/04
 # Copyright 2026 under the GNU GPL3 License
-# wine 11.0~repack-1+stereo3d1+lc1: Debian's signed wine 11.0~repack-1 plus patches/wine-11.0 and the
+# wine 11.0~repack-1+stereo3d1+lc1 (row 609): Debian's signed wine 11.0~repack-1 plus patches/wine-11.0 and the
 # libstereo-declare dependencies (prepare-11.0.py), one source package, then amd64 and i386 built from that one source
 # in throwaway containers with the link and start gate of Lean Code.
 #   build-11.0.sh source WORK DEBIAN_DSC        makes WORK/source/wine_*.dsc and the files it names
