@@ -1,5 +1,5 @@
 The per-file corrections of a stereo file's input are the stereo layer's menu, "3D Input Format" in the context
-menu (ORDER 512 and 551; Daniel, 2026-10-23: "never touch the user file"): Automatic, Not 3D, every packing in
+menu: Automatic, Not 3D, every packing in
 either order, the anaglyph pairs, picture and depth, Swap left and right eyes, and Save the correction into the
 file. The choice is kept in the layer's per-file store, $XDG_STATE_HOME/stereo-policy/files, which the thumbnailers,
 the information panel and the viewers read too, so a wide screenshot set to Not 3D is flat everywhere. Nothing is

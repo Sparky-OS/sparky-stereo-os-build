@@ -1,7 +1,7 @@
 mesa (26.1.6-1+stereo3d29) forky; urgency=medium
 
-  * A Vulkan window surface on X11 reports its window's size again (ORDER 39,
-    patch 0047). Patch 0041 gave the surface three fields for a window the
+  * A Vulkan window surface on X11 reports its window's size again (patch
+    0047). Patch 0041 gave the surface three fields for a window the
     compositor makes two views wide and set them only when such a swapchain is
     made; the surface's allocation is not cleared, so its extents were halved
     whenever the memory held old bytes there, on any X server and for every

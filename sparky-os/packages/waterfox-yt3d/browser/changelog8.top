@@ -1,6 +1,6 @@
 sparky-stereo-browser (@DEBVERSION@) unstable; urgency=medium
 
-  * CSS depth, the stereo window rule (ORDER 414d): a popped element whose
+  * CSS depth, the stereo window rule: a popped element whose
     drawn copy, in either eye, reaches a side of the page's viewport that
     lies on the output's edge is drawn at the screen, as the desktop keeps
     anything popped that touches the output's edge at the screen (something in

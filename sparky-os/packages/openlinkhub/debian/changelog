@@ -1,7 +1,7 @@
 openlinkhub (0.9.4-3) unstable; urgency=medium
 
   * Taking the place of OpenLinkHub's maker's own package keeps the service
-    running and the person's settings (queue row 766). The maker's release
+    running and the person's settings. The maker's release
     .deb is named openlinkhub to dpkg too; its postinst writes
     /etc/systemd/system/OpenLinkHub.service and /etc/udev/rules.d/99-openlinkhub.rules
     and nothing removes them, so after the replacement the unit, which wins

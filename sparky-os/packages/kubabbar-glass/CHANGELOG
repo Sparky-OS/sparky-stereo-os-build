@@ -1,6 +1,6 @@
 sparky-stereo-gtk 20261213.1221~sparky9~0 (2026-12-13)
-  * A new account's GTK programs start on the selected look's theme (queue row 1221; Daniel, 2026-12-13: "find why, it
-    must obey what we select"). KDE's one-time update gtk_theme (kde-config-gtk-style's gtkconfig.upd) writes Breeze to
+  * A new account's GTK programs start on the selected look's
+    theme. KDE's one-time update gtk_theme (kde-config-gtk-style's gtkconfig.upd) writes Breeze to
     GTK 3's settings.ini, GSettings, xsettingsd and ~/.gtkrc-2.0 when the account has no GTK theme yet; at a first login
     kded6 runs it while Plasma's autostart phase 1 runs sparky-stereo-gtk-sync, and whichever wrote last won.
     /etc/xdg/kconf_updaterc (a conffile) names the update done for every account, so kconf_update never runs it and the
@@ -8,8 +8,8 @@ sparky-stereo-gtk 20261213.1221~sparky9~0 (2026-12-13)
     that got Breeze before is right at its next login, when the sync runs again.
 
 sparky-stereo-look-kubabbar-glass-9 20261210.685.2~sparky9~0 (2026-12-10)
-  * The desktops are on the edition's Stereo Image, as in the main look (queue row 685, continuation 1; rows 677 and
-    676): the look's defaults name [Desktop][org.kde.plasma.desktop] WallpaperPlugin=org.sparky.stereoimage and the
+  * The desktops are on the edition's Stereo Image, as in the main
+    look: the look's defaults name [Desktop][org.kde.plasma.desktop] WallpaperPlugin=org.sparky.stereoimage and the
     icons' arrangement=1, which Plasma's shell gives every desktop it creates; both layouts (the default and the menu
     bar) name no type (they put the desktops on Plasma's Image).
   * A panel whose opacity was never set (one the person adds) is translucent: the defaults name
@@ -23,8 +23,8 @@ sparky-stereo-look-kubabbar-glass-menubar 20261210.685.2~sparky9~0 (2026-12-10)
   * As sparky-stereo-look-kubabbar-glass-9 20261210.685.2 above, for the menu bar layout and its defaults.
 
 sparky-stereo-look-kubabbar-glass-9 20261210.685.1~sparky9~0 (2026-12-10)
-  * The default layout makes each panel translucent (queue row 685; Daniel, 2026-11-18: "the taskbar is not transparent
-    enought"): the look had no layout of its own, so Plasma took KDE's Breeze layout through its fallback, whose panel
+  * The default layout makes each panel
+    translucent: the look had no layout of its own, so Plasma took KDE's Breeze layout through its fallback, whose panel
     is Adaptive; the new layout is that same layout (KDE's default panel, the desktops on Plasma's Image) with
     panel.opacity "translucent". The menu bar layout already made its bar and dock translucent.
   * The Plasma style offers the panel's opacity (plasmarc [AdaptiveTransparency] enabled=true): libplasma 6.7.4 takes a
@@ -35,21 +35,21 @@ sparky-stereo-look-kubabbar-glass-9 20261210.685.1~sparky9~0 (2026-12-10)
 
 sparky-stereo-look-kubabbar-glass 20261210.685.1~sparky9~0 (2026-12-10)
   * The default layout makes each panel translucent and the Plasma style offers the panel's opacity, as in
-    sparky-stereo-look-kubabbar-glass-9 20261210.685.1 above (queue row 685). The menu bar package is unchanged and keeps
+    sparky-stereo-look-kubabbar-glass-9 20261210.685.1 above. The menu bar package is unchanged and keeps
     its own version (package-versions.sh MENUBAR_VERSION).
 
 sparky-stereo-look-kubabbar-glass-9 20261127.2~sparky9~0 (2026-11-27)
-  * Apply the independent language review of the Kubabbar Glass 9 texts (row 951).
+  * Apply the independent language review of the Kubabbar Glass 9 texts.
     Use Plasma and SDDM terminology in the look, login and helper texts, and correct meaning,
     syntax and punctuation across the nine translations.
 
 sparky-stereo-look-kubabbar-glass-9 20261127~sparky9~0 (2026-11-27)
-  * Milestone 3 (queue row 147): GTK 4's scroll arrows, together at the end or apart at both ends as in GTK 2 and
+  * GTK 4's scroll arrows, together at the end or apart at both ends as in GTK 2 and
     GTK 3, through the edition's GTK 4 (Depends: libgtk-4-1 >= 4.24.1+ds-1+stereo3d4~, whose scrollbars have
     steppers a theme can turn on) and sparky-stereo-gtk 20261127.
   * GTK's scroll bars always visible, as the look's Qt scroll bars are (sparky-stereo-gtk 20261127).
   * The menu bar layout's dock names the Stereo Browser (sparky-stereo-browser.desktop), the edition's default
-    browser, not firefox.desktop (row 945).
+    browser, not firefox.desktop.
 
 sparky-stereo-gtk 20261127~sparky9~0 (2026-11-27)
   * Kubabbar Glass 9's GTK 4 themes show the scroll arrows of the chosen placement on the edition's GTK 4 (gtk4
@@ -62,17 +62,17 @@ sparky-stereo-gtk 20261127~sparky9~0 (2026-11-27)
 
 sparky-stereo-look-kubabbar-glass 20261127~sparky9~0 (2026-11-27)
   * The SDDM theme makes its textConstants from SddmComponents: SDDM 0.21 gives a theme no global textConstants, so
-    its fields and buttons showed no label and SDDM logged five ReferenceErrors (row 945).
+    its fields and buttons showed no label and SDDM logged five ReferenceErrors.
 
 sparky-stereo-look-kubabbar-glass-menubar 20261127~sparky9~0 (2026-11-27)
   * The dock names the Stereo Browser (sparky-stereo-browser.desktop), the edition's default browser, not
-    firefox.desktop (row 945).
+    firefox.desktop.
 
 sparky-stereo-look-kubabbar-glass-9 20261126.1~sparky9~0 (2026-11-26)
-  * Milestone 2 (queue row 147): the menu bar layout kubabbar-glass-9-menubar, the family's menu bar and dock with
+  * the menu bar layout kubabbar-glass-9-menubar, the family's menu bar and dock with
     Plasma's window list at the bar's right end (Depends: plasma-widgets-addons and the family's menu bar package for
     its launcher logo); a Look and Feel's layout is applied only when the person asks for it.
-  * Its own loading screen, after the classic startup screen, under round 4's rules (row 125): the boot splash's clean
+  * Its own loading screen, after the classic startup screen, under round 4's rules: the boot splash's clean
     background; the Sparky logo where installed, the theme's name in its place otherwise; the system's name and
     version from os-release; a classic progress bar; the box at the family's glass for dialogs (glass_levels.py), at
     the person's popped limit on a 3D screen.
@@ -83,7 +83,7 @@ sparky-stereo-look-kubabbar-glass-9 20261126.1~sparky9~0 (2026-11-26)
   * Depends on sparky-stereo-gtk 20261126, which carries the look's GTK 2, 3 and 4 themes.
 
 sparky-stereo-gtk 20261126~sparky9~0 (2026-11-26)
-  * Kubabbar Glass 9's GTK themes (queue row 147): Kubabbar-Glass-9 and one per accent, each with an Apart twin for the
+  * Kubabbar Glass 9's GTK themes: Kubabbar-Glass-9 and one per accent, each with an Apart twin for the
     scroll arrows at both ends, drawing the same pictures as the look's Kvantum themes (tools/make_gtk9.py); GTK 2 on
     its pixmap engine (Depends: gtk2-engines-pixbuf), GTK 3 and 4 over the Breeze GTK shapes. GTK 4 has no scroll
     arrows.
@@ -91,9 +91,8 @@ sparky-stereo-gtk 20261126~sparky9~0 (2026-11-26)
     an unreadable choice is kept as a problem and nothing is written. Its path unit watches the choice too.
 
 sparky-stereo-look-kubabbar-glass-9 20261126~sparky9~0 (2026-11-26)
-  * A new look of the Kubabbar family, its classic variant (queue row 147; Daniel, 2026-10-15: "another theme on the
-    kubabbar theme - more close to the qplatinum"; "all the looks, the button looks, scroll bars - as we did with
-    kababbar - this will be glassy variant"). Every control is drawn in a classic bevelled form by Kvantum themes made
+  * A new look of the Kubabbar family, its classic
+    variant. Every control is drawn in a classic bevelled form by Kvantum themes made
     for it (tools/make_kvantum9.py, original drawings, Qt 6 and Qt 5), with the scroll arrows together at the end of the
     scrollbar by default and at both ends as the person's option (kubabbar-glass-9-scrolling); six accent colour
     schemes, lavender first; a pinstriped window frame with the family's buttons and layout; a Plasma style at the
@@ -104,7 +103,7 @@ sparky-stereo-look-kubabbar-glass-9 20261126~sparky9~0 (2026-11-26)
     store, so a person's own fonts and Kvantum choice are never overwritten (Plasma's Look and Feel manager removes a
     person's own value of each key it applies); it removes exactly what it wrote when another look is applied.
   * Every text reads at 4.5:1 or more: the schemes on their own backgrounds, the Plasma style's over its translucent
-    surfaces on the wallpaper (Daniel, 2026-11-25: "yes, fix them. bring them to a readable level").
+    surfaces on the wallpaper.
   * Depends on the edition's Kvantum (kvantum 1.1.8-1+stereo3d1), which knows the scroll_arrows_together key.
 
 sparky-stereo-look-kubabbar-glass (recipe only, no new version)
@@ -112,10 +111,8 @@ sparky-stereo-look-kubabbar-glass (recipe only, no new version)
     byte for byte the same); the base package excludes Kubabbar Glass 9's files, which have their own package.
 
 sparky-stereo-look-kubabbar-glass 20261126~sparky9~0 (2026-11-26)
-  * The loading screen (queue row 125; Daniel, 2026-10-15: "The loading screen for our Kubabbar Glass should have Sparky
-    logo instead of the theme name, make sense? and we sould use the same background as pymouth"; "and the os name
-    underneath with the logo as well, so we don't loose identity"; "and in the allowed distribuition the theme name
-    instead of sparky logo"): the boot splash's clean background (sparky-stereo-plymouth's sparky-stereo-lines background,
+  * The loading
+    screen: the boot splash's clean background (sparky-stereo-plymouth's sparky-stereo-lines background,
     without its logo), covering the screen and never stretched out of shape, and inside the window with the striped title
     bar and the boxes that fill, one under the other: the Sparky logo (the edition's artwork package's
     /usr/share/pixmaps/sparkyos.png, drawn in the window's text colour, shown only where it is installed; the theme never
@@ -123,27 +120,27 @@ sparky-stereo-look-kubabbar-glass 20261126~sparky9~0 (2026-11-26)
     Without the logo the theme's name stands in its place; when os-release cannot be read, the theme's name alone. On a 3D
     screen the background stays at the screen, as at boot, and the window with everything in it stands at the person's
     popped limit (StereoDepth). Depends on the QML modules the splash imports; Recommends sparkyos-artwork.
-  * Sparky Black's translucency (Daniel, 2026-10-15: "both, kubabbar glass and stereo oxygen must carry the same
-    transluscent configs every where (Sparky Black transluscent levels transplanted to both sparky stereo themes)"): the
+  * Sparky Black's
+    translucency: the
     Plasma style's panel, pop-ups, notifications, tooltips and widget backgrounds take Sparky Black's levels as KSvg draws
     Sparky Black's style (8-bit alpha: the panel 129 at the bottom edge, 44 at the top and the sides, 164 without an edge;
     pop-ups and tooltips 157; widget backgrounds 80, translucent ones 60), each in the look's own colours; a panel set to
-    Opaque keeps 232. For these surfaces this replaces the 91 % of 2026-10-14 ("same as sunk windows"); KWin's values for
+    Opaque keeps 232. For these surfaces this replaces the earlier 91 %; KWin's values for
     windows (inactive windows and dialogs at 91 %) stay. tools/draw_theme.py writes the levels.
-  * The Plasma style's texts read at 4.5:1 or more over these surfaces as seen over the look's own wallpaper (Daniel,
-    2026-11-25: "yes, fix them. bring them to a readable level"): 25 colours of its Window, View, Button and Tooltip groups
+  * The Plasma style's texts read at 4.5:1 or more over these surfaces as seen over the look's own
+    wallpaper: 25 colours of its Window, View, Button and Tooltip groups
     darkened, lightness only, hues kept, the meaningful pairs at least 5 (CIEDE2000) apart.
 
 sparky-stereo-look-kubabbar-glass-menubar 20261126~sparky9~0 (2026-11-26)
-  * The loading screen (queue row 125): the boot splash's clean background, the menu bar strip with the launcher star,
+  * The loading screen: the boot splash's clean background, the menu bar strip with the launcher star,
     and in the middle the Sparky logo where it is installed, the theme's name and the system's name from os-release, in
     light text that reads on the dark background, standing at the person's popped limit on a 3D screen. Depends on the QML
     modules the splash imports. Built as a source closure (.buildinfo, .changes and build record), as the look's.
 
 sparky-stereo-look-kubabbar-glass 20261125~sparky9~0 (2026-11-25)
   * Every text of Kubabbar Glass reads at 4.5:1 or more on its group's normal and alternate background, in focused and
-    unfocused windows (its scheme and its Plasma style's colours), as KColorScheme gives them, hues kept (queue row 68;
-    Daniel, 2026-11-25: "yes, fix them. bring them to a readable level"); the pairs that ran together for a kind of colour
+    unfocused windows (its scheme and its Plasma style's colours), as KColorScheme gives them, hues
+    kept; the pairs that ran together for a kind of colour
     vision (negative, positive, neutral, link and visited, measured for seven kinds) are separated by lightness steps of
     at most 15 CIE L units, at 5 (CIEDE2000) or more, but for two pairs at 4.9 listed in the row's tables; the
     Complementary set's colours KDE filled in are written out, corrected; the Window, Selection and Complementary
@@ -152,29 +149,29 @@ sparky-stereo-look-kubabbar-glass 20261125~sparky9~0 (2026-11-25)
 
 sparky-stereo-gtk 20261125~sparky9~0 (2026-11-25)
   * The GTK 3 and 4 themes Kubabbar-Glass, Sparky-Stereo-Oxygen and Sparky-Stereo-Oxygen-Dark are generated from the
-    looks' corrected schemes (queue row 68): Sparky Stereo Oxygen Dark as sparky-stereo-look 20261125.1 ships it (the
+    looks' corrected schemes: Sparky Stereo Oxygen Dark as sparky-stereo-look 20261125.1 ships it (the
     copy here had the colours of before 2026-11-25), Sparky Stereo Oxygen (Sparky Black's corrected Oxygen) and Kubabbar
     Glass.
 
 sparky-stereo-look-kubabbar-glass 20261123~sparky9~0 (2026-11-23)
-  * Built with sparky-stereo-gtk 20261123.1 so a round carries both: the published Glass Depends on sparky-stereo-gtk (= 20261104.1) and held the GTK themes back; this one Depends on sparky-stereo-gtk (>= 20261014.6) (queue row 59)
+  * Built with sparky-stereo-gtk 20261123.1 so a round carries both: the published Glass Depends on sparky-stereo-gtk (= 20261104.1) and held the GTK themes back; this one Depends on sparky-stereo-gtk (>= 20261014.6)
 
 sparky-stereo-gtk 20261123.1~sparky9~0 (2026-11-23)
   * The same themes as 20261123, built together with Kubabbar Glass 20261123; SOURCE-COMMIT names the commit of the build record
 
 sparky-stereo-gtk 20261123~sparky9~0 (2026-11-23)
-  * The Sparky-Stereo-Oxygen and Sparky-Stereo-Oxygen-Dark themes gain a GTK 2 part, KDE's Oxygen engine (oxygen-gtk's gtkrc), so a GTK 2 program wears Oxygen under the session's own theme name as Qt programs do; Depends on gtk2-engines-oxygen. GTK 3 and 4 keep their parts (queue row 59; Daniel, 2026-10-05: "yes, oxygen widget style and decoration as default too")
+  * The Sparky-Stereo-Oxygen and Sparky-Stereo-Oxygen-Dark themes gain a GTK 2 part, KDE's Oxygen engine (oxygen-gtk's gtkrc), so a GTK 2 program wears Oxygen under the session's own theme name as Qt programs do; Depends on gtk2-engines-oxygen. GTK 3 and 4 keep their parts
   * tools/build_packages.sh: --gtk-only builds the GTK package without remaking an accepted look archive, and each package's source is rebuilt and gated as sparky-stereo-look's are, which keeps its .buildinfo, .changes and build record
 
 sparky-stereo-look-kubabbar-glass 20261119.2~sparky9~0 (2026-11-20)
-  * Translate theme, cursor and icon metadata in the edition languages (ORDER 46).
+  * Translate theme, cursor and icon metadata in the edition languages.
 
 sparky-stereo-look-kubabbar-glass-menubar 20261119.2~sparky9~0 (2026-11-20)
-  * Add German menu bar theme metadata (ORDER 46).
+  * Add German menu bar theme metadata.
 
 sparky-stereo-look-kubabbar-glass 20261119.1~sparky9~0 (2026-11-19)
-  * The 3D icons (the empty and the full Trash) take one separation for the screen, never a share of the icon's size: the model's nearest point stands 1 pixel in front of the screen and its farthest 1 pixel behind it, pixels of a screen 1920 wide, at every size from 16 to 256 px (before, 3 % of the picture's width, so sizes up to 64 px were flat). tools/icons3d/scene.py takes the range as pixels; candidate b (popped 4, sunk 10, the desktop's limits) is kept beside it for Daniel's pick (ORDER 750)
-  * index.theme gives every stereo folder X-StereoLayout=sbs-left-first, the one layout KIconThemes' loadStereoIcon() reads: without it the loader dropped every stereo folder ("Invalid X-StereoLayout line") and no program could draw the Trash as a pair; Dolphin's item view then draws it per eye (measured in a Stereo KWin rig, ORDER 750a)
+  * The 3D icons (the empty and the full Trash) take one separation for the screen, never a share of the icon's size: the model's nearest point stands 1 pixel in front of the screen and its farthest 1 pixel behind it, pixels of a screen 1920 wide, at every size from 16 to 256 px (before, 3 % of the picture's width, so sizes up to 64 px were flat). tools/icons3d/scene.py takes the range as pixels; candidate b (popped 4, sunk 10, the desktop's limits) is kept beside it to compare
+  * index.theme gives every stereo folder X-StereoLayout=sbs-left-first, the one layout KIconThemes' loadStereoIcon() reads: without it the loader dropped every stereo folder ("Invalid X-StereoLayout line") and no program could draw the Trash as a pair; Dolphin's item view then draws it per eye (measured in a Stereo KWin rig)
 
 sparky-stereo-look-kubabbar-glass 20261104.1~sparky9~0 (2026-11-04)
   * kubabbar-glass-minimize and kubabbar-glass-style no longer discard a failure: a setting that cannot be saved, a KWin that does not report the effect loaded, a style plugin that is not installed and a signal that cannot reach the running programs are each said (terminal and journal, in the nine languages) and kept in sparky-stereo-problems until a retry works; "done" is printed only after KWin or the saved value confirms it. The saved setting and the look's values are unchanged

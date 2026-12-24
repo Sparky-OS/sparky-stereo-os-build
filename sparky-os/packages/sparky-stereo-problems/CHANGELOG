@@ -1,7 +1,7 @@
 -------------------------------------------------------------------------------
   Version 0.2.5 (2026-11-30)
 -------------------------------------------------------------------------------
-  * A kept problem's remedy is one of two kinds, and every caller can give either (row 1024): a repair the machine
+  * A kept problem's remedy is one of two kinds, and every caller can give either: a repair the machine
     runs (--repair, the Repair button through pkexec for the machine's problems), or a place the person is taken to
     in their own session (--action, the record's action: its own button text, a message of the package in the
     package's languages, and a command the session runs, such as a System Settings page). The notifier and the
@@ -17,13 +17,13 @@
 -------------------------------------------------------------------------------
   Version 0.2.4 (2026-11-18)
 -------------------------------------------------------------------------------
-  * The repair action names its own compiled entry point (ORDER 661), restricted to repairs of records root kept.
+  * The repair action names its own compiled entry point, restricted to repairs of records root kept.
     An inherited PKEXEC_UID no longer refuses package steps; privileged callers use the dedicated path.
 
 -------------------------------------------------------------------------------
   Version 0.2.3 (2026-11-17)
 -------------------------------------------------------------------------------
-  * A package tool started through pkexec no longer ends every dpkg run in an error (ORDER 658). dpkg's hook of
+  * A package tool started through pkexec no longer ends every dpkg run in an error. dpkg's hook of
     the engine inherited PKEXEC_UID from the tool (the installer, started by remsu, was the case found: its step
     that removes the live packages failed with apt's status 100), and the engine refused the call as if pkexec had
     started the engine itself. The hook drops the variable for its one call
@@ -32,7 +32,7 @@
 -------------------------------------------------------------------------------
   Version 0.2.2 (2026-11-17)
 -------------------------------------------------------------------------------
-  * The engine runs on every 64-bit processor again (ORDER 658). Its build did not tell Zig the target processor, so
+  * The engine runs on every 64-bit processor again. Its build did not tell Zig the target processor, so
     the command and the library were built for the processor of the machine that built them: on a processor without
     AVX2 and BMI (an Ivy Bridge notebook; anything older than about 2013) the engine died of an illegal instruction,
     and with it every program that loads the library, so the graphics chooser failed and nothing started from the
@@ -41,7 +41,7 @@
 -------------------------------------------------------------------------------
   Version 0.2.1 (2026-11-09)
 -------------------------------------------------------------------------------
-  * A failed hibernation says why (ORDER 446). systemd-hibernate, systemd-suspend-then-hibernate and systemd-hybrid-sleep
+  * A failed hibernation says why. systemd-hibernate, systemd-suspend-then-hibernate and systemd-hybrid-sleep
     no longer say only that the service failed with "Repair starts it again": the engine reads the attempt's own
     journal (systemd-sleep's lines of that invocation with their ERRNO= field and the SLEEP_STOP MESSAGE_ID, then the
     kernel's lines between the attempt's first and last line, the device from _KERNEL_DEVICE) and names the cause: a
@@ -58,8 +58,8 @@
 -------------------------------------------------------------------------------
   Version 0.2.0 (2026-11-08)
 -------------------------------------------------------------------------------
-  * Dismiss and Bring back (ORDER 468; Daniel, 2026-11-08: "a dismiss on the problems of the computer so the person
-    can choose to not see it anymore, along side a config page with all the dismissed and current ones"). hide and
+  * Dismiss and Bring
+    back. hide and
     show stay the engine's verbs; the person's words are Dismiss and Bring back, and the engine's texts say
     dismissed in the nine languages
   * A failed service (a problem of this boot, new at every boot) stays dismissed when it fails the same way at a
@@ -92,8 +92,8 @@
 -------------------------------------------------------------------------------
   Version 0.1.0 (2026-11-02)
 -------------------------------------------------------------------------------
-  * First release (ORDER 350; Daniel, 2026-11-01: "nothing we do should silently fail or have a fall back -
-    either it works or not and the user must know"; 2026-11-02: "Why machinery to keep a failure for each?"):
+  * First
+    release:
     one engine for every package of the edition that has to say what failed, why and what to do, kept until it
     is repaired, in place of a store, commands and a notifier in each package
   * sparky-stereo-problems: keep, run, clear, say, list [--json], repair, hide and show; the machine's problems in
@@ -116,7 +116,7 @@
     way to say one kept problem; the command's own texts in the nine languages; the command says a kept problem on
     standard error unless --quiet
   * Python: Steps, the problems.py commands of the edition's packages answered by the engine, with migrate
-  * Running out of memory is said like every failure (required-languages; ORDER 350 milestone 2c): LOCAL64 from
+  * Running out of memory is said like every failure (required-languages): LOCAL64 from
     the engine's catalogs, in the person's language and in English, rendered with memory of its own; a wrong call
     of the library (a scope that is none, a missing name, arguments or details it cannot read) is said too, never
     a bare return. Steps.migrate keeps a record that cannot move as one problem of the package (old-store), with

@@ -1,5 +1,5 @@
 Version 0.3.8 (2026-11-26)
-  * Row 933: works with the initramfs generator the system has. Depends on initramfs-tools | dracut (0.3.6 and 0.3.7
+  * Works with the initramfs generator the system has. Depends on initramfs-tools | dracut (0.3.6 and 0.3.7
     depended on initramfs-tools alone, so an edition installed with apt, whose kernel brought dracut, kept them back:
     installing them meant removing dracut). With dracut the hibernation repair writes
     /etc/default/grub.d/zz-cushion-swap-resume.cfg (RESUME=, RESUME_OFFSET=, put on the kernel command line by
@@ -14,7 +14,7 @@ Version 0.3.6 (2026-11-26)
 
 -------------------------------------------------------------------------------
 Version 0.3.5 (2026-11-14)
-  * ORDER 572: the installer's swap area is the Cushion Swap area from the first boot. The edition's installer wrote
+  * The installer's swap area is the Cushion Swap area from the first boot. The edition's installer wrote
     the swap area it made as an always-on line ("defaults"), so the area was on at every boot and the daemon, which
     takes AREA= or a swap line marked noauto, had none: "no swap area is configured" on a fresh install (found on a
     real notebook). cushion-swap --adopt installer, run by the installer right after it writes /etc/fstab, marks
@@ -44,13 +44,13 @@ Version 0.3.5 (2026-11-14)
 -------------------------------------------------------------------------------
   Version 0.3.1 (2026-11-02)
 -------------------------------------------------------------------------------
-  * ORDER 350 (Daniel, 2026-11-02: "Why machinery to keep a failure for each?"): each problem is kept by the
+  * Each problem is kept by the
     edition's one engine, sparky-stereo-problems, for this boot, only when it changes, and shown by its
     session notifier; the package's own store and user units go. The status (PROTECTION, PROBLEMS, REASON)
     and --problems read the engine's records; --notify starts the session's notifier. The messages, word for
     word, are built into journal catalogs; the problems go when the package is removed
 
-  * Nothing fails silently (Daniel, 2026-11-01; ORDER 346b, rows U17, U18 and U54 of ORDER 343's audit)
+  * Nothing fails silently
   * Whatever keeps the daemon from protecting memory, or from protecting it the way it was set, is a problem kept in /run/cushion-swap/problems, said once in the journal and shown once per session as a notification, in the nine languages
   * The status names it: PROTECTION (yes, degraded, no), PROBLEMS, REASON, MODE_REASON, CALIBRATION, STARTED and PID
   * No swap area, an area that is not there, an unreadable /proc/meminfo or /proc/swaps and a failed swapon say that memory is not protected; a failed swapoff says the area stays on
@@ -65,7 +65,7 @@ Version 0.3.5 (2026-11-14)
   Version 0.3.0 (2026-10-11)
 -------------------------------------------------------------------------------
 
-  * Daniel's refinements of 2026-10-10
+  * Refinements
   * Headroom pacing scales to the machine's own allocation rate, measured once while idle and cached by kernel, CPU, RAM and firmware identity
   * The default log has only real problems: failures, and DEPLOY with its RETRACT and their arithmetic; every-cycle logging is LOG_EVERY_CYCLE=yes in /etc/default/cushion-swap
   * Rotation weekly, one week kept, no size limit and no hourly timer
@@ -75,7 +75,7 @@ Version 0.3.5 (2026-11-14)
   Version 0.2.0 (2026-10-10)
 -------------------------------------------------------------------------------
 
-  * Daniel's nine decisions of 2026-10-10
+  * Nine changes
   * Headroom pacing by default; the fixed rate stays as PACING=fixed; a game opening still caps the interval
   * Thresholds by RAM below 90 GiB of MemTotal, decided; his values from 90 GiB up
   * An area that is on and holds nothing is retracted after the quiet window; never while a hibernation uses it
@@ -95,4 +95,4 @@ Version 0.3.5 (2026-11-14)
   * PSI trigger wake-up where the kernel has it, his 3 s poller otherwise
   * Thresholds scale with RAM below 90 GiB of MemTotal; his values above
   * Hibernate offered and working with the area off at boot
-  * Where Daniel's own cgm-swap-parachute.service is installed, nothing starts and Hibernate is left as it was
+  * Where the original cgm-swap-parachute.service is installed, nothing starts and Hibernate is left as it was

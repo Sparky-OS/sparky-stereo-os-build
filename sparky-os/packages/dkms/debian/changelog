@@ -13,8 +13,8 @@ dkms (3.4.4-1+sparky6) unstable; urgency=medium
 
 dkms (3.4.4-1+sparky5) unstable; urgency=medium
 
-  * dkms-sign-unsigned builds nothing where no module needs a signature
-    (ORDER 666). On a MacBookPro9,2, whose firmware has no Secure Boot,
+  * dkms-sign-unsigned builds nothing where no module needs a
+    signature. On a MacBookPro9,2, whose firmware has no Secure Boot,
     the first start built acpi-call, evdi, NVIDIA's open modules and zfs
     again only to sign them: about 13 minutes at full processor. A
     module without a signature can be refused only with Secure Boot on
@@ -56,7 +56,7 @@ dkms (3.4.4-1+sparky4) unstable; urgency=medium
     /var/lib/dkms/dkms-sign-unsigned.first-boot; a module that cannot be
     signed is kept by sparky-stereo-problems with its repair. It does
     not run in a live session (boot=live) or a container. The package
-    enables it and never starts it. ORDER 374.
+    enables it and never starts it.
   * dkms-sign-unsigned checks the files the kernel loads (the name
     resolved through the kernel's modules.dep), not only DKMS's built
     copies: installed copies signed with another key (an image's
@@ -70,7 +70,7 @@ dkms (3.4.4-1+sparky4) unstable; urgency=medium
     next run finds the module installed as it was.
   * The postrm removes the first boot's mark at purge.
   * The check's xargs starts /bin/sh by its path (it searched PATH for
-    sh, nine failed execve per run; ORDER 370's suggestion).
+    sh, nine failed execve per run; the suggestion).
 
  -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Tue, 03 Nov 2026 20:30:00 -0300
 
@@ -89,7 +89,7 @@ dkms (3.4.4-1+sparky3) unstable; urgency=medium
     "dkms install --force"); signed modules are left alone, and nothing is
     built when every module is signed. Upstream has no command that signs
     installed modules again (dkms-project/dkms #372, closed as stale;
-    Debian #1035707, Simon Richter, open). ORDER 370.
+    Debian #1035707, Simon Richter, open).
   * A rebuild that fails is said and kept by sparky-stereo-problems with
     the rebuild as its repair, DKMS's built copy is put back so the module
     stays installed as it was, and the configuration completes. dkms
@@ -111,7 +111,7 @@ dkms (3.4.4-1+sparky2) unstable; urgency=medium
     certificate." and installs the modules unsigned. Debian's packaging
     names openssl in no field (salsa main 288c608, merge request !8);
     Fedora's dkms recommends it since Paweł Marciniak's 0b971c5
-    (2022-11-19). ORDER 369.
+    (2022-11-19).
 
  -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Tue, 03 Nov 2026 10:35:00 -0300
 
@@ -125,7 +125,6 @@ dkms (3.4.4-1+sparky1) unstable; urgency=medium
     which has no overlay of patches and scripts from /etc/dkms/<module>/
     (upstream f6387d10, Simone Caronni, in 3.4.0); sparky-stereo-dkms-compat
     needs it for NVIDIA's nvidia-fs 2.29.4 on the PREEMPT_RT kernels.
-    ORDER 342.
   * No change to debian/ other than this entry.
 
  -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sun, 01 Nov 2026 21:00:00 -0300

@@ -3,7 +3,7 @@
   Install the edition's default downloads (lists/install-downloads.list: digiKam's model files) after the core fonts,
   saying their size; on a metered connection the packages hold their downloads and keep a problem with a Repair,
   said once more in a window when the connection is metered, and a failure to install them is said with the command
-  that installs them (queue row 748).
+  that installs them.
   Declare the four model packages to the publication cohort gate.
 
   Version 20261126.1 2026/11/26
@@ -22,14 +22,14 @@
 -------------------------------------------------------------------------------
   Version 20261114~sparky9~0 (2026-11-14)
 -------------------------------------------------------------------------------
-  * ORDER 572: a fresh install boots clean. A step right after the fstab step, shellprocess@cushionswap, hands the
+  * A fresh install boots clean. A step right after the fstab step, shellprocess@cushionswap, hands the
     swap area the installer made to Cushion Swap (cushion-swap --adopt installer, in the new system): its line in
     /etc/fstab is marked noauto, so the area is off at boot and Cushion Swap has its area from the first boot
-    (Daniel's design: swap off until memory runs short). An install on a real notebook had reported "no swap area is
+    (The design: swap off until memory runs short). An install on a real notebook had reported "no swap area is
     configured". Hibernation resumes from the same area as before.
   * The dual-boot step turns os-prober on for any other system it finds, Windows or another Linux, so GRUB lists it
-    and sparky-stereo-boot shows the menu (Daniel, 2026-10-07: "dual boot found at install: os-prober on and menu
-    shown; single OS: os-prober off, menu hidden"); the local-time clock stays for Windows only.
+    and sparky-stereo-boot shows the
+    menu; the local-time clock stays for Windows only.
 
 -------------------------------------------------------------------------------
   Version 20261111.2~sparky9~0 (2026-11-11)
@@ -41,21 +41,21 @@
 -------------------------------------------------------------------------------
   Version 20261111.1~sparky9~0 (2026-11-11)
 -------------------------------------------------------------------------------
-  * ORDER 519: Install Microsoft core fonts on the target through interactive apt
+  * Install Microsoft core fonts on the target through interactive apt
     and debconf, with the shared download warning and the Microsoft EULA.
     The installer never supplies acceptance and the ISO never contains the fonts.
 
 -------------------------------------------------------------------------------
   Version 20261111~sparky9~0 (2026-11-11)
 -------------------------------------------------------------------------------
-  * ORDER 521: Run the kernel-settings tmp-on-disk reconciliation in the target immediately
+  * Run the kernel-settings tmp-on-disk reconciliation in the target immediately
     after fstab generation, so SSD tmpfs defaults cannot conflict with the
     edition tmp.mount mask. Retain the vendor fstab module and encryption settings.
 
 -------------------------------------------------------------------------------
   Version 20261106~sparky9~0 (2026-11-06)
 -------------------------------------------------------------------------------
-  * ORDER 252c, study item J8: a step after the GRUB language step, shellprocess@languagepacks, adds the packages of
+  * A step after the GRUB language step, shellprocess@languagepacks, adds the packages of
     the language chosen for the new system with the Locale tool (sparky-stereo-locales --add system, chrooted into the
     new system after apt-get update): the spelling, hyphenation and thesaurus dictionaries, the LibreOffice and Firefox
     interfaces, the manual pages, the Tesseract files and the input method engine of that language, when none of them

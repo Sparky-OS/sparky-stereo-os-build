@@ -1,7 +1,7 @@
 librsvg (2.63.3+dfsg-1+stereo3d1) unstable; urgency=medium
 
   * Sparky Stereo OS: librsvg reads every CSS colour and draws it at more
-    than 8 bits (ORDER 348, stereo3d-css-colour-precision). librsvg kept
+    than 8 bits (stereo3d-css-colour-precision). librsvg kept
     only rgb(), hsl() and hwb() and rejected lab(), lch(), oklab(),
     oklch() and color() as "unsupported color syntax"; the CSS Color HDR
     spaces, color-mix() and relative colours did not parse at all; the
@@ -13,7 +13,7 @@ librsvg (2.63.3+dfsg-1+stereo3d1) unstable; urgency=medium
     they are outside it, which is logged. Not supported, and said in the
     parse error: currentcolor inside a colour function, the system colours
     (librsvg has no palette) and custom colour spaces (@color-profile).
-    light-dark() follows the element color scheme (ORDER 348b): the
+    light-dark() follows the element color scheme: the
     color-scheme property from style sheets and style attributes,
     inherited; librsvg has no colour scheme preference, so the first
     supported colour scheme, light without color-scheme. contrast-color()

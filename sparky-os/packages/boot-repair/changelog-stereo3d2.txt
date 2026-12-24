@@ -1,6 +1,6 @@
 boot-repair (4ppa200+stereo3d2) unstable; urgency=medium
 
-  * Sparky Stereo OS (queue row 1323): the use counter fetches nothing unless
+  * Sparky Stereo OS: the use counter fetches nothing unless
     the person ticks its box (Other options). It fetched counter addresses of
     sourceforge.net over plain HTTP at the end of a repair, with the box
     ticked from the start. The box and what it does stay. The patch is kept in

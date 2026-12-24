@@ -1,6 +1,6 @@
 A window inside the frame Qt draws around it (client-side decorations, where
-the desktop draws no frame) that an engine draws as a pair is shown as a pair
-(ORDER 583). Qt Quick asks for the two views of such a window on a format that
+the desktop draws no frame) that an engine draws as a pair is shown as a
+pair. Qt Quick asks for the two views of such a window on a format that
 did not ask for stereo, and the frame's blit took its number of eyes and its
 OpenGL API from that format, so it drew the left eye alone from an OpenGL ES
 context and the EGL implementation presented one view. The blit now follows the

@@ -1,7 +1,7 @@
 sparky-stereo-skills (0.3.0~dev20261214) unstable; urgency=medium
 
   * Link the skill sets other packages name in /usr/share/agent-skills/paths.d
-    too (queue row 808: Anthropic's Agent Skills), after the edition's own:
+    too (Anthropic's Agent Skills), after the edition's own:
     at login into the folders of the partner programs found, with nothing
     asked; link --source and unlink --source act on one set, and a set the
     person unlinks stays away at later logins.
@@ -19,13 +19,13 @@ sparky-stereo-skills (0.3.0~dev20261214) unstable; urgency=medium
 
 sparky-stereo-skills (0.3.0~dev20261112) unstable; urgency=medium
 
-  * Include site/ sources linked by the public skills (ORDER 566), with
+  * Include site/ sources linked by the public skills, with
     executable script modes; validate the complete exported snapshot before
     assembly, keeping missing links fatal.
   * Carry hooks/ and site/ in the helper's offline reference bundle too;
     compare its complete file set with the authored snapshot manifest.
   * The archive takes the skills repository's new hooks/ section with the
-    skills (ORDER 531), so the development-hooks skill has its programs on
+    skills, so the development-hooks skill has its programs on
     a contributor's machine; scripts keep their executable bit.
   * copyright: hooks/ joins the code stanza, and the WordPiece vocabulary
     under tools/skill-window/ gets its own stanza (Apache-2.0).
@@ -35,8 +35,8 @@ sparky-stereo-skills (0.3.0~dev20261112) unstable; urgency=medium
 
 sparky-stereo-skills (0.3.0~dev20261107.1) unstable; urgency=medium
 
-  * Three wording corrections after the second-model review (ORDER 447,
-    accepted by Opus as written): the Polish and French approval labels use
+  * Three wording corrections after the second-model
+    review: the Polish and French approval labels use
     the word of the other approval label (zatwierdzenie, approbation), and the
     Japanese mcp help line gives registering and cancelling their own verbs.
     Nothing else changed in the strings.
@@ -46,8 +46,8 @@ sparky-stereo-skills (0.3.0~dev20261107.1) unstable; urgency=medium
 sparky-stereo-skills (0.3.0~dev20261107) unstable; urgency=medium
 
   * Rebuilt from build main d877cce7 so that the engine package carries its
-    Source field and the build record is one per source build (ORDER 439).
-  * The dialog and usage texts, reviewed in ORDER 440: the MCP question names
+    Source field and the build record is one per source build.
+  * The dialog and usage texts, reviewed: the MCP question names
     the protocol, "after you confirm" replaces "on your yes", the command
     policy label asks who approves, and the Japanese commands line is plain.
 
@@ -71,7 +71,7 @@ sparky-stereo-skills (0.3.0~dev20261106) unstable; urgency=medium
 
 sparky-stereo-skills (0.2.18~dev20261102) unstable; urgency=medium
 
-  * Refresh the public skills snapshot to 0df2927 (ORDER 327): each
+  * Refresh the public skills snapshot to 0df2927: each
     contribution skill starts with its project's rules and code of conduct.
   * Include the contribution audit's ten reviewed project rows.
 
@@ -86,7 +86,7 @@ sparky-stereo-skills (0.2.17~dev20261102) unstable; urgency=medium
 
 sparky-stereo-skills (0.2.16~dev20261101) unstable; urgency=medium
 
-  * ORDER 323: refresh the public snapshot through 12b32ce
+  * Refresh the public snapshot through 12b32ce
     (Sparky-OS/sparky-stereo-os, branch order323-skills on 59fbee1),
     45 skills:
     - sparky-stereo-skills find TEXT: the skills that best fit a task or
@@ -113,11 +113,11 @@ sparky-stereo-skills (0.2.16~dev20261101) unstable; urgency=medium
 
 sparky-stereo-skills (0.2.15~dev20261101) unstable; urgency=medium
 
-  * ORDER 323: refresh the public snapshot through 59fbee1
+  * Refresh the public snapshot through 59fbee1
     (Sparky-OS/sparky-stereo-os), 45 skills, one more than the published
     0.2.14~dev20261029 (ed4e18f):
-    - search-upstream-first, a new core skill, from Daniel's rule of
-      2026-11-01: before fixing a bug in software the edition did not
+    - search-upstream-first, a new core
+      skill: before fixing a bug in software the edition did not
       write, search upstream's default branch, its merge requests and its
       issues; carry upstream's commit with its author's credit (DEP-3
       Origin: upstream) when it exists, and write our own fix only when
@@ -125,7 +125,7 @@ sparky-stereo-skills (0.2.15~dev20261101) unstable; urgency=medium
       link to it, and it links always, like every core skill;
     - edition-packaging and the GPU vendors' page: the edition's apt pins
       name the architectures each package is shipped for, with
-      apt_preferences(5)'s clause, as ORDER 318 measured;
+      apt_preferences(5)'s clause, as measured;
     - system-housekeeping: two kernels per flavour, and every boot image
       written again after every boot change;
     - lean-code: C and C++ keep each removed comment's line breaks, with no

@@ -1,6 +1,7 @@
 A widget may declare rectangles inside it at their own depth, in steps of
-the person's element limit (_q_stereo_depth_rects, a list of rectangles each
-with a depth from -1 to 1 of one step, queue row 121): a document viewer's
+the person's element limit (_q_stereo_depth_rects, a list of rectangles each with a
+depth from -1 to 1 of one
+step): a document viewer's
 desk one step behind the window and its pages at the window's plane. The
 window is then painted once per eye while the compositor shows depth inside
 it, whatever style draws it, each rectangle moved by its own share by the

@@ -1,6 +1,6 @@
 gtk4 (4.24.1+ds-1+stereo3d2) unstable; urgency=medium
 
-  * Sparky Stereo OS: a stereo GtkGLArea (ORDER 137, stereo3d-gtkglarea-stereo).
+  * Sparky Stereo OS: a stereo GtkGLArea (stereo3d-gtkglarea-stereo).
     GtkGLArea draws into a framebuffer of its own and had no way to hand
     two views to the compositor. A stereo area (property stereo) emits its
     render signal twice for each frame, the left view first, each into a
@@ -29,8 +29,8 @@ gtk4 (4.24.1+ds-1+stereo3d2) unstable; urgency=medium
     compositor, which ended the connection (EBADF) as soon as a GtkGLArea
     inside a GtkGraphicsOffload was offloaded. GTK now draws the texture
     itself, as for any export that cannot be done.
-  * Sparky Stereo OS: the stereo GtkGLArea on X11 (ORDER 137, milestone 2,
-    stereo3d-gtkglarea-stereo-x11). On X11 a stereo area is a child window of
+  * Sparky Stereo OS: the stereo GtkGLArea on X11
+    (stereo3d-gtkglarea-stereo-x11). On X11 a stereo area is a child window of
     the toplevel's X window, declared as full side by side stereo content and
     listed as its stereo child with libstereo-declare 1.7.0 or later, loaded
     when the first stereo area asks (libgtk-4-1 depends on libstereo-declare1). The two views

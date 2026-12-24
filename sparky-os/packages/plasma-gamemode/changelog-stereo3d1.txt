@@ -1,7 +1,7 @@
 plasma-gamemode (0.0~git20240315.4d60358-2+stereo3d1) unstable; urgency=medium
 
   * Sparky Stereo OS: the Game Mode applet no longer takes plasmashell down
-    at login (ORDER 755). GamesModel::reload() ran twice when the GameMode
+    at login. GamesModel::reload() ran twice when the GameMode
     service appeared while the first ListGames answer was on its way, and
     the first answer's handler deleted the second reload's watcher and set
     the member to null, so the second handler called deleteLater() on a

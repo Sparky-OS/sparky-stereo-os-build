@@ -1,7 +1,7 @@
 mesa (26.1.6-1+stereo3d26) forky; urgency=medium
 
-  * A stereo window that is a child of another window shows its first pair
-    (ORDER 17). The child is declared at the program's first swap and
+  * A stereo window that is a child of another window shows its first
+    pair. The child is declared at the program's first swap and
     presented at once; Stereo KWin holds it some tens of milliseconds later
     (measured: a declaration 30 ms before the first swap is shown flat, 80 ms
     before it is a pair), so the first presents completed as copies and took
@@ -15,7 +15,7 @@ mesa (26.1.6-1+stereo3d26) forky; urgency=medium
     not answer in half a second is said on stderr and the presents go as
     before.
   * A flip that Xwayland completes as SUBOPTIMAL_COPY is not counted as a
-    copy by the pair rule (ORDER 17, patch 0044): Xwayland reports it for
+    copy by the pair rule (patch 0044): Xwayland reports it for
     the first presents of a surface whose compositor feedback is unread, as a
     child that Stereo KWin has just redirected has, and two of them took the
     declaration back although both pictures had reached the surface

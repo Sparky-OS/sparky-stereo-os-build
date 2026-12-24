@@ -1,7 +1,7 @@
 plasma-stereo-wallpaper (0.1.1-4) unstable; urgency=medium
 
   * Stereo Image carries the stereo layer's options of a program that shows media, and a flat picture stays flat
-    where the person did not ask for 3D (rows 677 and 676, continuation 5), patch plasma-stereo-wallpaper-order677.patch,
+    where the person did not ask for 3D, patch plasma-stereo-wallpaper-order677.patch,
     branch order677-flat-stays-flat of Sparky-OS/plasma-stereo-wallpaper:
     - the settings page has the layer's "Enable 3D" for the desktop (setting Enable3D, on by default; off, every
       picture is shown as the file is) and the chosen picture's "3D Input Format" (the layer's FileChoiceMenu, the

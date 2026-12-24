@@ -6,7 +6,7 @@ ananicy-cpp (1.2.0+git20260818-1+sparky3) unstable; urgency=medium
 
 ananicy-cpp (1.2.0+git20260818-1+sparky2) unstable; urgency=medium
 
-  * The unit is enabled and started on installation, as CachyOS ships it (the main session's ruling by the recorded rule for settings, that a setting is adopted when a main gaming distribution ships the same value; cachyos-settings.install runs systemctl enable on ananicy-cpp.service; Bazzite does not ship the program, which is no second value). The person's own choice stays: systemctl disable is kept across upgrades by deb-systemd-helper. The schedulers (scx-scheds, scx-tools) stay off, as both distributions ship them.
+  * The unit is enabled and started on installation, as CachyOS ships it (the edition's rule for settings: a setting is adopted when a main gaming distribution ships the same value; cachyos-settings.install runs systemctl enable on ananicy-cpp.service; Bazzite does not ship the program, which is no second value). The person's own choice stays: systemctl disable is kept across upgrades by deb-systemd-helper. The schedulers (scx-scheds, scx-tools) stay off, as both distributions ship them.
   * Upgrading from 1.2.0+git20260818-1+sparky1, which installed the unit off, turns it on once (postinst); a later upgrade never does.
   * A start the kernel does not allow is told, never silent: patch 0001 (upstream issues 88 and 90 are open, no merge request carries a fix; searched 2026-11-17) makes a BPF program that did not load end the start with a message and exit status 1 instead of a segmentation fault that left /dev/shm/AnanicyCppMutex; the unit is Type=notify, is not restarted after exit status 1, removes a stale singleton before it starts and after a failed stop, and keeps one problem in sparky-stereo-problems (ananicy-cpp/listener: no BTF, BPF refused with the error, or another stop with its status) in ten languages, cleared when the daemon reports it is ready. The engine's generic failed-service handler is masked for this unit so that the one problem is the one with the reason.
 
@@ -14,9 +14,9 @@ ananicy-cpp (1.2.0+git20260818-1+sparky2) unstable; urgency=medium
 
 ananicy-cpp (1.2.0+git20260818-1+sparky1) unstable; urgency=medium
 
-  * The edition's build of ananicy-cpp for the scheduling work of ORDER 108 (Daniel, 2026-10-05: "processor governance"): the daemon from
+  * The edition's build of ananicy-cpp for the scheduling work: the daemon from
     its upstream source (gitlab.com/ananicy-cpp/ananicy-cpp, master 3554447c1ca4, 2026-08-18, version 1.2.0: the tag v1.2.0 of 2026-03-26 plus its three later commits, a README bump and the glibc 2.42 header fix), built the way Arch Linux builds it for CachyOS (gitlab.archlinux.org packages/ananicy-cpp PKGBUILD, commit 883d54f204fe of 2026-03-27): the system's fmt, spdlog and nlohmann_json, systemd support, the BPF process listener and regex support.
-  * The unit is installed and not enabled or started. CachyOS enables ananicy-cpp (cachyos-settings.install post_install, systemctl enable) and Bazzite ships no ananicy-cpp, so the two differ and the unit stays off until Daniel answers; the person's switch is systemctl enable --now ananicy-cpp. The rules are the package cachyos-ananicy-rules, which this package depends on.
+  * The unit is installed and not enabled or started. CachyOS enables ananicy-cpp (cachyos-settings.install post_install, systemctl enable) and Bazzite ships no ananicy-cpp, so the two differ and the unit stays off; the person's switch is systemctl enable --now ananicy-cpp. The rules are the package cachyos-ananicy-rules, which this package depends on.
   * Upstream searched on 2026-11-16 (gitlab.com/ananicy-cpp/ananicy-cpp): no merge request is carried (35 Debian packaging, 41 cgroup v2 migration policy, 44 musl, 45 forked children and renames, 46 scan after attach are open; 42 gcc 16 builds as it is).
 
  -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Mon, 16 Nov 2026 12:00:00 -0300

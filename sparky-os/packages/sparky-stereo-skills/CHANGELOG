@@ -1,7 +1,7 @@
 -------------------------------------------------------------------------------
   Version 0.3.0~dev20261214 (UNRELEASED)
 -------------------------------------------------------------------------------
-  * Skill sets of other packages (named in /usr/share/agent-skills/paths.d) are linked too, after the edition's own: at login into the folders of the partner programs found, with nothing asked (queue row 808, Anthropic's Agent Skills)
+  * Skill sets of other packages (named in /usr/share/agent-skills/paths.d) are linked too, after the edition's own: at login into the folders of the partner programs found, with nothing asked (Anthropic's Agent Skills)
   * link --source NAME and unlink --source NAME act on one set; a set the person unlinks stays away at later logins
   * The person's own skill of a name, in any folder, keeps the name: no other set's skill of that name is linked anywhere; a skill synced from the person's Claude account keeps its name in Claude Code's folder; both are said
   * status lists every set; sources --json gives the same facts to programs; links into a removed set go at the next login
@@ -9,7 +9,7 @@
 -------------------------------------------------------------------------------
   Version 0.3.0~dev20261107.1 (UNRELEASED)
 -------------------------------------------------------------------------------
-  * Three wording corrections after the second-model review (ORDER 447; gpt-6.1-sol through the Codex CLI, answers accepted by Opus as written; every other language and string was reviewed with no errors)
+  * Three wording corrections after the second-model review (gpt-6.1-sol through the Codex CLI; every other language and string was reviewed with no errors)
   * pl LOCAL30 says "zatwierdzenie" (as LOCAL32 does) instead of "zgoda" for the approval setting; fr LOCAL30 says "approbation" (as LOCAL32 does) instead of "accord"
   * ja LOCAL33, the "mcp register" help line: registering and cancelling the registration have their own verbs, because 「アシスタントに」 could not govern 「削除」
   * Still a first draft with AI assistance, pending review by native speakers. The helper tests now check the three corrections, and the dpkg tests no longer fail at random when a program dies of SIGPIPE behind grep -q (no pipefail)
@@ -17,8 +17,8 @@
 -------------------------------------------------------------------------------
   Version 0.3.0~dev20261107 (UNRELEASED)
 -------------------------------------------------------------------------------
-  * Rebuilt so the engine package has its Source field and one build record covers both packages (ORDER 439)
-  * Reviewed wording of the dialog and usage texts in the nine languages (ORDER 440)
+  * Rebuilt so the engine package has its Source field and one build record covers both packages
+  * Reviewed wording of the dialog and usage texts in the nine languages
 
 -------------------------------------------------------------------------------
   Version 0.3.0~dev20261106 (UNRELEASED)

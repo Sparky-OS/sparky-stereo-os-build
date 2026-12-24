@@ -1,7 +1,7 @@
 ffmpeg-dmo (@VERSION@) unstable; urgency=medium
 
   * Carry two of the edition's own FFmpeg pull requests, both approved in
-    review, on top of the frame_packing series of +stereo3d11 (ORDER 425):
+    review, on top of the frame_packing series of +stereo3d11:
     - FFmpeg pull request 25409 (https://code.ffmpeg.org/FFmpeg/FFmpeg/pulls/25409),
       patches 0069 and 0070: the SEI payload type and size read by
       ff_h264_sei_decode() are bounded before the sum can pass INT_MAX

@@ -1,6 +1,6 @@
 The 3D menu's per-file entries for a local file are the stereo layer's menu, "3D Input Format", and its choices are
-kept in the layer's per-file store, the one Dolphin and the thumbnailers read (ORDER 551; Daniel, 2026-10-07: "Each
-viewer keeps only its view adapter and its 3D menu"; 2026-10-23: "never touch the user file"). A picture set to Not 3D
+kept in the layer's per-file store, the one Dolphin and the thumbnailers
+read. A picture set to Not 3D
 or given a packing in Dolphin opens that way here, the menu shows what the store holds, and a choice made here shows
 in Dolphin. The input packing and Not 3D, which were this session's, are now the file's.
 
@@ -18,6 +18,6 @@ again. When the store cannot be written the person is told and the next start tr
 A file's choice follows it when it is renamed or moved (Stereo::FileChoiceMoves).
 
 The picture area is opaque around the picture: the window's hole is the rectangle where the stereo picture shows,
-the view's own background around it (ORDER 504, staged as +stereo3d9 and never published; this version carries it).
+the view's own background around it (staged as +stereo3d9 and never published; this version carries it).
 
 Built against libstereo-layer-dev 1.18.0.

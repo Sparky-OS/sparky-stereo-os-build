@@ -9,7 +9,7 @@ kwin (4:6.7.4-2+stereo3d49) unstable;
     asks for a size (maximize, fullscreen, tiling, an interactive resize or
     any other resize by KWin, recorded by moveResizeInternal(); a move after
     the request does not clear it) now holds the committed geometry back
-    (s49-0001, ORDER 459). Tests: testXdgShellWindow's
+    (s49-0001). Tests: testXdgShellWindow's
     testSelfResizeWhileActivationConfigureIsPending,
     testMaximizeWinsOverSelfResizeBeforeConfigure and
     testResizeThenMoveKeepsRequestedSizeBeforeConfigure (s49-0002).

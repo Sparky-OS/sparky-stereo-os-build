@@ -1,5 +1,5 @@
 sparky-stereo-audio 0.3.3 (2026-12-14)
-  * Queue row 823: a device that only records (a USB microphone, a capture-only codec) is an input, not an unreadable
+  * A device that only records (a USB microphone, a capture-only codec) is an input, not an unreadable
     output. The reader took only the "Playback:" part of a USB stream file, so a card with only a "Capture:" part was
     "could not be read", the standard rates were added for it and a kept problem told the person to run a repair.
     A card with inputs and no playback direction at all is now readable; its inputs are listed by `show`, one short line
@@ -11,17 +11,17 @@ sparky-stereo-audio 0.3.3 (2026-12-14)
   * A USB card is named to the person by its product (the short name in /proc/asound/cards, else the card's long name
     from its stream file), in `show` and in the sentence for a card that really cannot be read.
   * A card that cannot be read at all is still said and kept, as before. The next detection after the upgrade clears the
-    problem kept by 0.3.2 for a microphone. New message LOCAL60 and LOCAL61 in the ten languages (drafts, nine translated by the lane).
+    problem kept by 0.3.2 for a microphone. New message LOCAL60 and LOCAL61 in the ten languages (drafts).
 
 sparky-stereo-audio 0.3.2 (2026-12-04)
-  * Queue row 1067: headphone surround needs PipeWire's SOFA plugin, which Debian's PipeWire 1.6.11-1 moved from
+  * Headphone surround needs PipeWire's SOFA plugin, which Debian's PipeWire 1.6.11-1 moved from
     libspa-0.2-modules into the new libspa-0.2-modules-extra, only Suggested there. Nothing installed it, so the
     binaural graph for 5.1 and 7.1 on headphones could not load. The package now depends on libspa-0.2-modules-extra.
   * When the graph cannot load and the plugin's file is not on the system, the person is told that, with the package
     to install, in the ten languages; before, the message named the head profile file.
 
 sparky-stereo-audio 0.3.1 (2026-11-19)
-  * ORDER 757: a graphics card's HDMI or DisplayPort sound is no longer "could not be read" when no sound is playing.
+  * A graphics card's HDMI or DisplayPort sound is no longer "could not be read" when no sound is playing.
     The reader took an HDA output only when the kernel printed a Device line for it, and for an HDMI codec the kernel
     prints that line only while a PCM is open. The card is now recognised by its codec's HDMI or DP pins and its ELD
     files; its outputs are the displays connected, with the ELD's rates within the converters' rates.
@@ -47,7 +47,7 @@ sparky-stereo-audio 0.3.0 (2026-11-19)
 -------------------------------------------------------------------------------
   Version 0.1.0 (2026-11-16)
 -------------------------------------------------------------------------------
-  * ORDER 631 (Daniel, 2026-11-16: "hi fidelity audio is a must across all audio systems ... it's just default configs"): the sound system follows the rate of what plays
+  * The sound system follows the rate of what plays
   * Rates from the computer's own devices (HDA codecs, displays' audio blocks, USB DACs), 44100 and 48000 Hz always
   * Conversion quality 14 where the processor carries it, measured, else the highest it carries (never below PipeWire's 4)
   * Triangular dither for devices that take only 16 bit; drop-ins named 00-sparky-stereo-audio.conf, so every file of the person wins

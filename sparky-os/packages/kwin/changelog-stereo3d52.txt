@@ -11,7 +11,7 @@ kwin (4:6.7.4-2+stereo3d52) unstable;
     output's mode and kind and the window's move to another output, and the
     property goes when the window stops declaring.
     _KDE_NET_WM_STEREO_CONTENT_SUPPORTED is 10, so a client knows the property
-    will come (s52-0001, ORDER 485). Test: testX11Window's
+    will come (s52-0001). Test: testX11Window's
     testStereoDepthLimits (s52-0002), which fails on +stereo3d51.
 
  -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Mon, 09 Nov 2026 04:40:00 +0000

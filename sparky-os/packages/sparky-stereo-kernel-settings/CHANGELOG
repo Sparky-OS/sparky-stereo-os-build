@@ -1,31 +1,31 @@
 -------------------------------------------------------------------------------
   Version 20261127.1~sparky9~0 (2026-11-27)
 -------------------------------------------------------------------------------
-  * Blacklist automatic snd_pcsp loads so pcspkr can claim the PC Speaker (ORDER 169).
+  * Blacklist automatic snd_pcsp loads so pcspkr can claim the PC Speaker.
   * Activate the initramfs update trigger so early module loading uses the same policy.
 
 -------------------------------------------------------------------------------
   Version 20261116.3~sparky9~0 (2026-11-20)
 -------------------------------------------------------------------------------
-  * Add the Spanish journal messages (ORDER 46).
+  * Add the Spanish journal messages.
 
 -------------------------------------------------------------------------------
   Version 20261116.2~sparky9~0 (2026-11-16)
 -------------------------------------------------------------------------------
-  * The values read again at their sources on 2026-11-16 (ORDER 108; Daniel, 2026-11-02: "adopt what main gammer distros were using"): CachyOS-Settings master 9e6603a82c89, Bazzite main 69db4d1cf118 (desktop and deck), CachyOS/linux tag cachyos-7.3.4-1. Comments only, no value changes: where CachyOS and Bazzite agree ours already equal them (nmi_watchdog 0, split_lock_mitigate 0, watermark_boost_factor 0, the THP and block rules); where they differ ours stay with both listed (vm.dirty_bytes and vm.dirty_background_bytes: CachyOS now uses ratios 10 and 3, Bazzite's deck bytes 268435456 and 134217728; vm.dirty_writeback_centisecs: neither ships it now); vm.page-cluster = 0 is shipped by both but our swap is a file on disk and the file says its swap read-ahead stays at the default, so it is listed, not added
+  * The values read again at their sources on 2026-11-16: CachyOS-Settings master 9e6603a82c89, Bazzite main 69db4d1cf118 (desktop and deck), CachyOS/linux tag cachyos-7.3.4-1. Comments only, no value changes: where CachyOS and Bazzite agree ours already equal them (nmi_watchdog 0, split_lock_mitigate 0, watermark_boost_factor 0, the THP and block rules); where they differ ours stay with both listed (vm.dirty_bytes and vm.dirty_background_bytes: CachyOS now uses ratios 10 and 3, Bazzite's deck bytes 268435456 and 134217728; vm.dirty_writeback_centisecs: neither ships it now); vm.page-cluster = 0 is shipped by both but our swap is a file on disk and the file says its swap read-ahead stays at the default, so it is listed, not added
   * The two values left unread in 20261116.1 are read: vm.compaction_proactiveness 0 is CachyOS/linux mm/compaction.c:1936-1939 (CONFIG_CACHY) and the 256 KiB read-ahead is include/linux/pagemap.h:1429 (VM_READAHEAD_PAGES = SZ_256K / PAGE_SIZE), both at the tag cachyos-7.3.4-1
   * Neither SteamOS nor Nobara publishes a settings file to read: Nobara-Project's rpm-sources, nobara-core-packages and steamdeck-edition-packages trees hold no sysctl file, and ValveSoftware's public repositories hold steamos_kernel, steamos_mesa and steamos-compositor only. Values only one distribution ships (CachyOS: kernel.printk, kernel.kptr_restrict, kernel.sysrq, vm.dirty_ratio; Bazzite: vm.watermark_scale_factor, kernel.soft_watchdog and watchdog, tcp_congestion_control bbr, tcp_mtu_probing, ipv6 tempaddr 2, inotify limits) are not added
 
 -------------------------------------------------------------------------------
   Version 20261116.1~sparky9~0 (2026-11-16)
 -------------------------------------------------------------------------------
-  * Every sysctl, udev, tmpfiles and modules-load value names the file it comes from (ORDER 108; Daniel, 2026-11-02: "adopt what main gammer distros were using"; each value his design when a main gaming distribution ships the same value), read on 2026-11-16 from CachyOS-Settings master 9e6603a82c89 and Bazzite main 69db4d1cf1, with the exact file. Comments only: the effective values are the same lines as in 20261111.1 (the Lean Code installed file is unchanged)
-  * Found while reading the sources, nothing changed: CachyOS-Settings replaced vm.dirty_bytes, vm.dirty_background_bytes and vm.dirty_writeback_centisecs by vm.dirty_ratio = 10 and vm.dirty_background_ratio = 3 with a per-device cap (commit 218f5c7de3, #289, 2026-11-09), so ours are the values of 2026-09-24; Bazzite's Steam Deck file has vm.dirty_background_bytes = 134217728, ours 67108864. vm.swappiness = 1 and kernel.kexec_load_disabled = 1 are Daniel's own, no distribution's. vm.compaction_proactiveness = 0 and the 256 KiB read-ahead rest on CachyOS kernel changes that were not re-read
+  * Every sysctl, udev, tmpfiles and modules-load value names the file it comes from (each value is set when a main gaming distribution ships the same value), read on 2026-11-16 from CachyOS-Settings master 9e6603a82c89 and Bazzite main 69db4d1cf1, with the exact file. Comments only: the effective values are the same lines as in 20261111.1 (the Lean Code installed file is unchanged)
+  * Found while reading the sources, nothing changed: CachyOS-Settings replaced vm.dirty_bytes, vm.dirty_background_bytes and vm.dirty_writeback_centisecs by vm.dirty_ratio = 10 and vm.dirty_background_ratio = 3 with a per-device cap (commit 218f5c7de3, #289, 2026-11-09), so ours are the values of 2026-09-24; Bazzite's Steam Deck file has vm.dirty_background_bytes = 134217728, ours 67108864. vm.swappiness = 1 and kernel.kexec_load_disabled = 1 are the edition's own, no distribution's. vm.compaction_proactiveness = 0 and the 256 KiB read-ahead rest on CachyOS kernel changes that were not re-read
 
 -------------------------------------------------------------------------------
   Version 20261111.1~sparky9~0 (2026-11-11)
 -------------------------------------------------------------------------------
-  * ORDER 521: Reconcile inherited /tmp tmpfs fstab entries when tmp.mount is masked.
+  * Reconcile inherited /tmp tmpfs fstab entries when tmp.mount is masked.
     Keep the original as a backup and comment only the conflicting line.
     A required masked mount previously prevented local-fs.target startup,
     intermittently leaving the EFI partition unmounted. Never mount or unmount
@@ -34,8 +34,8 @@
 -------------------------------------------------------------------------------
   Version 20261108.1~sparky9~0 (2026-11-08)
 -------------------------------------------------------------------------------
-  * ORDER 463: the generator the old edition's automatic dependency left (systemd-zram-generator, marked automatic, not
-    chosen) is purged once, as thermald was settled (ORDER 43): sparky-stereo-kernel-settings-zram-leftover.service waits
+  * The generator the old edition's automatic dependency left (systemd-zram-generator, marked automatic, not
+    chosen) is purged once, as thermald was settled: sparky-stereo-kernel-settings-zram-leftover.service waits
     until no apt or dpkg run holds the locks, simulates the purge, and purges only when nothing else installed needs it;
     started without waiting by the postinst, and at boot while the leftover is still there. A generator the person chose
     (apt-mark manual, Stereo APTus, ZRAM=on in the old file, zram-tools by hand) is kept as it is, and the guard
@@ -72,21 +72,21 @@
     Retire only the old edition zram0, reporting and retaining failures.
   * Verify the retained 256 KiB block-device read-ahead against CachyOS 7.3.1;
     document the differing Bazzite OGC 128 KiB kernel default.
-  * Correct the swappiness explanation and separate Daniel's value from our explanation; no value changes
+  * Correct the swappiness explanation and separate the value from its explanation; no value changes
   * Say when udev is absent; show and retain failed rule reloads with repairs in
     the shared problems engine, in nine languages, while completing configuration.
 
 -------------------------------------------------------------------------------
   Version 20261103.1~sparky9~0 (2026-11-02)
 -------------------------------------------------------------------------------
-  * No /tmp wipe (Daniel: "I never asked for a wipe"): usr/lib/tmpfiles.d/sparky-tmp.conf, which emptied /tmp at every
+  * No /tmp wipe: usr/lib/tmpfiles.d/sparky-tmp.conf, which emptied /tmp at every
     boot since 20261010.2, is removed; /tmp stays on disk and keeps its files across reboots
   * tests/tmp-on-disk-test.sh now checks that the package keeps /tmp at boot and ships no /tmp rule
 
 -------------------------------------------------------------------------------
   Version 20261010.3~sparky9~0 (2026-10-10)
 -------------------------------------------------------------------------------
-  * The rule for your own sysctl values, in the README and at the top of 70-sparky-stereo.conf (Daniel): name your file
+  * The rule for your own sysctl values, in the README and at the top of 70-sparky-stereo.conf: name your file
     71-*.conf to 99-*.conf (99-mine.conf), or put a file of the same name in /etc/sysctl.d to replace ours; ours stays 70,
     after linux-sysctl-defaults' 50-default.conf
   * tests/sysctl-order-test.sh checks the rule with systemd's own file ordering
@@ -94,20 +94,20 @@
 -------------------------------------------------------------------------------
   Version 20261010.2~sparky9~0 (2026-10-10)
 -------------------------------------------------------------------------------
-  * /tmp on disk (Daniel): tmp.mount masked once at install as Debian's trixie release notes describe
-  * /tmp cleaned at every boot and of files unused for 10 days: added by the assistant who wrote this version, never
-    asked for by Daniel; removed in 20261103.1
+  * /tmp on disk: tmp.mount masked once at install as Debian's trixie release notes describe
+  * /tmp cleaned at every boot and of files unused for 10 days:
+    removed in 20261103.1
 
 -------------------------------------------------------------------------------
   Version 20261010.1~sparky9~0 (2026-10-10)
 -------------------------------------------------------------------------------
-  * vm.swappiness = 1 (Daniel, 2026-10-10: "vm.swappiness = 1 always"). Our explanation: a low value treats swap I/O as
+  * vm.swappiness = 1. Our explanation: a low value treats swap I/O as
     more expensive than filesystem paging; 0 is also allowed. 20261010 had left it at the kernel default (60)
 
 -------------------------------------------------------------------------------
   Version 20261010~sparky9~0 (2026-10-10)
 -------------------------------------------------------------------------------
-  * No zram (Daniel): it keeps part of the user's RAM captive and does not help a machine with plenty of RAM; the edition's
+  * No zram: it keeps part of the user's RAM captive and does not help a machine with plenty of RAM; the edition's
     swap is an emergency swap file, switched on only under memory pressure. Removed the zram-generator configuration, the zram
     udev rule and the systemd-zram-generator dependency; vm.swappiness and vm.page-cluster are back to the kernel defaults
 

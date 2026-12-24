@@ -1,7 +1,7 @@
 dpkg (1.23.11+stereo3d1) mashtabba; urgency=medium
 
-  * Sparky Stereo OS (ORDER 363; Daniel, 2026-11-03: "make it recognize the
-    lc1 mark, it's ours to modify anyways"): a shared file of a Multi-Arch:
+  * Sparky Stereo
+    OS: a shared file of a Multi-Arch:
     same package set that dpkg-stereo replaced with its Lean Code projection
     no longer stops the other instances of the same version. When the file
     on disk is the projection dpkg-stereo's record names (its SHA-256), the

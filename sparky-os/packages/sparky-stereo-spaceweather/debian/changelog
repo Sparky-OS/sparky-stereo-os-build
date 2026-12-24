@@ -3,8 +3,8 @@ sparky-stereo-spaceweather (0.1.2) unstable; urgency=medium
   * The next download is due at the chosen refresh or five minutes (one timer
     tick) before the forecast's own time, whichever comes first, never sooner
     than five minutes after the last request; a forecast already passed on
-    arrival keeps the spacing of 5, 10, 20 and 40 minutes (queue row 857,
-    continuation 3, step 0).
+    arrival keeps the spacing of 5, 10, 20 and 40
+    minutes.
   * With the refresh on "Only when I press Update now" the service stops its
     timer for the session as it does when space weather is off; the QML
     module starts the timer again when a timed refresh is chosen.
@@ -12,7 +12,7 @@ sparky-stereo-spaceweather (0.1.2) unstable; urgency=medium
     the timer; loading the module with it already on starts only the timer.
   * "The timer could not be stopped" is logged once per login.
   * The Sun's activity in the clear-day icon of the Sparky Stereo Real
-    Weather look (continuation 3): [SpaceWeather] Sun follows the look as
+    Weather look: [SpaceWeather] Sun follows the look as
     Enabled does, the person's choice wins. While it is on and the look shows
     the states, NOAA's X-ray class is asked for every ten minutes on its own
     schedule, apart from the aurora grid's; with only the aurora on it comes
@@ -36,7 +36,7 @@ sparky-stereo-spaceweather (0.1.1) unstable; urgency=medium
   * With space weather off the service asks the person's systemd to stop its
     timer for the session, says so in one log line and exits 0, so an
     account with the feature off has one start per login instead of one
-    every five minutes (queue row 857, continuation 2). Without a systemd
+    every five minutes. Without a systemd
     user manager it still exits 0 and logs the reason.
   * The QML module asks the person's systemd to start the timer, without
     waiting, when space weather is on as it loads and when it is switched
@@ -51,7 +51,7 @@ sparky-stereo-spaceweather (0.1.1) unstable; urgency=medium
 
 sparky-stereo-spaceweather (0.1.0) unstable; urgency=medium
 
-  * Space weather for the weather icons (queue row 857): a user service on a
+  * Space weather for the weather icons: a user service on a
     timer fetches NOAA SWPC's global aurora forecast and the Sun's X-ray
     class when due, and the QML module org.sparky.spaceweather looks the
     widgets' place up in it on this computer.
