@@ -28,9 +28,10 @@ Assisted-by: Claude Opus 5.5 via Claude Code
 
 Description: an MT7921 or MT7922 card keeps no runtime power saving and no deep sleep while it serves an access point
 Origin: vendor, Sparky Stereo OS
-Forwarded: no (linux-wireless on lore and openwrt/mt76 searched on 2026-11-30: no access point exception to carry)
+Forwarded: no
 Last-Update: 2026-11-30
-[the test set c23 (scratch head 54865c1, on v7.3.4) replayed on group 49 with git am; its hunks now
+[linux-wireless on lore and openwrt/mt76, searched on 2026-11-30, have no access point exception to carry;
+ the test set c23 (scratch head 54865c1, on v7.3.4) replayed on group 49 with git am; its hunks now
  apply without offset; the Co-Authored-By trailer became the series' Assisted-by form (contrib-kernel)]
 ---
  .../wireless/mediatek/mt76/mt7921/debugfs.c   |  2 +-

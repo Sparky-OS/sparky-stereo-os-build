@@ -26,7 +26,7 @@ that is too small. Use max(size - len, 0), as the lines around it do.
 so the group's first six stay the text as posted.
 Description: the modalias measuring pass no longer warns in vsnprintf() and counts the button count's characters
 Origin: vendor, Sparky Stereo OS
-Forwarded: no (the facts for a note to the series' author are prepared)
+Forwarded: no
 Last-Update: 2026-11-25
 Proof: the function's own text from the patched tree, built against a shim with the kernel's size check: before, one
 warning and a measured length 2 short for a 1-digit count; after, no warning and the measured length equal to the
