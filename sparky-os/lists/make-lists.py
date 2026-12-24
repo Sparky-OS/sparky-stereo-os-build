@@ -71,13 +71,11 @@ for l in open(os.path.join(DATA, 'dedup.tsv')):
 not_selected = ['konqueror', 'konqueror-data', 'ktorrent', 'ktorrent-data']
 base_remove = ['thunderbird', 'skanlite', 'blueman', 'systemd-timesyncd', 'vlc', 'vlc-bin', 'vlc-plugin-qt', 'vlc-plugin-skins2'] + sorted(p for p in base if p.startswith('thunderbird-l10n-')) + not_selected
 
-# 1. Applications beyond the KDE edition, chosen from a workstation in daily use: those from Debian
-# or
-# Sparky (vendor and local ones go through APTus), deduplicated, plus the KDE tools the dedup
-# chose that neither has. The edition's selection is data/apps-selection.list. The system's own
-# application list (package<TAB>origin) stays private: when SPARKY_PERSONAL_APPS in the local
-# configuration names it, the selection is made from it again and data/apps-selection.list is
-# rewritten.
+# 1. Applications beyond the KDE edition, chosen from a workstation in daily use: those from Debian or Sparky (vendor and
+# local ones go through APTus), deduplicated, plus the KDE tools the dedup chose that neither has. The edition's selection
+# is data/apps-selection.list. The system's own application list (package<TAB>origin) stays private: when
+# SPARKY_PERSONAL_APPS in the local configuration names it, the selection is made from it again and
+# data/apps-selection.list is rewritten.
 SELECTION = os.path.join(DATA, 'apps-selection.list')
 personal = CONFIG.get('SPARKY_PERSONAL_APPS')
 if personal:
@@ -102,15 +100,14 @@ group('apps', "Applications beyond the KDE edition (Daniel's, deduplicated)", ap
     'stereophotoview', 'sview', 'blender', 'freecad', 'paraview', 'hugin-tools', 'libimage-exiftool-perl',
     'showfoto',   # digiKam's photo editor, stereo (2026-10-10); the digikam package does not pull it in
     'handbrake',   # the video transcoder; deb-multimedia's, stereo version planned
-    # torrents: qBittorrent in KTorrent's
-    # place; KTorrent stays installable
+    # torrents: qBittorrent in KTorrent's place; KTorrent stays installable
     'qbittorrent',
 ])
 
 # 1a. On the image from first boot, whatever their roles say: our stereo builds of the programs everyone
-# uses. Seeing 3D (our browser,
-# PlasmaTube, Marble, the KDAB demonstrator, Haruna), making it (Krita, Showfoto, KolourPaint), everyone's
-# photo library (digiKam), serving one's own files (UMS), the hardware's lights (OpenRGB) and KDE's own 3D games (Kubrick;
+# uses. Seeing 3D (our browser, PlasmaTube, Marble, the KDAB demonstrator, Haruna), making it (Krita, Showfoto,
+# KolourPaint), everyone's photo library (digiKam), serving one's own files (UMS), the hardware's lights (OpenRGB) and
+# KDE's own 3D games (Kubrick;
 # KDE first: the light ones, on KDE's frameworks; other games stay optional on the shipped OpenGL, Wine and DXVK), and our
 # own System Settings pages.
 # Blender and Kdenlive left the image on
@@ -129,8 +126,7 @@ group('image', 'On the image from first boot (our stereo programs everyone uses)
     # ours, for everyone: the Graphics page in System Settings (which GPU each program uses) and the locale tool
     'sparky-stereo-graphics', 'sparky-stereo-locales',
     # a model viewer is a default in a system that calls itself stereo and is for all
-    # screens: our F3D, with the file types of
-    # the formats it reads that shared-mime-info has not yet
+    # screens: our F3D, with the file types of the formats it reads that shared-mime-info has not yet
     'f3d', 'sparky-stereo-mime-models',
     # the simple Kirigami viewer on the same libf3d sits beside F3D, never in its place: F3D's package holds the Dolphin model
     # pictures and F3D's own window (do-not-remove-functionality)
@@ -138,9 +134,8 @@ group('image', 'On the image from first boot (our stereo programs everyone uses)
     # the first run is KDE's own Welcome Center with every element of SparkyLinux's first-run window and pages that explain
     # the edition's defaults
     'sparky-stereo-welcome',
-    # the video background for the desktop and the lock screen, where Wallpaper and Screen Locking list
-    # it: org.kde.video
-    # by Jeromy Streets, his Plasma 6 port packaged unchanged under the name SparkyLinux gave it
+    # the video background for the desktop and the lock screen, where Wallpaper and Screen Locking list it: org.kde.video by
+    # Jeromy Streets, his Plasma 6 port packaged unchanged under the name SparkyLinux gave it
     'qml-module-org-kde-video-wallpaper',
     # the first video wallpapers, Jeromy Streets's 3D loop clips and the scripts that make them, in the folder where KDE
     # keeps the system's wallpapers
@@ -153,11 +148,10 @@ group('image', 'On the image from first boot (our stereo programs everyone uses)
     'kubik',  # Optional tiling style, off until the account enables it.
 ])
 
-# 1b. Film and visual effects: the studios' own open
-# projects. Disney Animation (Ptex, Partio, SeExpr via
-# Krita's KSeExpr), Pixar (OpenUSD, OpenSubdiv) and the Academy Software Foundation (OpenEXR, OpenColorIO, OpenImageIO,
-# OpenVDB, OpenShadingLanguage, MaterialX, OpenTimelineIO, OpenRV, xSTUDIO). OpenRV first: RV, the industry's review
-# player, shows stereo (anaglyph, side by side, scanline, checker, quad-buffered).
+# 1b. Film and visual effects: the studios' own open projects. Disney Animation (Ptex, Partio, SeExpr via Krita's KSeExpr),
+# Pixar (OpenUSD, OpenSubdiv) and the Academy Software Foundation (OpenEXR, OpenColorIO, OpenImageIO, OpenVDB,
+# OpenShadingLanguage, MaterialX, OpenTimelineIO, OpenRV, xSTUDIO). OpenRV first: RV, the industry's review player, shows
+# stereo (anaglyph, side by side, scanline, checker, quad-buffered).
 group('film', 'Film and visual-effects open stack', [
     'openexr', 'openimageio-tools', 'opencolorio-tools', 'opensubdiv-tools', 'libopenvdb-tools',
     'openrv', 'xstudio', 'openusd', 'materialx', 'opentimelineio', 'openshadinglanguage', 'ptex', 'partio',
@@ -253,8 +247,7 @@ group('hardware', 'Hardware support', [
     'firmware-realtek', 'firmware-iwlwifi', 'firmware-atheros', 'firmware-brcm80211',
     # The rest of Debian's live firmware task and forky's desktop and laptop firmware (the ISO ships
     # drivers and firmware as far as licences allow, since a machine without Wi-Fi cannot download
-    # its Wi-Fi
-    # driver). firmware-linux does not pull these.
+    # its Wi-Fi driver). firmware-linux does not pull these.
     'firmware-mediatek',   # MT7921, MT7922, MT7902 and others, Wi-Fi and Bluetooth
     'bluez-firmware', 'firmware-ipw2x00',   # Debian's live task (non-free-firmware)
     'firmware-intel-graphics', 'firmware-intel-misc',   # Intel GuC/HuC and Intel Bluetooth and misc
@@ -309,11 +302,10 @@ group('system', 'System', [
     'plasma-discover-backend-fwupd',
     'flatpak', 'plasma-discover-backend-flatpak', 'distrobox', 'waydroid', 'btrfs-progs',
     'timeshift', 'synaptic',   # snapshots: Timeshift (with grub-btrfs)
-    # A machine that does not start, repaired from the live
-    # session. SparkyLinux's Rescue edition (sparky-meta-rescue, its menu
-    # repository sparky-obmenu-rescue) names these four that the image lacked: Boot-Repair (the boot loader, BIOS and UEFI), Sparky
-    # Chrooter (enter the installed system), chntpw (a Windows account's password) and mdadm (RAID arrays). Everything else the Rescue
-    # edition lists is on the image already, or a KDE program does its job.
+    # A machine that does not start, repaired from the live session. SparkyLinux's Rescue edition (sparky-meta-rescue, its
+    # menu repository sparky-obmenu-rescue) names these four that the image lacked: Boot-Repair (the boot loader, BIOS and
+    # UEFI), Sparky Chrooter (enter the installed system), chntpw (a Windows account's password) and mdadm (RAID arrays).
+    # Everything else the Rescue edition lists is on the image already, or a KDE program does its job.
     'boot-repair', 'sparky-chrooter', 'chntpw', 'mdadm',
     'sparky-stereo-boot',   # the boot follows the main screen's saved choice, splash and login in its 3D mode
     'sparky-stereo-firewall-apps',   # KDE Connect's ufw profile allowed from the local network once ufw is on
@@ -335,8 +327,8 @@ group('look', 'Look', [
     'sparky-stereo-plymouth',   # the Stereo boot splash, the default
 ])
 
-# 10. Developer: code and game
-# engines. The whole list goes into task-sparky-stereo-developer (make-meta.py), with our builds from roles.tsv.
+# 10. Developer: code and game engines. The whole list goes into task-sparky-stereo-developer (make-meta.py), with our
+# builds from roles.tsv.
 # KDE's own tools first; one tool per task where KDE's covers it (Kompare and KDiff3 instead of Meld, KInfoCenter instead
 # of GPU Viewer); Karton, KDE's virtual machine manager, is our build and still a pre-alpha, so virt-manager stays beside
 # it until Karton covers the task; both container engines, since Docker and Podman give different

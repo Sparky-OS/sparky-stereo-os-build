@@ -14,8 +14,7 @@
 #   auto     the unit's step: waits until no apt or dpkg run holds dpkg's locks (apt-get check with DPkg::Lock::Timeout=-1),
 #            settles, writes the stamp and says so in the journal. It never runs again: a later choice of the person stays.
 # The other direction, once per installed system: an Intel machine gets thermald without anyone opening Hardware
-# Setup. Before, only Hardware Setup's plan installed
-# it, so a machine whose owner never pressed that button ran without it.
+# Setup. Before, only Hardware Setup's plan installed it, so a machine whose owner never pressed that button ran without it.
 #   first    sparky-stereo-hardware-thermald-first.service, at the first start (and right after the package is installed or
 #            upgraded): on an Intel CPU where thermald was never installed, it is downloaded and installed; on a metered
 #            connection nothing is downloaded and the problem is kept with its Repair; a failed installation is kept with

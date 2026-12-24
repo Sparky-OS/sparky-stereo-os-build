@@ -71,9 +71,9 @@ bool Resolver::holdsPartnersModel(const Gpu &gpu)
 
 Resolution Resolver::resolvePartnersAutomatic() const
 {
-    // A record measured on the machine decides (the A10: the Carrizo,
-    // 3.73 tokens a second against the Hainan's 3.17 and the processor's 3.43, the whole model in its memory against 12%);
-    // on a machine without one, a card whose own memory cannot hold the model the page proposes is not Automatic's pick.
+    // A record measured on the machine decides (the A10, 2026-11-21: the Carrizo, 3.73 tokens a second against the
+    // Hainan's 3.17 and the processor's 3.43, the whole model in its memory against 12%); on a machine without one, a
+    // card whose own memory cannot hold the model the page proposes is not Automatic's pick.
     const int measured = partnersMeasuredIndex();
     if (measured >= 0) {
         return make(measured, u"measured"_s);

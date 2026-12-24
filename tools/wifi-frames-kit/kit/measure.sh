@@ -9,10 +9,9 @@
 # between tries (no acknowledgement against no answer), time to associated, time to connected; after each join the
 # link's per-chain signal (nl80211probe.py). Addresses never reach the output: an AP is named by its LABEL.
 # Since 2026-11-30 the client role against the home router is retired (the home network is not to be, or stay, connected on
-# the station or the A10; both use
-# cable): the run refuses unless --test-network says that PROFILE is a
-# throwaway or named test network, or the profile is the kit's own (named mt1019-...). At the end the run's activation
-# is taken down and the device's autoconnect flag is put back as found; no connection is brought back.
+# the station or the A10; both use cable): the run refuses unless --test-network says that PROFILE is a throwaway or named
+# test network, or the profile is the kit's own (named mt1019-...). At the end the run's activation is taken down and the
+# device's autoconnect flag is put back as found; no connection is brought back.
 source "$(dirname -- "$0")/lib.sh"
 kit_gate
 kit_need_root

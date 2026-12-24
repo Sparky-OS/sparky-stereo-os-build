@@ -26,10 +26,9 @@ kwin (4:6.7.4-2+stereo3d50) unstable;
     displays are unchanged (s50-0004).
   * The active output starts, and comes back when the active output goes
     away, on the screen marked main in Display Settings (priority 1), not on
-    the first output the backend lists; the pointer starts on its centre
-    (s50-0005). Tests: testStereoDepthStack,
-    testStartupFeedbackStereo and testOutputOrder (s50-0006 to s50-0008);
-    testStereoDepthPopups, testStereoDepthPinnedStack, testStereoDepthPinned,
+    the first output the backend lists; the pointer starts on its centre (s50-0005). Tests:
+    testStereoDepthStack, testStartupFeedbackStereo and testOutputOrder (s50-0006 to
+    s50-0008); testStereoDepthPopups, testStereoDepthPinnedStack, testStereoDepthPinned,
     testStereoDepthMotion and testQuickStereo expect the new levels.
 
  -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sun, 08 Nov 2026 05:05:00 +0000

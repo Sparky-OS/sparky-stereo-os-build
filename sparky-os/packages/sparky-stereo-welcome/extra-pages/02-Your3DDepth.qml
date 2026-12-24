@@ -6,10 +6,9 @@
 
 // The person's depth, set in one place: the edition's contract (one separation setting, centralized, tailored to the screen, not
 // to the element size; the person's depth limits never change with the presenting resolution or with the size of a window, 3D
-// area, picture, thumbnail or icon, and no program or layer rescales
-// them). The one place
-// is Stereo KWin's 3D Depth page (kcm_kwinstereodepth, kwinrc [StereoDepth] SunkLimit and PoppedLimit, under Display), for
-// a display in one of its 3D modes. The why is the limits' own commit's: how much depth is a matter of taste.
+// area, picture, thumbnail or icon, and no program or layer rescales them). The one place is Stereo KWin's 3D Depth page
+// (kcm_kwinstereodepth, kwinrc [StereoDepth] SunkLimit and PoppedLimit, under Display), for a display in one of its 3D
+// modes. The why is the limits' own commit's: how much depth is a matter of taste.
 // The drawing is the desktop's three levels, drawn once per eye on a 3D screen with stereo-layer's StereoDepth: the
 // wallpaper at the person's sunk limit, the window at the screen, its menu at the popped limit; flat on a 2D screen.
 

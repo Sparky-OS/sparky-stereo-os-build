@@ -130,10 +130,10 @@ index e4a5574c..69ba0d16 100644
 +
 +    // The encoder's quantiser ceiling that holds the artifact share (the accepted measure,
 +    // reference/MEASURE.md: 16x16 blocks whose BT.709 luma is off by more than 10 steps, the worst tenth of the pictures) under
-+    // the line
-+    // of these numbers on the four contents (a desktop with text, a photograph, a film, a game picture), panning 4 pixels
-+    // a picture at 1920x1080 and 60 a second with the ceiling binding (measured on a bench). A stand-in for
-+    // the measure: it steers only because that table shows it follows the measure. The photograph decides every value.
++    // the line of these numbers on the four contents (a desktop with text, a photograph, a
++    // film, a game picture), panning 4 pixels a picture at 1920x1080 and 60 a second with
++    // the ceiling binding (measured on a bench). A stand-in for the measure: it steers only
++    // because that table shows it follows the measure. The photograph decides every value.
 +    // Per encoder, the highest ceiling that holds the line (photograph p90; the game next): hevc_nvenc 24 (5.9 %) and 23
 +    // (1.2 %); hevc_vaapi 23 (9.95 %) and 22 (2.6 %); h264_nvenc 21 (5.1 %) and 20 (1.3 %); h264_vaapi 22 (9.1 %) and 21
 +    // (3.7 %). KPipeWire does not say which encoder it opened, so each codec takes the stricter of its two (ours).

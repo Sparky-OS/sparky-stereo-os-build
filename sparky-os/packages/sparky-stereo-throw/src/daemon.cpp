@@ -118,7 +118,7 @@ Plan dlnaPlan(const Device &device, const QString &chosenCodec, const QString &c
         return plan;
     }
     if (!chosenMode.isEmpty() && !chosen.isEmpty() && r.holds(chosenMode, QString()) && r.holds(QString(), chosen) && !r.holds(chosenMode, chosen)) {
-        // both are listed, but by no one entry together: said so, never as a sound the set does not list (finding F)
+        // both are listed, but by no one entry together: said so, never as a sound the set does not list
         plan.error = {QStringLiteral("@info a Throw cannot start as chosen; %1 the television's name, %2 a picture size and rate, %3 a sound"),
                       QStringLiteral("The Throw to %1 cannot start as chosen: %1 does not take %2 together with %3 sound. Choose another mode or sound on its page."),
                       {device.name, chosenMode, Codecs::sound(chosen).label.isEmpty() ? chosen : Codecs::sound(chosen).label}};
@@ -416,7 +416,6 @@ QJsonObject Daemon::describe(const Device &device) const
     }
     if (device.dlna && !plan.error.isEmpty()) {
         // a set that cannot be thrown to as things stand gets no container or sound shown: it would not get them
-        // (finding 17)
         for (const char *key : {"container", "sound", "soundId", "soundAbout"}) {
             o.insert(QLatin1String(key), QString());
         }
@@ -444,8 +443,7 @@ QJsonObject Daemon::describe(const Device &device) const
         // a kept codec other than H.264 (from before the set was a television, or by hand): the page offers to clear it
         o.insert(QStringLiteral("codecNotH264"), !keptCodec.isEmpty() && keptCodec != QLatin1String("h264"));
         // the default is said where the set offers surround sound only with another picture: Automatic takes the largest
-        // picture at the highest rate first (Design: both combinations are the person's; the order between them is the
-        // edition's)
+        // picture at the highest rate first (both combinations are offered; only the order between them is the edition's)
         const Plan &best = plan;
         QJsonArray split;
         if (best.error.isEmpty()) {

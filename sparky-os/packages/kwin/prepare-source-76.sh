@@ -2,11 +2,11 @@
 # SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
 # SPDX-License-Identifier: GPL-3.0-or-later
 # kwin 4:6.7.4-2+stereo3d76: the successor of the published +75 (round r1208a) (overlay-stereo3d76/).
-# r688-0001 carries Xaver Hugl's upstream change (master
-# 8de14844, merge request 10234), adapted: an output with no saved colour profile source whose EDID declares real
-# colours starts on its built-in profile. r688-0002: a screen that declares none gets the profile a record of the
-# hardware layer saved for it, or the person is offered it through the problems engine; then KDE's sRGB. r688-0003 is
-# the test. The messages LOCAL10 to LOCAL16 join stereo-replica-lang, with their subjects in rules.
+# r688-0001 carries Xaver Hugl's upstream change (master 8de14844, merge request 10234), adapted: an output with no
+# saved colour profile source whose EDID declares real colours starts on its built-in profile. r688-0002: a screen that
+# declares none gets the profile a record of the hardware layer saved for it, or the person is offered it through the
+# problems engine; then KDE's sRGB. r688-0003 is the test. The messages LOCAL10 to LOCAL16 join stereo-replica-lang,
+# with their subjects in rules.
 #   prepare-source-76.sh PUBLISHED_75_DIR OUT     (SOURCE_DATE_EPOCH: the recipe commit's time)
 # Run it where dpkg-source runs (the build image), never on a workstation's own dpkg.
 set -euo pipefail

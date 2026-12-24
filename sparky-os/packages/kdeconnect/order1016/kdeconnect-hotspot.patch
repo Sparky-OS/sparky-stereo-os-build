@@ -457,9 +457,9 @@ index 0000000..b8ad1e9
 +            body.insert(QStringLiteral("security"), s.password.isEmpty() ? QStringLiteral("open") : QStringLiteral("wpa-psk"));
 +            body.insert(QStringLiteral("password"), s.password);
 +        } else if (status == QProcess::NormalExit && code == 3) {
-+            // no Wi-Fi both can use, or the device could not say: the cable (the person is asked for the USB
-+            // cable)
-+            // and the engine said whether the cable can carry the link here: it is named only then
++            // no Wi-Fi both can use, or the device could not say: the cable
++            // (the person is asked for the USB cable) and the engine said
++            // whether the cable can carry the link here: it is named only then
 +            body.insert(QStringLiteral("path"), QStringLiteral("usb"));
 +            body.insert(QStringLiteral("state"), cable == QLatin1String("possible") ? QStringLiteral("usb") : QStringLiteral("no-path"));
 +        } else {
@@ -576,13 +576,13 @@ index 0000000..64fe89b
 +
 +// Sparky Stereo OS: a paired device asks for a link to this computer (the Flat Headset app or the VR one,
 +// before a stream). The way is negotiated, never assumed on either
-+// side: the device says what its Wi-Fi can use and how it is
-+// linked now; this computer keeps the network both are on when that link is good, else starts the edition's hotspot
-+// (sparky-stereo-hotspot, through pkexec, on the highest free channel the device named) and answers this device only
-+// with the name, the security, the password, the band, the channel, the width, the generations and this computer's
-+// address on the hotspot. When no Wi-Fi both can use exists, the answer says so and offers the USB cable only when it can
-+// carry the link here; then the cable is brought up as the link and the device is told this computer's address on it. KDE Connect delivers packets only from paired devices
-+// (Device::privateReceivedPacket), and this plugin never asks for a pairing.
++// side: the device says what its Wi-Fi can use and how it is linked now; this computer keeps the network both are
++// on when that link is good, else starts the edition's hotspot (sparky-stereo-hotspot, through pkexec, on the
++// highest free channel the device named) and answers this device only with the name, the security, the password,
++// the band, the channel, the width, the generations and this computer's address on the hotspot. When no Wi-Fi
++// both can use exists, the answer says so and offers the USB cable only when it can carry the link here; then the
++// cable is brought up as the link and the device is told this computer's address on it. KDE Connect delivers
++// packets only from paired devices (Device::privateReceivedPacket), and this plugin never asks for a pairing.
 +class HotspotPlugin : public KdeConnectPlugin
 +{
 +    Q_OBJECT

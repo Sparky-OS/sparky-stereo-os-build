@@ -3,11 +3,9 @@
 Plasma style's backgrounds at these levels, so a change here reaches the whole family at the next generation.
 GPL-3.0-only."""
 
-# Sparky Black's levels,
-# transplanted:
-# the 8-bit alpha of each surface's centre as KSvg draws Sparky Black's Plasma style (QSvgRenderer, by element
-# id). Each look keeps its own colours and drawing; only the level comes from Sparky Black. A panel's
-# level depends on its edge, as in Sparky Black; "" is the centre without a prefix.
+# Sparky Black's levels, transplanted: the 8-bit alpha of each surface's centre as KSvg draws Sparky Black's Plasma
+# style (QSvgRenderer, by element id). Each look keeps its own colours and drawing; only the level comes from Sparky
+# Black. A panel's level depends on its edge, as in Sparky Black; "" is the centre without a prefix.
 SPARKY_BLACK_ALPHA = {
     "widgets/panel-background": {"": 164, "north": 44, "south": 129, "east": 44, "west": 44},
     "dialogs/background": {"": 157},

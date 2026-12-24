@@ -698,7 +698,7 @@ void Renderers::Private::described(Fetch *f)
     const QString urlBaseText = content(child(root, "URLBase"));
     const QUrl base = urlBaseText.isEmpty() ? QUrl(f->location) : QUrl(urlBaseText);
     if (!urlBaseText.isEmpty() && !onAddress(base, from)) {
-        // said with the set's name, as the control URLs' refusal is (finding 17)
+        // said with the set's name, as the control URLs' refusal is
         const QString named = content(child(deviceNode, "friendlyName"));
         xmlFreeDoc(doc);
         refuse(QStringLiteral("%1 (%2): its URLBase %3 is not on the address that answered").arg(named.isEmpty() ? id : named, id, urlBaseText));
@@ -1083,7 +1083,7 @@ Renderers::~Renderers() = default;
 bool Renderers::start()
 {
     // an announcement's sender is known only from GSSDP's "message-received" signal, which gssdp-client.c:797-806 marks
-    // "Stability: Private"; neither GSSDP 1.6 nor GUPnP 1.6 has a public way to it (finding 11). The package
+    // "Stability: Private"; neither GSSDP 1.6 nor GUPnP 1.6 has a public way to it. The package
     // bounds libgssdp to the 1.6 series it was read in (debian/control), and discovery does not run, and says why, when the
     // signal is not the one read: four arguments, the sender's address, its port, the message type and its headers
     // g_signal_lookup finds a type's signals only once its class exists (GLib's documentation of g_signal_lookup)

@@ -14,9 +14,8 @@
 #   /etc/apt/apt.conf.d/99sparky-stereo-ffmpeg-fdk                  the hook (APT::Update::Post-Invoke-Success)
 #   (not shipped since 20261104.1: the edition's source index (deb-src), which the build needs, is in sparky-stereo-apt's sparky-stereo.sources, "Types:
 #   deb deb-src"; this package's own sparky-stereo-ffmpeg-src.sources said the same and made apt warn "Target Sources ... is configured multiple times".
-#   The postinst, preinst and postrm below remove it on
-# upgrade)
-# Nothing is built by installing the package: the first run explains, asks, and only then builds.
+#   The postinst, preinst and postrm below remove it on upgrade) Nothing is built by installing the package: the first run
+# explains, asks, and only then builds.
 # CPU_MINUTES is the build's CPU time (user plus system, minutes), measured on the container build of ffmpeg-dmo
 # 10:9.0.2-dmo1+stereo3d2 (media-on-dmo, 2026-10-08): the time the command tells the user is this divided by the cores.
 # Needs dpkg-deb and sparky-stereo-problems (catalog generation).

@@ -166,8 +166,8 @@ if gpus:
         say("partner", "partner-ollama", nvidia_ids, keep=("ollama-cuda",))
     elif all(listed(gpu, legacy) for gpu in gpus) and amd64:
         # Two drivers give these cards different results, so both are the person's
-        # choice. NVIDIA's runtime power management needs a
-        # Turing card or newer (NVIDIA's 580.196.07 README, Dynamic Power Management), so no RTD3 action here.
+        # choice. NVIDIA's runtime power management needs a Turing card or newer (NVIDIA's 580.196.07 README, Dynamic Power
+        # Management), so no RTD3 action here.
         emit("action", "nvidia-legacy-580xx")
         say("found", "nvidia-580", nvidia_ids)
         say("choice", "choice-580", keep=("nvidia-580",))
@@ -272,9 +272,9 @@ if new_facts:
     emit("fact", f"cpu-level\tv{loader_level}")
     emit("fact", f"x86-64-v3\t{'yes' if loader_level >= 3 else 'no'}")
     # The kernel built for the processor's level (automatic; the baseline always stays installed and bootable, optimised parts only add to
-    # it). linux-image-sparky-stereo stays (the ISO installs it and
-    # nothing here removes it), so GRUB lists both; the v3 release sorts above the base release of the same build, so it boots first
-    # (tests/kernel-v3.sh). The person's own choice, --kernel base, is kept for the machine (the fact file kernel-choice).
+    # it). linux-image-sparky-stereo stays (the ISO installs it and nothing here removes it), so GRUB lists both; the v3
+    # release sorts above the base release of the same build, so it boots first (tests/kernel-v3.sh). The person's own
+    # choice, --kernel base, is kept for the machine (the fact file kernel-choice).
     if loader_level >= 3 and read("architecture").strip() == "amd64":
         choice = (read_optional("kernel-choice") or "").strip()
         if choice == "base":
@@ -346,10 +346,9 @@ logitech = logitech_devices(facts, data)
 if logitech:
     say("found", "logitech", ", ".join(logitech))
     # OpenLogi is the edition's program for Logitech devices, installed by the plan through its app center
-    # entry. Nothing is planned where it is
-    # already there. A Solaar that is installed stays (the person's own, left alone; or the
-    # one this plan installs for a Lenovo receiver, line 374): OpenLogi is not installed beside it,
-    # it is only offered, one click away, and the plan says so
+    # entry. Nothing is planned where it is already there. A Solaar that is installed stays (the person's own, left alone; or
+    # the one this plan installs for a Lenovo receiver, line 374): OpenLogi is not installed beside it, it is only offered,
+    # one click away, and the plan says so
     if (read_optional("openlogi-present") or "").strip() != "yes":
         if (read_optional("solaar-present") or "").strip() == "yes":
             emit("offer", "openlogi\t" + " ".join(logitech))
@@ -481,10 +480,10 @@ for line in read("lspci").splitlines() if new_facts else []:
     # "wl" in the driver column: no driver of our kernel drives this chip (BCM4360, BCM4352), so it is not "in our kernel"
     emit("fact", f"network-driver\t{pci_id} {driver}{'' if driver.startswith('wl') else ' (in our kernel)'} {note}")
     if package == "BROADCOM-WL":
-        # Debian's unmodified broadcom-sta-dkms goes on the ISO and is
-        # installed only for a matching card, with its licence shown. This tool only plans: the
-        # candidate line stays, and a licence line names the file the action layer must show first
-        # (the package's own copyright file, Broadcom's Software License Agreement) and the card that needs it.
+        # Debian's unmodified broadcom-sta-dkms goes on the ISO and is installed only for a matching card, with its
+        # licence shown. This tool only plans: the candidate line stays, and a licence line names the file the action
+        # layer must show first (the package's own copyright file, Broadcom's Software License Agreement) and the card
+        # that needs it.
         say("candidate", "candidate-broadcom", pci_id, keep=("broadcom-sta-dkms",))
         emit("licence", f"broadcom-sta-dkms\t{pci_id}\tBroadcom Software License Agreement\tusr/share/doc/broadcom-sta-dkms/copyright")
         if driver.startswith("wl"):

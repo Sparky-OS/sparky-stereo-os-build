@@ -16,17 +16,13 @@ Description: screencast: Timestamp frames at capture time
  The PTS now describes the current PipeWire recording operation rather than
  an unrelated physical output presentation.
  .
- Backported to the edition's KWin 6.7.4, as the commit that
- 3fad2bbc ("plugins/screencast: make screencasts smoother") follows upstream:
- with 3fad2bbc's deadline alone, a frame recorded on damage before the output
- presented it carried the previous presentation's time, and KPipeWire dropped
- it as a duplicate (1920x1080 at 60 Hz: 156 such frames in 30 s over HEVC, 376 over
- H.264, 46.4 pictures a second taken over H.264 against 53.7 without the
- deadline). The edition's output source reads the
- render loop of the panel's own backend output (backendOutput()), so its
- clock() and the region source's m_last sample are removed by hand, with the
- two render-loop includes upstream removes from the output source; the rest
- applies as upstream has it.
+ Backported to the edition's KWin 6.7.4, as the commit that 3fad2bbc ("plugins/screencast: make screencasts smoother")
+ follows upstream: with 3fad2bbc's deadline alone, a frame recorded on damage before the output presented it carried
+ the previous presentation's time, and KPipeWire dropped it as a duplicate (1920x1080 at 60 Hz: 156 such frames in 30 s
+ over HEVC, 376 over H.264, 46.4 pictures a second taken over H.264 against 53.7 without the deadline). The edition's
+ output source reads the render loop of the panel's own backend output (backendOutput()), so its clock() and the region
+ source's m_last sample are removed by hand, with the two render-loop includes upstream removes from the output source;
+ the rest applies as upstream has it.
 Author: David Weber <weber.aulendorf@gmail.com>
 Origin: backport, https://invent.kde.org/plasma/kwin/-/commit/cf5049251db3654d317d04631b65b827ef4099ca
 Applied-Upstream: KWin master and Plasma/6.8, commit cf5049251db3654d317d04631b65b827ef4099ca (an ancestor of 3fad2bbc)

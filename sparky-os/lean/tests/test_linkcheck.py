@@ -315,7 +315,7 @@ def test_usr_share_is_no_blanket_skip(tmp_path):
 
 
 def test_lane_255_probe_controls_unchanged(tmp_path):
-    """Lane 255's probe: loader_command accepts a native static program as static and refuses a foreign dynamic one."""
+    """The probe with a static program: loader_command accepts a native static program as static and refuses a foreign dynamic one."""
     import types
     cc = shutil.which('gcc')
     if not cc:

@@ -36,8 +36,8 @@ sparky-stereo-spaceweather (0.1.1) unstable; urgency=medium
   * With space weather off the service asks the person's systemd to stop its
     timer for the session, says so in one log line and exits 0, so an
     account with the feature off has one start per login instead of one
-    every five minutes. Without a systemd
-    user manager it still exits 0 and logs the reason.
+    every five minutes. Without a systemd user manager it still exits 0 and
+    logs the reason.
   * The QML module asks the person's systemd to start the timer, without
     waiting, when space weather is on as it loads and when it is switched
     on; a failed start is said on the Weather Icons page.

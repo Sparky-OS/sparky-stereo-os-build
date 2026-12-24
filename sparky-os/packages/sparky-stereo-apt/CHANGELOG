@@ -14,10 +14,9 @@
 -------------------------------------------------------------------------------
   * The pins over the round after r1214a: the edition now
     ships CoolerControl's service and window (coolercontrold,
-    coolercontrol) and Anthropic's Agent Skills
-    (anthropic-agent-skills), so Debian's and deb-multimedia's builds of their
-    binaries
-    and companions are blocked, as for every package the edition ships.
+    coolercontrol) and Anthropic's Agent Skills (anthropic-agent-skills), so
+    Debian's and deb-multimedia's builds of their binaries and companions are
+    blocked, as for every package the edition ships.
     Nothing leaves the list. Everything of 20261214.1237.1~sparky9~0 is
     carried unchanged.
 
@@ -79,17 +78,16 @@
 -------------------------------------------------------------------------------
   * The install-time download declaration gains
     Sparky-Install-Download-Metered: "hold" for a package that downloads nothing
-    while the
-    connection is metered and keeps a problem whose Repair downloads it
-    (digiKam's model packages); "download", the default and what every
+    while the connection is metered and keeps a problem whose Repair downloads
+    it (digiKam's model packages); "download", the default and what every
     package without the field does, is today's behaviour. On a metered
-    connection apt's notice and Stereo APTus list a package that holds under
-    its own sentence, and when every listed package holds the closing
-    sentence says nothing is downloaded during the installation, instead of
-    promising a download at set-up. Stereo APTus' entry action builds its
-    list without the field, so the reader takes it from the declarations it
-    read. Two new sentences in the ten languages. FlightGear's data, the
-    core fonts and the model profiles keep their sentences and behaviour.
+    connection apt's notice and Stereo APTus list a package that holds under its
+    own sentence, and when every listed package holds the closing sentence says
+    nothing is downloaded during the installation, instead of promising a
+    download at set-up. Stereo APTus' entry action builds its list without the
+    field, so the reader takes it from the declarations it read. Two new
+    sentences in the ten languages. FlightGear's data, the core fonts and the
+    model profiles keep their sentences and behaviour.
     The test counts ten language files (es was the tenth). Everything of
     20261212.1~sparky9~0 is carried unchanged.
 
@@ -102,22 +100,20 @@
     speed-dreams-data and their companions are blocked, and the two data
     packages rank at 100 on the architectures their sources are not built
     for. Everything of 20261211.705.1 (Debian's source in the deb822 format on
-    installed
-    machines) is carried unchanged; 20261211.705.1 was
-    the proof's build and is never published.
+    installed machines) is carried unchanged; 20261211.705.1 was the proof's
+    build and is never published.
 
 -------------------------------------------------------------------------------
   Version 20261211.705.1~sparky9~0 (2026-12-11)
 -------------------------------------------------------------------------------
   * Debian's source in the deb822 format on installed machines
-    too. apt 3.3.7 says "Some sources can be
-    modernized" while a one-line source without signed-by is configured; an
-    edition installed from an image built before 2026-11-17 has one, the
-    bootstrap's /etc/apt/sources.list. The postinst moves that file, when it
-    still holds exactly the bootstrap's line (https://, or http:// for images
-    before 2026-11-04; comments and blank lines aside), to
-    /etc/apt/sources.list.d/debian.sources, the file new images carry, with
-    the same archive, suite and components; a copy goes to
+    too. apt 3.3.7 says "Some sources can be modernized" while a one-line
+    source without signed-by is configured; an edition installed from an image
+    built before 2026-11-17 has one, the bootstrap's /etc/apt/sources.list. The
+    postinst moves that file, when it still holds exactly the bootstrap's line
+    (https://, or http:// for images before 2026-11-04; comments and blank
+    lines aside), to /etc/apt/sources.list.d/debian.sources, the file new
+    images carry, with the same archive, suite and components; a copy goes to
     /var/backups/sparky-stereo-apt and one line is said, in ten languages.
     A changed file is left and told once (sparky-stereo-problems), with how
     to convert it; beside an existing debian.sources that is not the
@@ -184,11 +180,9 @@
   Version 20261201.1~sparky9~0 (2026-12-01)
 -------------------------------------------------------------------------------
   * The round takes the edition's own NetworkManager (a hotspot served 40 and 80 MHz
-    wide on every channel pair, channels 169 to
-    177),
-    built for amd64 and i386: its packages join the edition's only
-    candidates in both architectures, so libnm0 stays at one version beside
-    Steam's 32-bit libraries. No name leaves the policy.
+    wide on every channel pair, channels 169 to 177), built for amd64 and i386: its
+    packages join the edition's only candidates in both architectures, so libnm0
+    stays at one version beside Steam's 32-bit libraries. No name leaves the policy.
 
 -------------------------------------------------------------------------------
   Version 20261129.3~sparky9~0 (2026-11-29)

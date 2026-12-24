@@ -29,9 +29,8 @@ struct Problem {
     QString key;
     // "gpu-missing", "gpu-no-driver" (on the PCI bus with no graphics device), "gpu-cannot-render", "gpu-not-allowed",
     // "kind-missing", "profile-unreadable", "record-write", "systemd-reload"; "card-no-compute" (the partners' card has no
-    // compute
-    // driver); and "app-died": a program sent to
-    // a GPU stopped right after it started (key "died-NAME", NAME of its desktop entry)
+    // compute driver); and "app-died": a program sent to a GPU stopped right after it started (key "died-NAME", NAME of
+    // its desktop entry)
     QString kind;
     QString requested; // the choice: a GPU id, "integrated", "discrete", "auto" or "profile"
     QString gpu; // the name of the GPU asked for, when it is here

@@ -284,8 +284,7 @@ void ThrowSession::start()
         // kept in the list from now: a goodbye for it while the Throw is made is confirmed as one during the Throw is
         m_renderers->hold(m_device.id, true);
     }
-    // The Cast route keeps its published stream in this package (finding 10): no frame
-    // packing mark is written into a Cast Throw until the Cast route's own row proves it. This switch is the one place that
+    // The Cast route keeps its published stream in this package: no frame packing mark is written into a Cast Throw until the Cast route's own row proves it. This switch is the one place that
     // decides it; the format is then not read for a Cast device, and its encoder is never given a packing.
     constexpr bool CastStreamCarriesTheMark = false;
     if (m_plan.video && m_plan.info.codec == QLatin1String("h264") && (m_plan.dlna || CastStreamCarriesTheMark)) {

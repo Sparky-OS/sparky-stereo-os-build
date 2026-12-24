@@ -312,10 +312,9 @@ def coverage(freq, ies):
 
 def occupancy_lines(bsses, candidates, table, max_age_ms=60000):
     """Per candidate channel, the networks whose transmissions can cover it, and the channel the rule
-    chooses: the highest channel no other network
-    covers, 165 first; otherwise the one whose strongest overlapping network is weakest, then the fewest networks,
-    then the highest. A channel the radio's table marks disabled, no-IR or radar is not a
-    candidate. Lines name no network and no address."""
+    chooses: the highest channel no other network covers, 165 first; otherwise the one whose strongest overlapping
+    network is weakest, then the fewest networks, then the highest. A channel the radio's table marks disabled,
+    no-IR or radar is not a candidate. Lines name no network and no address."""
     nets = []
     for bss in bsses:
         age = u32(bss[BSS_SEEN_MS_AGO]) if BSS_SEEN_MS_AGO in bss else 0

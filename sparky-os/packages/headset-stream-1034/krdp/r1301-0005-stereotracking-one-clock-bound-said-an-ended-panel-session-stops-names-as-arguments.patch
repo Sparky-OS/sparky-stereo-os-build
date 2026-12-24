@@ -755,8 +755,8 @@ index 74b0a10..8dd2684 100644
 +void Session::end(uint64_t now)
 +{
 +    // PanelSessionService's ~Entry stores false when the panel session is released or its caller left: nothing was
-+    // refused, so the phone is told Stopped with no reason, not
-+    // Error with PermissionDenied, and the pose readers are told the same.
++    // refused, so the phone is told Stopped with no reason, not Error
++    // with PermissionDenied, and the pose readers are told the same.
 +    m_state = TrackingState::Stopped;
 +    m_reason = TrackingReason::None;
 +    std::vector<uint8_t> p(8);

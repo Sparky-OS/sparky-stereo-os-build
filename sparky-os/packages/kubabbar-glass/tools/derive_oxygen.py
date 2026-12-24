@@ -15,11 +15,10 @@ SVG = "http://www.w3.org/2000/svg"
 ET.register_namespace("", SVG)
 ET.register_namespace("xlink", "http://www.w3.org/1999/xlink")
 PARTS = {"center", "top", "bottom", "left", "right", "topleft", "topright", "bottomleft", "bottomright"}
-# Sparky Black's levels,
-# transplanted: the
-# 8-bit alpha of each surface's centre as KSvg draws Sparky Black's Plasma style. A panel's level
-# depends on its edge, as in Sparky Black; Oxygen's "thick" panel prefix, which Sparky Black lacks, takes the level
-# KSvg falls back to there, the centre without a prefix. solid/ and opaque/ keep 232 (an Opaque panel, no compositing).
+# Sparky Black's levels, transplanted: the 8-bit alpha of each surface's centre as KSvg draws Sparky Black's Plasma
+# style. A panel's level depends on its edge, as in Sparky Black; Oxygen's "thick" panel prefix, which Sparky Black
+# lacks, takes the level KSvg falls back to there, the centre without a prefix. solid/ and opaque/ keep 232 (an Opaque
+# panel, no compositing).
 SPARKY_BLACK_ALPHA = {
     "widgets/panel-background": {"": 164, "thick": 164, "north": 44, "south": 129, "east": 44, "west": 44},
     "dialogs/background": {"": 157},

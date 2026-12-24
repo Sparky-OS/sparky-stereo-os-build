@@ -2,8 +2,7 @@
 # proof (e): a system on the EDITION'S OWN dpkg. The live set's dpkg and dpkg-stereo are installed first,
 # from the live repository (/base) with its pins; apt's Inst line must offer the edition's dpkg (+stereo), `dpkg --version`
 # and `dpkg-query -W dpkg` are recorded; then the packages E_PACKAGES are installed with that dpkg doing the work (a stock-dpkg
-# proof can pass where the edition's dpkg
-# refuses).
+# proof can pass where the edition's dpkg refuses).
 # Environment: E_PACKAGES (default: the user meta and both developer tasks), E_I386 (default 1: add the i386 architecture).
 . /proof/proof-common.sh
 . /proof/proof-checks.sh

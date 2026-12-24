@@ -3,13 +3,12 @@ Date: Wed, 25 Nov 2026 13:54:44 -0300
 Subject: [PATCH] autotests: a keyboard that is not the input method hears
  a second touch and keeps the field in view
 
-Two tests, red on +stereo3d66: the virtual
-keyboard's D-Bus object says each time a text field asks for the
-keyboard (a second touch on a field that already has the focus), and the
-layer-shell window of a program that says its keyboard is shown keeps the
-focused window clear of it as KWin's own input panel does, until it says
-it is hidden or its window closes. The test connection binds the layer
-shell.
+Two tests, red on +stereo3d66: the virtual keyboard's D-Bus object says
+each time a text field asks for the keyboard (a second touch on a field
+that already has the focus), and the layer-shell window of a program that
+says its keyboard is shown keeps the focused window clear of it as KWin's
+own input panel does, until it says it is hidden or its window closes.
+The test connection binds the layer shell.
 
 Assisted-by: Claude Opus 5.5
 ---

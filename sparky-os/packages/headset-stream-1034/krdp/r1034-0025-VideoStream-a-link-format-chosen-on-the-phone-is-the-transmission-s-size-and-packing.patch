@@ -160,11 +160,11 @@ index f686a401..6ca57661 100644
      qCInfo(KRDP).noquote() << QStringLiteral("Transmission search: %1 (%2)").arg(wasRunning ? QStringLiteral("stopped") : QStringLiteral("not run"), why);
  }
  
-+// A link format chosen
-+// on the phone is the transmission's size and packing. It stops the search as a size the person chose in Display Settings
-+// does; nothing is calibrated, kept or reused for it. The compositor draws the screen's mode into the format's canvas by
-+// one factor (the desktop keeps its own resolution) and KPipeWire packs it as the format says. A size the person then
-+// chooses on the headset screen's page is sent as they chose it, in the format's packing; Automatic gives the format back.
++// A link format chosen on the phone is the transmission's size and packing. It stops the search as a
++// size the person chose in Display Settings does; nothing is calibrated, kept or reused for it. The
++// compositor draws the screen's mode into the format's canvas by one factor (the desktop keeps its own
++// resolution) and KPipeWire packs it as the format says. A size the person then chooses on the headset
++// screen's page is sent as they chose it, in the format's packing; Automatic gives the format back.
 +void VideoStream::usePhoneFormat(const QString &why)
 +{
 +    const bool wasSearching = d->searchState == Private::SearchState::LeadIn || d->searchState == Private::SearchState::Measuring

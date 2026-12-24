@@ -1,12 +1,10 @@
 Description: Drop a pose mapped at or before the last one handed over; figures above a limit are cut
- After the relay judged by the readers' whole
- rule counted 7 of 7175 poses refused on +stereo3d34 (a link jittered 2
- to 40 ms each way), all "not newer than the last one", up to 12.141 ms
- back. Both pose readers (Plasma Stereo VR Home, the OpenXR runtime's RDP
- head target) take only a capture time strictly after the last one, as
- the protocol page says. When ClockSync's best exchange changes, every
- mapped time moves at once, and a move back mapped the next poses at or
- before the last one KRdp handed over.
+ After the relay judged by the readers' whole rule counted 7 of 7175 poses refused on +stereo3d34 (a
+ link jittered 2 to 40 ms each way), all "not newer than the last one", up to 12.141 ms back. Both
+ pose readers (Plasma Stereo VR Home, the OpenXR runtime's RDP head target) take only a capture time
+ strictly after the last one, as the protocol page says. When ClockSync's best exchange changes,
+ every mapped time moves at once, and a move back mapped the next poses at or before the last one
+ KRdp handed over.
  PoseState drops such a pose where the time rule is applied, counts it
  and the poses handed over, and keeps its state; the phone is told
  nothing. Channel says the first drop of a session in the journal (the

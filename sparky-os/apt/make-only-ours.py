@@ -2,15 +2,13 @@
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/10/07
 # Copyright 2026 under the GNU GPL3 License
 # Writes apt/sparky-stereo-only-ours: Debian's and deb-multimedia's builds of every package the
-# Sparky Stereo OS repository ships are blocked, so only ours are candidates and the others are
-# never
-# listed, the rule Bino already followed. Debian's task-* and the
-# multimedia blend's packages are blocked too: the role tasks are task-sparky-*.
+# Sparky Stereo OS repository ships are blocked, so only ours are candidates and the others are never listed, the
+# rule Bino already followed. Debian's task-* and the multimedia blend's packages are blocked too: the role tasks
+# are task-sparky-*.
 # Packages the repository carries that are not ours are listed in NOT_OURS below, each with its reason: their own
 # archive's builds are never blocked, and ours ranks under them (see NOT_OURS).
-# FFmpeg and mpv are in it since our builds on deb-multimedia's source packages replaced the
-# Debian-based ones, so
-# deb-multimedia's own ffmpeg and mpv never install on the edition: the stereo patches are in ours.
+# FFmpeg and mpv are in it since our builds on deb-multimedia's source packages replaced the Debian-based ones,
+# so deb-multimedia's own ffmpeg and mpv never install on the edition: the stereo patches are in ours.
 # Each name carries the architectures the repository ships it for (krdc:amd64 krdc:arm64), so a name we
 # ship for some architectures leaves Debian's other architectures of it free: apt_preferences(5), apt 3.3.3,
 # "By default, only packages of the native architecture are matched. To match binary packages of any
@@ -27,13 +25,12 @@
 # Debian's 500): apt 3.3.3 does not take a version other than the candidate to satisfy Debian's arm64
 # libkf6screen8, "Depends libkscreen-data (= 4:6.7.4-1) ... libkscreen-data:arm64=4:6.7.4-1 is not selected".
 # A program or library we ship for amd64 and not for i386 has its Debian and deb-multimedia i386 builds blocked too, so apt
-# never lists
-# them. They could never be installed beside ours: a Multi-Arch: same library must be at the same version on every
-# architecture, a program of the other architecture replaces ours, and 29 of them, of 17 sources (dolphin:i386, the KDE
-# libraries' i386 builds), need Debian's Architecture: all -data package at its exact version, which ours
-# replaces. The i386 packages that stay are the libraries Steam, 32-bit Wine and 32-bit games need, and ours
-# where we replace them (Mesa, FFmpeg, SDL 3, wine32, dxvk-wine32 and the rest we ship for i386): steam-installer, wine32,
-# dxvk-wine32 and lutris pull 320 i386 packages, none of them a name we ship for amd64 only (measured on 1 Nov 2026).
+# never lists them. They could never be installed beside ours: a Multi-Arch: same library must be at the same version on
+# every architecture, a program of the other architecture replaces ours, and 29 of them, of 17 sources (dolphin:i386, the KDE
+# libraries' i386 builds), need Debian's Architecture: all -data package at its exact version, which ours replaces. The i386
+# packages that stay are the libraries Steam, 32-bit Wine and 32-bit games need, and ours where we replace them (Mesa,
+# FFmpeg, SDL 3, wine32, dxvk-wine32 and the rest we ship for i386): steam-installer, wine32, dxvk-wine32 and lutris pull 320
+# i386 packages, none of them a name we ship for amd64 only (measured on 1 Nov 2026).
 # An Architecture: all name keeps the architectures of its source: apt files it under the native architecture, so an i386
 # qualifier would match it on i386 machines only. I386_FROM_UPSTREAM names a library we ship for amd64 only whose i386 build Steam, Wine or a 32-bit game needs from Debian or
 # deb-multimedia, with the reason; such a name keeps its i386 build free.

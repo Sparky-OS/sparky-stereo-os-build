@@ -119,8 +119,7 @@ Q_SIGNALS:
     void deviceRemoved(const QString &id, const QString &why);
     void networkChanged(bool up);
     // a goodbye for a set in a Throw, from its address: the Throw confirms it with a poll before it ends (SSDP's sender address
-    // can be forged by any host on the same
-    // network)
+    // can be forged by any host on the same network)
     void goodbyeHeard(const QString &id);
     void moreThanListedChanged(bool more);
 

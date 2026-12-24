@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
 """measure-m2.py OUT RIG: the rows of Kubabbar Glass 9's proof of sessions and toolkits from rerun-m2.sh's cases in OUT (RIG:
-the
-stereo-proof-rig scripts, for measure-regions.py, splash_regions.py and mark_pns.py). One line per row, PASS or FAIL;
-a case not run gives no rows. The expected values come from the recipe: the family's glass (tools/glass_levels.py), the
-look's colours (tools/platinum9.py) and KWin's default depth limits (popped 4, sunk 10 at 1920 wide; the rig saves none).
+the stereo-proof-rig scripts, for measure-regions.py, splash_regions.py and mark_pns.py). One line per row, PASS or FAIL; a
+case not run gives no rows. The expected values come from the recipe: the family's glass (tools/glass_levels.py), the look's
+colours (tools/platinum9.py) and KWin's default depth limits (popped 4, sunk 10 at 1920 wide; the rig saves none).
 Disparities are right eye minus left eye in device pixels: popped is negative, sunk positive."""
 import json
 import os

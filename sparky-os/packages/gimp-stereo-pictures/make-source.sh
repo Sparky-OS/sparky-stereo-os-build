@@ -1,13 +1,12 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/26
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS: the source of gimp-stereo-pictures
-# 0.3.0-1+lc1, the stereo pictures plug-in for GIMP 3. Its upstream is Sparky-OS/PhotoGIMP (branch order137e): the
-# commit and the two trees named in source.pin are taken by git archive (the plug-in's folder as plug-in/, without its
-# compiled catalogues, which the build makes from the .po files, and its tests as tests/) into the orig tarball, made
-# reproducibly (names sorted, the commit's date, owner 0, no extra fields); this folder's debian/ and changelog entry
-# are added, then the Lean Code source (lean.debian_prepare). Nothing is built here: build.sh runs
-# release/build-from-lc-dsc.sh next.
+# Sparky Stereo OS: the source of gimp-stereo-pictures 0.3.0-1+lc1, the stereo pictures plug-in for GIMP 3. Its
+# upstream is Sparky-OS/PhotoGIMP (branch order137e): the commit and the two trees named in source.pin are taken by
+# git archive (the plug-in's folder as plug-in/, without its compiled catalogues, which the build makes from the .po
+# files, and its tests as tests/) into the orig tarball, made reproducibly (names sorted, the commit's date, owner 0,
+# no extra fields); this folder's debian/ and changelog entry are added, then the Lean Code source
+# (lean.debian_prepare). Nothing is built here: build.sh runs release/build-from-lc-dsc.sh next.
 #   make-source.sh PHOTOGIMP_REPO OUT IMAGE
 #   PHOTOGIMP_REPO  a git repository holding the commit of source.pin (a clone of Sparky-OS/PhotoGIMP)
 #   OUT             an empty folder: receives the .dsc, the Debian tarball and the orig tarball

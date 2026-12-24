@@ -60,10 +60,9 @@ check 'UHD laptop saved at 3840x2160: 46 px font' "$(mkroot eDP-1 /tmp/uhd-panel
 	'3840x2160,1920x1080,1280x720,1024x768,auto' keep "$CMD" 'sparky-46.pf2'
 check 'UHD laptop saved at 1920x1080: 24 px font' "$(mkroot eDP-1 /tmp/uhd-panel.edid '' 'SPARKY_STEREO_GFXMODE=1920x1080\nSPARKY_STEREO_CONNECTOR=eDP-1\n')" '' \
 	'1920x1080,1280x720,1024x768,auto' keep "$CMD" 'sparky-24.pf2'
-# 0.1.7: one text height for every screen, at a
-# desk. A 43 inch UHD screen
-# (941 x 529 mm) reports a television's size: 4.2 mm is 17 px there, GRUB's own font (0.1.6 made it 38 px, for 1.3 m);
-# a 27 inch UHD monitor (597 x 336 mm) keeps 28 px; the person's GRUB_STEREO_TEXT_MM and GRUB_FONT still decide.
+# 0.1.7: one text height for every screen, at a desk. A 43 inch UHD screen (941 x 529 mm) reports a television's size:
+# 4.2 mm is 17 px there, GRUB's own font (0.1.6 made it 38 px, for 1.3 m); a 27 inch UHD monitor (597 x 336 mm) keeps
+# 28 px; the person's GRUB_STEREO_TEXT_MM and GRUB_FONT still decide.
 edid() {     # edid FILE WIDTH HEIGHT WIDTH_MM HEIGHT_MM
 	python3 - "$FIX/hx855.edid" "$@" <<'PY'
 import sys

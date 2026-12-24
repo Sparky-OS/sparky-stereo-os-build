@@ -23,9 +23,8 @@ Four checks, none installs anything and none needs a display:
            system library directories whose previous build already left symbols to its program may
            leave it new ones when every executable of this build that supplies the old ones (with the
            build's shared objects in the plugin's directory) supplies the new ones too (a note; QEMU's ui-gtk.so with
-           qemu-system-x86_64 and
-           ui-opengl.so). An ELF file of
-           another machine is guest data only where Debian keeps it (GUEST_DATA); it is noted.
+           qemu-system-x86_64 and ui-opengl.so). An ELF file of another machine is guest data only where Debian keeps
+           it (GUEST_DATA); it is noted.
   smoke    start the programs named in a smoke table with LD_BIND_NOW=1 (every symbol is bound
            at load, which is exactly what failed for torcs) and no display; a dynamic-loader
            error in the output blocks.

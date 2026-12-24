@@ -56,11 +56,10 @@ nm_active_uuid() { # read two ways: on NetworkManager 1.58 (the A10) the device 
 	printf '%s\n' "$u"
 }
 nm_connected() { nmcli -g GENERAL.STATE device show "$1" 2>/dev/null | grep -q '^100'; }
-# The Wi-Fi baseline of the station and the A10 is
-# "disconnected": no script of the kit brings a connection
-# back after a run. A run takes its own activation down, puts the device's autoconnect flag and the radio switch back
-# as found, and leaves the interface disconnected; a connection found active when the run started is not brought back,
-# and that is said once. nm_leave_disconnected IF UUID-FOUND prints that line.
+# The Wi-Fi baseline of the station and the A10 is "disconnected": no script of the kit brings a connection back after
+# a run. A run takes its own activation down, puts the device's autoconnect flag and the radio switch back as found,
+# and leaves the interface disconnected; a connection found active when the run started is not brought back, and that
+# is said once. nm_leave_disconnected IF UUID-FOUND prints that line.
 nm_leave_disconnected() {
 	if [ -n "${2:-}" ]; then
 		echo "$1 left disconnected: it had a connection when the run started, and the kit brings none back (the Wi-Fi baseline is disconnected, 2026-11-30)"

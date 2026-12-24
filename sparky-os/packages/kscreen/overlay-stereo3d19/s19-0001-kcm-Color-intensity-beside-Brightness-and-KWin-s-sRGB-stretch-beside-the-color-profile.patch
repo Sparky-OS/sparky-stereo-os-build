@@ -1,14 +1,12 @@
 Description: kcm: Color intensity beside Brightness, KWin's sRGB stretch beside the color profile
- every screen whose compositor applies it (libkscreen's
- ColorIntensity capability) gets a Color intensity row below Brightness:
- a slider from 0 to 200 % in steps of 10, a spin box in steps of 5, 100 %
- the picture as it is, and a tooltip that names the graphics drivers' word,
- digital vibrance, once. KWin's own setting that stretches sRGB content
- towards the screen's gamut (sdrGamutWideness, upstream's "sRGB color
- intensity") stays, shown where it does something, beside the color
- profile, as "Stretch sRGB colors" with a tooltip that says what it does;
- only one control is called intensity. The value is saved with the
- configuration and, like the sRGB setting, needs no revert countdown.
+ every screen whose compositor applies it (libkscreen's ColorIntensity capability) gets a Color
+ intensity row below Brightness: a slider from 0 to 200 % in steps of 10, a spin box in steps of
+ 5, 100 % the picture as it is, and a tooltip that names the graphics drivers' word, digital
+ vibrance, once. KWin's own setting that stretches sRGB content towards the screen's gamut
+ (sdrGamutWideness, upstream's "sRGB color intensity") stays, shown where it does something,
+ beside the color profile, as "Stretch sRGB colors" with a tooltip that says what it does; only
+ one control is called intensity. The value is saved with the configuration and, like the sRGB
+ setting, needs no revert countdown.
  HAVE_KSCREEN_COLOR_INTENSITY is checked at configure time.
 Author: Daniel Campos Ramos
 Origin: other, Sparky Stereo OS

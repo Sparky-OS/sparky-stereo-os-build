@@ -6,10 +6,9 @@ Subject: [PATCH] VideoStream: tell the person when the encoder gets no
 
 KRdp did not listen to KPipeWire's errorFound, so a stream that stopped giving pictures left
 the phone with a still picture and nothing told (trap 35: a renegotiated screencast whose buffers
-carried no
-memory). The stream is now made again once and the person is told
-through the edition's problems engine (LOCAL4); a second stop within 30 s ends the session
-with the reason (LOCAL5), never a still picture.
+carried no memory). The stream is now made again once and the person is told through the
+edition's problems engine (LOCAL4); a second stop within 30 s ends the session with the reason
+(LOCAL5), never a still picture.
 
 Assisted-by: Claude Opus 5.5
 ---

@@ -1,9 +1,8 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-only
 # rerun-m2.sh IMAGE OUT [CASE...]: Kubabbar Glass 9's proof of sessions and toolkits, from the packages installed in a proof rig
-# image
-# (the stereo-proof-rig's login-splash/mkrig.sh, with the stage's packages). Every case is a fresh login in a container of
-# its own (login-splash/run-case.sh), KWin on the NVIDIA card through CDI, the session's programs on Mesa's software
+# image (the stereo-proof-rig's login-splash/mkrig.sh, with the stage's packages). Every case is a fresh login in a container
+# of its own (login-splash/run-case.sh), KWin on the NVIDIA card through CDI, the session's programs on Mesa's software
 # renderer; then measure-m2.py turns the results into PASS and FAIL rows (OUT/summary.txt); exit 1 when one fails.
 #   gtk           the GTK 2, 3 and 4 galleries beside Qt 6's, both arrow placements, a Breeze control (gtk-proof.sh)
 #   menubar-2d/3d a new account on the menu bar layout: its panels and applets, their glass; per eye on a 3D output

@@ -126,12 +126,10 @@ cp "$HERE/default/color-schemes/SparkyStereoOxygenDark.colors" "$D/usr/share/col
 # background; Konsole looks for a scheme in the data folders before its built-in copy, and a person's own copy wins
 install -D -m 644 "$HERE/default/konsole/Breeze.colorscheme" "$D/usr/share/konsole/Breeze.colorscheme"
 # KDE's original Breeze stays selectable under its own name, "Breeze (KDE's original colours)" (the file above shadows the
-# built-in one of the same
-# name)
+# built-in one of the same name)
 install -D -m 644 "$HERE/default/konsole/BreezeKDEOriginal.colorscheme" "$D/usr/share/konsole/BreezeKDEOriginal.colorscheme"
 # Sparky Stereo Oxygen: Oxygen's Plasma style with its backgrounds at Sparky Black's levels (solid and opaque variants at
-# 91
-# %), foreground inherited from Oxygen
+# 91 %), foreground inherited from Oxygen
 cp -a "$HERE/default/desktoptheme/sparky-stereo-oxygen" "$D/usr/share/plasma/desktoptheme/"
 cp "$HERE/default/kglobalaccel/org.sparkystereo.systemmonitor.desktop" "$D/usr/share/kglobalaccel/"
 cp "$HERE/default/org.sparkystereo.desktop/metadata.json" "$T/"

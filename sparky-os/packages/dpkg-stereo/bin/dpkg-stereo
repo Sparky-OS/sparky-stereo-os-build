@@ -76,8 +76,7 @@ sys.path.insert(0, os.environ.get('DPKG_STEREO_LIB', '/usr/lib/dpkg-stereo'))
 class _Lazy:
     """A module imported the first time it is needed. dpkg's hooks usually need none of these, and importing them all
     cost each hook more than its own work did (about 64 ms of a 111 ms hook that did nothing, Python 3.14 on a Ryzen 5
-    5600G; concurrent.futures alone brings logging, traceback and
-    _colorize)."""
+    5600G; concurrent.futures alone brings logging, traceback and _colorize)."""
     def __init__(self, name):
         self.name = name
         self.mod = None
@@ -268,8 +267,7 @@ def clear_problem(P, step):
     """STEP succeeded: its kept problem goes. The engine keeps one record per file, PACKAGE_KEY.json in the machine's
     store (its README, "Where problems are kept"), and its clear returns at once, doing nothing, when that file is not
     there (src/engine.zig, clear and readRecord); so when it is not there the engine is not loaded (loading it took about 6
-    ms of every dpkg
-    hook). Under pkexec the engine reads only the real root's store."""
+    ms of every dpkg hook). Under pkexec the engine reads only the real root's store."""
     if all(c.isascii() and (c.isalnum() or c in '_@:+-') for c in step):
         root = '' if os.geteuid() == 0 and os.environ.get('PKEXEC_UID') is not None else P.root
         try:
@@ -667,8 +665,7 @@ def diversions(P):
 def on_disk(P, path, package, table=None):
     """Where dpkg keeps PACKAGE's copy of PATH: at PATH, or at the name a diversion gives every package but the
     diverting one (--verify read a diverted conffile's record at its path, where the diverting package's file is, and
-    called an untouched system "changed by the
-    person")."""
+    called an untouched system "changed by the person")."""
     row = (diversion_table(P) if table is None else table).get(path)
     if row and row[1] != package.split(':')[0]:
         return P.real(row[0])
@@ -1119,9 +1116,8 @@ def project_packages(P, names, jobs, image=False, log=print, only=None, known=No
             if path in conf and md5(data) != conf[path] and pointer in data:
                 # a lean conffile without a record of this version: the one judgement decides whether it is the
                 # projection of its package's file (its record comes back) or the person's (0.1.45, a reinstall's
-                # projection called such a file "changed by the person", and nobody had touched
-                # it), when
-                # that file's original is in the pristine store (below)
+                # projection called such a file "changed by the person", and nobody had touched it), when that file's
+                # original is in the pristine store (below)
                 maybe[path] = ({'path': path, 'package': name, 'handler': '', 'reason': ''}, conf[path], r.handler)
                 continue
             if path in conf and md5(data) != conf[path]:
@@ -1764,8 +1760,7 @@ def metered():
     """Whether NetworkManager says the connection is metered: its Metered property (NMMetered) is yes (1) or guess-yes
     (3), read as sparky-stereo-apt reads it. Nothing is downloaded behind the person's back on such a connection: a
     download dpkg-stereo would make by itself waits, is said, and is made when the connection allows (the rule for downloads
-    at install or update
-    time). Unknown, or no NetworkManager on the bus, is not metered."""
+    at install or update time). Unknown, or no NetworkManager on the bus, is not metered."""
     import re
     import subprocess
     try:
@@ -2422,11 +2417,10 @@ def verify(P, names, deep=False):
     # deleted config file"), and a package's own script may have removed it without telling ucf (libdebuginfod-common's
     # postinst runs rm -f with no ucf --purge), so who removed it cannot be told. It is only counted in the summary,
     # listed as GONE by --deep, and never changes the exit status (on two edition machines nobody touched that way, ucf's
-    # records named two and three such
-    # files). A path of a package's
-    # own list, where that package's copy is (nfs-common lists /etc/default/nfs-common as a conffile and hands it to
-    # ucf too, and Lean Code projects it), stays with its package's judgement above: ucf's md5sum is of the
-    # original, never of the lean file. A file only root can read is counted, and said once, never a row each.
+    # records named two and three such files). A path of a package's own list, where that package's copy is (nfs-common
+    # lists /etc/default/nfs-common as a conffile and hands it to ucf too, and Lean Code projects it), stays with its
+    # package's judgement above: ucf's md5sum is of the original, never of the lean file. A file only root can read is
+    # counted, and said once, never a row each.
     ucf_checked = ucf_unread = ucf_gone = 0
     for path, (want, owner) in sorted(ucf_kept(P).items()):
         if names and (owner is None or (owner not in names and owner.split(':')[0] not in names)):
@@ -3322,9 +3316,8 @@ def orphan_plan(P, rows, db, pkgs, fetch=False, given=None, note=None):
         name = row['package']
         ver, info = pkgs[name]
         # under another package's diversion the file is judged where dpkg keeps it (0.1.45, 0.1.44 left such a copy out, and
-        # bash's skel .bashrc stayed lean without a
-        # record); the diverting package's own copy and a
-        # copy a local diversion set aside are not projected (diverted_away)
+        # bash's skel .bashrc stayed lean without a record); the diverting package's own copy and a copy a local diversion
+        # set aside are not projected (diverted_away)
         if name in held or name.split(':')[0] in held or path in held or diverted_away(path, name, divs):
             continue
         if info not in lists:
@@ -3805,20 +3798,17 @@ def pending_c_paths(P):
 def migrate_c_form(P, jobs=4, pkgs=None, force=False):
     """Project again, in the current form (comment-only lines removed, engine 0.1.20), the C and C++ files an
     earlier renderer projected in another: `#line` directives after every removed run (lean 0.1.15 and older; GCC
-    paid more for those directives than the comments
-    cost) or every authored line kept
-    (0.1.17 to 0.1.19; GCC still read every emptied line). Each such file gets its exact original
-    back (its pristine copy, or its package's .deb at the recorded version), then the current renderer
-    projects and checks it like any other file. A file the person changed is theirs: restore drops its
-    record and the projection leaves it as it is.
+    paid more for those directives than the comments cost) or every authored line kept (0.1.17 to 0.1.19; GCC
+    still read every emptied line). Each such file gets its exact original back (its pristine copy, or its
+    package's .deb at the recorded version), then the current renderer projects and checks it like any other
+    file. A file the person changed is theirs: restore drops its record and the projection leaves it as it is.
 
     A file whose original is nowhere keeps its old form (its line numbers are still the authored ones) and
     its record; it is listed in .pending, and its package version in .waiting with APT's lists and cache as
     they were at that try (on the station 38 versions, 13,239 files, are in no archive at all, and trying them at
-    every dpkg run cost about 80 s per
-    run). A later run tries a version again only when its
-    package's installed version, APT's lists or APT's cache changed, or when `force` says so; until then a
-    dpkg run reads one small table. An upgrade or reinstall projects the package in the new form anyway."""
+    every dpkg run cost about 80 s per run). A later run tries a version again only when its package's installed
+    version, APT's lists or APT's cache changed, or when `force` says so; until then a dpkg run reads one small
+    table. An upgrade or reinstall projects the package in the new form anyway."""
     marker = P.state(C_MIGRATION)
     if os.path.exists(marker):
         return 0

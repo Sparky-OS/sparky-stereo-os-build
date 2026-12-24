@@ -65,14 +65,14 @@ def main(root, recipe, counter, smoke, packaging_revision=None):
         'xz-utils, zstd, rustc, rust-src, bindgen, libclang-dev, sbsigntool\n'
         'Standards-Version: 4.7.4\nRules-Requires-Root: no\nHomepage: https://sparkylinux.org\n\n')
     # The fields are Debian's, from linux-image-7.2.11+deb14-amd64 and linux-headers-7.2.11+deb14-amd64
-    # (forky), checked again for build 19 against
-    # testing's linux-image-7.3.6+deb14-amd64 (7.3.6-1, index of 2026-12-03): equal, except that Debian also suggests
-    # its documentation of the same release, linux-doc-7.3, which the 7.2 reference could not name for a 7.3 kernel
-    # and which is now named for the kernel's own major.minor. Image: the maintainer scripts call linux-base's
-    # tools (Pre-Depends, as Debian's), dracut is the first alternative of the initramfs generator as in Debian's
-    # own package, and the Recommends, Suggests and Breaks are Debian's. Headers: the compiler the kernel was built
-    # with is read from its configuration by stage.sh (${kernel:Compiler}); the toolchain is otherwise ours because
-    # our headers carry the tools compiled in (Debian's linux-kbuild package is not needed).
+    # (forky), checked again for build 19 against testing's linux-image-7.3.6+deb14-amd64 (7.3.6-1, index of
+    # 2026-12-03): equal, except that Debian also suggests its documentation of the same release, linux-doc-7.3,
+    # which the 7.2 reference could not name for a 7.3 kernel and which is now named for the kernel's own
+    # major.minor. Image: the maintainer scripts call linux-base's tools (Pre-Depends, as Debian's), dracut is the
+    # first alternative of the initramfs generator as in Debian's own package, and the Recommends, Suggests and
+    # Breaks are Debian's. Headers: the compiler the kernel was built with is read from its configuration by stage.sh
+    # (${kernel:Compiler}); the toolchain is otherwise ours because our headers carry the tools compiled in (Debian's
+    # linux-kbuild package is not needed).
     doc_series = '.'.join(kernel_version.split('.')[:2])  # 7.3 for 7.3.7: Debian's linux-doc-7.3
     image_fields = (
         'Pre-Depends: linux-base (>= 4.17~)\n'

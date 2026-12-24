@@ -277,8 +277,8 @@ index 0000000000..c8257bcb31
 + * present). A chain of n menus (and a sub-menu larger than the output room) puts level n at n popped
 + * limits from its base, the screen for a plain window and the window's own level for one kept above the others, whatever the length
 + * of the chain (+39 and +46 shared the limit among the chain, which moved a parent when a sub-menu
-+ * opened). The depth is read from a capture: the
-+ * parallax of a box is the horizontal distance of its colour in the left eye's half to the same colour in the right eye's half.
++ * opened). The depth is read from a capture: the parallax of a box is the horizontal
++ * distance of its colour in the left eye's half to the same colour in the right eye's half.
 + */
 +class StereoDepthStackTest : public QObject
 +{
@@ -486,9 +486,9 @@ index 0000000000..c8257bcb31
 +{
 +    QFETCH(int, levels);
 +    QFETCH(bool, pinned);
-+    // Level n is n popped
-+    // limits from its base, the screen for a plain window and the window's own level for one kept above the others, whatever the length
-+    // of the chain; a menu opened alone is at the limit; opening a sub-menu moves nothing above it; each level is above its parent.
++    // Level n is n popped limits from its base, the screen for a plain window and the window's own
++    // level for one kept above the others, whatever the length of the chain; a menu opened alone
++    // is at the limit; opening a sub-menu moves nothing above it; each level is above its parent.
 +    auto window = createWindow(Qt::gray, QPoint(10, 10), QSize(200, 200));
 +    QVERIFY(window->window);
 +    workspace()->activateWindow(window->window);
@@ -582,8 +582,8 @@ index 0000000000..c8257bcb31
 +void StereoDepthStackTest::testSubMenuLargerThanTheRoomKeepsItsLevel()
 +{
 +    // a sub-menu taller than the output room inside the 10 pixel border cannot fit; it is capped to the border and keeps its level, a
-+    // step nearer than its menu and above it,
-+    // where the edge rule dropped it to the screen's level, behind its parent
++    // step nearer than its menu and above it, where the edge
++    // rule dropped it to the screen's level, behind its parent
 +    auto window = createWindow(Qt::gray, QPoint(10, 10), QSize(200, 200));
 +    QVERIFY(window->window);
 +    workspace()->activateWindow(window->window);

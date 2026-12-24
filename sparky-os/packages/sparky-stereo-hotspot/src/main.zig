@@ -5,9 +5,9 @@
 // and tells the person when it cannot.
 //
 // It shares the internet and connects the computer to a phone that shows its screen (Flat Headset and the VR programs). A
-// start must never wait for a password window; the channel is as high as
-// possible; power saving off only while the hotspot is up
-// (in the kernel's driver, not here). The rule and its measurements: rule.zig; the card: nl.zig; NetworkManager: nm.zig.
+// start must never wait for a password window; the channel is as high as possible; power saving off only while the
+// hotspot is up (in the kernel's driver, not here). The rule and its measurements: rule.zig; the card: nl.zig;
+// NetworkManager: nm.zig.
 //
 //   start [--iface IF]      the name, password and the person's channel (0: automatic) come on standard input as
 //                           ssid=, psk=, channel= lines; each device that asked for the hotspot adds one line,
@@ -1715,10 +1715,10 @@ fn cmdIsAp(a: Allocator, iface: []const u8) u8 {
 }
 
 // ---- the cable: when no Wi-Fi works for both, a device's USB network carries the link.
-// The cable is a working path, the last one, and the
-// sentence names it only when it will work. Android's USB tethering is RNDIS or NCM (rndis_host, cdc_ncm; cdc_ether
-// and cdc_eem for older gadgets), an iPhone's Personal Hotspot over USB is ipheth. The device is the router there:
-// this computer takes an address from it, never its default route (it keeps its own internet) and marks it metered.
+// The cable is a working path, the last one, and the sentence names it only when it will work. Android's USB tethering
+// is RNDIS or NCM (rndis_host, cdc_ncm; cdc_ether and cdc_eem for older gadgets), an iPhone's Personal Hotspot over USB
+// is ipheth. The device is the router there: this computer takes an address from it, never its default route (it keeps
+// its own internet) and marks it metered.
 
 const TETHER_DRIVERS = [_][]const u8{ "rndis_host", "cdc_ncm", "cdc_ether", "cdc_eem", "ipheth" };
 const DEVICE_TYPE_ETHERNET: u32 = 1;

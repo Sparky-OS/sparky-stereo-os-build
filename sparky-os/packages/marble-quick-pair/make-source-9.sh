@@ -11,9 +11,8 @@
 # repo/lc-successor.py --in-place and built against today's archives, as PipeWire's make-source-14.sh was for libcamera.
 # One patch joins the end of its series: ../../translations/marble-order46c-catalogues.patch, the
 # four 3D sentences in nine languages. packages/catalogue-rebuilds named it for a +stereo3d5 that was never built; the later +stereo3d5
-# and +stereo3d6
-# were made from the published source, whose series never had it, so every published
-# Marble shows those sentences in English.
+# and +stereo3d6 were made from the published source, whose series never had it, so every published Marble shows those
+# sentences in English.
 # Usage: make-source-9.sh PUBLISHED.dsc NEW_OUTPUT_DIR IMAGE
 #   PUBLISHED.dsc: marble_26.04.0-2+stereo3d6+lc1.dsc of the published tree (checked by its sum below), its debian.tar.xz
 #   and orig tarball beside it. Build the result with release/build-from-lc-dsc.sh, amd64 (the edition's only architecture

@@ -3,8 +3,8 @@
 # Created by Daniel Ramos (Capitain Jack) 2026/11/04
 # Copyright 2026 under the GNU GPL3 License
 # Builds flightgear-data-installer: the small package that fetches FlightGear's own data release, checks its recorded
-# SHA-256 and unpacks it where FlightGear
-# looks. flightgear Depends on flightgear-data-all, which this package Provides at the version FlightGear needs.
+# SHA-256 and unpacks it where FlightGear looks. flightgear Depends on flightgear-data-all, which this package Provides at
+# the version FlightGear needs.
 # Needs dpkg-dev, python3 and sparky-stereo-problems (it makes the problem catalogs); the .debs and the source package (.dsc and tarball) come out together. Run it in a throwaway container or on any Debian.
 # Workstation paths come from the local configuration: sparky-os/config/build.conf.example.
 set -euo pipefail

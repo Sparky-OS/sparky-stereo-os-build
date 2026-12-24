@@ -66,8 +66,7 @@ EOF
 # deb-multimedia's source as sparky-stereo-apt ships it, byte for byte (sparky-os/apt, its one source), with the key where
 # deb-multimedia-keyring puts it: dpkg finds that conffile unchanged when the package is installed and sets nothing aside
 # (before, the build wrote its own copy naming /etc/apt/keyrings, dpkg kept it and parked the package's file as .dpkg-dist, and
-# installed machines carried
-# both)
+# installed machines carried both)
 cp /edition-apt/sparky-stereo-deb-multimedia.sources "$R/etc/apt/sources.list.d/sparky-stereo-deb-multimedia.sources"
 if [ "$EDITION_REPO" = flat ]; then
 	cat > "$R/etc/apt/sources.list.d/sparky-stereo-build.sources" <<'EOF'

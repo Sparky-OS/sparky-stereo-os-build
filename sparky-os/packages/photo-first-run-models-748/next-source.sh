@@ -1,8 +1,8 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/12
 # Copyright 2026 under the GNU GPL3 License
-# The next +lc1 source of digikam (and showfoto), 4:9.1.0-1+stereo3d7,
-# from the staged 4:9.1.0-1+stereo3d6+lc1 (not published yet), after the way of
+# The next +lc1 source of digikam (and showfoto), 4:9.1.0-1+stereo3d7, from the staged 4:9.1.0-1+stereo3d6+lc1 (not
+# published yet), after the way of
 # ../photo-mpo-dimensions-748/next-source.sh: the given source unpacked, digikam-models-from-the-system.patch put into
 # its series before the translation catalogue, and the catalogue's additions for it (the .po patch, made by
 # catalogue.py) after the catalogue; then the plain entry, then the Lean Code entry, on top of that source's history

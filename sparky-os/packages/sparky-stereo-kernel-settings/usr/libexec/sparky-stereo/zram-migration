@@ -125,8 +125,7 @@ def purge_leftover():
 
 def failed(unit):
     # no repair: starting a zram unit again is not something the edition set up (off and not installed; the person opts in from
-    # Stereo
-    # APTus)
+    # Stereo APTus)
     subprocess.run([ENGINE, 'keep', '--boot', '--severity', 'failed', '--unit', unit, PACKAGE, 'zram-setup', 'LOCAL27', unit],
                    check=True)
     return 0

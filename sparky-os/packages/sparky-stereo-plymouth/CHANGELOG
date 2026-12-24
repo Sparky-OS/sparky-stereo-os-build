@@ -1,12 +1,12 @@
 -------------------------------------------------------------------------------
   Version 20261119~sparky9~0 (2026-11-19)
 -------------------------------------------------------------------------------
-  * The splash's levels are the ones the theme had in earlier
-    versions. An earlier version cut the base from 4.54 to 2 px, the logo from 9.08 to 4 and the electrons' pop from
-    4 to 2 at 1920 after the picture looked huge on a notebook, and that look was a picture upscaled in anaglyph before any
-    compositor, not the separation. At the display's default limits (popped 4, sunk 10) the step is again 4.54 px, the logo
-    9.08, the pop 4 and the sink 6; they follow the person's limits from Plymouth in the same proportion (step 1.135 times
-    the popped limit, pop the popped limit, sink 0.6 of the sunk limit) and are scaled by the eye's width over 1920 only
+  * The splash's levels are the ones the theme had in earlier versions. An earlier version cut the base from 4.54 to 2 px,
+    the logo from 9.08 to 4 and the electrons' pop from 4 to 2 at 1920 after the picture looked huge on a notebook, and that
+    look was a picture upscaled in anaglyph before any compositor, not the separation. At the display's default limits
+    (popped 4, sunk 10) the step is again 4.54 px, the logo 9.08, the pop 4 and the sink 6; they follow the person's limits
+    from Plymouth in the same proportion (step 1.135 times the popped limit, pop the popped limit, sink 0.6 of the sunk
+    limit) and are scaled by the eye's width over 1920 only
   * The whole-pixel placement stays: it rounds, it does not scale
   * tests/depth-limits.py checks the levels against 20261025's at the default limits and that no level reads the size of a
     picture; it fails on 20261117's script (4 failing) and passes on this one
@@ -15,13 +15,12 @@
   Version 20261117~sparky9~0 (2026-11-17)
 -------------------------------------------------------------------------------
   * A screen that arrives after the splash was laid out gets the splash laid out
-    again. The theme sized
-    and placed its pictures once, for the screens there when it loaded: on a machine whose GPU driver comes after
-    Plymouth's device timeout (the A10: the firmware's framebuffer at 1024x768, amdgpu about 17 s in) the eyes stayed laid
-    out for the framebuffer, and a television connected later showed the left picture with the right one beside it.
-    layout () now sizes and places the background, the swirl, the logo and the electrons' orbits for the window as it is,
-    at load and at each display hotplug (Plymouth.SetDisplayHotplugFunction); the sprites are made once and keep their
-    places in the drawing order. The depth limits are read again with the window
+    again. The theme sized and placed its pictures once, for the screens there when it loaded: on a machine whose GPU
+    driver comes after Plymouth's device timeout (the A10: the firmware's framebuffer at 1024x768, amdgpu about 17 s in)
+    the eyes stayed laid out for the framebuffer, and a television connected later showed the left picture with the right
+    one beside it. layout () now sizes and places the background, the swirl, the logo and the electrons' orbits for the
+    window as it is, at load and at each display hotplug (Plymouth.SetDisplayHotplugFunction); the sprites are made once
+    and keep their places in the drawing order. The depth limits are read again with the window
   * A hotplug that leaves no display (the firmware's framebuffer gone before the GPU's screens come) keeps the layout
     as it was: with no display the window has no size and no depth limits, and the next display lays it out (found in
     the rig: without this the script stopped at every frame of that gap, "Cannot negate non number objects")
@@ -31,13 +30,12 @@
 -------------------------------------------------------------------------------
   Version 20261109~sparky9~0 (2026-11-09)
 -------------------------------------------------------------------------------
-  * The splash follows the person's depth
-    limits. It had levels fixed at the desktop's
-    default limits, so a person who lowered PoppedLimit still saw the default depth at boot. The theme now asks Plymouth for
-    the main screen's limits (Window.GetStereoPoppedLimit and GetStereoSunkLimit, plymouth stereo3d-0003; the boot passes
-    them in plymouth.stereo= as popped= and sunk=): the base is half the popped limit, the logo and the nearest electron the
-    popped limit, the farthest electron 0.6 of the sunk limit from the base. At the defaults, 4 and 10, the levels are the
-    ones of the previous version (2, 4 and 4 px, the farthest 4 behind), so nothing is raised
+  * The splash follows the person's depth limits. It had levels fixed at the desktop's default limits, so a person who
+    lowered PoppedLimit still saw the default depth at boot. The theme now asks Plymouth for the main screen's limits
+    (Window.GetStereoPoppedLimit and GetStereoSunkLimit, plymouth stereo3d-0003; the boot passes them in plymouth.stereo= as
+    popped= and sunk=): the base is half the popped limit, the logo and the nearest electron the popped limit, the farthest
+    electron 0.6 of the sunk limit from the base. At the defaults, 4 and 10, the levels are the ones of the previous version
+    (2, 4 and 4 px, the farthest 4 behind), so nothing is raised
   * Needs plymouth 26.134.222-1+stereo3d3
   * tests/depth-limits.py takes the limits as arguments and checks the placement against them at five eye widths
 

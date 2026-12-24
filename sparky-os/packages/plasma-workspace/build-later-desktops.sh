@@ -7,9 +7,9 @@
 #   LATER_PREDECESSOR_SHA256=SUM build-later-desktops.sh WORK PREDECESSOR SIBLINGS PREVIOUS
 # PREDECESSOR holds the source closure of the generation this one follows, DSC its .dsc and SUM that file's sha256
 # (the measured build: the published +stereo3d14 as 4:6.7.4-2+stereo3d16~measured1; the final one:
-# +stereo3d15 as 4:6.7.4-2+stereo3d16). SIBLINGS
-# holds packages the link gate takes beside the published tree (may be empty). PREVIOUS holds the predecessor's
-# binaries for the link gate. The container is removed at the end, also when a step fails.
+# +stereo3d15 as 4:6.7.4-2+stereo3d16). SIBLINGS holds packages the link gate takes beside the published tree (may
+# be empty). PREVIOUS holds the predecessor's binaries for the link gate. The container is removed at the end, also
+# when a step fails.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 . "$here/../../repo/build-provenance.sh"

@@ -72,8 +72,7 @@ for u in sparky-stereo-boot-export.path sparky-stereo-boot-export.service; do
 	ln -s ../$u "$D/usr/lib/systemd/user/default.target.wants/$u"
 done
 # the boot's messages, word for word, as journal catalogs: the edition's one engine keeps the boot's problems and its
-# session notifier shows them (0.1.6)
-# (the engine runs in a container: it is a package program)
+# session notifier shows them (0.1.6) (the engine runs in a container: it is a package program)
 docker run --rm --name "${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINER_PREFIX-}catalog-$PKG" --ulimit core=1 --cpus "${CPUS:-4}" --network none --platform linux/amd64 \
 	--user "$(id -u):$(id -g)" "${SPARKY_PROV_ARGS[@]}" -e HOME=/tmp -v "$HERE/lang":/lang:ro -v "$D":"$D" "${SPARKY_BUILD_IMAGE:-plymouth-481-base:1}" \
 	sparky-stereo-problems catalog sparky-stereo-boot /lang "$D/usr/lib/systemd/catalog" --subject LOCAL19

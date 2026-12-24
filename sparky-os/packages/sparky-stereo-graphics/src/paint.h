@@ -55,8 +55,8 @@ private:
 };
 
 // What was measured: the processor a program takes for the same work on each way of painting, on one
-// graphics card of one machine. Automatic follows it for each
-// program; a program with no row, or on a card with no row, stays on the processor.
+// graphics card of one machine. Automatic follows it for each program; a program with no row, or on a card with no
+// row, stays on the processor.
 // In sparky-stereo-graphicsrc of the system folders (the machine record sparky-stereo-gpu-record writes), one group
 // for each program and card:
 //   [MeasuredPaintPrograms][org.kde.konsole.desktop][1002:1638]

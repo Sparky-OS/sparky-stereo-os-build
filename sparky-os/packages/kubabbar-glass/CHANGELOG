@@ -1,11 +1,11 @@
 sparky-stereo-gtk 20261213.1221~sparky9~0 (2026-12-13)
-  * A new account's GTK programs start on the selected look's
-    theme. KDE's one-time update gtk_theme (kde-config-gtk-style's gtkconfig.upd) writes Breeze to
-    GTK 3's settings.ini, GSettings, xsettingsd and ~/.gtkrc-2.0 when the account has no GTK theme yet; at a first login
-    kded6 runs it while Plasma's autostart phase 1 runs sparky-stereo-gtk-sync, and whichever wrote last won.
-    /etc/xdg/kconf_updaterc (a conffile) names the update done for every account, so kconf_update never runs it and the
-    sync is the one writer; the file's two other updates still run. Accounts that already logged in are unchanged; one
-    that got Breeze before is right at its next login, when the sync runs again.
+  * A new account's GTK programs start on the selected look's theme. KDE's one-time update gtk_theme
+    (kde-config-gtk-style's gtkconfig.upd) writes Breeze to GTK 3's settings.ini, GSettings, xsettingsd and ~/.gtkrc-2.0
+    when the account has no GTK theme yet; at a first login kded6 runs it while Plasma's autostart phase 1 runs
+    sparky-stereo-gtk-sync, and whichever wrote last won. /etc/xdg/kconf_updaterc (a conffile) names the update done for
+    every account, so kconf_update never runs it and the sync is the one writer; the file's two other updates still run.
+    Accounts that already logged in are unchanged; one that got Breeze before is right at its next login, when the sync
+    runs again.
 
 sparky-stereo-look-kubabbar-glass-9 20261210.685.2~sparky9~0 (2026-12-10)
   * The desktops are on the edition's Stereo Image, as in the main
@@ -91,12 +91,11 @@ sparky-stereo-gtk 20261126~sparky9~0 (2026-11-26)
     an unreadable choice is kept as a problem and nothing is written. Its path unit watches the choice too.
 
 sparky-stereo-look-kubabbar-glass-9 20261126~sparky9~0 (2026-11-26)
-  * A new look of the Kubabbar family, its classic
-    variant. Every control is drawn in a classic bevelled form by Kvantum themes made
-    for it (tools/make_kvantum9.py, original drawings, Qt 6 and Qt 5), with the scroll arrows together at the end of the
-    scrollbar by default and at both ends as the person's option (kubabbar-glass-9-scrolling); six accent colour
-    schemes, lavender first; a pinstriped window frame with the family's buttons and layout; a Plasma style at the
-    family's glass; an original wallpaper; the default layout's Look and Feel.
+  * A new look of the Kubabbar family, its classic variant. Every control is drawn in a classic bevelled form by Kvantum
+    themes made for it (tools/make_kvantum9.py, original drawings, Qt 6 and Qt 5), with the scroll arrows together at
+    the end of the scrollbar by default and at both ends as the person's option (kubabbar-glass-9-scrolling); six accent
+    colour schemes, lavender first; a pinstriped window frame with the family's buttons and layout; a Plasma style at
+    the family's glass; an original wallpaper; the default layout's Look and Feel.
   * The fonts: the look names Charcoal, Geneva and Monaco and uses them where installed; fontconfig aliases give the
     free fonts measured nearest to them (Noto Sans Display, DejaVu Sans, Inconsolata). None of the classic fonts ships.
   * kubabbar-glass-9-sync brings the Kvantum theme and the fonts into the session through the look's own defaults
@@ -120,16 +119,14 @@ sparky-stereo-look-kubabbar-glass 20261126~sparky9~0 (2026-11-26)
     Without the logo the theme's name stands in its place; when os-release cannot be read, the theme's name alone. On a 3D
     screen the background stays at the screen, as at boot, and the window with everything in it stands at the person's
     popped limit (StereoDepth). Depends on the QML modules the splash imports; Recommends sparkyos-artwork.
-  * Sparky Black's
-    translucency: the
-    Plasma style's panel, pop-ups, notifications, tooltips and widget backgrounds take Sparky Black's levels as KSvg draws
-    Sparky Black's style (8-bit alpha: the panel 129 at the bottom edge, 44 at the top and the sides, 164 without an edge;
-    pop-ups and tooltips 157; widget backgrounds 80, translucent ones 60), each in the look's own colours; a panel set to
-    Opaque keeps 232. For these surfaces this replaces the earlier 91 %; KWin's values for
-    windows (inactive windows and dialogs at 91 %) stay. tools/draw_theme.py writes the levels.
+  * Sparky Black's translucency: the Plasma style's panel, pop-ups, notifications, tooltips and widget backgrounds take
+    Sparky Black's levels as KSvg draws Sparky Black's style (8-bit alpha: the panel 129 at the bottom edge, 44 at the top
+    and the sides, 164 without an edge; pop-ups and tooltips 157; widget backgrounds 80, translucent ones 60), each in the
+    look's own colours; a panel set to Opaque keeps 232. For these surfaces this replaces the earlier 91 %; KWin's values
+    for windows (inactive windows and dialogs at 91 %) stay. tools/draw_theme.py writes the levels.
   * The Plasma style's texts read at 4.5:1 or more over these surfaces as seen over the look's own
-    wallpaper: 25 colours of its Window, View, Button and Tooltip groups
-    darkened, lightness only, hues kept, the meaningful pairs at least 5 (CIEDE2000) apart.
+    wallpaper: 25 colours of its Window, View, Button and Tooltip groups darkened, lightness only, hues kept, the
+    meaningful pairs at least 5 (CIEDE2000) apart.
 
 sparky-stereo-look-kubabbar-glass-menubar 20261126~sparky9~0 (2026-11-26)
   * The loading screen: the boot splash's clean background, the menu bar strip with the launcher star,
@@ -140,12 +137,11 @@ sparky-stereo-look-kubabbar-glass-menubar 20261126~sparky9~0 (2026-11-26)
 sparky-stereo-look-kubabbar-glass 20261125~sparky9~0 (2026-11-25)
   * Every text of Kubabbar Glass reads at 4.5:1 or more on its group's normal and alternate background, in focused and
     unfocused windows (its scheme and its Plasma style's colours), as KColorScheme gives them, hues
-    kept; the pairs that ran together for a kind of colour
-    vision (negative, positive, neutral, link and visited, measured for seven kinds) are separated by lightness steps of
-    at most 15 CIE L units, at 5 (CIEDE2000) or more, but for two pairs at 4.9 listed in the row's tables; the
-    Complementary set's colours KDE filled in are written out, corrected; the Window, Selection and Complementary
-    alternate backgrounds take a small lightness step where the texts need it. Depends on sparky-stereo-gtk
-    (>= 20261125~sparky9~0), which carries the same colours.
+    kept; the pairs that ran together for a kind of colour vision (negative, positive, neutral, link and visited, measured
+    for seven kinds) are separated by lightness steps of at most 15 CIE L units, at 5 (CIEDE2000) or more, but for two
+    pairs at 4.9 listed in the row's tables; the Complementary set's colours KDE filled in are written out, corrected; the
+    Window, Selection and Complementary alternate backgrounds take a small lightness step where the texts need it. Depends
+    on sparky-stereo-gtk (>= 20261125~sparky9~0), which carries the same colours.
 
 sparky-stereo-gtk 20261125~sparky9~0 (2026-11-25)
   * The GTK 3 and 4 themes Kubabbar-Glass, Sparky-Stereo-Oxygen and Sparky-Stereo-Oxygen-Dark are generated from the

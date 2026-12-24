@@ -463,10 +463,9 @@ def remedy(key):
     """What ends each problem, as (repair, actions). A problem keeps a repair only when --apply can end the
     cause it reports: a registration with p11-kit or a start of pkcs11-daemon that failed is tried again. A token whose
     maker's software is missing is finished by the person, who installs it with their own password in Sparky CA's
-    Token software tab, so its button takes
-    them there, at that token's row; a chosen library that is gone and a token service with nothing to serve are
-    settled on the Tokens and Smart Cards page; a PKCS11_LIB the person wrote by hand is their own file, which its
-    text names and nothing of ours changes."""
+    Token software tab, so its button takes them there, at that token's row; a chosen library that is gone and a token
+    service with nothing to serve are settled on the Tokens and Smart Cards page; a PKCS11_LIB the person wrote by hand
+    is their own file, which its text names and nothing of ours changes."""
     if key.startswith('pkcs11-token-'):
         token = key[len('pkcs11-token-'):]
         return None, [{'id': 'token-software', 'label': [M_INSTALL_SOFTWARE],
@@ -614,8 +613,7 @@ def apply(wait=0, quiet=False):
     if not quiet:
         # what a person reads, also on the Problems page when this runs as a repair: sentences in their language that
         # say what is used and, for each problem left, what failed and what to do (0.1.51 printed "no library (auto,
-        # token-library-missing) p11-kit:
-        # none")
+        # token-library-missing) p11-kit: none")
         lib = table['libraries_by_id'].get(decision['id'], {})
         say(engine_text(M_IN_USE, [lib.get('name') or decision['path']]) if decision['path'] else engine_text(M_NONE_IN_USE))
         for key in sorted(kept):

@@ -10,19 +10,17 @@ declaration of a pair for the surface's life, and a one-view swapchain on
 that surface was shown as two halves of a pair.
 
 The layer now withdraws its declaration when the surface's pair is no
-longer the swapchain presented there (Mesa
-26.1.6-1+stereo3d24), as Mesa's own presentation always did, so the swapchain is
-built
-again on the same surface, naming the old one as oldSwapchain, as for
-any other change. Measured on NVIDIA's driver with that layer: a window
-that goes from two views to one for good is shown flat (0 pixels differ
-between the eyes), two views, one, two ends as the pair, and sixty
-changes in six seconds end alive and as the pair, as with the surface
-made again; the surface made again cost a new Wayland surface for the
-layer and its registry round trip at each change (30 bindings of the
-stereo content manager in the sixty changes, 2 without). With the older
-layer the window is shown as two halves (244,232 pixels differ), so
-libqt6gui6 breaks a layer older than that.
+longer the swapchain presented there (Mesa 26.1.6-1+stereo3d24), as Mesa's own
+presentation always did, so the swapchain is built again on the same surface,
+naming the old one as oldSwapchain, as for any other change. Measured on
+NVIDIA's driver with that layer: a window that goes from two views to one for
+good is shown flat (0 pixels differ between the eyes), two views, one, two ends
+as the pair, and sixty changes in six seconds end alive and as the pair, as with
+the surface made again; the surface made again cost a new Wayland surface for
+the layer and its registry round trip at each change (30 bindings of the stereo
+content manager in the sixty changes, 2 without). With the older layer the
+window is shown as two halves (244,232 pixels differ), so libqt6gui6 breaks a
+layer older than that.
 
 Assisted-by: Claude Opus 5.5
 ---

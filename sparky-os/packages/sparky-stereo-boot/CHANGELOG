@@ -102,13 +102,13 @@
   Version 0.1.12 (2026-11-17)
 -------------------------------------------------------------------------------
   * The splash of a restart or a shutdown shows the main screen as the person set it
-    now. Plymouth's shutdown units start plymouthd with /proc/cmdline,
-    the choice this boot started with; a television made the main screen, or put in 3D, after the start was not named
-    in it, and Plymouth gives a screen it is not told about its preferred mode, so the television fell to 2D at the
-    restart. plymouth-reboot, -poweroff, -halt and -kexec.service now start plymouthd through
-    sparky-stereo-boot plymouth-shutdown, which hands it the plymouth.stereo= exported last
-    (/var/lib/sparky-stereo-boot/main-output.json, written at every export) with plymouthd's own --kernel-command-line;
-    the journal says when that differs from the start's, and why the start's stays when the record cannot be read
+    now. Plymouth's shutdown units start plymouthd with /proc/cmdline, the choice this boot started with; a television
+    made the main screen, or put in 3D, after the start was not named in it, and Plymouth gives a screen it is not told
+    about its preferred mode, so the television fell to 2D at the restart. plymouth-reboot, -poweroff, -halt and
+    -kexec.service now start plymouthd through sparky-stereo-boot plymouth-shutdown, which hands it the plymouth.stereo=
+    exported last (/var/lib/sparky-stereo-boot/main-output.json, written at every export) with plymouthd's own
+    --kernel-command-line; the journal says when that differs from the start's, and why the start's stays when the
+    record cannot be read
   * Recommends plymouth 26.134.222-1+stereo3d4 and sparky-stereo-plymouth 20261117: one eye on every screen the splash
     does not convert, and the splash laid out again for a screen that comes later
   * tests/shutdown-splash-tests.py: the line plymouthd is given in each case
@@ -117,10 +117,9 @@
   Version 0.1.11 (2026-11-15)
 -------------------------------------------------------------------------------
   * After a start that did not finish, GRUB's menu shows by itself at the next start, with the older kernel under
-    "Advanced options", and the file systems are checked at that
-    start. Every start that follows a finished one keeps the
-    hidden menu and no wait. 0.1.10 measured that a hidden menu with no
-    wait opens with no key, so a newest kernel that no longer started left no way to the older one
+    "Advanced options", and the file systems are checked at that start. Every start that follows a finished one keeps
+    the hidden menu and no wait. 0.1.10 measured that a hidden menu with no wait opens with no key, so a newest kernel
+    that no longer started left no way to the older one
   * The mechanism is GRUB's own recordfail, which Debian's grub2 carries switched off: debian/patches/quick-boot.patch
     (Colin Watson, with Richard Laager and Robie Basak) writes the function in 00_header and the call in 10_linux only
     when GRUB was configured with --enable-quick-boot, which debian/rules gives Ubuntu's build alone; 00_header's test
@@ -163,8 +162,7 @@
 -------------------------------------------------------------------------------
   * GRUB's menu is hidden, with no wait, when this is the only system on the computer, and shown for 5 seconds when
     another system is found (after an install on a notebook showed the menu for 5 seconds: "hidden grub, specially when
-    there's only us installed", "if it has windows
-    ok").
+    there's only us installed", "if it has windows ok").
     30-sparky-stereo-boot.cfg sets GRUB_TIMEOUT_STYLE and GRUB_TIMEOUT at every update-grub: os-prober, when the
     installer (or the person) turned it on, says whether another system is there; an os-prober that fails shows the
     menu and says so. The person's own GRUB_TIMEOUT_STYLE, GRUB_HIDDEN_TIMEOUT, or a GRUB_TIMEOUT other than Debian's 5
@@ -203,12 +201,11 @@
 -------------------------------------------------------------------------------
   Version 0.1.9 (2026-11-09)
 -------------------------------------------------------------------------------
-  * The boot splash follows the person's depth
-    limits. Each stereo output of plymouth.stereo=
-    ends with popped=PIXELS:sunk=PIXELS, the main screen's limits as Stereo KWin resolves them: the person's PoppedLimit
-    and SunkLimit (kwinrc [StereoDepth], the system's /etc/xdg/kwinrc under the person's own file, as KConfig reads them)
-    times the display's factor from libstereo-policy (the kind from the mode's flags, the size from the EDID, as KWin asks
-    it), pixels of an eye 1920 wide. A limit nobody saved is the display's default; a limit of 0 stays 0
+  * The boot splash follows the person's depth limits. Each stereo output of plymouth.stereo= ends with
+    popped=PIXELS:sunk=PIXELS, the main screen's limits as Stereo KWin resolves them: the person's PoppedLimit and SunkLimit
+    (kwinrc [StereoDepth], the system's /etc/xdg/kwinrc under the person's own file, as KConfig reads them) times the
+    display's factor from libstereo-policy (the kind from the mode's flags, the size from the EDID, as KWin asks it), pixels
+    of an eye 1920 wide. A limit nobody saved is the display's default; a limit of 0 stays 0
   * The socket service reads the kwinrc of the account that connected (the peer's uid is checked as before), not data the
     client sends; the session's path unit also watches ~/.config/kwinrc, so a change in 3D Depth reaches the next boot
   * No silent fallbacks: no limits saved is said in the journal and shown by status ("the display's default"); a saved
@@ -225,12 +222,12 @@
   Version 0.1.8 (2026-11-03)
 -------------------------------------------------------------------------------
   * This computer's DKMS key follows the edition key's
-    design: DKMS signs the modules it builds on this
-    computer (NVIDIA's open modules among them) with this computer's own key, which Secure Boot accepts only once it
-    is in the MOK list, and no package enrolls it (Debian #1076269; dkms-project/dkms #429, closed as stale). Its
-    certificate (dkms's mok_certificate, /var/lib/dkms/mok.pub by default; DER, a PEM one converted) is kept next to
-    every shim as dkms-this-computer.der, and removed there when the computer has no DKMS key, by the postinst, the
-    kernel hook, the shim and GRUB triggers and repair, as the edition's is
+    design: DKMS signs the modules it builds on this computer (NVIDIA's open modules among them) with this computer's
+    own key, which Secure Boot accepts only once it is in the MOK list, and no package enrolls it (Debian #1076269;
+    dkms-project/dkms #429, closed as stale). Its certificate (dkms's mok_certificate, /var/lib/dkms/mok.pub by
+    default; DER, a PEM one converted) is kept next to every shim as dkms-this-computer.der, and removed there when
+    the computer has no DKMS key, by the postinst, the kernel hook, the shim and GRUB triggers and repair, as the
+    edition's is
   * GRUB's menu has a second entry, "Secure Boot: enroll this computer's DKMS key", in the system's language with the
     steps in the nine languages, starting MokManager as the first does ("Enroll key from disk" asks only for a
     confirmation). GRUB looks for the certificate on the partition, by its UUID, when it reads the menu, so the entry
@@ -253,18 +250,16 @@
     GRUB_STEREO_TEXT_MM and GRUB_FONT set by the person still decide. update-grub runs once on the upgrade, so the
     menu takes the new size
   * The old-kernel cleanup runs at normal priority, as part of the update (nothing at update time is slowed on
-    purpose): sparky-stereo-kernel-keep.service
-    loses Nice=10
+    purpose): sparky-stereo-kernel-keep.service loses Nice=10
 -------------------------------------------------------------------------------
   Version 0.1.6 (2026-11-02)
 -------------------------------------------------------------------------------
-  * The boot's problems are kept
-    by the edition's one engine, sparky-stereo-problems, and shown by its session notifier; the boot's own
-    store and user units go. status and repair keep working through the engine; dismiss is the engine's Hide
-    (yours, kept listed, back when the step fails again); notify starts the session's notifier. The records
-    0.1.5 kept in /var/lib/sparky-stereo-boot/problems move into the engine once at the upgrade, keeping when
-    each was found. The messages, word for word, are built into journal catalogs; the boot's problems go when
-    the package is removed
+  * The boot's problems are kept by the edition's one engine, sparky-stereo-problems, and shown by its session
+    notifier; the boot's own store and user units go. status and repair keep working through the engine;
+    dismiss is the engine's Hide (yours, kept listed, back when the step fails again); notify starts the
+    session's notifier. The records 0.1.5 kept in /var/lib/sparky-stereo-boot/problems move into the engine
+    once at the upgrade, keeping when each was found. The messages, word for word, are built into journal
+    catalogs; the boot's problems go when the package is removed
   * A record of 0.1.5 that cannot move (unreadable, or refused by the engine) stays in the old store, which
     nothing reads any more: it is said once and kept as the boot problem old-store, which names the store and
     each record with what failed, so the next login tells it; repair tries the move again and the problem is
@@ -272,11 +267,11 @@
 -------------------------------------------------------------------------------
   Version 0.1.5 (2026-11-01)
 -------------------------------------------------------------------------------
-  * Nothing fails silently:
-    a step of the boot's upkeep that cannot do what it is for says what failed, why and what to do in the
-    system's language, keeps it with its command, exit status and output in /var/lib/sparky-stereo-boot/problems
-    until the step succeeds again (lib/problems.py), and the session shows it as a notification;
-    sparky-stereo-boot status lists the problems, repair runs again what each names, dismiss hides one
+  * Nothing fails silently: a step of the boot's upkeep that cannot do what it is for says what failed, why and
+    what to do in the system's language, keeps it with its command, exit status and output in
+    /var/lib/sparky-stereo-boot/problems until the step succeeds again (lib/problems.py), and the session shows
+    it as a notification; sparky-stereo-boot status lists the problems, repair runs again what each names,
+    dismiss hides one
   * postinst: a failed update-grub fails the package, as grub2's postinst does; systemd's reload, the units'
     start and the certificate on the EFI system partition are said and kept, and the package configures;
     update-grub runs once on the upgrade from 0.1.4, for GRUB's new record

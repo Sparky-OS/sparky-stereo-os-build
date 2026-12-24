@@ -6,8 +6,7 @@
 // can write the matching frame packing SEI (H.264 D.2.26). Anaglyph and 2D give no packing.
 // The output's eye swap is read for the log only: KWin already draws the right eye's picture in frame 0 when the output
 // swaps (s66-0003), so the mark keeps the mode's own order and the exchanged pictures do the correcting (under the output's eye
-// swap the mark stays left eye
-// first).
+// swap the mark stays left eye first).
 #pragma once
 
 #include <KPipeWire/PipeWireBaseEncodedStream>

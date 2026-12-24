@@ -17,8 +17,7 @@
 # interface of a Broadcom card appears or a Broadcom card leaves the bus (71-sparky-stereo-broadcom-wl.rules), by the driver
 # swap and at install; gone when no such card is in the computer. A file of the same name in /etc/NetworkManager/conf.d is
 # the person's and replaces this one (NetworkManager.conf(5), DESCRIPTION); it is never touched here. A failure is said and
-# kept by sparky-stereo-problems until a later run
-# works.
+# kept by sparky-stereo-problems until a later run works.
 #   write          writes the file and the record of the cards; --reload: NetworkManager reads its configuration again when
 #                  the file changed and it runs; --force-reload: also when nothing changed (the upgrade from 0.1.39)
 #   show           prints the cards, their addresses and what the file would hold; writes nothing

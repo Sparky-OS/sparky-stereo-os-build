@@ -1,8 +1,8 @@
 The image view's per-file 3D entries are the stereo layer's menu, "3D Input Format", shown through the layer's QML
 form (Stereo.FileChoiceMenu, stereo-layer 1.19.0), and its choices are kept in the layer's per-file store, the one
-Dolphin, the thumbnailers and Gwenview read. A picture
-set to Not 3D or given a packing in Dolphin or Gwenview opens that way here, the menu shows what the store holds, and
-a choice made here shows there. The file is written only by the layer's "Save the correction into the file".
+Dolphin, the thumbnailers and Gwenview read. A picture set to Not 3D or given a packing in Dolphin or Gwenview opens
+that way here, the menu shows what the store holds, and a choice made here shows there. The file is written only by
+the layer's "Save the correction into the file".
 
 The input packing, the anaglyph pair and the swap of the eyes were one choice for every picture of the view, kept
 for the session; they are now each file's own. Nothing Koko offered is gone: the layer's menu holds Automatic, side by

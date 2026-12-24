@@ -13,8 +13,8 @@
 // - on a computer with a touch screen of its own, Plasma Keyboard is the on-screen keyboard in the session's language
 //   (sparky-stereo-hardware's has-tablet-mode) and shows in tablet mode (Stereo KWin's InputMethodTabletOnly);
 // - in tablet mode the panels hide and come back as they were (plasma-workspace, plasmarc [TabletMode] HidePanels).
-// The page's condition: shown only where the hardware layer found a touch
-// screen of the computer's own (sparky-stereo-welcome-touch.sh sets the flag); `show: true` would show it on every computer.
+// The page's condition: shown only where the hardware layer found a touch screen of the computer's own
+// (sparky-stereo-welcome-touch.sh sets the flag); `show: true` would show it on every computer.
 
 import QtQuick
 import QtQuick.Controls as QQC2

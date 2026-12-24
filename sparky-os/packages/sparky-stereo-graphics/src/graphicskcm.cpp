@@ -812,8 +812,7 @@ void GraphicsKcm::setAppPreference(const QString &id, int preference)
     }
 }
 
-// Paint windows. The three ways stay the person's choice; Automatic is
-// the way measured for that kind of program on this
+// Paint windows. The three ways stay the person's choice; Automatic is the way measured for that kind of program on this
 // machine, and the processor where nothing was measured, which is how every Qt paints
 QString GraphicsKcm::wayLabel(PaintWay way) const
 {

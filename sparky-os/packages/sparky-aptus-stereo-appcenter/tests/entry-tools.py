@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """An entry's tools are the entry's: no package that an entry declares as a tool may be a Depends, Pre-Depends or Recommends of the
-app center
-package. Usage: entry-tools.py PACKAGE.deb. Reads the declarations from the package itself. Exit 1 names each offender."""
+app center package. Usage: entry-tools.py PACKAGE.deb. Reads the declarations from the package itself. Exit 1 names each
+offender."""
 import ast
 import json
 import re

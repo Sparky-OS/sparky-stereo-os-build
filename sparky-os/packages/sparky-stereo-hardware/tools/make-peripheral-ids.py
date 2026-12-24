@@ -10,9 +10,9 @@ Usage: make-peripheral-ids.py ROOTS OLH_RULES OLH_DEVICES OUTDIR
                (package) of src/devices that drives it, and that folder is the family
   OUTDIR       where the .ids files, owners.tsv and 62-sparky-stereo-peripheral-owner.rules are written
 OpenLinkHub's families are told by its own device folders. The edition carries OpenLinkHub for four of them: hubs,
-coolers, lighting nodes and power
-supplies. Its keyboards, mice, headsets and the rest stay OpenRGB's: openlinkhub.ids and owners.tsv list only the four;
-openlinkhub-families.tsv lists every id of the registry with its folder, family and whether the edition carries it.
+coolers, lighting nodes and power supplies. Its keyboards, mice, headsets and the rest stay OpenRGB's: openlinkhub.ids and
+owners.tsv list only the four; openlinkhub-families.tsv lists every id of the registry with its folder, family and whether
+the edition carries it.
 Every line of a .ids file is `vendor:product<TAB>name` (the name is the tool's own tag or file name). The first lines say which
 package and version the list was read from, so a regenerated file shows what changed.
 """

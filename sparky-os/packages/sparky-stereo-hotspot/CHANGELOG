@@ -97,11 +97,10 @@
   Version 0.1.2 (2026-12-01)
 -------------------------------------------------------------------------------
   * The
-    negotiation: a start takes, beside the
-    name and the password, one line per device that asked (device-channels= with the channels it can use, or
-    device-bands= with only its bands, as its own platform reads them) and takes the highest free channel that this
-    card may serve and every asking device named, never one a device did not name, moves included; with no device
-    asking, the order of 0.1.1 stands
+    negotiation: a start takes, beside the name and the password, one line per device that asked (device-channels=
+    with the channels it can use, or device-bands= with only its bands, as its own platform reads them) and takes the
+    highest free channel that this card may serve and every asking device named, never one a device did not name,
+    moves included; with no device asking, the order of 0.1.1 stands
   * No Wi-Fi both sides can use, or a device that could not say what it can use: nothing is started on a guess; the
     sentence says so and to connect the USB cable (the person is asked for the USB cable), kept by the
     problems engine, and the start ends with exit status 3 so the program that asked can say it on the device too

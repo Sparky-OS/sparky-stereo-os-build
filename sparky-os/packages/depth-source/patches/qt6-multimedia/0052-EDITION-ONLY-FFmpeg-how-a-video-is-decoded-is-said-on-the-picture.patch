@@ -386,8 +386,8 @@ index 92cf666..5244e35 100644
  #ifdef HAVE_MEDIA_GPU_ROUTE
 -    if (!qEnvironmentVariableIsSet("QT_FFMPEG_DECODING_HW_DEVICE_TYPES")) {
 +    // EDITION ONLY: the route library's answer comes with its sentence, in the person's
-+    // language: logged for every video and told on the picture
-+    // with the video's first decoded picture; a sentence about a hardware decoder only once its device has opened
++    // language: logged for every video and told on the picture with the video's first
++    // decoded picture; a sentence about a hardware decoder only once its device has opened
 +    auto tell = [said](const QString &text, bool once = false) {
 +        if (said)
 +            *said = { text, once };

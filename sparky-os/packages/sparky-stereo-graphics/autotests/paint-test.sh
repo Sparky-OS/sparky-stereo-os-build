@@ -5,8 +5,8 @@
 # Paint windows: how a program made with Qt Widgets paints (the processor, the graphics card batched, the
 # graphics card by Qt's OpenGL engine) by program, by kind and by the machine's measurement; what the launcher is handed
 # (QT_WIDGETS_GPU_PAINT with the GPU's variables); what is said and kept when the way cannot be had, and what ends it.
-# The three ways stay the person's choice; nothing fails
-# silently. Black box against the built commands, so the same checks fail on the build before this (red).
+# The three ways stay the person's choice; nothing fails silently. Black box against the built commands, so the same
+# checks fail on the build before this (red).
 # BIN: folder with sparky-stereo-gpu-env, sparky-stereo-gpu-record and makefixture. SRC: the package source.
 set -u
 BIN=${BIN:?}
@@ -60,8 +60,8 @@ printf '[Paint]\nBrowsers=batch\n' >"$RC"
 check "the GPU variables first, then the painting" "$(env_for host --app browser.desktop --profile performance | tr '\n' ' ' | cut -d' ' -f1,2,5)" "__GLX_VENDOR_LIBRARY_NAME=nvidia __NV_PRIME_RENDER_OFFLOAD=1 QT_WIDGETS_GPU_PAINT=batch"
 rm -f "$RC"
 
-# Automatic is each program's own: the way
-# measured for the program on the card it is drawn on; a program or a machine that was not measured stays on the processor
+# Automatic is each program's own: the way measured for the program on the card it is drawn on; a program or a machine
+# that was not measured stays on the processor
 printf '[Desktop Entry]\nType=Application\nName=Konsole\nExec=true\nCategories=Qt;KDE;System;TerminalEmulator;\n' >"$T/usr/applications/org.kde.konsole.desktop"
 row() { printf '[MeasuredPaintPrograms][%s][%s]\nWay=%s\n%s\nSource=test\n\n' "$@"; }
 { row org.kde.konsole.desktop 1002:1638 batch 'Load.animation=14.8 8.6 35.9

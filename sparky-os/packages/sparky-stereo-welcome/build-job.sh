@@ -6,8 +6,7 @@
 # debhelper, git and what lean.standalone needs: node-acorn to check the QML), with OUT and PYTHONPATH set and the
 # host's provenance facts in the environment.
 # Last update 2026/12/10 (the package as a source closure: the source is built again with dpkg-buildpackage and the gate
-# writes the build
-# record)
+# writes the build record)
 set -euo pipefail
 umask 022
 HERE=$(cd "$(dirname "$0")" && pwd)

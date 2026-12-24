@@ -70,16 +70,15 @@ int media_gpu_route_decoder(const struct media_gpu_video *video, struct media_gp
 /* 0.2.2. A caller that copies its pictures back decodes on the GPU the Graphics page names for players
  * (sparky-stereo-gpu-env); a video that GPU cannot decode in hardware goes to another GPU that can, unless the
  * person turned that off (media_gpu_route_other_gpu, on by default), and either way it is said: nothing changes
- * GPU without telling. As media_gpu_route_decoder_frames, and TEXT
- * (at most SIZE bytes, in the person's language; empty when there is nothing to say) says why the choice
- * is not that GPU's hardware decoder. Return -2 when the GPU chosen for players could not be resolved:
- * the Graphics page's command failed (it says why itself), answered nothing, or named a GPU this
- * program cannot open; nothing is decoded on another GPU in its place. The 0.2 entry points answer 0
- * (software) then, and write TEXT to stderr, so their callers use no other GPU either. Since 0.2.5 a GPU chosen
- * at launch is the players' GPU in the same way, and the players' GPU is asked first and alone: another GPU is
- * opened only when it cannot decode the video and Decode on another GPU is allowed. Since 0.2.7 a caller that imports
- * the decoded surfaces (MEDIA_GPU_FRAMES_IMPORT) is answered the same way: the players' GPU first; another GPU only when
- * Decode on another GPU and copying back are both allowed (its surfaces reach the players' GPU as a copy), and said. */
+ * GPU without telling. As media_gpu_route_decoder_frames, and TEXT (at most SIZE bytes, in the person's language; empty
+ * when there is nothing to say) says why the choice is not that GPU's hardware decoder. Return -2 when the GPU chosen
+ * for players could not be resolved: the Graphics page's command failed (it says why itself), answered nothing, or named
+ * a GPU this program cannot open; nothing is decoded on another GPU in its place. The 0.2 entry points answer 0
+ * (software) then, and write TEXT to stderr, so their callers use no other GPU either. Since 0.2.5 a GPU chosen at
+ * launch is the players' GPU in the same way, and the players' GPU is asked first and alone: another GPU is opened only
+ * when it cannot decode the video and Decode on another GPU is allowed. Since 0.2.7 a caller that imports the decoded
+ * surfaces (MEDIA_GPU_FRAMES_IMPORT) is answered the same way: the players' GPU first; another GPU only when Decode on
+ * another GPU and copying back are both allowed (its surfaces reach the players' GPU as a copy), and said. */
 int media_gpu_route_decoder_said(const struct media_gpu_video *video, enum media_gpu_frames frames,
                                  struct media_gpu_decoder *decoder, char *text, size_t size);
 /* 0.2.6. As media_gpu_route_decoder_said, and *NO_GPU (when not NULL) is 1 when no GPU of this computer decodes the

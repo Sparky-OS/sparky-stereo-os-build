@@ -2,10 +2,9 @@
 # Created by Daniel Ramos (Capitain Jack) 2026/11/26
 # Copyright 2026 under the GNU GPL3 License
 # Sparky Stereo OS: builds gtk+3.0 3.24.52-3+stereo3d2+lc1 (for GIMP's deep and HDR canvas; +stereo3d1 was made by
-# build-stereo3d1.sh from Debian's
-# 3.24.52-3): make-source-2.sh, the successor of +stereo3d1, then
-# release/build-from-lc-dsc.sh with the Lean Code link and start gate, compared with the +stereo3d1 build. The gate's
-# archive list is this folder's archive-sources.json (Debian testing, deb-multimedia, the edition's tree) unless
+# build-stereo3d1.sh from Debian's 3.24.52-3): make-source-2.sh, the successor of +stereo3d1, then
+# release/build-from-lc-dsc.sh with the Lean Code link and start gate, compared with the +stereo3d1 build. The gate's archive
+# list is this folder's archive-sources.json (Debian testing, deb-multimedia, the edition's tree) unless
 # SPARKY_LC_ARCHIVE_DIR names one.
 #   build.sh WORK PREVIOUS REPO [IMAGE]
 #   WORK      an empty folder: source/ (the .dsc and its files) and out/ (packages, buildinfo, changes, build record)

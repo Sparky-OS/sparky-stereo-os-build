@@ -3,9 +3,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # Every way a GPU choice or a step of the package can fail is said and kept, never replaced by another
-# GPU. Black box: the command line, the wrapper,
-# the session script, the maintainer scripts and the notifier, so the same checks run against an older build (red)
-# and this one (green).
+# GPU. Black box: the command line, the wrapper, the session script, the maintainer scripts and the notifier, so the
+# same checks run against an older build (red) and this one (green).
 # BIN: folder with sparky-stereo-gpu-env, sparky-stereo-gpu-record and makefixture. SRC: the package source (its
 # scripts). DEBIAN: the folder of the maintainer scripts (default SRC/share/debian). U22, U23, U24, U26
 # and U52 are the names of the rows.

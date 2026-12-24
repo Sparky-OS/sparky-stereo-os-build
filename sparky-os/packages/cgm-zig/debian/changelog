@@ -1,10 +1,10 @@
 cgm-zig (0.16.0+cgm.0399d2b19b-2) unstable; urgency=medium
 
   * The edition's zig is the zig whenever another zig is installed
-    too: the alternative is registered at
-    2147483647, the highest priority update-alternatives accepts, so automatic
-    mode never chooses another provider over it; a choice the person makes with
-    update-alternatives --config stays theirs.
+    too: the alternative is registered at 2147483647, the highest priority
+    update-alternatives accepts, so automatic mode never chooses another
+    provider over it; a choice the person makes with update-alternatives
+    --config stays theirs.
   * The Debian Zig Team's zig package (zig-defaults) ships /usr/bin/zig itself
     rather than an alternative, so dpkg would put it over this package's link:
     the preinst diverts every other package's /usr/bin/zig to

@@ -1812,8 +1812,8 @@ index 391320462a..09876cd5ce 100644
 +// clipping away from the output's edge is not part of the rule.
 +// The distance from an output's edge that the browser's own windows keep
 +// popped things from, in device pixels (a 10 px invisible border that constrains
-+// popups on the borders; KWin keeps it for
-+// popups).
++// popups on the borders;
++// KWin keeps it for popups).
 +static constexpr int32_t kStereoChromeEdgeMargin = 10;
 +
 +static bool StereoDepthTouchesOutputEdge(nsIFrame* aFrame,
@@ -2014,9 +2014,9 @@ index 391320462a..09876cd5ce 100644
 +  const double limit = aLevel > 0 ? popped : sunk;
 +  const int32_t disparity =
 +      int32_t(std::lround(double(aLevel) * limit * width / 1920.0));
-+  // The stereo window rule : a
-+  // popped element cut by the edge of the output looks wrong, so what touches
-+  // the output's edge stays at the screen.
++  // The stereo window rule : a popped element cut
++  // by the edge of the output looks wrong, so what
++  // touches the output's edge stays at the screen.
 +  if (disparity > 0 && StereoDepthTouchesOutputEdge(aFrame, disparity,
 +                                                    state.mOutputEdges)) {
 +    return Some(0);

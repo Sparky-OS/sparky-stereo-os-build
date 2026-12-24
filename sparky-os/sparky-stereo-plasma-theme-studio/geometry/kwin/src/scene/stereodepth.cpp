@@ -43,8 +43,8 @@ static constexpr int s_sunkLayers = 5;
 
 // A chain of popups (a menu, its sub-menu, the next) stacks one popped limit per level from its base, whatever the length of the
 // chain: level n is n limits out from the base, the screen for a plain window and the pinned window's level for a window kept above
-// the others, and opening a sub-menu moves nothing above
-// it. The chain stops growing at this depth, which bounds what is drawn of it.
+// the others, and opening a sub-menu moves nothing above it. The chain stops growing at this depth, which bounds what is
+// drawn of it.
 static constexpr int s_maxPopupDepth = 6;
 
 // how long a change of level lasts at the default animation speed: towards the viewer quickly, so

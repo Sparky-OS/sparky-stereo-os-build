@@ -3,9 +3,8 @@
 Kdenlive 26.08.1-1+stereo3d13+lc1 and MLT 7.40.0-1+stereo3d12+lc1, made from the published +lc1 sources of round r1118a
 (kdenlive +stereo3d6, mlt +stereo3d6), never from a work tree. The staged Kdenlive +stereo3d8 to +stereo3d12 and MLT +stereo3d7
 to +stereo3d11 of the earlier milestones and continuations enter no round: these sources carry all of it (four milestones, the third as 61f, the fourth as 61g with its
-continuations). Both build against the stereo layer 1.23.2 the round
-carries (`layer-1.23.2.sha256`; `build.sh WORK REPO IMAGE LAYER`, LAYER a folder holding those packages), installed as staged
-siblings before the build dependencies.
+continuations). Both build against the stereo layer 1.23.2 the round carries (`layer-1.23.2.sha256`; `build.sh WORK REPO
+IMAGE LAYER`, LAYER a folder holding those packages), installed as staged siblings before the build dependencies.
 
 | Package | What this recipe adds |
 |---|---|

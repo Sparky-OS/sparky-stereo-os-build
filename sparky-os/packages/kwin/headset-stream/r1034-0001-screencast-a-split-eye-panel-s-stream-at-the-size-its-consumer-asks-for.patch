@@ -6,8 +6,8 @@ Description: screencast: a split-eye panel's stream at the size its consumer ask
  blit from its own eye texture. The output and the desktop are never resized,
  so a mode change does not change the stream's size. A renegotiation that brings
  back the same size fixates the modifier again (its format still carries it as a
- choice). The stream side follows upstream merge
- request !7932 (David Edmundson); its output resize is not carried.
+ choice). The stream side follows upstream merge request !7932 (David Edmundson); its output resize is not
+ carried.
 Author: Daniel Campos Ramos
 Origin: other, Sparky Stereo OS; stream side modelled on https://invent.kde.org/plasma/kwin/-/merge_requests/7932
 Forwarded: not-needed

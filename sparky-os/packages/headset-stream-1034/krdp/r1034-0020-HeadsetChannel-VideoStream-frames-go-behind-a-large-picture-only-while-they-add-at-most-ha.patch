@@ -165,8 +165,8 @@ index 566a9b7e..95d17fae 100644
 -    // the window, and beside it the frames that may go behind a large picture while it crosses the link (HeadsetWindow::excused;
 -    // ours, continuation 19)
 +    // the window, and beside it a frame may go behind a large picture while it crosses the link (HeadsetWindow::mayGoBehind; the
-+    // next frame's bytes are not known
-+    // here)
++    // next frame's bytes are
++    // not known here)
 +    if (d->pendingFrames.size() < d->maxInFlight.load(std::memory_order_relaxed)) {
 +        return true;
 +    }

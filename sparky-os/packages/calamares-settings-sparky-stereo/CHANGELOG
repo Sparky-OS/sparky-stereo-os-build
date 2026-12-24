@@ -28,8 +28,7 @@
     (The design: swap off until memory runs short). An install on a real notebook had reported "no swap area is
     configured". Hibernation resumes from the same area as before.
   * The dual-boot step turns os-prober on for any other system it finds, Windows or another Linux, so GRUB lists it
-    and sparky-stereo-boot shows the
-    menu; the local-time clock stays for Windows only.
+    and sparky-stereo-boot shows the menu; the local-time clock stays for Windows only.
 
 -------------------------------------------------------------------------------
   Version 20261111.2~sparky9~0 (2026-11-11)

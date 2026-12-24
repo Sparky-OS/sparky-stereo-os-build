@@ -60,10 +60,10 @@ index 0000000000..7350347c72
 +/**
 + * The output the active output comes back to, and where a window opens before the pointer has moved. The person's order of the
 + * outputs (the priorities of Display Settings) decides, not the order the backend lists them
-+ * in. Three outputs in a row, listed
-+ * 0, 1, 2 by the backend with the order 2 first, then 1, then 0 (priorities 1, 2, 3 of Display Settings) in the saved configuration: KWin
-+ * starts with the active output and the pointer on the third, a window mapped before the pointer moves is placed there, and after
-+ * the pointer moves to another output the next window opens where the pointer is.
++ * in. Three outputs in a row, listed 0, 1, 2 by the backend with the order 2 first, then 1, then 0
++ * (priorities 1, 2, 3 of Display Settings) in the saved configuration: KWin starts with the active
++ * output and the pointer on the third, a window mapped before the pointer moves is placed there,
++ * and after the pointer moves to another output the next window opens where the pointer is.
 + */
 +class OutputOrderTest : public QObject
 +{

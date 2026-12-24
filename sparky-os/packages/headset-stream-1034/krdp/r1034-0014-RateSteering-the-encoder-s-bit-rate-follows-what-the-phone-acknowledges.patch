@@ -222,7 +222,7 @@ new file mode 100644
 index 00000000..2a1aed1b
 --- /dev/null
 +++ b/src/RateSteering_p.h
-@@ -0,0 +1,281 @@
+@@ -0,0 +1,282 @@
 +// SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
 +// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
 +
@@ -251,8 +251,9 @@ index 00000000..2a1aed1b
 +    double pausedShare = 0; // the share of the report the stream held the encoder back (its window or queue full)
 +};
 +
-+// The steering inside a transmission
-+// resolution.
++// The steering inside a transmission resolution: every resolution adapts its bit rate within its own range, with at
++// most 10 % of compression artifacts, and a frame is dropped rather than coded worse than that; high quality is kept
++// and the latency stays low.
 +// The encoder's bit rate follows what the target acknowledges: it starts at the panel's ceiling and is lowered to what the
 +// link delivered when the stream holds the encoder back or the acknowledgements come later than the link's own delay, and
 +// raised again while they come in time and nothing is held back. (A link congested from the first second never shows its

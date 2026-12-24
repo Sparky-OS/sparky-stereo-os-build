@@ -276,10 +276,10 @@ index 00000000..d83518d3
 +namespace KRdp
 +{
 +// The kind of connection a headset's session arrives on, as this computer can observe it (one calibration per device and kind
-+// of
-+// connection). A
-+// kind is told by the interface the session arrives on. Ours: the names and how each is read (the interface's own sysfs
-+// folder, and NetworkManager for what a Wi-Fi interface is doing):
++// of connection). A kind is told by the interface the
++// session arrives on. Ours: the names and how each is
++// read (the interface's own sysfs folder, and
++// NetworkManager for what a Wi-Fi interface is doing):
 +// - "wired": an Ethernet interface of this computer (the phone comes through the router);
 +// - "wifi": this computer joined a Wi-Fi network (the router's);
 +// - "hotspot": this computer's own access point (the phone joined the computer);
@@ -436,8 +436,8 @@ index 00000000..d83518d3
 +}
 +}
 +
-+// One calibration's result, kept per paired device and kind of
-+// connection, and what it was measured for. Ours: a kept result is used again only for the same desktop
++// One calibration's result, kept per paired device and kind of connection, and what
++// it was measured for. Ours: a kept result is used again only for the same desktop
 +// picture size, codec and refresh; anything else is calibrated again and replaces it.
 +struct StoredCalibration {
 +    QSize desktop;

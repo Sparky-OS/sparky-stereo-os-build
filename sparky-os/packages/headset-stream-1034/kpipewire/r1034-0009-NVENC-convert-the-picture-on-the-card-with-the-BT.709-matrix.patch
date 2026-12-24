@@ -5,14 +5,13 @@ Subject: [PATCH] NVENC: convert the picture on the card with the BT.709 matrix
 
 The H.264 and HEVC NVENC encoders converted every picture from RGBA to 4:2:0 with
 swscale on the processor, about two thirds of the producer thread's time (15.9 of
-krdpserver's 16.8 processor seconds in 20 s at 1080p60 with
-H.264). The
-picture is now uploaded to the shared CUDA device once and converted there by
-scale_cuda with the BT.709 matrix in the stream's range (FFmpeg 9.0 and newer,
-9bbe8397e2c0 by Zhao Zhili), padded to even sizes by pad_cuda, and NVENC takes the
-CUDA frames. The colours equal the processor's route: one RGBA picture through
-each encoder's own graph reads Y 75, Cb 138, Cr 173 in full range and 80, 137, 168
-in limited (BT.709 gives 74.9, 137.7, 173.1 and 80.4, 136.5, 167.6).
+krdpserver's 16.8 processor seconds in 20 s at 1080p60 with H.264). The picture is
+now uploaded to the shared CUDA device once and converted there by scale_cuda with
+the BT.709 matrix in the stream's range (FFmpeg 9.0 and newer, 9bbe8397e2c0 by Zhao
+Zhili), padded to even sizes by pad_cuda, and NVENC takes the CUDA frames. The
+colours equal the processor's route: one RGBA picture through each encoder's own
+graph reads Y 75, Cb 138, Cr 173 in full range and 80, 137, 168 in limited (BT.709
+gives 74.9, 137.7, 173.1 and 80.4, 136.5, 167.6).
 
 When the card's conversion cannot start (no CUDA filters in FFmpeg, no CUDA
 device, a graph CUDA refuses), the processor converts with the same matrix as

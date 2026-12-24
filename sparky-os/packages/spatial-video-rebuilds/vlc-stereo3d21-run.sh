@@ -9,7 +9,7 @@
 #   IMAGE  the container image (its apt sources: the edition at pin 1001 over Debian testing and deb-multimedia)
 #   OUT    an empty folder for the build (the packages end in OUT/out/lc)
 #   REPO   the published repository, a folder (default /var/tmp/sparky-repo-current), mounted at /repo for the link gate
-#   VLC_PREV_DIR  the folder that holds the +stereo3d20+lc1 source and .deb files (default REPO's pool; before round r1116a is published, the stage)
+#   VLC_PREV_DIR  the folder that holds the +stereo3d20+lc1 source and .deb files (default REPO's pool; before round r1116a is published, its stage folder)
 # The recipe's own folder must be committed: the record then says recipeDirty False.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)

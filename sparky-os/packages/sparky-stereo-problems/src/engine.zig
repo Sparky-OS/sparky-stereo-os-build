@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // sparky-stereo-problems: the one place where a step of the edition that cannot do what it is for keeps what failed,
-// why and what to do, until it is
-// repaired.
+// why and what to do, until it is repaired.
 //
 // One record per file in a flat store, written through a dot-file and renamed, under a flock of the store's .lock:
 //   /var/lib/sparky-stereo-problems         the machine's, kept until repaired

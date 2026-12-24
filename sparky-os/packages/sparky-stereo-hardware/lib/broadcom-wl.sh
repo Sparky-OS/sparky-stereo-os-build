@@ -7,8 +7,8 @@
 # with its licence shown. Debian's package is never modified, repacked or rebuilt here: the very file whose copyright
 # file the person read is the file that is installed (from the driver pool on the disk when it is there, else from the
 # network), and each step is checked after it is done: a step that fails stops the rest, says what failed, why and what
-# to do, and is kept in the problems engine until the Wi-Fi
-# works. Sourced by sparky-stereo-hardware after actions.sh (log, run, err, apt_install, load_strings).
+# to do, and is kept in the problems engine until the Wi-Fi works. Sourced by sparky-stereo-hardware after actions.sh
+# (log, run, err, apt_install, load_strings).
 
 WL_PACKAGE=broadcom-sta-dkms
 WL_DKMS_NAME=broadcom-sta
@@ -456,9 +456,8 @@ wl_verify() {
 }
 
 # A card that a free driver of our kernel and wl both drive (the BCM4331 of a MacBookPro9,2 runs on b43).
-# The kernel's driver
-# keeps the card and nothing is installed unasked, as before; wl is offered with Broadcom's licence, and the way back is
-# offered once wl has the card. Which of the two is the default stays as it was.
+# The two give a person different results, so both are offered: the kernel's driver keeps the card and nothing is
+# installed unasked; wl is offered with Broadcom's licence, and the way back is offered once wl has the card.
 # A swap that fails is undone (wl out, broadcom-sta-dkms purged, the kernel's driver back) and said; nothing is left half
 # done.
 

@@ -1,17 +1,17 @@
 Description: outputs: a colour intensity for every output
  A per-output setting, colorIntensity (1 the picture as it is, 0 grey, up to 2
  more intense), kept in kwinoutputconfig.json with the output's other
- settings. DrmOutput applies it once, when
- the shadow buffer is drawn into the scanout buffer: the chroma of each colour,
- in Oklab (Bjorn Ottosson, 2020), is scaled in the blending colour space, so
- lightness, hue and greys stay and the blending white (night light's too) stays
- white; above 1 the largest scale that keeps the colour inside the screen's
- range is taken instead of clipping a channel. It is applied to each eye before
- any 3D output filter (side by side, top and bottom, frame packing, anaglyph,
- rows, columns, checkerboard, line alternative, the picture of picture and
- depth; never to depth samples), in the ICC pass too. With a value other than 1
- the output uses its shadow buffer and its primary plane only, so the cursor and
- overlays go through it; at 1 nothing changes.
+ settings. DrmOutput applies it once, when the shadow buffer is drawn into the
+ scanout buffer: the chroma of each colour, in Oklab (Bjorn Ottosson, 2020), is
+ scaled in the blending colour space, so lightness, hue and greys stay and the
+ blending white (night light's too) stays white; above 1 the largest scale that
+ keeps the colour inside the screen's range is taken instead of clipping a
+ channel. It is applied to each eye before any 3D output filter (side by side,
+ top and bottom, frame packing, anaglyph, rows, columns, checkerboard, line
+ alternative, the picture of picture and depth; never to depth samples), in the
+ ICC pass too. With a value other than 1 the output uses its shadow buffer and
+ its primary plane only, so the cursor and overlays go through it; at 1 nothing
+ changes.
  .
  Assisted-by: Claude Opus 5.5
 Author: Daniel Campos Ramos

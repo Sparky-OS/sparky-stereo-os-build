@@ -1,11 +1,11 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/12
 # Copyright 2026 under the GNU GPL3 License
-# The next +lc1 source of gwenview, 4:26.04.0-1+stereo3d13, from the staged
-# 4:26.04.0-1+stereo3d12+lc1, after the way of ../correction-save-746/next-source.sh: the given source unpacked; this
-# folder's patch appended to its series; libstereo-layer-dev raised to 1.25.0 in Build-Depends (the layer that gives the size
-# one view is shown at, Picture::oneViewSize(), which the patch takes); the plain entry, then the Lean Code entry, on top
-# of that source's history (repo/lc-successor.py --in-place --overlay), so the old changelog stays a byte identical suffix.
+# The next +lc1 source of gwenview, 4:26.04.0-1+stereo3d13, from the staged 4:26.04.0-1+stereo3d12+lc1, after the way of
+# ../correction-save-746/next-source.sh: the given source unpacked; this folder's patch appended to its series;
+# libstereo-layer-dev raised to 1.25.0 in Build-Depends (the layer that gives the size one view is shown at,
+# Picture::oneViewSize(), which the patch takes); the plain entry, then the Lean Code entry, on top of that source's history
+# (repo/lc-successor.py --in-place --overlay), so the old changelog stays a byte identical suffix.
 #   next-source.sh GIVEN.dsc OUT
 # Run it where dpkg-source is (the Lean Code migration container; round.sh does).
 set -euo pipefail

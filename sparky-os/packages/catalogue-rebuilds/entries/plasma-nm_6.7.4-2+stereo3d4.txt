@@ -6,8 +6,7 @@ plasma-nm (4:6.7.4-2+stereo3d4) unstable; urgency=medium
     followed after a move to another channel; the hotspot's channel in its
     settings (Automatic, or one of the channels the card may serve here, read
     from the card) with the last start's reason. (first built as +stereo3d3, which was
-    never
-    published)
+    never published)
   * The hotspot's settings gain "Turn on again after NetworkManager restarts",
     on by default: a hotspot that was up comes back by itself after
     NetworkManager restarts (its own upgrade does it), with the same channel

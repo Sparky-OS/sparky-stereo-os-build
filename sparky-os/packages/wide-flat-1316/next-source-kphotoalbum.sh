@@ -1,12 +1,12 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/22
 # Copyright 2026 under the GNU GPL3 License
-# The next +lc1 source of kphotoalbum, 6.2.0-1+stereo3d7, from the published
-# 6.2.0-1+stereo3d4+lc1, after the way of ../album-programs-551c/next-source.sh: the given source unpacked; this folder's
-# patch appended to its series (the 3D viewer turns only by what the stereo layer did not already turn);
-# libstereo-layer-dev raised to 1.26.3 in Build-Depends (the layer with Picture::appliedOrientation(), whose libstereo-layer1
-# Breaks a kphotoalbum older than this one); the plain entry, then the Lean Code entry, on top of that source's history
-# (repo/lc-successor.py --in-place --overlay), so the old changelog stays a byte identical suffix.
+# The next +lc1 source of kphotoalbum, 6.2.0-1+stereo3d7, from the published 6.2.0-1+stereo3d4+lc1, after the way of
+# ../album-programs-551c/next-source.sh: the given source unpacked; this folder's patch appended to its series (the 3D viewer
+# turns only by what the stereo layer did not already turn); libstereo-layer-dev raised to 1.26.3 in Build-Depends (the layer
+# with Picture::appliedOrientation(), whose libstereo-layer1 Breaks a kphotoalbum older than this one); the plain entry, then
+# the Lean Code entry, on top of that source's history (repo/lc-successor.py --in-place --overlay), so the old changelog
+# stays a byte identical suffix.
 #   next-source-kphotoalbum.sh GIVEN.dsc OUT
 # Run it where dpkg-source is (the Lean Code migration container; round.sh does).
 set -euo pipefail

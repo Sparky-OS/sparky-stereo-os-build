@@ -1,9 +1,9 @@
 # SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
 # SPDX-License-Identifier: MIT
-"""C and C++ lose their comment-only lines completely, keep their
-authored empty lines and get no #line, so their lean line numbers differ from the authored ones; the
-resolver finds a lean line's authored line by its content ("simple - pick the line content and search it
-on the source"), and the neighbouring lean lines pick among lines of the same content."""
+"""C and C++ lose their comment-only lines completely, keep their authored empty lines and get no #line,
+so their lean line numbers differ from the authored ones; the resolver finds a lean line's authored line
+by its content ("simple - pick the line content and search it on the source"), and the neighbouring lean
+lines pick among lines of the same content."""
 
 import os
 import re

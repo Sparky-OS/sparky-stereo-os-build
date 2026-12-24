@@ -9,8 +9,7 @@ the wrong speakers. And a mono stream (the centre channel alone) had its
 SPA_AUDIO_CHANNEL_MONO position written without being counted, so the
 auxiliary channel loop wrote AUX0 over it: PipeWire took the one channel as
 an unpositioned first channel and played it in the left speaker only (every mono file
-in VLC Stereo +stereo3d29: FLAC, Vorbis, Opus,
-TTA).
+in VLC Stereo +stereo3d29: FLAC, Vorbis, Opus, TTA).
 VLC 4's own module, by the same author, never had the mono branch: a centre
 channel is the front centre one, which PipeWire spreads to both speakers.
 

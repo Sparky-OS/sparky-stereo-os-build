@@ -2,10 +2,9 @@
 # Created by Daniel Ramos (Capitain Jack) 2026/11/05
 # Copyright 2026 under the GNU GPL3 License
 # Sparky Stereo OS: the +lc1 source of a stereo-layer release (1.13.0-1, which carries the writers of a video's 3D layout,
-# stereo_mark_save in
-# libstereo-av) from the release clone: the orig tarball is the clone's `git archive` of the
-# release tag without debian/, the Debian part is the clone's debian/ (its changelog names the version), and the Lean Code
-# source is prepared with this tree's toolkit, as for the published 1.12.0-4+lc1 (the Qt moc and QML registration read the
+# stereo_mark_save in libstereo-av) from the release clone: the orig tarball is the clone's `git archive` of the release
+# tag without debian/, the Debian part is the clone's debian/ (its changelog names the version), and the Lean Code source
+# is prepared with this tree's toolkit, as for the published 1.12.0-4+lc1 (the Qt moc and QML registration read the
 # authored headers and sources, so those stay as written). Then build.sh builds it with the link and start gate.
 #   stereo-layer-source.sh FORK_CLONE REV OUT
 set -euo pipefail

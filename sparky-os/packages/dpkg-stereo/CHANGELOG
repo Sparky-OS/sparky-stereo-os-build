@@ -181,10 +181,9 @@
 -------------------------------------------------------------------------------
   * debsums is a Depends. --debsums is a feature of the package,
     and "a dependency a designed feature needs is a
-    Depends"; 0.1.38 had it as a
-    Suggests. debsums is 108 KB installed (Depends libdpkg-perl,
-    libfile-fnmatch-perl, perl). --debsums still says what to do when debsums
-    was removed afterwards (LOCAL81, exit 2).
+    Depends"; 0.1.38 had it as a Suggests. debsums is 108 KB installed (Depends
+    libdpkg-perl, libfile-fnmatch-perl, perl). --debsums still says what to do
+    when debsums was removed afterwards (LOCAL81, exit 2).
 
 -------------------------------------------------------------------------------
   Version 0.1.38 (2026-11-06)
@@ -358,14 +357,13 @@
 -------------------------------------------------------------------------------
   * A dpkg run that changes nothing costs the hooks almost nothing. On the A10 (run aba2-20261103)
     `dpkg --configure -a` with nothing to do took 1.4 to 1.8 s lean against 1.0 s with nothing projected. In the test
-    container
-    (Debian testing, 3,856 packages, 1,302 record tables, 53,500 records, 105 projected conffiles,
-    a Ryzen 5 5600G) dpkg alone took 65 ms, and 0.1.28's two hooks 368 ms more; 0.1.29's take 64 ms (median of 10;
-    of 20 alternating runs: 380 against 115 ms, and 649 against 171 ms on a busier machine). Where it went: each hook
+    container (Debian testing, 3,856 packages, 1,302 record tables, 53,500 records, 105 projected conffiles, a Ryzen 5
+    5600G) dpkg alone took 65 ms, and 0.1.28's two hooks 368 ms more; 0.1.29's take 64 ms (median of 10; of 20
+    alternating runs: 380 against 115 ms, and 649 against 171 ms on a busier machine). Where it went: each hook
     compiled the 2,900-line program (28 ms) and imported modules it rarely needs (64 ms: concurrent.futures alone
     brings logging, traceback and _colorize); pre-invoke put every lean conffile back in its package's bytes for every
-    run and post-invoke projected each again, reading their packages' record tables; post-invoke parsed dpkg's
-    whole database, looked at every package's file list and read every recorded conffile.
+    run and post-invoke projected each again, reading their packages' record tables; post-invoke parsed dpkg's whole
+    database, looked at every package's file list and read every recorded conffile.
   * The program is /usr/lib/dpkg-stereo/dpkg_stereo.py, byte-compiled by the postinst (py3compile, removed by the
     prerm's py3clean, as Debian's Python packages are), and /usr/sbin/dpkg-stereo loads it; a module is imported
     when it is first needed; the hooks parse no options (dpkg.cfg.d runs them without any); the problems engine is
@@ -462,19 +460,17 @@
 -------------------------------------------------------------------------------
   Version 0.1.27 (2026-11-03)
 -------------------------------------------------------------------------------
-  * The
-    other architecture of a projected Multi-Arch: same package installs, upgrades, reinstalls and is
+  * The other architecture of a projected Multi-Arch: same package installs, upgrades, reinstalls and is
     removed. Debian's dpkg refused it ("trying to overwrite shared '/usr/share/gcc/python/libstdcxx/v6/
-    __init__.py', which is different from other instances of package libstdc++6:i386", apt exit 100),
-    so Steam and wine32 could not be installed where dpkg-stereo had projected libstdc++6. The edition's
-    dpkg (1.23.11+stereo3d1+lc1) accepts a shared file that is the projection this package's record
-    names when the file being unpacked is the file every other instance shipped and the recorded
-    original, and refuses every other difference as Debian's dpkg does; this package pre-depends on it
-    (dpkg-lean-code, the contract it provides), so apt unpacks and configures the edition's dpkg in dpkg runs
-    before this package's, and the twins an apt run brings with it are unpacked by the new dpkg even with
-    APT::Immediate-Configure=false (measured on a machine with systemd: with a plain Depends, apt put Debian's
-    dpkg, the edition's and the twins in one dpkg run, which refused libstdc++6:i386). Shared files stay
-    projected, as every other file.
+    __init__.py', which is different from other instances of package libstdc++6:i386", apt exit 100), so Steam
+    and wine32 could not be installed where dpkg-stereo had projected libstdc++6. The edition's dpkg
+    (1.23.11+stereo3d1+lc1) accepts a shared file that is the projection this package's record names when the
+    file being unpacked is the file every other instance shipped and the recorded original, and refuses every
+    other difference as Debian's dpkg does; this package pre-depends on it (dpkg-lean-code, the contract it
+    provides), so apt unpacks and configures the edition's dpkg in dpkg runs before this package's, and the
+    twins an apt run brings with it are unpacked by the new dpkg even with APT::Immediate-Configure=false
+    (measured on a machine with systemd: with a plain Depends, apt put Debian's dpkg, the edition's and the
+    twins in one dpkg run, which refused libstdc++6:i386). Shared files stay projected, as every other file.
   * One projection, one record, for a shared file: a run that installs or reinstalls the other
     architecture's instance reads that instance's record too, so the file our dpkg put back in the
     package's bytes is projected again from the same checked render, and its record moves to the
@@ -495,17 +491,15 @@
 -------------------------------------------------------------------------------
   Version 0.1.25 (2026-11-02)
 -------------------------------------------------------------------------------
-  * A step that does not complete
-    is kept by the edition's one engine, sparky-stereo-problems, and shown by its session notifier, whose Repair
-    runs dpkg-stereo --repair; the package's own store and user units go. --problems and --repair keep working
-    through the engine; --dismiss is the engine's Hide (yours, kept listed, back when the step fails again);
+  * A step that does not complete is kept by the edition's one engine, sparky-stereo-problems, and shown by its
+    session notifier, whose Repair runs dpkg-stereo --repair; the package's own store and user units go.
+    --problems and --repair keep working through the engine; --dismiss is the engine's Hide (yours, kept listed,
+    back when the step fails again);
     --notify starts the session's notifier. What a step could not do (its items) is the record's data. The
-    messages, word for word, are built into journal catalogs; the problems go when the package is removed
-  * Nothing fails
-    silently. A step that cannot do what it is for says what failed, why
-    and what to do, in the system's language with the English line beside
-    it, and keeps it in /var/lib/dpkg-stereo/problems/STEP.json until the
-    step next succeeds. New commands: --problems (exit 1 while any is kept),
+    messages, word for word, are built into journal catalogs; the problems go when the package is removed *
+  Nothing fails silently. A step that cannot do what it is for says what failed, why and what to do, in the
+  system's language with the English line beside it, and keeps it in /var/lib/dpkg-stereo/problems/STEP.json
+  until the step next succeeds. New commands: --problems (exit 1 while any is kept),
     --repair (runs again what each problem names), --dismiss STEP and
     --notify (the session's side: dpkg-stereo-problems.path shows each
     problem once as a notification). The messages ship in the nine
@@ -591,12 +585,12 @@
 -------------------------------------------------------------------------------
   * The lean toolkit's link gate (linkcheck.py, carried here with the rest
     of the toolkit; dpkg-stereo itself does not run it) asks first whether
-    an ELF file is the host's. qemu-system-data
-    (Architecture: all) ships QEMU's guest firmware in /usr/share/qemu,
-    and QEMU's machine models read it with load_elf() into the guest; the
-    gate ran its machine check before deciding how a file is consumed, so
-    the published 1:11.1.2+ds-3+stereo3d6+lc1 failed as a predecessor
-    ("ELF machine does not match amd64") and stopped the build of
+    an ELF file is the host's. qemu-system-data (Architecture: all) ships
+    QEMU's guest firmware in /usr/share/qemu, and QEMU's machine models read it
+    with load_elf() into the guest; the gate ran its machine check before
+    deciding how a file is consumed, so the published
+    1:11.1.2+ds-3+stereo3d6+lc1 failed as a predecessor ("ELF machine does not
+    match amd64") and stopped the build of
     +stereo3d7. Eight files are foreign: hppa-firmware.img,
     hppa-firmware64.img (with PT_INTERP /usr/lib/pa20_64/dld.sl and a
     dynamic section), openbios-ppc, openbios-sparc32, openbios-sparc64,
@@ -693,12 +687,12 @@
   Version 0.1.20 (2026-11-01)
 -------------------------------------------------------------------------------
   * C and C++ lose their comment-only lines completely, as every other
-    language does: no #line, and no empty line
-    where a comment was; the authored empty lines stay. Their lean line
-    numbers differ from the authored ones, so __LINE__, assert messages,
-    diagnostics and debug line tables name lean lines. A comment that ended
-    a backslash continuation takes that backslash with it. The renderer
-    identity is lean 0.1.20 (collapse-blank,pointer,c-drop-lines).
+    language does: no #line, and no empty line where a comment was; the
+    authored empty lines stay. Their lean line numbers differ from the authored
+    ones, so __LINE__, assert messages, diagnostics and debug line tables name
+    lean lines. A comment that ended a backslash continuation takes that
+    backslash with it. The renderer identity is lean 0.1.20
+    (collapse-blank,pointer,c-drop-lines).
   * dpkg-stereo --resolve PATH:LINE[:COL] finds the authored line by the lean
     line's content in the authored file (the HR companion or the pristine
     copy): the line's code, its comments and blanks aside; where the same
@@ -785,8 +779,8 @@
   * C and C++ keep each removed comment's line breaks instead of writing #line
     after every removed run: every authored line keeps its number, and GCC no
     longer pays for the directives (with #line, preprocessing Debian's libstdc++
-    headers took 24.8% more instructions than the
-    originals). The pointer takes a line a removed comment emptied.
+    headers took 24.8% more instructions than the originals). The pointer takes
+    a line a removed comment emptied.
   * The GCC check also compares where every logical line starts, the lines
     of every fully preprocessed token, and refuses any added line control.
   * On upgrade, --repair-consumers and the dpkg hooks project again the C and

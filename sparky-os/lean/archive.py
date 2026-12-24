@@ -562,8 +562,7 @@ def unpack(deb, root, check_space=None, diversions=None, package_name=None):
 
 def space(path, required=0, minimum=2 << 30, root_minimum=1 << 30):
     """Refuse writes before either the scratch or root filesystem floor is crossed (the house floors by default, 1 GiB on the
-    root file system, 2 GiB on another
-    disk)."""
+    root file system, 2 GiB on another disk)."""
     path = Path(path)
     root_free = shutil.disk_usage('/').free
     if root_free < root_minimum:

@@ -9,9 +9,8 @@ whose filter has no sandbox branch: the check that keeps zwp_input_method_v1
 and zwp_input_panel_v1 to KWin's own input method sat below the early
 "not blacklisted, allowed" return and never ran, so any client could bind
 them (a Fcitx 5 started by D-Bus activation in a Plasma Keyboard session replaced
-KWin's input
-panel). The input method's own connection
-gets every interface, as upstream's second commit has it.
+KWin's input panel). The input method's own connection gets every interface, as
+upstream's second commit has it.
 
 Origin: backport, https://invent.kde.org/plasma/kwin/-/merge_requests/9601
 Author: Vlad Zahorodnii

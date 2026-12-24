@@ -262,8 +262,8 @@ index aa07f83d..c4427f5e 100644
 +    // The descriptor a server that measures the link itself works with (the transmission resolution is calibrated on the
 +    // target): an app that takes any size and only guessed its link format is taken as on the native
 +    // link, so the computer calibrates; a format the person chose, and an older app's, stay as they are. The mark stays,
-+    // so the confirmed descriptor tells the app its guess was set
-+    // aside.
++    // so the confirmed descriptor tells
++    // the app its guess was set aside.
 +    PanelDescriptor calibratedByTheComputer() const;
      QSize encodedPixels() const;
  

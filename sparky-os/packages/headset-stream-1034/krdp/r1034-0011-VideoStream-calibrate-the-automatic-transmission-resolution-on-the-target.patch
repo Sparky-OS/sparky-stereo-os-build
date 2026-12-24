@@ -423,8 +423,8 @@ index 00000000..93ad136e
 +namespace KRdp
 +{
 +// What the person set for the headset's screen in Display Settings, read through libkscreen as the page reads
-+// it: a transmission size of their own (the search never changes
-+// it) or Automatic, and the screen's mode (the desktop's resolution; a new one starts the search again).
++// it: a transmission size of their own (the search never changes it) or Automatic, and
++// the screen's mode (the desktop's resolution; a new one starts the search again).
 +class TransmissionChoice : public QObject
 +{
 +    Q_OBJECT

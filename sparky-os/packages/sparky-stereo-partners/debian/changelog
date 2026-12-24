@@ -30,17 +30,16 @@ sparky-stereo-partners (0.1.2) unstable; urgency=medium
 sparky-stereo-partners (0.1.1) unstable; urgency=medium
 
   * llama.cpp, the other local engine (Ollama first; llama.cpp is a path the person
-    chooses): an interface of
-    its own, llama.cpp on this computer, and its row on the page: install
-    (Debian's llama-server with ggml's Vulkan back end, the size shown first,
-    through the same pkexec helper), turn on and off, its models (the files
-    in ~/.local/share/llama.cpp/models; it downloads no model by itself),
-    "Open the models folder" and "Look again". Its user service,
-    sparky-stereo-llama-server.service, is installed off; it starts
-    llama-server in router mode on 127.0.0.1:8080, offline, on the card the
-    Partners choice names, and lets only this computer's own pages call it
-    from a browser (--cors-origins localhost). Debian's llama.cpp-services is
-    not installed: its system service would start at installation.
+    chooses): an interface of its own, llama.cpp on this computer, and its row
+    on the page: install (Debian's llama-server with ggml's Vulkan back end, the
+    size shown first, through the same pkexec helper), turn on and off, its
+    models (the files in ~/.local/share/llama.cpp/models; it downloads no model
+    by itself), "Open the models folder" and "Look again". Its user service,
+    sparky-stereo-llama-server.service, is installed off; it starts llama-server
+    in router mode on 127.0.0.1:8080, offline, on the card the Partners choice
+    names, and lets only this computer's own pages call it from a browser
+    (--cors-origins localhost). Debian's llama.cpp-services is not installed:
+    its system service would start at installation.
   * Ollama's service: "Sign in…" through the local engine (Ollama's own
     route: ollama.com's page opens in the browser, and Ollama's key for this
     computer is linked to the account there), "Check", "Sign out", and
@@ -66,11 +65,10 @@ sparky-stereo-partners (0.1.1) unstable; urgency=medium
     names the add-on) from the page's text choice, unlocked, with no key;
     after every change of a choice and at login; removed when Betterbird is
     not installed or the choice is one ThunderAI cannot use.
-  * The page in the eight other languages
-    (de, es, fr, pl, ja, ko, zh_CN, zh_TW, with the page's name, keywords,
-    category and PolicyKit prompts); tests/check-lang.py runs in the build,
-    and names the sentences waiting for the next translation run
-    (po/pending-translation.txt).
+  * The page in the eight other languages (de, es, fr, pl, ja, ko, zh_CN,
+    zh_TW, with the page's name, keywords, category and PolicyKit prompts);
+    tests/check-lang.py runs in the build, and names the sentences waiting
+    for the next translation run (po/pending-translation.txt).
   * The command's --help and its plain status, which people read, go
     through the catalogue.
   * Twenty-nine new sentences in English and pt_BR; the shipped interfaces'

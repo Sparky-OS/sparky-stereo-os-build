@@ -16,9 +16,9 @@
 #                                call it already (Debian's /etc/bash.bashrc, fish's own handler); zsh does not, so /etc/zsh/zshrc is
 #                                diverted and ours sources Debian's, then /etc/zsh_command_not_found
 # Debian's /etc/issue, /etc/issue.net, 10-uname, nanorc and zshrc are diverted to *.debian (their owners offer no place of their own for
-# these) and given back when the package is removed. A diversion is added
-# before its owner's conffile may be installed: the preinst moves the owner's pending PATH.dpkg-new to the diverted
-# name, so our file at PATH never replaces it (Debian Policy, appendix 7: "dpkg does not handle it well").
+# these) and given back when the package is removed. A diversion is added before its owner's conffile may be installed: the
+# preinst moves the owner's pending PATH.dpkg-new to the diverted name, so our file at PATH never replaces it (Debian Policy,
+# appendix 7: "dpkg does not handle it well").
 # Up to 20261102 the skel .bashrc was diverted too; the postinst gives bash's own back.
 # A person's change to a file under /etc is kept across upgrades (Debian Policy 10.7.3): /etc/motd and the
 # two skel files are conffiles; the five at diverted names are kept through ucf by the postinst from the defaults in
@@ -105,8 +105,7 @@ PY
 
 # Debian's skel .bashrc reads ~/.bash_aliases after it has made the prompt and the ls alias, so a new account gets
 # what our own copy of that .bashrc gave up to 20261102, with bash's .bashrc left as bash ships it.
-# Sparky Stereo OS: the file
-# lands in every new account's home, so it says only what its lines do.
+# Sparky Stereo OS: the file lands in every new account's home, so it says only what its lines do.
 cat >"$D/etc/skel/.bash_aliases" <<'BASH'
 # Sparky Stereo OS: read by Debian's ~/.bashrc, after it has made the prompt.
 # The coloured prompt on every terminal, the Linux console too (force_color_prompt=yes in ~/.bashrc does the same):
@@ -172,8 +171,7 @@ subst() { # subst DIVERTED TEMPLATE: the maintainer-script template with this pa
 }
 subst "$DIVERTED" "$HERE/preinst.in" >"$D/DEBIAN/preinst"
 # 20261102 and older diverted $GIVEN_BACK: the postinst gives the owning package's file back (a preinst removal would make
-# dpkg delete it as one our old version shipped,
-# measured)
+# dpkg delete it as one our old version shipped, measured)
 subst "$DIVERTED" "$HERE/postinst.in" >"$D/DEBIAN/postinst"
 subst "$DIVERTED $GIVEN_BACK" "$HERE/postrm.in" >"$D/DEBIAN/postrm"
 chmod 755 "$D/DEBIAN/preinst" "$D/DEBIAN/postinst" "$D/DEBIAN/postrm"

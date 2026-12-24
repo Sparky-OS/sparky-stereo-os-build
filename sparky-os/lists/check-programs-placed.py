@@ -4,8 +4,7 @@
 # Every program the edition's repository publishes (a package with a desktop entry) must have a place:
 # the image (image.list, or apps.list outside the role tasks), a role task (roles.tsv), one of the other
 # lists, or an integration. On 2026-10-31 our browser, Marble and the KDAB demonstrator were in the
-# repository and in no list, so no image or task installed
-# them.
+# repository and in no list, so no image or task installed them.
 # A Plasma wallpaper type counts as a program too: it has no desktop entry, so until 2026-12-10 this check never saw one,
 # and the edition's own Stereo Image (plasma-wallpaper-stereo-image) was on no list and on no image.
 # Usage: check-programs-placed.py [--metas <make-meta.py output dir>] [--image <the image's dpkg -l>] <repository Contents files>...

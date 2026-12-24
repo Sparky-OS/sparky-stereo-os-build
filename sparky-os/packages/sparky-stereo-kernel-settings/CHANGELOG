@@ -101,8 +101,8 @@
 -------------------------------------------------------------------------------
   Version 20261010.1~sparky9~0 (2026-10-10)
 -------------------------------------------------------------------------------
-  * vm.swappiness = 1. Our explanation: a low value treats swap I/O as
-    more expensive than filesystem paging; 0 is also allowed. 20261010 had left it at the kernel default (60)
+  * vm.swappiness = 1. Our explanation: a low value treats swap I/O as more expensive than filesystem paging; 0 is also
+    allowed. 20261010 had left it at the kernel default (60)
 
 -------------------------------------------------------------------------------
   Version 20261010~sparky9~0 (2026-10-10)

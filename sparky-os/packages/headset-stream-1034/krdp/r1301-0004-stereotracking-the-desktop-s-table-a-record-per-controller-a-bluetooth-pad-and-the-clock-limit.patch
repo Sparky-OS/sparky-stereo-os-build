@@ -778,8 +778,8 @@ index 0000000..4853f0d
 @@ -0,0 +1,119 @@
 +// SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
 +// SPDX-License-Identifier: BSD-2-Clause
-+// where Start and the pad's up and down are on a controller, from the
-+// desktop's controller table (SDL's game controller database), read by a helper process without acting on the device.
++// where Start and the pad's up and down are on a controller, from the desktop's controller table
++// (SDL's game controller database), read by a helper process without acting on the device.
 +#include "ControllerTable.h"
 +#include <chrono>
 +#include <cstdio>

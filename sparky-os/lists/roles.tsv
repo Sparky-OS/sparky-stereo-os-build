@@ -1,12 +1,10 @@
-# Role of each package for the task packages
-# task-sparky-stereo-<role>. Columns: package, roles (comma separated).
+# Role of each package for the task packages task-sparky-stereo-<role>. Columns: package, roles (comma separated).
 # Packages of apps.list not named here stay in sparky-stereo-desktop, the core everyone gets.
 # Packages named here but in no list are role-only: they install with their task.
 # Roles: gamer designer creator musician scientist student simmer maker engineer developer os-developer partner-accessibility
 # Third column, for scientist and student
-# only: 3d = shows stereo on Sparky Stereo OS today, into
-# task-sparky-stereo-<role>; 2d = not yet, into task-sparky-<role>. A program moves to 3d when
-# its stereo is proven.
+# only: 3d = shows stereo on Sparky Stereo OS today, into task-sparky-stereo-<role>; 2d = not yet, into task-sparky-<role>. A
+# program moves to 3d when its stereo is proven.
 # --- gamer: the games, gaming and runtimes lists go here whole (make-meta.py), plus:
 antimicro	gamer,simmer
 chiaki	gamer
@@ -136,10 +134,9 @@ torcs	simmer,gamer
 speed-dreams	simmer,gamer
 joystick	simmer,gamer
 # --- maker: 3D printing (after Karan_Luciano's reply on Diolinux: 3D printing software, open source
-# first); blender,
-# freecad, kicad, openscad and f3d carry maker above. Not in Debian testing, ours to package
-# KDE's AtCore and Atelier, OrcaSlicer, Dune 3D, Printrun, UVtools; current
-# Cura (Debian has 5.0.0 of 2022). PrusaSlicer and MeshLab come from Debian once they reach testing.
+# first); blender, freecad, kicad, openscad and f3d carry maker above. Not in Debian testing, ours
+# to package KDE's AtCore and Atelier, OrcaSlicer, Dune 3D, Printrun, UVtools; current Cura (Debian
+# has 5.0.0 of 2022). PrusaSlicer and MeshLab come from Debian once they reach testing.
 cura	maker
 prusa-slicer	maker
 meshlab	maker

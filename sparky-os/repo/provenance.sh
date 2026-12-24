@@ -1,6 +1,6 @@
 #!/bin/bash
-# Sets the provenance of our packages the Sparky way, on .deb files
-# already built (the builders get the same identity for their next builds):
+# Sets the provenance of our packages the Sparky way, on .deb files already built (the builders get the same identity
+# for their next builds):
 #   Maintainer: Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
 #   Homepage: https://sparkylinux.org
 #   Bugs: https://github.com/Sparky-OS/sparky-stereo-os/issues   (the edition's tracker: a problem in our build never

@@ -83,9 +83,9 @@ LOG_EVERY_CYCLE=${LOG_EVERY_CYCLE:-no}
 # headroom (the default): the next sample comes before
 # memory could fall to the early-warning floor at MAX_ALLOC_MIB_S, never
 # sooner than MIN_INTERVAL_SEC unless the hard floor requires it, and
-# never later than the normal interval (the
-# 3 s poller, or the 10 s tick beside the PSI wake-up) or, while a game
-# opens, the 0.5 s. fixed: those intervals as they are.
+# never later than the normal interval (the 3 s poller, or the 10 s tick
+# beside the PSI wake-up) or, while a game opens, the 0.5 s. fixed: those
+# intervals as they are.
 PACING=${PACING:-headroom}
 ALLOC_RATE_OVERRIDE=${MAX_ALLOC_MIB_S:+yes}
 MAX_ALLOC_MIB_S=${MAX_ALLOC_MIB_S:-8192}
@@ -409,8 +409,7 @@ read_meminfo() {
 
 # The original thresholds below the reference scale with MemTotal: each one is
 # the same share of RAM as on the reference machine. A value in the settings file
-# wins;
-# the original GiB names are accepted too.
+# wins; the original GiB names are accepted too.
 setting_kib() {
 	local out=$1 mib_name=$2 gib_name=$3 base_gib=$4 floor_mib=$5 value total=$MEM_TOTAL_KIB
 	if [[ -n ${!mib_name:-} ]]; then
@@ -1127,9 +1126,8 @@ initramfs_generator() {
 	done < <("$DPKG_QUERY_BIN" -W -f='${Package} ${db:Status-Status}\n' initramfs-tools dracut 2>/dev/null)
 }
 
-# Where the hibernation image
-# goes. With initramfs-tools, first the installer's
-# /etc/initramfs-tools/conf.d/resume: RESUME= names the device
+# Where the hibernation image goes. With initramfs-tools, first the
+# installer's /etc/initramfs-tools/conf.d/resume: RESUME= names the device
 # (initramfs.conf(5)), RESUME_OFFSET= the swap file's first page on it;
 # RESUME=none means no hibernation. With dracut, whose initramfs resumes only
 # from resume= and resume_offset= on the kernel command line

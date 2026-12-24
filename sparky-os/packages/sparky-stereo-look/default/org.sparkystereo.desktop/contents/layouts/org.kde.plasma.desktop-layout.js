@@ -9,8 +9,7 @@ if (panels().length === 0) {
     var panel = new Panel;
     var panelScreen = panel.screen;
     panel.height = 2 * Math.ceil(gridUnit * 2.5 / 2);
-    // Always
-    // translucent; the person changes it in the panel's settings.
+    // Always translucent; the person changes it in the panel's settings.
     panel.opacity = "translucent";
     const maximumAspectRatio = 21 / 9;
     if (panel.formFactor === "horizontal") {

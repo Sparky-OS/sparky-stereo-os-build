@@ -33,11 +33,9 @@ bool matches(const QString &sinkEntry, const QString &protocol, const QString &n
 QString profileName(const QString &sinkEntry);
 
 // What the set takes, read from ONE entry of its Sink (modes, sounds and spelling are never a union of several entries, which
-// no single profile of the set may
-// list). The entry is the best of the H.264
-// entries by this order: the largest raster, then the highest rate, then the 188-byte packets, then the set's own order;
-// an entry whose only sounds a Throw cannot carry comes after every other. A mode or a sound the person chose steers the
-// pick to the best entry that lists it.
+// no single profile of the set may list). The entry is the best of the H.264 entries by this order: the largest raster, then
+// the highest rate, then the 188-byte packets, then the set's own order; an entry whose only sounds a Throw cannot carry
+// comes after every other. A mode or a sound the person chose steers the pick to the best entry that lists it.
 struct Reading {
     enum class Video {
         H264, // a profile name says H.264 in MPEG-TS

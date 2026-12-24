@@ -141,9 +141,9 @@ if [ "$STEP" = configure ] || [ "$STEP" = all ]; then
 	[ -z "$rm_list" ] || apt_in remove $rm_list
 	# usbguard blocks USB keyboards and pointers present at boot (a development VM); it never goes in
 	if inr dpkg-query -W -f '${Status}' usbguard 2>/dev/null | grep -q 'ok installed'; then apt_in purge usbguard; fi
-	# the Stereo boot splash is the default: from
-	# sparky-stereo-plymouth 20261025 the package makes it the distribution's default; with an older one the
-	# recipe sets it and names it in sparkyos-plymouth's record, so that package's trigger puts it back
+	# the Stereo boot splash is the default: from sparky-stereo-plymouth 20261025 the package makes it the
+	# distribution's default; with an older one the recipe sets it and names it in sparkyos-plymouth's record,
+	# so that package's trigger puts it back
 	if [ "$(inr plymouth-set-default-theme)" != sparky-stereo-lines ]; then
 		inr plymouth-set-default-theme sparky-stereo-lines
 		mkdir -p $R/var/lib/sparkyos-plymouth && echo sparky-stereo-lines > $R/var/lib/sparkyos-plymouth/theme
@@ -292,8 +292,7 @@ if [ "$STEP" = configure ] || [ "$STEP" = all ]; then
 	inr python3 /tmp/zfs-check.py / || { echo "!! ZFS is not ready in the image; see validation errors above" >&2; exit 1; }
 	rm -f $R/tmp/zfs-check.py
 	# nothing of zram or zswap of ours in the image, and the zram packages not installed (zram and zswap are never on by
-	# default; the person may opt
-	# in): every finding names its file and line
+	# default; the person may opt in): every finding names its file and line
 	cp /build/zram-check.py $R/tmp/
 	inr python3 /tmp/zram-check.py / || { echo "!! zram or zswap is in the image; see the gate's findings above" >&2; exit 1; }
 	rm -f $R/tmp/zram-check.py

@@ -1,8 +1,8 @@
 Description: screencast: a phone's stream shrunk by area integration
- KWin integrates the
- area for any shrink. The canvas fit of a split-eye panel's stream (r1034-0001)
- took one bilinear sample per output pixel (a GL_LINEAR blit): at a third the
- middle pixel of each 3x3, at two thirds a quarter of a quarter of a lone pixel.
+ KWin integrates the area for any shrink. The canvas fit of a split-eye panel's
+ stream (r1034-0001) took one bilinear sample per output pixel (a GL_LINEAR
+ blit): at a third the middle pixel of each 3x3, at two thirds a quarter of a
+ quarter of a lone pixel.
  Where an eye is drawn smaller than it is (the fitted canvas, a network screen's
  half formats, a replicated output's eyes) it now goes through the area filter
  the scene draws a declared window with (base.frag stereoAreaSample, in the

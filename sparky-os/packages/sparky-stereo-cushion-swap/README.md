@@ -100,13 +100,13 @@ What the edition adds around these rules
   DEPLOY_SOFT_MIB, RATE_MIB, RETRACT_MARGIN_MIB; the original GiB names
   DEPLOY_HARD_GIB and the others are accepted too), and
   "cushion-swap --thresholds" prints what this machine uses and why.
-- The wake-up. Where the kernel has pressure stall
-  information (PSI), /usr/libexec/cushion-swap/psi-wake holds a trigger on
-  /proc/pressure/memory ("some 150000 1000000": 150 ms of stall in one
-  second, the example of the kernel's Documentation/accounting/psi.rst) and
-  the kernel wakes the daemon when memory stalls; the daemon's rules still make every
-  decision. A 10-second safety tick (the rate window) keeps the retract timer
-  and slow drifts covered. Without PSI (older kernels, psi=0, containers:
+- The wake-up. Where the kernel has pressure stall information (PSI),
+  /usr/libexec/cushion-swap/psi-wake holds a trigger on /proc/pressure/memory ("some
+  150000 1000000": 150 ms of stall in one second, the example of the kernel's
+  Documentation/accounting/psi.rst) and the kernel wakes the daemon when memory
+  stalls; the daemon's rules still make every decision. A 10-second safety tick (the
+  rate window) keeps the retract timer and slow drifts covered. Without PSI (older
+  kernels, psi=0, containers:
   Docker's AppArmor profile refuses the trigger), the 3-second poller runs,
   and 0.5 seconds while a game is opening: sparky-stereo-game-performance
   touches $XDG_RUNTIME_DIR/cushion-swap-game-opening, and a new launcher
@@ -356,15 +356,12 @@ is reported through Problems.
 Nothing fails silently
 -------------
 Nothing the edition ships fails silently or falls back in secret: it works, or the person is told.
-Whatever keeps
-the daemon from protecting memory, or from protecting it the way it was
-set, is a problem: a file in /run/sparky-stereo-problems (the edition's one engine, sparky-stereo-problems) with what, why
-and what to do, named in the status, said once in the journal and shown
-once per session as a notification (cushion-swap-problems.path in the
-person's session runs "cushion-swap --notify"). It clears when it is
-gone. "cushion-swap --problems" lists them in the system's language with
-the English line beside it. The messages are in /usr/share/sparky/
-sparky-stereo-cushion-swap, in the nine languages the edition requires.
+Whatever keeps the daemon from protecting memory, or from protecting it the way it was set, is a problem: a file in
+/run/sparky-stereo-problems (the edition's one engine, sparky-stereo-problems) with what, why and what to do, named in the
+status, said once in the journal and shown once per session as a notification (cushion-swap-problems.path in the person's
+session runs "cushion-swap --notify"). It clears when it is gone. "cushion-swap --problems" lists them in the system's
+language with the English line beside it. The messages are in /usr/share/sparky/ sparky-stereo-cushion-swap, in the nine
+languages the edition requires.
 - Memory not protected (EFFECT=no): no swap area configured, an area that
   is not there, /proc/meminfo or /proc/swaps unreadable (the fail-safe
   stays: no action without the numbers), swapon failing while memory runs

@@ -1,8 +1,7 @@
 #!/bin/sh
 # Run first in every container that uses apt, until apt 3.3.6 (the fix for CVE-2026-109518, DSA-6607-1) is in Debian
-# testing and in the images we start from (checked on
-# 2026-11-04). The flaw lets an attacker on the network path swap a verified package during apt's retries
-# of a plain-HTTP download.
+# testing and in the images we start from (checked on 2026-11-04). The flaw lets an attacker on the network path
+# swap a verified package during apt's retries of a plain-HTTP download.
 # What it does inside the container:
 #   - every http:// URI in apt's sources becomes https:// (deb.debian.org, security, deb-multimedia and the others
 #     all serve HTTPS);

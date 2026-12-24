@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/23. Copyright 2026 under the GNU GPL3 License.
-# The binary packages of octave 11.3.0-1+stereo3d3+lc1 from the source
-# prepare-source-stereo3d3.sh made, through Lean Code, then lean.release check-debs (which writes the build record).
+# The binary packages of octave 11.3.0-1+stereo3d3+lc1 from the source prepare-source-stereo3d3.sh made, through
+# Lean Code, then lean.release check-debs (which writes the build record).
 # Usage, inside a build container whose apt sources hold the build dependencies (as uid 1000 with them installed):
 #   build-stereo3d3.sh SOURCE_DIR WORK TOOLKIT
 # Environment: SPARKY_LC_ARCHIVE_CONFIG, SPARKY_LC_SCRATCH, SPARKY_LC_SIBLINGS_FILE (libstereo-declare1 1.12.2),

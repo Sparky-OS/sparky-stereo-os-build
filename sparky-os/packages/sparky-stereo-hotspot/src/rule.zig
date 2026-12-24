@@ -171,9 +171,8 @@ fn candidate(c: Channel, band5: bool, exclude: []const u32, allowed: ?[]const u3
 // Every usable candidate, best first; `band5` limits them to 5 GHz (true) or 2.4 GHz (false); `exclude` holds the
 // channels where no device could join during this session (each move takes the next). With no device asking
 // (`allowed` null), channels above 165 are left out while a channel up to 165 is still a candidate. When devices
-// asked,
-// `allowed` holds the channels every asking device named that this card may serve: only those are candidates, and
-// the highest free one of them is first, above 165 included when every device named it.
+// asked, `allowed` holds the channels every asking device named that this card may serve: only those are candidates,
+// and the highest free one of them is first, above 165 included when every device named it.
 pub fn rank(out: []Ranked, table: []const Channel, nets: []const Network, band5: bool, exclude: []const u32, allowed: ?[]const u32) []Ranked {
     var main_left = false;
     if (allowed == null) {

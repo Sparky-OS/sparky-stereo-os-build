@@ -7,15 +7,13 @@ A chain of popups shared the popped limit among its members, so opening a
 sub-menu moved its parent back (menu 5 alone, then 3 with a sub-menu at 5, at a
 limit of 5). Level n now sits n popped limits from its base, whatever the length
 of the chain: the screen for a plain window, the pinned window's level for a
-window kept above the
-others. A menu opened
-alone stays at the limit, opening a sub-menu moves nothing above it, each level
-is drawn above its parent, a dialog is a level of the chain (a combo box's
-list or a menu opened in it is the level beyond it), and the chain stops
-growing at six levels. A popup
-with no parent (an X11 override-redirect menu) is the n-th such popup in the
-stacking order. Notifications and on-screen displays are as ORDERs 424 and 442
-built them; the edge rule and the larger-than-the-room exception stay.
+window kept above the others. A menu opened alone stays at the limit, opening a
+sub-menu moves nothing above it, each level is drawn above its parent, a dialog
+is a level of the chain (a combo box's list or a menu opened in it is the level
+beyond it), and the chain stops growing at six levels. A popup with no parent
+(an X11 override-redirect menu) is the n-th such popup in the stacking order.
+Notifications and on-screen displays are as ORDERs 424 and 442 built them; the
+edge rule and the larger-than-the-room exception stay.
 
 Assisted-by: Claude Sonnet 5.5 via Claude Code
 ---
@@ -33,8 +31,8 @@ index c27998300b..5042589a7e 100644
  
 +// A chain of popups (a menu, its sub-menu, the next) stacks one popped limit per level from its base, whatever the length of the
 +// chain: level n is n limits out from the base, the screen for a plain window and the pinned window's level for a window kept above
-+// the others, and opening a sub-menu moves nothing above
-+// it. The chain stops growing at this depth, which bounds what is drawn of it.
++// the others, and opening a sub-menu moves nothing above it. The chain
++// stops growing at this depth, which bounds what is drawn of it.
 +static constexpr int s_maxPopupDepth = 6;
 +
  // how long a change of level lasts at the default animation speed: towards the viewer quickly, so

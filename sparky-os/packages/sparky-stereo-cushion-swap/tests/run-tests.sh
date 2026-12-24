@@ -845,9 +845,8 @@ daniel_harness() {
 }
 
 # --- Nothing fails silently --------
-# Whatever keeps the
-# daemon from protecting memory is kept in $STATE_DIR/problems, named in the status and said
-# once; --status exits 0 only while memory is protected.
+# Whatever keeps the daemon from protecting memory is kept in $STATE_DIR/problems, named in
+# the status and said once; --status exits 0 only while memory is protected.
 
 AREA_OK=$W/root/swapfile
 

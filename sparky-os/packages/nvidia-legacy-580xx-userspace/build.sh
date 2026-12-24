@@ -6,8 +6,7 @@
 # (Turing and newer) do not run. NVIDIA's 580 branch is the last for these cards, and NVIDIA publishes it for
 # Debian only in its CUDA repository for Debian 12, whose key Debian 14's APT refuses (a SHA-1 binding signature;
 # its repository for Debian 13 starts at 590, Debian's own packaging stops at 555). So the edition carries NVIDIA's own
-# Debian 12
-# packages, amd64 and the i386 libraries Steam, Wine and 32-bit games need, as versioned edition packages:
+# Debian 12 packages, amd64 and the i386 libraries Steam, Wine and 32-bit games need, as versioned edition packages:
 #   - NVIDIA's files and maintainer scripts byte for byte (the NVIDIA Software License distributes the binary files only
 #     unmodified, 1.1(d)(i) and 2.3, and asks that a modified file carry a prominent notice of the change, 2.5); Lean Code
 #     keeps each of them as NVIDIA ships it (lean.release build-tree --preserve-plan) and its manifest says why;

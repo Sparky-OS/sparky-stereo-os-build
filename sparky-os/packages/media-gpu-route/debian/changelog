@@ -142,9 +142,8 @@ media-gpu-route (0.2.5) unstable; urgency=medium
   * A caller that copies its pictures back asks the players' GPU first and
     alone; another GPU is opened only when that one cannot decode the
     video and Decode on another GPU is allowed (on two GPUs: the efficient path by
-    default). A GPU chosen at launch counts as
-    the players' GPU there too: a decode elsewhere follows the switch and
-    is said.
+    default). A GPU chosen at launch counts as the players' GPU there too: a
+    decode elsewhere follows the switch and is said.
   * The two-GPU test (graphics-page.sh) checks with strace that answering
     opens no other GPU, names the players' GPU as the page does, asks only
     its own fake page (a page installed on the test machine answered
@@ -155,12 +154,11 @@ media-gpu-route (0.2.5) unstable; urgency=medium
 
 media-gpu-route (0.2.4) unstable; urgency=medium
 
-  * Copying decoded pictures back is allowed by default on every
-    computer:
-    turned off by the person (Graphics page, CopyBack=false) or by a
-    machine's record where it measured worse than software there; 0.2.3 and
-    earlier allowed it only where the person or a record turned it on, so
-    players decoded in software on every unmeasured computer.
+  * Copying decoded pictures back is allowed by default on every computer:
+    turned off by the person (Graphics page, CopyBack=false) or by a machine's
+    record where it measured worse than software there; 0.2.3 and earlier
+    allowed it only where the person or a record turned it on, so players
+    decoded in software on every unmeasured computer.
   * Spanish (es) in the sentences, the tenth required language (in the
     source since 2026-11-10, not built until now).
   * media_gpu_route_players(): the GPU players use (a GPU chosen at launch,

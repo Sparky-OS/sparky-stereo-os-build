@@ -69,8 +69,7 @@ AsyncEventHook {
         -- adapter's Suspend stops and unconfigures the camera, and its next Start negotiates the camera again, so the camera
         -- opens with the mode the Camera page set. A rule's own value is kept. It needs PipeWire
         -- +stereo3d11: before it a link made to the suspended node read the camera's modes once for every format the program
-        -- offered
-        -- and stayed "negotiating" for seconds (Kamoso's video broke), and the converter kept a cleared side's format, which
+        -- offered and stayed "negotiating" for seconds (Kamoso's video broke), and the converter kept a cleared side's format, which
         -- left a program's own mode to the next program.
         if a ["node.suspend-on-idle"] == nil then
           a ["node.suspend-on-idle"] = "true"

@@ -20,8 +20,7 @@ PUBLISHED_VERSION=$(sed -n 's/^Version: //p' "$DSC")
 # Each of the three is built against the layer that holds the menu's QML form and the store, and stops when it is
 # older: the version in Build-Depends, and CMake's own switch -DCMAKE_REQUIRE_FIND_PACKAGE_StereoLayer=ON, which the
 # published rules of all three already pass (without it an older libstereo-layer-dev is "not found", CMake prints no error
-# and the program is built without
-# stereo).
+# and the program is built without stereo).
 case $PKG in
 koko)
 	[ "$PUBLISHED_VERSION" = '26.04.0-1+stereo3d1+lc1' ] || { echo "koko: the successor is made from +stereo3d1+lc1, not $PUBLISHED_VERSION" >&2; exit 2; }

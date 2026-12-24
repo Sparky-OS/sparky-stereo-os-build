@@ -6,9 +6,9 @@
 # Usage: IMAGE=BUILDER REPO=PUBLISHED_TREE SPARKY_LC_ARCHIVE_DIR=DIR PANEL_VERSION=V PANEL_PREDECESSOR=DSC \
 #   PANEL_PREDECESSOR_SHA256=SUM build-panel-default.sh WORK PREDECESSOR SIBLINGS PREVIOUS
 # PREDECESSOR holds the source closure of the generation this one follows, DSC its .dsc and SUM that file's sha256
-# (the earlier +stereo3d16 as 4:6.7.4-2+stereo3d17). SIBLINGS
-# holds packages the link gate takes beside the published tree (may be empty). PREVIOUS holds the predecessor's
-# binaries for the link gate. The container is removed at the end, also when a step fails.
+# (the earlier +stereo3d16 as 4:6.7.4-2+stereo3d17). SIBLINGS holds packages the link gate takes beside the
+# published tree (may be empty). PREVIOUS holds the predecessor's binaries for the link gate. The container is
+# removed at the end, also when a step fails.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 . "$here/../../repo/build-provenance.sh"

@@ -1,7 +1,6 @@
 Description: Edition only: hand a failed AppStream cache compile to sparky-stereo-problems
- Nothing the edition ships fails silently. When
- appstreamcli cannot compile a catalog's cache, flatpak-appstream-cache.patch warns in the log and Discover loads the
- catalog in its own process, about 1 GB of memory, and the person never learns why.
+ Nothing the edition ships fails silently. When appstreamcli cannot compile a catalog's cache, flatpak-appstream-cache.patch
+ warns in the log and Discover loads the catalog in its own process, about 1 GB of memory, and the person never learns why.
  The edition's one engine for failures (sparky-stereo-problems) keeps the problem in the person's store, with the
  catalog, the reason and what to do, in the nine languages (the package's lang/ files built into journal catalogs), shows it
  through its session notifier, and clears it at the next successful compile.

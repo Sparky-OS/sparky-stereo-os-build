@@ -1,11 +1,9 @@
 #!/bin/bash
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/11/25
 # Copyright 2026 under the GNU GPL3 License
-# NVIDIA's driver only where an NVIDIA graphics card
-# is. The image carries NVIDIA's driver so that a live session and an installed system
-# with such a card work at
-# once. On a machine without the card it is installed for nothing, its kernel module is
-# built for nothing at every kernel update, and the first start of a MacBookPro9,2 signed it for 13 minutes.
+# NVIDIA's driver only where an NVIDIA graphics card is. The image carries NVIDIA's driver so that a live session and an
+# installed system with such a card work at once. On a machine without the card it is installed for nothing, its kernel
+# module is built for nothing at every kernel update, and the first start of a MacBookPro9,2 signed it for 13 minutes.
 #   present  prints each NVIDIA display controller of the PCI bus ("ADDRESS 10de:DEVICE"); exit status 0 with one,
 #            1 with none, 2 when the bus cannot be read (nothing is ever decided on a bus that cannot be read)
 #   auto     the unit's step (sparky-stereo-hardware-nvidia-card.service: at every start, when the package is

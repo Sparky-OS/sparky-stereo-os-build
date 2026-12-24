@@ -217,13 +217,12 @@ for path, nested in debs:
         best[key] = (ver, path, srcname, nested, srcver)
 
 # A package whose builds moved between Architecture: all and a native architecture (plasma-wallpaper-stereo-image was all up to
-# 0.1.1-2 and is amd64 from 0.1.1-8, since it carries a compiled
-# plugin): newest per (package, architecture)
-# would keep both, the tree would offer two versions of one name, and the link gate refuses the round's siblings
-# ("conflicting supplied package: NAME; provide one authoritative edition snapshot"). Only the newer side stays: an all
-# build older than a native build of the same name leaves, and so does a native build older than an all one. Different
-# versions on two native architectures (an older arm64 build) are not touched here. The source of a dropped build is no
-# longer needed by it, so the pool step below removes it with the rest of what nothing selected.
+# 0.1.1-2 and is amd64 from 0.1.1-8, since it carries a compiled plugin): newest per (package, architecture) would keep both,
+# the tree would offer two versions of one name, and the link gate refuses the round's siblings ("conflicting supplied
+# package: NAME; provide one authoritative edition snapshot"). Only the newer side stays: an all build older than a native
+# build of the same name leaves, and so does a native build older than an all one. Different versions on two native
+# architectures (an older arm64 build) are not touched here. The source of a dropped build is no longer needed by it, so the
+# pool step below removes it with the rest of what nothing selected.
 moved = {}
 for pkg in sorted({k[0] for k in best}):
     keys = [k for k in best if k[0] == pkg and k[1] in ('amd64', 'i386', 'arm64', 'all')]
@@ -404,8 +403,7 @@ PYOLD
 if [ -s "$W/link-debs.txt" ]; then
 	mapfile -t LINK_DEBS <"$W/link-debs.txt"
 	# A round whose pool was qualified against dated archive views (Debian testing moved past the published edition while the
-	# round was
-	# prepared) gives this gate the same views and predecessor rules that qualified the pool:
+	# round was prepared) gives this gate the same views and predecessor rules that qualified the pool:
 	# SPARKY_LC_LINK_ARGS_FILE names a file with one check-link argument per line (--previous-archive-config, its
 	# --previous-published-at and --previous-archive-policy, --collect-predecessor-stops, --allow-unavailable-baseline,
 	# --archive-evidence). Unset, the gate runs as before. The arguments are printed, so the log says how it ran.

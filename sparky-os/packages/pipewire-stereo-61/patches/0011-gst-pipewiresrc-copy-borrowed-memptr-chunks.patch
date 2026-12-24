@@ -11,14 +11,11 @@ Description: pipewiresrc: copy borrowed MemPtr chunks before returning buffers
  meta keeps the GstBuffer, not the mapping. Copying MemPtr chunks at dequeue,
  under the loop lock, hands downstream memory PipeWire cannot take away;
  fd-backed memory (MemFd, DmaBuf) keeps its own mapping and is still shared.
- In the edition it crashed Kamoso's camera thread at the effect step (caught under
- gdb in the
- rig): the camera node made
- through the video adapter is linked with MemPtr buffers; the effect choice set
- Kamoso's pipeline to PAUSED, pipewiresrc deactivated its stream, PipeWire
- paused the link and sent port_use_buffers with no buffers, and the client
- unmapped them while the frame dequeued just before was still in videoflip's
- gst_video_frame_copy() (the fault at the first byte of that buffer's data).
+ In the edition it crashed Kamoso's camera thread at the effect step (caught under gdb in the rig): the camera node made
+ through the video adapter is linked with MemPtr buffers; the effect choice set Kamoso's pipeline to PAUSED, pipewiresrc
+ deactivated its stream, PipeWire paused the link and sent port_use_buffers with no buffers, and the client unmapped them
+ while the frame dequeued just before was still in videoflip's gst_video_frame_copy() (the fault at the first byte of that
+ buffer's data).
 Origin: other, https://gitlab.freedesktop.org/pipewire/pipewire/-/merge_requests/3117
 Author: Cryolitia PukNgae <cryolitia@gmail.com>
 Forwarded: https://gitlab.freedesktop.org/pipewire/pipewire/-/merge_requests/3117 (commit 7e1c8a2e6b314f1feae79f5117cc864b56551006, open)

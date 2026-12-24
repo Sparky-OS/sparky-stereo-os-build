@@ -44,11 +44,10 @@ Version 0.3.5 (2026-11-14)
 -------------------------------------------------------------------------------
   Version 0.3.1 (2026-11-02)
 -------------------------------------------------------------------------------
-  * Each problem is kept by the
-    edition's one engine, sparky-stereo-problems, for this boot, only when it changes, and shown by its
-    session notifier; the package's own store and user units go. The status (PROTECTION, PROBLEMS, REASON)
-    and --problems read the engine's records; --notify starts the session's notifier. The messages, word for
-    word, are built into journal catalogs; the problems go when the package is removed
+  * Each problem is kept by the edition's one engine, sparky-stereo-problems, for this boot, only when it changes, and shown
+    by its session notifier; the package's own store and user units go. The status (PROTECTION, PROBLEMS, REASON) and
+    --problems read the engine's records; --notify starts the session's notifier. The messages, word for word, are built into
+    journal catalogs; the problems go when the package is removed
 
   * Nothing fails silently
   * Whatever keeps the daemon from protecting memory, or from protecting it the way it was set, is a problem kept in /run/cushion-swap/problems, said once in the journal and shown once per session as a notification, in the nine languages

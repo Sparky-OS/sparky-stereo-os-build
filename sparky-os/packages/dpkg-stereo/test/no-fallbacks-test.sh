@@ -1,9 +1,9 @@
 #!/bin/bash
-# dpkg-stereo's "nothing fails silently" proof, in a
-# throwaway Debian container (root): a demo package with a script, a Python module and a setting, then each failure
-# planted on purpose. A step that cannot do what it is for must say what failed, why and what to do, keep it in
-# /var/lib/dpkg-stereo/problems, and --repair must fix it once its cause is gone; dpkg's hooks still return 0, so
-# dpkg goes on. A verification that did not check a file must never say clean. Each case has its control.
+# dpkg-stereo's "nothing fails silently" proof, in a throwaway Debian container (root): a demo package with a
+# script, a Python module and a setting, then each failure planted on purpose. A step that cannot do what it is for
+# must say what failed, why and what to do, keep it in /var/lib/dpkg-stereo/problems, and --repair must fix it once
+# its cause is gone; dpkg's hooks still return 0, so dpkg goes on. A verification that did not check a file must
+# never say clean. Each case has its control.
 # Usage: no-fallbacks-test.sh DPKG-STEREO-PROGRAM LIB-DIR LANG-DIR WORKDIR
 #   (the program to test, the folder holding its lean package, its language files' folder, a scratch folder; the
 #   program's journal catalogs are read from ../lib/systemd/catalog beside it)

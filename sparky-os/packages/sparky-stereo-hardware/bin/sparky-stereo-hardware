@@ -5,8 +5,8 @@
 # Nothing is replaced by something else behind the person's back: a step that fails says what failed, why and what to do
 # (ERROR lines, a summary at the end, the same in a window when the menu started it) and the setup exits non-zero; another
 # path, nouveau instead of the edition's NVIDIA driver, is only the person's own choice (--nvidia nouveau, or the plan
-# window's button). The edition's NVIDIA driver is the
-# one for the card: its open modules with HDMI 3D on Turing and newer, NVIDIA's 580 driver on Maxwell, Pascal and Volta.
+# window's button). The edition's NVIDIA driver is the one for the card: its open modules with HDMI 3D on Turing and newer,
+# NVIDIA's 580 driver on Maxwell, Pascal and Volta.
 set -Eeuo pipefail
 if ((EUID != 0)); then echo 'Run as root (use the Hardware Setup menu entry).'; exit 1; fi
 SHARE=/usr/share/sparky/sparky-stereo-hardware
@@ -40,9 +40,8 @@ while (($#)); do
 		--metered-ok) metered_ok=yes ;;
 		# the same, kept and said by the engine (the Repair of the problem the card's step keeps)
 		--nvidia-card) exec "$LIB/nvidia-card" install ;;
-		# NVIDIA's i386 libraries at the installed driver's version, for i386 enabled after the driver (the Repair of the
-		# problem dpkg's hook
-		# keeps)
+		# NVIDIA's i386 libraries at the installed driver's version, for i386 enabled after the driver (the Repair of the problem
+		# dpkg's hook keeps)
 		--nvidia-i386) exec "$LIB/nvidia-i386" install ;;
 		# packages built for a processor level above this one's, installed again so apt takes the baseline build (the Repair of the notice)
 		--variants) exec "$LIB/variant-check" repair ;;

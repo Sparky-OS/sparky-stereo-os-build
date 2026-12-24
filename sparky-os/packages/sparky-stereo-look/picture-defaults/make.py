@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Sparky Stereo OS: the picture defaults of default/xdg/kde-mimeapps.list, made from the readers' own list.
 # Still pictures open in the picture viewer, Gwenview, for every type its readers show, raw photos included; editors and
-# other viewers stay in Open With (the edition's default, set by measurement: a person changes it in
+# other viewers stay in Open With (the edition's default, set by measurement on 2026-12-06: a person changes it in
 # System Settings, File Associations, or with Open With). Gwenview shows what Qt's image readers read, so every type
 # QImageReader takes on the image is a picture type here (readers.txt), except the film types (video/: the film defaults
 # have their own list) and types the file already gives to a program by another recorded line (the stereo types and

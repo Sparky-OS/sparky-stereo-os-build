@@ -49,8 +49,7 @@ case "$COMPONENT" in
     plasma-runners-addons)
         # +stereo3d7 (the aurora and the Sun's state) on the published
         # +stereo3d5+lc1, which already carries the icon, location and forecast patches; the space weather patch goes after
-        # them in
-        # its series. +stereo3d6 (the aurora alone) was staged and never published.
+        # them in its series. +stereo3d6 (the aurora alone) was staged and never published.
         base=kdeplasma-addons_6.7.4-1+stereo3d5+lc1.dsc
         digest=f8b7c54a76b3b4904cdbc0145634eb3140fba9d5c1192755621dfe84cb5cbf34
         version=4:6.7.4-1+stereo3d7

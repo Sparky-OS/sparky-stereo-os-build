@@ -2,7 +2,7 @@
 # Created by Daniel Ramos (Capitain Jack) 2026/11/26
 # Copyright 2026 under the GNU GPL3 License
 # Sparky Stereo OS: the next +lc1 source of qt6-base, +stereo3d25: the staged +stereo3d24+lc1 source
-# (next-source-24.sh, the stage) unpacked, the patches of patches/o121-*.patch appended to its series, the
+# (made by next-source-24.sh) unpacked, the patches of patches/o121-*.patch appended to its series, the
 # Wayland client's problem messages (lang/, unchanged since +stereo3d23: this version adds no sentence a person reads), the manifest of the patches that are ours made
 # again with them, and the changelog entry of the plain version then the Lean Code entry on top of that source's history
 # (repo/lc-successor.py --in-place --overlay), so the old changelog stays a byte identical suffix. Control, rules, the

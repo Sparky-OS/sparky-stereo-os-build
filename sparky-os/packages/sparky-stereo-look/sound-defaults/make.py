@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Sparky Stereo OS: the sound defaults of default/xdg/kde-mimeapps.list, made from measured lists.
-# A sound file opens in a program with a window that plays it (the edition's default, set by measurement:
+# A sound file opens in a program with a window that plays it (the edition's default, set by measurement on 2026-12-06:
 # a person changes it in System Settings, File Associations, or with Open With): Elisa for the types it plays
 # (elisa.txt, each measured in the rig: opened in Elisa on a fresh image and its tone recorded), the program others.txt
 # names for a type neither Elisa nor VLC Stereo plays and another program with a window on the image does, and VLC Stereo

@@ -12,9 +12,9 @@
 # and regenerated with the edition's heading and credit line (welcome-header.html) in place of
 # SparkyLinux's release name; the rest of the page is Sparky's own.
 # KDE's Welcome Center (plasma-welcome) is the edition's first run (its pages:
-# sparky-stereo-welcome): from 20261125 this package no longer writes
-# /etc/xdg/plasma-welcomerc, which gave new accounts a LastSeenVersion so that the Welcome Center's first-run window
-# waited (20261016.1 to 20261104.1), and removes the file those versions wrote, when it still carries their mark.
+# sparky-stereo-welcome): from 20261125 this package no longer writes /etc/xdg/plasma-welcomerc, which gave new accounts
+# a LastSeenVersion so that the Welcome Center's first-run window waited (20261016.1 to 20261104.1), and removes the
+# file those versions wrote, when it still carries their mark.
 # KInfoCenter's About page reads /etc/xdg/kcm-about-distrorc, which Debian's desktop-base sets to Debian's
 # emblem and "forky/sid": it is diverted the same way and replaced by the edition's logo, name and website,
 # with the version taken from os-release (kcm-about-distrorc).

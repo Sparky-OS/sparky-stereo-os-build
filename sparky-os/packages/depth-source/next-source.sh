@@ -30,10 +30,10 @@ qt6-multimedia)
 		ITEMS=$HERE/changelog/qt6-multimedia-stereo3d15.items
 		[ -z "$SYM" ] || { echo "the +stereo3d14 symbols are in the published source: no SYMBOLS_ADD" >&2; exit 2; }
 	elif [ "$PUBLISHED_VERSION" = '6.11.2-3+stereo3d21+lc1' ]; then
-		# a successor of the staged +stereo3d21+lc1: patch 0056, upstream's
-		# 5d5bb219c3 (PipeWire's default-metadata parser no longer writes through a null pointer); jsonParseObjectName becomes
-		# an export of version Qt_6, as upstream has it: dpkg-gensymbols warns of it as a new symbol, as it does of patch 0049's
-		# parseDefaultSourceName, and the symbols file stays +21's; no library call changes, so the dependencies stay +21's
+		# a successor of the staged +stereo3d21+lc1: patch 0056, upstream's 5d5bb219c3 (PipeWire's default-metadata parser no
+		# longer writes through a null pointer); jsonParseObjectName becomes an export of version Qt_6, as upstream has it:
+		# dpkg-gensymbols warns of it as a new symbol, as it does of patch 0049's parseDefaultSourceName, and the symbols file
+		# stays +21's; no library call changes, so the dependencies stay +21's
 		NEXT=6.11.2-3+stereo3d22
 		depends=()
 		ITEMS=$HERE/changelog/qt6-multimedia-stereo3d22.items

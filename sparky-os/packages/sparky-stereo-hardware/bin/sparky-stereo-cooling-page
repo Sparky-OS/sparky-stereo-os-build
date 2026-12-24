@@ -2,9 +2,9 @@
 # Created by Daniel Ramos (Capitain Jack) 2026/12/14
 # Copyright 2026 under the GNU GPL3 License
 # The Cooling page of System Settings (sparky-stereo-cooling) for a computer an older Hardware Setup gave to
-# CoolerControl. Since 0.1.56 the plan names
-# coolercontrold and the page where CoolerControl owns the cooling; a computer set up before has coolercontrold (and perhaps upstream's
-# window, coolercontrol) and no page. This gives it the page once, without anyone opening Hardware Setup, as thermald-manual first does:
+# CoolerControl. Since 0.1.56 the plan names coolercontrold and the page where CoolerControl owns the cooling; a computer set
+# up before has coolercontrold (and perhaps upstream's window, coolercontrol) and no page. This gives it the page once,
+# without anyone opening Hardware Setup, as thermald-manual first does:
 #   first    sparky-stereo-hardware-cooling-page.service, right after the package is installed or upgraded (after the apt run has ended)
 #            and at the next start: where the edition's coolercontrold is installed and the page is not, the package lists are refreshed
 #            and the page is installed; upstream's window, when it is there, stays (it is upgraded with the service it depends on, never

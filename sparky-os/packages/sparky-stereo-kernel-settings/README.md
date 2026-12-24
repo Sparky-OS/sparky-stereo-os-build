@@ -42,13 +42,13 @@ usr/lib/tmpfiles.d/sparky-thp.conf          THP defrag defer+madvise, THP shrink
 etc/security/limits.d/20-sparky-audio.conf  rtprio 99 and nice -11 for @audio (a conffile)
 etc/tmpfiles.d/tmp.conf                     /tmp keeps its files: no boot wipe, no age cleanup; /var/tmp as Debian (a conffile)
 
-/tmp on disk: the first install of 20261010.2
-masks tmp.mount, the way Debian's trixie release notes describe it (5.1.6). This package never empties /tmp:
-20261103.1 removed the boot-wipe rule earlier versions shipped. Debian's own
-usr/lib/tmpfiles.d/tmp.conf still ages /tmp out after 10 days (q /tmp 1777 root root 10d), which is the RAM-disk behaviour
-that /tmp on the disk leaves behind, so that cleaner is off. From 20261106.1 the
-conffile /etc/tmpfiles.d/tmp.conf, which overrides Debian's file of the same name, says "q /tmp 1777 root root -"
-(no age: systemd-tmpfiles --clean never removes from /tmp) and keeps Debian's "q /var/tmp 1777 root root 30d".
+/tmp on disk: the first install of 20261010.2 masks tmp.mount, the way Debian's trixie release notes describe it (5.1.6).
+This package never empties /tmp:
+20261103.1 removed the boot-wipe rule earlier versions shipped. Debian's own usr/lib/tmpfiles.d/tmp.conf still ages /tmp out
+after 10 days (q /tmp 1777 root root 10d), which is the RAM-disk behaviour that /tmp on the disk leaves behind, so that
+cleaner is off. From 20261106.1 the conffile /etc/tmpfiles.d/tmp.conf, which overrides Debian's file of the same name, says
+"q /tmp 1777 root root -" (no age: systemd-tmpfiles --clean never removes from /tmp) and keeps Debian's "q /var/tmp 1777 root
+root 30d".
 A person's own edit of that file is kept on upgrade (dpkg conffile rules). An administrator's own /etc/systemd/system/tmp.mount is left alone;
 "systemctl unmask tmp.mount" brings /tmp in RAM back and is kept on upgrades. Purging the package removes the mask it
 created. The change applies at the next boot.

@@ -150,8 +150,7 @@ ROLES = {
     'developer': ('developer', "KDE's development tools first (KDevelop, Kate and the KDE SDK, the Qt 6 and KDE Frameworks development files, Qt Creator), compilers, debuggers and build systems for C, C++, Rust, Go, Python, Java and the other languages Debian carries, version control, containers and virtual machines, graphics and GPU debugging, the game engines and game libraries"),
     'os-developer': ('Stereo OS developer', "the development files of the edition's stereo stack at the edition's versions (stereo-declare, stereo-layer, gl-stereo, Mesa, KWin, Qt and the Wayland protocols), Debian packaging tools, the stereo proof rig and the virtual display benches, the tools KDE's CI needs locally, and the edition's maintainer skills for humans and local or hosted AI partners; it brings the developer task"),
 }
-# The developer tasks are opt-in: tasksel lists them,
-# and sparky-stereo does not pull them in.
+# The developer tasks are opt-in: tasksel lists them, and sparky-stereo does not pull them in.
 OPT_IN = {'developer', 'os-developer', 'partner-accessibility'}
 
 # The development files of our stereo stack, at the repository's versions, in the Depends of the Stereo OS developer task.
@@ -257,8 +256,7 @@ REPLACES = {
 }
 
 # Provides per kernel meta-package: the same virtual packages Debian's linux-image-amd64 and
-# linux-headers-amd64 provide, so packages written for Debian's kernel install on
-# ours. xone-dkms, for
+# linux-headers-amd64 provide, so packages written for Debian's kernel install on ours. xone-dkms, for
 # one, depends on linux-headers-generic. Our kernels keep Debian's WIREGUARD, VBOXGUEST, VBOXSF_FS and
 # DRM_VBOXVIDEO modules (config/debian-*.config; the edition fragment does not touch them).
 KERNEL_PROVIDES = {
@@ -392,8 +390,8 @@ def main():
     os.makedirs(d, exist_ok=True)
     open(os.path.join(d, 'sparky-stereo.desc'), 'w').write(desc())
     # Debian's own task lists step
-    # aside: tasksel reads only *.desc files, so
-    # a diversion to another name hides them; isenkram's hardware tasks stay.
+    # aside: tasksel reads only *.desc files, so a diversion to another name hides them; isenkram's
+    # hardware tasks stay.
     hidden = ['debian-tasks.desc', 'debian-multimedia-tasks.desc']
     dd = os.path.join(out, 'sparky-stereo-tasks', 'DEBIAN'); os.makedirs(dd, exist_ok=True)
     pre = ['#!/bin/sh', 'set -e', 'if [ "$1" = install ] || [ "$1" = upgrade ]; then']
