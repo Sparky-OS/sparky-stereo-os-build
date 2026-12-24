@@ -10,5 +10,3 @@ One folder per source holds `successor.json` and what a person had to resolve:
 - `debian_patches`: what becomes of a patch of Debian's that the published source had changed or left out.
 - `resolved`: a packaging file both sides changed in the same place, resolved by hand.
 - `add_patches`: a patch this step needs.
-
-The numbers of `plasma-wayland-protocols` are a promise between programs already installed. Upstream's 1.22 and 1.23 used a capability bit and an event position that the edition's output protocol had published for something else, so the edition's stay and upstream's additions follow them (output device 34, output configuration 32). KWin writes the version it implements, 33, in its own source.

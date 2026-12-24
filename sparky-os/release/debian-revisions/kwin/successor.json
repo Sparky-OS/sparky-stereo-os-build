@@ -8,8 +8,7 @@
  "edition_sha256": "91403ce6bc5a76496db3e04d9d69685e48c78816e4d32bce2b3320f8f4396bd0",
  "items": [
   "Follow Debian 6.7.4-3, with every patch and packaging change of the edition kept; the two Qt::Qml links leave the edition's first patch, since Debian carries them.",
-  "Take Debian's backport 2d0613ac again (a removed Wayland global is kept for a day): the edition's source had lost it.",
-  "Announce the output device protocol at 33, the version KWin implements, instead of the installed protocol file's."
+  "Take Debian's backport 2d0613ac again (a removed Wayland global is kept for a day): the edition's source had lost it."
  ],
  "debian_patches": {
   "upstream_2d0613ac_wayland-Increase-global-removal-timer-timeout-to-1-day.patch": "back in the series: the edition's published source had lost it (a removed global was destroyed after five minutes instead of a day)"
@@ -22,11 +21,5 @@
    ],
    "why": "less its two Qt::Qml links, which Debian carries (upstream 1bef92a6)"
   }
- },
- "add_patches": [
-  {
-   "file": "output-device-version-as-implemented.patch",
-   "why": "KWin took its announced version from the protocol file; with plasma-wayland-protocols 1.23 it would announce a version it does not implement"
-  }
- ]
+ }
 }
