@@ -9,10 +9,10 @@ using the edition's qualified regression fixtures:
   - a raw string lost one of its blank lines: literals are never compacted.
 From engine 0.1.20 a comment-only line goes completely, as in every other language, and the authored empty
 lines stay as they are: the lean line numbers differ from the authored ones, with no `#line` and no empty
-line where a comment was, and dpkg-stereo --resolve finds a lean location's authored line by its
-content. Engines 0.1.17 to 0.1.19
+line where a comment was, and dpkg-stereo --resolve finds a lean location's authored line by its content
+(Daniel, 2026-11-01: "simple - pick the line content and search it on the source"). Engines 0.1.17 to 0.1.19
 kept every authored line (a removed comment left its line breaks), and engines up to 0.1.15 wrote `#line`
-after every removed run; GCC paid for both. A comment with code before and after it
+after every removed run; GCC paid for both (ORDER 303, ORDER 334). A comment with code before and after it
 that holds line breaks becomes one line break, so the two pieces of code keep lines of their own, except
 where a line break would end a directive early or start one (a `#` after a comment that began after code):
 there it is one space, which is what the comment is to the compiler. A continuation stays one: an emptied

@@ -21,9 +21,8 @@ from pathlib import Path
 from . import VERSION, consumers, core, lang_c
 
 # The files whose code decides what a render gives. The identity carries their digest, so it changes
-# whenever that code does (two renderers that differed both reported "lean 0.1.15
-# (collapse-blank,pointer)", and an image sealed by one was refused by the
-# other).
+# whenever that code does (ORDER 297: two renderers that differed both reported "lean 0.1.15
+# (collapse-blank,pointer)", and an image sealed by one was refused by the other).
 RENDERER_FILES = ('__init__.py', 'project.py', 'core.py', 'consumers.py', 'JvmLexer.java', 'ZigTokens.zig')
 
 
