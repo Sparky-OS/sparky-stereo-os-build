@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 # Created by Daniel Ramos (Capitain Jack) and Paweł "pavroo" Pijanowski 2026/11/29
 # Copyright 2026 under the GNU GPL3 License
-# The rule of sparky-stereo-pkcs11 on fixtures (row 498): a fake root with libraries as ELF stubs, readers as a PC/SC
+# The rule of sparky-stereo-pkcs11 on fixtures: a fake root with libraries as ELF stubs, readers as a PC/SC
 # fixture, USB devices as a sysfs fixture, the engine's calls printed instead of made. Each case says what Automatic
 # must pick; a red run on the published package has no sparky-stereo-pkcs11 at all.
 # Usage: tests/pkcs11-rule.py RECIPE_DIR   (inside a container; no pcscd, no root needed)
@@ -164,14 +164,14 @@ case('apply: OpenSC is registered by its own package: no file of ours', libs=['o
      modules=OPENSC_MODULE, command=('--apply',), check=not_registered)
 
 
-# row 1024: each problem's remedy is one the person can finish, and --apply says what it did in sentences
+# Each problem's remedy is one the person can finish, and --apply says what it did in sentences
 def kept_calls(done):
     calls = {}
     for line in done.stdout.splitlines():
         if line.startswith('engine keep '):
             key = line.split()[2]
             if ' repair=' not in line or ' actions=' not in line:
-                calls[key] = ('not given', 'not given')       # a helper older than row 1024 prints no remedy
+                calls[key] = ('not given', 'not given')       # an older helper prints no remedy
                 continue
             repair = json.loads(line.split(' repair=', 1)[1].split(' actions=', 1)[0])
             actions = json.loads(line.split(' actions=', 1)[1])
@@ -233,7 +233,7 @@ try:
     failures += 0 if ok else 1
 finally:
     shutil.rmtree(root)
-# row 1024: a registration with p11-kit that fails keeps --apply as its repair (it tries the write again), said in a sentence
+# A registration with p11-kit that fails keeps --apply as its repair (it tries the write again), said in a sentence
 root = tempfile.mkdtemp(prefix='pkcs11-rule-')
 try:
     os.makedirs(root + '/etc')

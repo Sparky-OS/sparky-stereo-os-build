@@ -385,9 +385,9 @@ index 92cf666..5244e35 100644
      const auto id = parameters->codec_id;
  #ifdef HAVE_MEDIA_GPU_ROUTE
 -    if (!qEnvironmentVariableIsSet("QT_FFMPEG_DECODING_HW_DEVICE_TYPES")) {
-+    // EDITION ONLY: the route library's answer comes with its sentence, in the person's language (Daniel,
-+    // 2026-11-01: "either it works or not and the user must know"): logged for every video and told on the picture
-+    // with the video's first decoded picture; a sentence about a hardware decoder only once its device has opened
++    // EDITION ONLY: the route library's answer comes with its sentence, in the person's
++    // language: logged for every video and told on the picture with the video's first
++    // decoded picture; a sentence about a hardware decoder only once its device has opened
 +    auto tell = [said](const QString &text, bool once = false) {
 +        if (said)
 +            *said = { text, once };
@@ -632,7 +632,7 @@ index 320fa3b..802e50f 100644
 +void PlaybackEngine::onDecodingSaid(const QString &text, bool once)
 +{
 +    // a fact of the computer (no GPU of it decodes the codec) is shown once in a session and logged for every video
-+    // (Daniel, 2026-11-07, on VLC Stereo's notices: "once per session"); a failure or a choice with every video
++    // (on VLC Stereo's notices: "once per session"); a failure or a choice with every video
 +    static QMutex shownMutex;
 +    static QSet<QString> shownOnce;
 +    if (once) {

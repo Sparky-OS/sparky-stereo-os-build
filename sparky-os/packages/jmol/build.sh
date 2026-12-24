@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sparky Stereo OS, ORDER 50 steps 4 and 5: jmol 16.3.55+dfsg-1+stereo3d3+lc1, Debian testing's own source plus patches/ (Jmol's
+# Jmol 16.3.55+dfsg-1+stereo3d3+lc1, Debian testing's own source plus patches/ (Jmol's
 # display as a declared 3D area, Enable 3D, the preset). All three binary packages are Architecture: all
 # (--build=source,all).
 #   build.sh DEBIAN.dsc WORK   (disposable container with jmol's build dependencies, bubblewrap, clang, python3,
@@ -30,7 +30,7 @@ c = c.replace(old, old + '         libstereo-declare1 (>= 1.7.0),\n         libx
 old = 'Package: jmol\nArchitecture: all\nDepends: default-jre,\n'
 assert c.count(old) == 1, 'Debian control changed'
 # the Display menu's "3D display settings..." runs kcmshell6 (libkf6kcmutils-bin) with KScreen's page (kcm_kscreen, in
-# kscreen); kde-cli-tools as the main session's ruling names it (kscreen depends on it too)
+# kscreen); kde-cli-tools (kscreen depends on it too)
 c = c.replace(old, old + '         kde-cli-tools,\n         kscreen,\n         libkf6kcmutils-bin,\n', 1)
 Path('debian/control').write_text(c)
 PY

@@ -1,6 +1,6 @@
 # gtk+3.0: a stereo GtkGLArea in GTK 3
 
-Debian's gtk+3.0 3.24.52-3 with the edition's stereo GtkGLArea, built with Lean Code: 3.24.52-3+stereo3d1+lc1 (queue row 137, milestone 4), and 3.24.52-3+stereo3d2+lc1 (queue row 137, the stereo GIMP's milestone 3: a plain area's deep picture on a surface of its own, the memory way, luminances and mastering data).
+Debian's gtk+3.0 3.24.52-3 with the edition's stereo GtkGLArea, built with Lean Code: 3.24.52-3+stereo3d1+lc1, and 3.24.52-3+stereo3d2+lc1 (the stereo GIMP's milestone 3: a plain area's deep picture on a surface of its own, the memory way, luminances and mastering data).
 GTK 4's stereo area (packages/gtk4) is the model, with the same names: the property `stereo`, the render signal once per eye with `gtk_gl_area_get_current_eye()`, `stereo-shown` and `stereo-error`, `stereo-view-width` and `stereo-view-height`, `format` and `color-state`.
 
 ## The patches

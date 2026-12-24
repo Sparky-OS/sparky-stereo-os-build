@@ -1,6 +1,6 @@
 scx-scheds (1.1.4+ds-1+sparky1) unstable; urgency=medium
 
-  * sched_ext schedulers for the edition (ORDER 108; Daniel, 2026-10-05: "processor governance"): sched-ext/scx at the tag v1.1.4 (commit
+  * sched_ext schedulers for the edition: sched-ext/scx at the tag v1.1.4 (commit
     e7b3a2196174, 2026-10-15, signed by Tejun Heo), the release CachyOS packages (CachyOS-PKGBUILDS scx/scx-scheds PKGBUILD, 0c7ddbc13573,
     2026-11-16), with its crates vendored by cargo vendor --locked so the build needs no network. The build tree's earlier copy (ef88a007,
     2026-10-01) is 149 commits older than this tag and is not used.

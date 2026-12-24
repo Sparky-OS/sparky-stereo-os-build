@@ -1,4 +1,4 @@
-Description: The stereo view reads the file again when it changed on disk, so a saved 3D correction keeps showing (ORDER 746)
+Description: The stereo view reads the file again when it changed on disk, so a saved 3D correction keeps showing
  After "Save the correction into the file" the open picture was shown flat, or with its eyes the other way round, until it
  was opened again: the stereo adapter decoded the document's bytes from before the save, while the save had moved the
  correction from the per-file store into the file. The adapter now keeps the identity (device, inode, size, modification
@@ -80,7 +80,7 @@ index e0f6595..63188a0 100644
 +{
 +    // The document's bytes are the file as it was read. After a 3D correction is saved into the file the per-file store
 +    // no longer holds it (the file does), so decoding the old bytes showed the file as it was before the save: a pair
-+    // saved into the file went flat, or showed its eyes the other way round, until the file was opened again (ORDER 746).
++    // saved into the file went flat, or showed its eyes the other way round, until the file was opened again.
 +    // The file is read again instead; an edited document is left as it is, since reading it again would drop the edits.
 +    if (!mDocument || mFileStamp.isEmpty() || !mDocument->url().isLocalFile() || mDocument->isModified()
 +        || mDocument->loadingState() != Document::Loaded) {

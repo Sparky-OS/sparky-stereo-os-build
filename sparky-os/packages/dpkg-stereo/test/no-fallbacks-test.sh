@@ -1,9 +1,9 @@
 #!/bin/bash
-# dpkg-stereo's "nothing fails silently" proof (ORDER 346b, rows U19, U20 and U57 of ORDER 343's audit), in a
-# throwaway Debian container (root): a demo package with a script, a Python module and a setting, then each failure
-# planted on purpose. A step that cannot do what it is for must say what failed, why and what to do, keep it in
-# /var/lib/dpkg-stereo/problems, and --repair must fix it once its cause is gone; dpkg's hooks still return 0, so
-# dpkg goes on. A verification that did not check a file must never say clean. Each case has its control.
+# dpkg-stereo's "nothing fails silently" proof, in a throwaway Debian container (root): a demo package with a
+# script, a Python module and a setting, then each failure planted on purpose. A step that cannot do what it is for
+# must say what failed, why and what to do, keep it in /var/lib/dpkg-stereo/problems, and --repair must fix it once
+# its cause is gone; dpkg's hooks still return 0, so dpkg goes on. A verification that did not check a file must
+# never say clean. Each case has its control.
 # Usage: no-fallbacks-test.sh DPKG-STEREO-PROGRAM LIB-DIR LANG-DIR WORKDIR
 #   (the program to test, the folder holding its lean package, its language files' folder, a scratch folder; the
 #   program's journal catalogs are read from ../lib/systemd/catalog beside it)
@@ -70,7 +70,7 @@ fresh() {      # the demo installed anew, no dpkg-stereo state, no fakes, an emp
 	python3 -c "import py_compile; py_compile.compile('$PY', cfile='$CACHE/leandemo.$OWN.pyc')"
 }
 projected() { ! grep -q 'commentary' "$1"; }
-# the problems are kept by the edition's one engine (ORDER 350)
+# the problems are kept by the edition's one engine
 PS=/var/lib/sparky-stereo-problems
 rec() { echo "$PS/dpkg-stereo_$1.json"; }
 kept() { [ -f "$(rec "$1")" ] && python3 "$BIN" --problems | grep -q -- "$2"; }
@@ -253,7 +253,7 @@ check "u19-hr-said" said "HR copies could not be written"
 
 echo "== notifications: each kept problem once per session, and a failure to show one is said"
 mkdir -p "$W/xdg"
-# the session's notifier (sparky-stereo-problems-plasma) shows the kept problems: --notify starts it (ORDER 350)
+# the session's notifier (sparky-stereo-problems-plasma) shows the kept problems: --notify starts it
 printf '#!/bin/sh\necho "$*" >> %s/systemctl.calls\n' "$W" > /usr/local/bin/systemctl; chmod 755 /usr/local/bin/systemctl
 python3 "$BIN" --notify > "$W/out" 2> "$W/err"; rc=$?
 check "notify-starts-the-session-notifier" sh -c "[ $rc = 0 ] && grep -qx -- '--user start sparky-stereo-problems-notifier.service' '$W/systemctl.calls'"

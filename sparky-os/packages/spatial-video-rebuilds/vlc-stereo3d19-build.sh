@@ -1,11 +1,11 @@
-# Sparky Stereo OS, ORDER 265c: vlc-stereo +stereo3d19, the published +stereo3d16+lc1 source with 3d-0047 (the 3D video of an X11 window drawn on a window of the video output's own that holds the views at their resolution and is declared to Stereo KWin, the declaration removed when the video closes, the notices when the desktop does not take it, on X11 and on Wayland) and 3d-0048 (the notices in the languages of the edition) added as their own patches, built through Lean Code. Runs as root inside a container of the published set (Debian testing, deb-multimedia and the edition's repository pinned at 1001); mounts: /in the +stereo3d16+lc1 source package, /toolkit sparky-os, /prev the +stereo3d16+lc1 .deb files for the link and start gate, /out. Created by Daniel Ramos (Capitain Jack) 2026/11/06
+# vlc-stereo +stereo3d19, the published +stereo3d16+lc1 source with 3d-0047 (the 3D video of an X11 window drawn on a window of the video output's own that holds the views at their resolution and is declared to Stereo KWin, the declaration removed when the video closes, the notices when the desktop does not take it, on X11 and on Wayland) and 3d-0048 (the notices in the languages of the edition) added as their own patches, built through Lean Code. Runs as root inside a container of the published set (Debian testing, deb-multimedia and the edition's repository pinned at 1001); mounts: /in the +stereo3d16+lc1 source package, /toolkit sparky-os, /prev the +stereo3d16+lc1 .deb files for the link and start gate, /out. Created by Daniel Ramos (Capitain Jack) 2026/11/06
 # Copyright 2026 under the GNU GPL3 License
 set -euo pipefail
 REPRO=/toolkit/repo/reproducible.py
 : "${SOURCE_DATE_EPOCH:?a source is dated by its recipe, never by the clock: export SOURCE_DATE_EPOCH (python3 sparky-os/repo/reproducible.py epoch RECIPE_DIR) or run through build-provenance.sh}"
 SOURCE_DATE_RFC2822=$(python3 "$REPRO" rfc2822 "$SOURCE_DATE_EPOCH")
 export SOURCE_DATE_EPOCH SOURCE_DATE_RFC2822
-# apt over HTTPS only (ORDER 400b, CVE-2026-109518): the container mounts the host's CA bundle at /run/host-ca.crt and
+# apt over HTTPS only (CVE-2026-109518): the container mounts the host's CA bundle at /run/host-ca.crt and
 # tools/https-only-apt.sh at /run/https-only-apt.sh (read-only); a missing helper stops the script
 sh /run/https-only-apt.sh || exit 1
 export DEBIAN_FRONTEND=noninteractive DEB_BUILD_OPTIONS=parallel=4 DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com

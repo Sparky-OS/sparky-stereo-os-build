@@ -1,5 +1,4 @@
 Description: The person's switch, the kernel's times, one fate for a blip, a program's copy, the seat and the problems record
- Row 1301, continuation 1, after the second reading of +stereo3d31.
  KRdp's settings page (System Settings, Remote Desktop) gains a Headset
  section with "Work the headset's menu from this computer's controller",
  on by default (krdpserverrc [General] MenuKeysFromController) and a
@@ -181,7 +180,7 @@ index 54145a6..5fdb9c1 100644
 +        row(closed, "at the session's end the reader closes the controller with a key still down");
 +    }
 +    {
-+        // REVIEW.md point 4: a program's copy of the pad (Steam's virtual controller) lagging 70 ms, then 300 ms, behind a
++        // A program's copy of the pad (Steam's virtual controller) lagging 70 ms, then 300 ms, behind a
 +        // 60 ms tap, read by a worker that turns every 10 ms (RdpConnection waits at most 10 ms a turn).
 +        Rig r;
 +        r.reader.found(Rig::pad(A), 0);
@@ -229,7 +228,7 @@ index 54145a6..5fdb9c1 100644
 +            "a program's controller pressed 1.5 s after the real pad's last press is followed (" + text(v) + text(w) + ")");
 +    }
 +    {
-+        // REVIEW.md point 6: another person's session in front on the seat (a stand-in for logind's seat state).
++        // Another person's session in front on the seat (a stand-in for logind's seat state).
 +        Rig r;
 +        r.reader.found(Rig::pad(A), 0);
 +        r.reader.found(Rig::pad(B, true, true, true, "seat1"), 0);
@@ -266,7 +265,7 @@ index 54145a6..5fdb9c1 100644
 +            "whose session is in front cannot be told: the seat's controllers are not read, and the person is told once with the reason");
 +    }
 +    {
-+        // REVIEW.md point 2: a controller that cannot be read is told through the problems engine.
++        // A controller that cannot be read is told through the problems engine.
 +        Rig r;
 +        r.denied.insert("/dev/input/event20");
 +        r.reader.found(Rig::pad(A), 0);
@@ -342,7 +341,7 @@ index b51a50f..e0f1a2a 100644
          umockdev_testbed_remove_device(bed.tb, plugged.c_str());
      }
 +    {
-+        // REVIEW.md point 6: another person's session comes in front on seat0, then this one again.
++        // Another person's session comes in front on seat0, then this one again.
 +        inFront = getuid() + 1;
 +        now += 10000000;
 +        watch.seatsChanged(now);
@@ -383,7 +382,7 @@ index bbcd446..d0d5abf 100644
              "a phone that offered only bit 0: SELECT 1 and never a type 7");
      }
 +    {
-+        // REVIEW.md point 2: the person's switch off.
++        // The person's switch off.
 +        Wire off;
 +        Options options;
 +        options.menuKeys = false;
@@ -401,7 +400,7 @@ index bbcd446..d0d5abf 100644
              && std::vector<uint8_t>(wire.writes.back().begin() + 32, wire.writes.back().end()) == std::vector<uint8_t>{2, 0, 2, 0, 0, 0, 0, 0},
          "down pressed then cancelled: the page's example bytes");
 +    {
-+        // REVIEW.md point 9: a refused change does not drop the turn's other changes.
++        // A refused change does not drop the turn's other changes.
 +        const size_t before = wire.writes.size();
 +        std::vector<KeyChange> refused;
 +        const std::vector<KeyChange> turn{{MenuKey::Up, KeyState::Released, pressedAt + 800000000}, {MenuKey::Down, KeyState::Released, pressedAt + 800000000},

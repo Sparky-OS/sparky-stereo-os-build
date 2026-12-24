@@ -78,7 +78,7 @@ index bae9ea7..00a7806 100644
 +
 +/* The separation comes from the person's depth limits (the one depth setting of the desktop), read through
 +   libstereo-declare on the game's X11 window: the largest that keeps every pixel of the view inside them,
-+   with the screen plane of the camera mode (Daniel, 2026-11-18). No separation of the game's own. */
++   with the screen plane of the camera mode. No separation of the game's own. */
 +enum { GR_LIMITS_WAITING, GR_LIMITS_READ, GR_LIMITS_NOT_OFFERED, GR_LIMITS_UNREADABLE };
 +static int grLimitsState = GR_LIMITS_WAITING;
 +static struct stereo_depth_limits grLimits;

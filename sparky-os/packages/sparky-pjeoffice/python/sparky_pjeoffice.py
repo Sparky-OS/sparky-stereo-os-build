@@ -176,7 +176,7 @@ class Lock:
 
 
 def engine(*arguments):
-    """The one engine keeps a failure until it is repaired (Daniel, 2026-11-02); its own failure is said, never swallowed."""
+    """The one engine keeps a failure until it is repaired; its own failure is said, never swallowed."""
     result = subprocess.run([ENGINE, *arguments], capture_output=True, text=True)
     if result.returncode:
         print('sparky-stereo-problems %s: %s' % (arguments[0], (result.stderr or result.stdout).strip()), file=sys.stderr)

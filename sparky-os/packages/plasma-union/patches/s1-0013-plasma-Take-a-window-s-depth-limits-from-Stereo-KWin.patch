@@ -113,7 +113,7 @@ index db723fc1..133b5d8d 100644
          // As PluginRegistry does: platform plugins do not declare Q_INTERFACES.
          m_plugin = static_cast<PlatformPlugin *>(instance);
  
--        // The elements inside a window: one pixel each way (Daniel, 2026-10-23).
+-        // The elements inside a window: one pixel each way.
 -        QCOMPARE(m_plugin->depthLimits(), (Depth::Limits{.sunk = 10.0, .popped = 4.0, .element = 1.0}));
 -
 -        // Nothing tells a window it may show depth yet, so every window is drawn as on a 2D output.

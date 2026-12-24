@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The direct listener (row 1019, continuation 20) in this process: nl80211probe.listen_judge on synthetic scan
+"""The direct listener in this process: nl80211probe.listen_judge on synthetic scan
 entries (a beacon heard in this scan, a probe answer, an entry from before the scan, the network at another
 frequency, the control frequency's count and a dead control), visibility.judge_a10 reading the listener's lines, and a
 count with a stand-in listener whose share heard per start is reported."""

@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """A software Cast device for the loopback proof of sparky-stereo-throw; never pointed at a real network.
 
-Grown from the cast study's receiver (row 81's study, skills/stereo-serving/scripts/cast-handshake/receiver.py): the
+Grown from the cast study's receiver (the study, skills/stereo-serving/scripts/cast-handshake/receiver.py): the
 CASTv2 channel (TLS, each message a 4-byte big-endian length and a CastMessage from pychromecast's generated module) with
 the connection, heartbeat, receiver and media namespaces. Added for the proof:
 - on LOAD it fetches the URL it was told over HTTP from its own address, the way a device's player would, keeps the bytes
@@ -15,7 +15,7 @@ the connection, heartbeat, receiver and media namespaces. Added for the proof:
 - modes for the red rows: launch-error (LAUNCH answered with LAUNCH_ERROR), load-failed (LOAD answered with
   LOAD_FAILED), no-pong (the heartbeat goes unanswered), never-plays (it fetches the stream and stays BUFFERING), false-start (it says PLAYING once at its time 0, then BUFFERING
   at time 0 for ever, as a real Chromecast did with E-AC-3 and Vorbis).
-- with --player chromium (part D) it is a receiver that plays like one: on LOAD a headless Chromium plays the stream in
+- with --player chromium it is a receiver that plays like one: on LOAD a headless Chromium plays the stream in
   a media element (relayed from the device's own address), and the media status says what that player does: PLAYING
   only while its current time advances, BUFFERING while it waits, IDLE with ERROR or FINISHED; currentTime is the
   player's own. Without it the device says PLAYING at LOAD, which proves nothing about a real player.
@@ -82,7 +82,7 @@ class Session:
         elif self.media is not None and args.mode == "never-plays":
             state = "BUFFERING"
         elif self.media is not None and args.mode == "false-start":
-            # as a real Chromecast did with E-AC-3 and Vorbis (row 81, part D2): PLAYING once, at its time 0, then
+            # as a real Chromecast did with E-AC-3 and Vorbis: PLAYING once, at its time 0, then
             # BUFFERING at time 0 for ever
             if state == "PLAYING" and not self.false_start_said:
                 self.false_start_said = True

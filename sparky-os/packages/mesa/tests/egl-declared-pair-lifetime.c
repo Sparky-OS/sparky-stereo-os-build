@@ -1,4 +1,4 @@
-/* A declared Wayland EGL surface holding two views, through every lifecycle order a client may take (row 830).
+/* A declared Wayland EGL surface holding two views, through every lifecycle order a client may take.
  *
  * egl-declared-pair-lifetime ROUTE ORDER REPEATS
  *   ROUTE  packed     the program draws its two views into one buffer twice a view wide and declares the surface

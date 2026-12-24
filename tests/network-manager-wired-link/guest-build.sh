@@ -1,11 +1,11 @@
 #!/bin/bash
-# Build the row 671 guest: root image (ext4), initramfs and kernel. Debian testing with the edition's NetworkManager
+# Build the guest: root image (ext4), initramfs and kernel. Debian testing with the edition's NetworkManager
 # installed from a published tree (a file: source, the tree's own key, the edition's pin 1001, as an installed
 # edition ranks its packages) and the published linux-image package.
 # usage: guest-build.sh SCRATCH KERNEL_DEB PUBLISHED_TREE [OUT]   (on the host, DOCKER_HOST set)
 # Settings: BASE_IMAGE (debian:testing pinned by its amd64 digest), TOOLS_IMAGE (tools-image.sh), PREFIX, CONTAINER_IDS.
-# Writes SCRATCH/OUT/{root.ext4,initrd.gz,vmlinuz,PACKAGES,BUILD-INFO}. Sparky Stereo OS, row 671; the shape of
-# row 1016's tests/sparky-stereo-hotspot/guest-build.sh.
+# Writes SCRATCH/OUT/{root.ext4,initrd.gz,vmlinuz,PACKAGES,BUILD-INFO}. Sparky Stereo OS; the shape of
+# tests/sparky-stereo-hotspot/guest-build.sh.
 set -euo pipefail
 S=${1:?scratch}; deb=${2:?linux-image deb}; pub=${3:?published tree}; out=${4:-guest}
 L=$(cd "$(dirname "$0")" && pwd)
@@ -155,7 +155,7 @@ docker export ${PREFIX}-guestroot >"$G/root.tar"
 docker cp ${PREFIX}-guestroot:/boot/WL671-PACKAGES "$G/PACKAGES"
 gone ${PREFIX}-guestroot
 
-# the ext4 image: extracted as root inside a throwaway container, the files handed back to the lane's user
+# the ext4 image: extracted as root inside a throwaway container, the files handed back to the calling user
 docker run -d --name ${PREFIX}-guestimg --pull=never --ulimit core=1 --cpus 4 --network none -v "$G":/g "$TOOLS_IMAGE" sh -c "
 set -e
 mkdir /r && tar -xf /g/root.tar -C /r

@@ -1,12 +1,12 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/06
 # Copyright 2026 under the GNU GPL3 License
-# Queue row 642 (continuation 2): run vlc-stereo3d24-build.sh in a container of IMAGE (Debian testing with the edition's repository pinned at
+# Run vlc-stereo3d24-build.sh in a container of IMAGE (Debian testing with the edition's repository pinned at
 # 1001 and deb-multimedia as apt sources), with the build's provenance recorded (build-provenance.sh) and apt over HTTPS
 # only (tools/https-only-apt.sh).
 # Usage: SPARKY_LC_ARCHIVE_DIR=DIR VLC_PREV_DIR=DIR ROUTE_DIR=DIR vlc-stereo3d24-run.sh IMAGE OUT [REPO]
 #   ROUTE_DIR  the folder that holds libmedia-gpu-route0 and libmedia-gpu-route-dev 0.2.4+lc1 (media_gpu_route_players,
-#              copy-back on by default; staged by row 642): installed before the build dependencies and offered to the
+#              copy-back on by default; staged): installed before the build dependencies and offered to the
 #              link gate as edition siblings
 #   DIR    the link gate's folder, mounted at /archive: sources.json (Debian forky, deb-multimedia forky and the edition's published tree as file:///repo) and the public keyrings it names
 #   IMAGE  the container image (its apt sources: the edition at pin 1001 over Debian testing and deb-multimedia)
@@ -14,7 +14,7 @@
 #   SPARKY_CONTAINER_NAME, SPARKY_CIDFILE  the container's name and a file its full ID is written to (optional)
 #   REPO   the published repository, a folder (default /var/tmp/sparky-repo-current), mounted at /repo for the link gate
 #   VLC_PREV_DIR  the folder that holds the +stereo3d23+lc1 source closure (the .dsc, the files it names and the .deb files;
-#                 accepted and staged by row 642, not published yet)
+#                 accepted and staged, not published yet)
 # The recipe's own folder must be committed: the record then says recipeDirty False.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)

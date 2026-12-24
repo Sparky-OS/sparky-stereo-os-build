@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/26
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS: gimp 3.2.8-1+stereo3d3+lc1 (queue row 137, the stereo GIMP's milestone 3: the deep and HDR canvas),
+# Sparky Stereo OS: gimp 3.2.8-1+stereo3d3+lc1 (the stereo GIMP with the deep and HDR canvas),
 # the successor of 3.2.8-1+stereo3d2+lc1 made by repo/lc-successor.py --in-place --overlay: the predecessor's debian/
 # stays as it is (its changelog a byte identical suffix of the new one) but for this tree's Lean Code toolkit and the
 # overlay: the deep canvas's two patches after the series, debian/control (Build-Depends libgtk-3-dev

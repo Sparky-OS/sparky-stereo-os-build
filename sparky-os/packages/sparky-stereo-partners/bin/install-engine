@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/21
 # Copyright 2026 under the GNU GPL3 License
-# A local partner engine and the runner for this computer's card, installed as root through pkexec (ORDER 70).
+# A local partner engine and the runner for this computer's card, installed as root through pkexec.
 #   install-engine plan [ollama|llamacpp]                         what installing downloads: one line per package (NAME TAB
 #                                                                 BYTES), then total TAB BYTES
 #   install-engine install [ollama|llamacpp] [--even-if-metered]  installs them (the page has shown the plan and the size first)

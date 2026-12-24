@@ -29,7 +29,7 @@ NVENC H.264 20 at the desktop's size. An encoder no row measured (libx264,
 libx265, libopenh264) keeps the published line at every size. The log names
 the encoder and its ceiling.
 
-The comment's reason for 21 is corrected: continuation 21's 14.5 and 33.6 %
+The comment's reason for 21 is corrected: the 14.5 and 33.6 %
 at 23 were rows whose steering had lowered the target.
 
 Assisted-by: Claude Opus 5.5
@@ -58,7 +58,7 @@ index 64dbd53c..b5d37a6f 100644
      {
 -        // continuations 21 and 22: each size of the ladder has its own line, the second numbers' never coarser than the
 -        // first's; a share between two sizes takes the stricter of the two rows around it
-+        // continuations 21 to 23: each size of the ladder has its own line per encoder, the second numbers' never
++        // Each size of the ladder has its own line per encoder, the second numbers' never
 +        // coarser than the first's; a share between two sizes takes the stricter of the two rows around it
          const double shares[] = {1.0, 0.75, 2.0 / 3, 0.5, 1.0 / 3};
 +        const QString encoders[] = {u"hevc_vaapi"_s, u"hevc_nvenc"_s, u"h264_vaapi"_s, u"h264_nvenc"_s};
@@ -81,7 +81,7 @@ index 64dbd53c..b5d37a6f 100644
 -        QCOMPARE(TransmissionNumbers::lineQuantizer(TransmissionNumbers::ordinary(), false, 0.5), quint8(26));
 -        QCOMPARE(TransmissionNumbers::lineQuantizer(TransmissionNumbers::slowerHardware(), true, 1.0 / 3), quint8(19));
 -        // between two rows: the nearer row's share, the stricter row's value
-+        // at no size is an encoder's line coarser than the published generation's (continuation 23)
++        // at no size is an encoder's line coarser than the published generation's
 +        for (const double share : {1.0, 0.9, 0.75, 0.7, 2.0 / 3, 0.55, 0.5, 0.4, 1.0 / 3, 0.2}) {
 +            for (const QString &encoder : encoders) {
 +                const bool hevc = encoder.startsWith(u"hevc");
@@ -147,7 +147,7 @@ index 6e4d8b0f..aa32fc75 100644
      // Per encoder, the highest ceiling that holds the line (photograph p90; the game next): hevc_nvenc 24 (5.9 %) and 23
      // (1.2 %); hevc_vaapi 23 (9.95 %) and 22 (2.6 %); h264_nvenc 21 (5.1 %) and 20 (1.3 %); h264_vaapi 22 (9.1 %) and 21
 -    // (3.7 %). KPipeWire does not say which encoder it opened, so each codec takes the stricter of its two (ours).
-+    // (3.7 %). Until continuation 23 KPipeWire did not say which encoder it opened, so each codec took the stricter of its
++    // (3.7 %). While KPipeWire did not say which encoder it opened, each codec took the stricter of its
 +    // two (ours); since then each encoder has its own row (below).
      //
      // Row 1034, continuations 21 and 22: the line per transmission size. A picture sent below the desktop's size is the
@@ -155,7 +155,7 @@ index 6e4d8b0f..aa32fc75 100644
      // more than at the desktop's own size (the bench below: at 640x360 VA-API HEVC holds 10 % only up to 21), and the VA-API HEVC
 -    // line of 23 was past the 10 % at 1920x1080 itself (14.5 and 33.6 % in the worst tenth on the router and the hotspot).
 +    // line of 23 was past the 10 % at 1920x1080 itself (14.5 and 33.6 % in the worst tenth on the router and the hotspot;
-+    // continuation 23 found those were rows whose steering had lowered the target, so the ceiling bound: in rows where it
++    // a later bench found those were rows whose steering had lowered the target, so the ceiling bound: in rows where it
 +    // did not, both 23 and 21 read about 1 %).
      // Measured per size of the search's ladder (a share of the desktop's picture width) with the bench qbench-sized.py:
      // each eye of the canvas the area mean of the panning photograph, encoded with the ceiling binding, the decoded eye
@@ -165,17 +165,17 @@ index 6e4d8b0f..aa32fc75 100644
      //   1/2: hevc_vaapi 25/23, hevc_nvenc 26/26, h264_vaapi 26/25, h264_nvenc 26/26
      //   1/3: hevc_vaapi 21/19, hevc_nvenc 22/22, h264_vaapi 22/21, h264_nvenc 22/21
 +    //
-+    // Row 1034, continuation 23: the line per encoder. KPipeWire opens the encoder (VA-API first, then NVENC, then
++    // The line per encoder. KPipeWire opens the encoder (VA-API first, then NVENC, then
 +    // software) and takes a ceiling per encoder (setEncoderMaximumQuantizers), so each measured encoder has its own row
 +    // below instead of the stricter of the two. At no size is an encoder's line coarser than the published generation's
 +    // (+25: HEVC 23 and 22, H.264 21 and 20, every size): the ceiling binds only after the steering lowered the target,
-+    // and there a coarser ceiling degrades the picture a dropped frame would have spared (continuation 23's rows: at 23
++    // and there a coarser ceiling degrades the picture a dropped frame would have spared (measured: at 23
 +    // the share climbs to 20 to 37 % within seconds of a lowering, at 21 to 5 to 9 %); and on the 6 and 3 Mbit/s links,
 +    // where the search settles at 960x540, the bench's coarser values there (HEVC 25 and 26, H.264 26) read a worse
 +    // worst tenth than +25's line (VA-API HEVC over 6 Mbit/s 8.2 % against 3.3 to 3.6 %, and fewer pictures). So the
 +    // bench's values below stay as measured and the published line caps them (publishedLine); a finer value of the
 +    // bench is kept. An encoder the bench did not measure (libx264, libx265, libopenh264) keeps the published line at
-+    // every size (ours, continuation 23).
++    // every size.
 +    struct EncoderLine {
 +        const char *encoder; // FFmpeg's name
 +        bool hevc;
@@ -211,7 +211,7 @@ index 6e4d8b0f..aa32fc75 100644
 -    // of the person's, a desktop of another shape) takes the stricter of the two rows around it, since no motion was
 -    // measured there; above the first row the first, below the last the last (ours, continuation 22).
 +    // of the person's, a desktop of another shape) takes, encoder by encoder, the stricter of the two rows around it,
-+    // since no motion was measured there; above the first row the first, below the last the last (ours, continuation 22).
++    // since no motion was measured there; above the first row the first, below the last the last.
      static Line lineFor(double share)
      {
          const Line *above = nullptr;
@@ -278,7 +278,7 @@ index b3b82eee..46cb9c80 100644
      QElapsedTimer pictureRestarted;
      bool pictureConversionSaid = false;
      bool pictureConversionCleared = false;
-+    // Row 1034, continuation 23: the encoder KPipeWire opened (FFmpeg's name), for the line's log lines.
++    // The encoder KPipeWire opened (FFmpeg's name), for the line's log lines.
 +    QString openedEncoder;
      std::unique_ptr<PipeWireEncodedStream> encodedStream;
      std::unique_ptr<PipeWireSourceStream> sourceStream;
@@ -289,7 +289,7 @@ index b3b82eee..46cb9c80 100644
          if (d->adaptiveBitrate && d->steeringOn) {
 -            // a headset's panel: the line of the numbers in force, for both codecs (over the 30 above)
 +            // a headset's panel: the line of the numbers in force, for both codecs (over the 30 above), each measured
-+            // encoder its own (continuation 23), the published line for any other
++            // encoder its own, the published line for any other
              d->encodedStream->setMaximumQuantizer(TransmissionNumbers::lineQuantizer(d->steeringNumbers, mode == EncodingMode::HEVC, d->lineShare));
 +            d->encodedStream->setEncoderMaximumQuantizers(TransmissionNumbers::encoderLines(d->steeringNumbers, mode == EncodingMode::HEVC, d->lineShare));
              // Ours: a key frame every 30 s instead of every 60 or 100 pictures. The headset's channel and the graphics

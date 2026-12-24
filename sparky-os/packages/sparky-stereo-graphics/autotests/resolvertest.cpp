@@ -80,7 +80,7 @@ void ResolverTest::profileNames()
 
 void ResolverTest::automaticTargets()
 {
-    // Daniel, 2026-10-24, split by kind: players, games and any program presenting 3D on the GPU measured best,
+    // Split by kind: players, games and any program presenting 3D on the GPU measured best,
     // battery included; browsers by the power profile; other programs on the GPU that draws the desktop
     for (PowerProfile profile : {PowerProfile::PowerSaver, PowerProfile::Balanced, PowerProfile::Performance}) {
         QCOMPARE(Resolver::automaticTarget(Category::Players, profile), u"measured"_s);
@@ -103,7 +103,7 @@ void ResolverTest::playersOnTheMeasuredGpu_data()
     QTest::addColumn<int>("expected");
     QTest::addColumn<QString>("reason");
     QTest::addColumn<QString>("environmentContains");
-    // the A10: the R5 M430 (Hainan) dropped about a ninth of the frames the Carrizo that drives the screens did (ORDER 234)
+    // the A10: the R5 M430 (Hainan) dropped about a ninth of the frames the Carrizo that drives the screens did
     for (const QString &profile : {u"power-saver"_s, u"balanced"_s, u"performance"_s}) {
         QTest::addRow("a10 record by id, %s", qPrintable(profile)) << 1 << u"1002:6660"_s << profile << 1 << u"measured"_s << u"DRI_PRIME=pci-0000_03_00_0"_s;
         QTest::addRow("a10 record by slot, %s", qPrintable(profile)) << 1 << u"pci-0000:03:00.0"_s << profile << 1 << u"measured"_s << u"DRI_PRIME=pci-0000_03_00_0"_s;
@@ -301,7 +301,7 @@ void ResolverTest::explicitChoices()
 
 void ResolverTest::missingGpuIsSaidNotReplaced()
 {
-    // ORDER 346a, U52: the chosen GPU is kept or said to be unusable; no other GPU is put in its place
+    // The chosen GPU is kept or said to be unusable; no other GPU is put in its place
     Resolver resolver(read(SysfsFixture::host()), QString(), PowerProfile::Balanced);
     const Resolution r = resolver.resolveChoice(u"pci-0000:09:00.0"_s);
     QCOMPARE(r.gpuIndex, -1);
@@ -558,7 +558,7 @@ void ResolverTest::categories()
 
 void ResolverTest::partnersCard()
 {
-    // ORDER 70: Automatic for the partners' card is the card measured best, whatever the power profile, as for players;
+    // Automatic for the partners' card is the card measured best, whatever the power profile, as for players;
     // the processor alone is no GPU and nothing missing
     for (PowerProfile profile : {PowerProfile::PowerSaver, PowerProfile::Balanced, PowerProfile::Performance}) {
         QCOMPARE(Resolver::automaticTarget(Category::Partners, profile), u"measured"_s);
@@ -593,7 +593,7 @@ void ResolverTest::partnersCard()
 
 void ResolverTest::partnersCardHoldsTheModel()
 {
-    // ORDER 70, 2026-11-21: the A10's record names the Carrizo for the partners, whatever players get
+    // The A10's record names the Carrizo for the partners, whatever players get
     QList<FixtureGpu> a10 = SysfsFixture::a10();
     a10[1].vram = 2ULL * 1024 * 1024 * 1024; // a discrete card of 2 GiB
     const QList<Gpu> laptop = read(a10);
@@ -633,7 +633,7 @@ void ResolverTest::partnersCardHoldsTheModel()
 
 void ResolverTest::computeVariables()
 {
-    // ORDER 70: only the chosen card visible to every runner (measured with Ollama 0.40.16 on the workstation: NVIDIA
+    // Only the chosen card visible to every runner (measured with Ollama 0.40.16 on the workstation: NVIDIA
     // chosen gives CUDA on the RTX 3060 only; the APU chosen gives Vulkan on the APU only; the processor, no card)
     auto fixture = std::make_unique<SysfsFixture>();
     for (const FixtureGpu &gpu : SysfsFixture::host()) {

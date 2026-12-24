@@ -3,7 +3,7 @@
 # Created by Daniel Ramos (Capitain Jack) 2026/11/02
 # Copyright 2026 under the GNU GPL3 License
 # Source package once (the CSS colour patch, the changelog entry), then the Lean Code source, then the build with the
-# link and start gate against Debian's 6.11.2-2 build, then test.sh on the new packages (ORDER 348).
+# link and start gate against Debian's 6.11.2-2 build, then test.sh on the new packages.
 # Candidates stay in WORK; the colour test's results in WORK/colour-test.
 # Usage: build.sh WORK PREVIOUS_DIR SOURCE_DIR   (PREVIOUS_DIR: a folder holding the predecessor .deb files, Debian's
 #   6.11.2-2 build for this first one; SOURCE_DIR: the folder holding Debian's qt6-svg_6.11.2-2.dsc, its

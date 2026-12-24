@@ -8,7 +8,7 @@
 set -u
 B=/build; W=/workspace/gl-stereo; RIG=$(dirname "$0")
 export DEBIAN_FRONTEND=noninteractive
-# apt over HTTPS only (ORDER 400b, CVE-2026-109518): the container mounts /run/host-ca.crt and /run/https-only-apt.sh read-only
+# apt over HTTPS only (CVE-2026-109518): the container mounts /run/host-ca.crt and /run/https-only-apt.sh read-only
 sh /run/https-only-apt.sh || exit 1
 log() { echo "$(date +%T) $*" >> $B/requalify.log; }
 # XWAYLAND_NO_GLAMOR=1 (container variable) keeps Xwayland on its shared-memory path: on a device other than the README's

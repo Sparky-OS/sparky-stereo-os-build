@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""The build record written beside the .deb files (ORDER 394b): green with every host fact, red without one."""
+"""The build record written beside the .deb files: green with every host fact, red without one."""
 from pathlib import Path
 import hashlib
 import json
@@ -115,7 +115,7 @@ def checksum_file(path, debs, source, version='1.0-1+lc1', arch='amd64'):
 
 
 class OneSourceSeveralBinaries(TestCase):
-    """ORDER 439: dpkg names the .buildinfo after the SOURCE; one source build is one record, however many binaries."""
+    """dpkg names the .buildinfo after the SOURCE; one source build is one record, however many binaries."""
 
     def two_binaries(self, d, engine_source=None):
         data = make_deb(d, 'demo', arch='all')                                   # package == source: no Source field needed

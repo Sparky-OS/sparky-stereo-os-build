@@ -8,8 +8,7 @@ copy-back path first and went straight to software when copying back was not
 allowed, which is the default on every machine without a measured record: VLC's
 own VA-API and VDPAU modules, whose pictures the OpenGL output takes where the
 GPU decoded them, were never tried, and nothing was said. Measured in the
-edition's rig (queue row 642, 2026-12-06, a 3840x2160 HEVC Main 10 film): on
-AMD Renoir (radeonsi) VLC Stereo took 86.6 % of a processor core in software
+edition's rig on 2026-12-06 (a 3840x2160 HEVC Main 10 film): on AMD Renoir (radeonsi) VLC Stereo took 86.6 % of a processor core in software
 and 9.6 % with VLC's own VA-API module and glconv_vaapi_wl.
 
 Now the automatic choice tries VLC's own modules first, then the copy-back path
@@ -20,8 +19,7 @@ is decoded in software because copying back is off, or on another GPU than the
 one chosen for players, or not on that GPU for a reason the library gives, the
 reason in the person's language (libmedia-gpu-route's words) goes to the log and
 to the input's "decoding-said", and the Qt interface shows it once on the picture
-for eight seconds (Daniel, 2026-11-01: "nothing we do should silently fail or
-have a fall back - either it works or not and the user must know").
+for eight seconds.
 An explicit decoder choice of the person keeps its meaning.
 
 Assisted-by: Claude Opus 5.5
@@ -43,7 +41,7 @@ Assisted-by: Claude Opus 5.5
 +#ifdef HAVE_MEDIA_GPU_ROUTE
 +/* Why this film is not decoded by the hardware decoder of the GPU chosen for players, in the person's language:
 + * written to the log and handed to the interface (the input's "decoding-said"), which shows it once on the picture.
-+ * Nothing changes decoder or GPU without telling (Daniel, 2026-11-01: "either it works or not and the user must know"). */
++ * Nothing changes decoder or GPU without telling: either it works or the person is told. */
 +static void SayDecoding(decoder_t *dec, const char *text)
 +{
 +    decoder_sys_t *sys = dec->p_sys;

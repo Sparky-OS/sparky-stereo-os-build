@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/28
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS: builds krita 1:6.0.4.1+dfsg-1+stereo3d2+lc1 (queue row 148, Krita's milestone 2: the depth layers):
+# Sparky Stereo OS: builds krita 1:6.0.4.1+dfsg-1+stereo3d2+lc1 (Krita with the depth layers):
 # make-source-2.sh from the staged 1:6.0.4.1+dfsg-1+stereo3d1+lc1, then release/build-from-lc-dsc.sh with the Lean Code
 # link and start gate. The stereo layer 1.24.0 (libstereo-policy's stereo-depth.h) is not published yet: its packages
 # are the build's siblings, installed before the build dependencies and taken by the link gate as edition siblings.

@@ -4,7 +4,7 @@ Description: Produce: close the old encoder before the one rebuilt for a new siz
  did before r888-0002, so the process's first NVENC session could be closed
  while a second one was open.
  .
- Measured in row 888's consumers rig with NVIDIA's driver 615.71.09 (RTX
+ Measured in the consumers rig with NVIDIA's driver 615.71.09 (RTX
  3060), NVENC forced, the screen KRdp 6.7.4+stereo3d30 streams turned while
  a FreeRDP client watched, each run alone on the card. With the card's
  conversion on the processor there is no remake, so the first encoder is
@@ -23,7 +23,7 @@ Description: Produce: close the old encoder before the one rebuilt for a new siz
  The old encoder is now released first, as remakeEncoder(),
  restartEncoder() and recoverFilter() do.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
-Origin: vendor, Sparky Stereo OS (row 888)
+Origin: vendor, Sparky Stereo OS
 Forwarded: no
 Last-Update: 2026-12-19
 Assisted-by: Claude Opus 5.5
@@ -42,7 +42,7 @@ index 78c5b26..34b4029 100644
  
 +    // The old encoder is closed before the new one opens, as remakeEncoder() does: made first, the new NVENC session
 +    // was open when the process's first one was closed, and with NVIDIA's driver 615.71.09 KRdp died seconds after a
-+    // size change (SIGSEGV in libnvcuvid.so.1; row 888, continuation 8; the fault remakeEncoder() names).
++    // size change (SIGSEGV in libnvcuvid.so.1; the fault remakeEncoder() names).
 +    m_encoder.reset();
      m_encoder = makeEncoder();
      if (!m_encoder) {

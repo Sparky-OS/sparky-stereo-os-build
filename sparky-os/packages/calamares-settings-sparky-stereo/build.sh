@@ -20,7 +20,7 @@ python3 "$COPY" "$RECIPE" "$W/authoring"
 mkdir -p "$W/authoring/build-tools"
 cp "$COPY" "$W/authoring/build-tools/"
 # the downloads installed by default on the person's machine: one list for the image, the installer and the desktop
-# meta (lists/install-downloads.list, queue row 748), kept in the source beside the recipe
+# meta (lists/install-downloads.list), kept in the source beside the recipe
 cp "$RECIPE/../../lists/install-downloads.list" "$W/authoring/install-downloads.list"
 HERE=$W/authoring
 D=$W/$PKG

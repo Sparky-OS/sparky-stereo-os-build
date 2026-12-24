@@ -1,5 +1,5 @@
 #!/bin/bash
-# the rig (ORDER 458): a forky container with the published tree r1107a (file:/repo), deb-multimedia over https, and the published
+# the rig: a forky container with the published tree r1107a (file:/repo), deb-multimedia over https, and the published
 # sparky-stereo-apt 20261106.1 installed (the pins of today). Sourced by inside.sh.
 export DEBIAN_FRONTEND=noninteractive LC_ALL=C
 REPO=/repo

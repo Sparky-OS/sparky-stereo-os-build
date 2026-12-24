@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""ORDER 768b: lean.debian_prepare and a Debian rules file that already defines one of the toolkit's hooks.
+"""lean.debian_prepare and a Debian rules file that already defines one of the toolkit's hooks.
 
 Debian's glib2.0 has `execute_before_dh_auto_configure: cross-tools` (debian/rules:62 of 2.90.1-2). The step keeps such a
 rule as it is and makes the toolkit's commands a prerequisite of it; an existing override_dh_builddeb is still refused.
@@ -18,7 +18,7 @@ from unittest import mock
 TOOLKIT = Path(__file__).resolve().parents[2]
 ENV = {'SOURCE_DATE_EPOCH': '1793974631', 'DEBFULLNAME': 'Daniel Ramos (Capitain Jack)', 'DEBEMAIL': 'Capitain_Jack@yahoo.com'}
 SOURCE = '/* fixture comment XYZ */\nint main(void) { return 0; } /* trailing */\n'
-# what the step appends to a rules file with none of its targets, as it was before ORDER 768b, byte for byte
+# what the step appends to a rules file with none of its targets, as it was in earlier versions, byte for byte
 TODAY = """
 
 # Distribution-only processing; authored source remains in the source archive.

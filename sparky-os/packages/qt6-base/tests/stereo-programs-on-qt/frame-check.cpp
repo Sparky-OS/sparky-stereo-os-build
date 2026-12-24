@@ -1,4 +1,4 @@
-// frame-check: a plain Qt Widgets window for row 863 part A4 (Qt's own frame, resized by its edge). It paints its whole
+// frame-check: a plain Qt Widgets window (Qt's own frame, resized by its edge). It paints its whole
 // content in one colour (#3060a0) with a 2 px magenta (#ff00ff) border exactly at the content's edges, so a picture of
 // the screen shows the content's extent as the magenta pixels' bounding box, beside Qt's frame around it.
 // FC_STALE=1 is the known bad case: the border is painted at the size of the paint before (content that lags its frame).

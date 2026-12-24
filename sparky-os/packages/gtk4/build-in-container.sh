@@ -42,7 +42,7 @@ for new, before in add.items():
     s = s.replace(before, new + before)
 p.write_text(s)
 SYMBOLS
-# the protocol file the patch adds (MIT-CMU, by Daniel, as libstereo-declare ships it) is listed in debian/copyright
+# the protocol file the patch adds (MIT-CMU, by Daniel Ramos, as libstereo-declare ships it) is listed in debian/copyright
 python3 - <<'COPYRIGHT'
 from pathlib import Path
 p = Path('debian/copyright')
@@ -77,7 +77,7 @@ License: MIT-CMU
 p.write_text(s.replace(anchor, stanza + anchor) + license_text)
 COPYRIGHT
 # the X11 route loads libstereo-declare when the first stereo area asks; X11 stereo areas are a designed feature, so libgtk-4-1 depends on it
-# (Daniel, memory design-check-every-default: a dependency a designed feature needs is a Depends)
+# (a dependency a designed feature needs is a Depends)
 python3 - <<'CONTROL'
 from pathlib import Path
 p = Path('debian/control')

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Assemble debian/copyright for the DisplayXR runtime package (ORDER 58).
+"""Assemble debian/copyright for the DisplayXR runtime package.
 
 Usage: make-copyright.py WORKDIR OUT MIT_CMU_TEXT
 MIT_CMU_TEXT is the MIT-CMU licence text of libstereo-declare (LICENSES/MIT-CMU.txt of Sparky-OS/libstereo-declare),

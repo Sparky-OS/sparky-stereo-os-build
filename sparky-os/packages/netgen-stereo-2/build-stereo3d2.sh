@@ -1,6 +1,6 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/23. Copyright 2026 under the GNU GPL3 License.
-# Sparky Stereo OS, row 50 step 5: the binary packages of netgen 6.2.2606+dfsg1-3+stereo3d2+lc1 from the source
+# The binary packages of netgen 6.2.2606+dfsg1-3+stereo3d2+lc1 from the source
 # prepare-source-stereo3d2.sh made, through Lean Code, then lean.release check-debs (which writes the build record).
 # Usage, inside a build container whose apt sources hold the build dependencies (as uid 1000 with them installed):
 #   build-stereo3d2.sh SOURCE_DIR WORK TOOLKIT

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Created by Daniel Ramos (Capitain Jack) and Claude Opus 5.5 2026/12/14
 # Copyright 2026 under the GNU GPL3 License
-# Row 790: the Cooling page of System Settings comes where Hardware Setup gives a computer's cooling to CoolerControl. Its package is in
+# The Cooling page of System Settings comes where Hardware Setup gives a computer's cooling to CoolerControl. Its package is in
 # hardware-found.list and in make-lists.py (the list is generated: a name only in the list is lost at the next run), the list is sorted
 # and its header counts it, no list takes the package out, make-meta.py leaves hardware-found.list out of every meta (the hardware setup
 # installs those per machine), and the hardware layer's plan names it with the service, never upstream's window.

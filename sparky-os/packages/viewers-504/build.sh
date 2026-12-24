@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/10
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, ORDER 504: build.sh PKG OLD NEW PATCH ITEM STAGE_DIR PUBLISHED_TREE OUT ARCHIVE_DIR SIBLINGS_FILE
+# build.sh PKG OLD NEW PATCH ITEM STAGE_DIR PUBLISHED_TREE OUT ARCHIVE_DIR SIBLINGS_FILE
 #   ARCHIVE_DIR is the link gate's folder (sources.json, keyrings/), SIBLINGS_FILE the published edition's .deb paths as the container sees them (/repo/pool/...)
 #   gwenview  4:26.04.0-1+stereo3d8 4:26.04.0-1+stereo3d9 stereo-opaque-picture-background.patch "text"
 #   kio-extras 4:26.04.0-1+stereo3d4 4:26.04.0-1+stereo3d5 kio-extras-thumbnailer-versions.patch "text"

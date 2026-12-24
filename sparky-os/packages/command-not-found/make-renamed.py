@@ -1,8 +1,8 @@
 #!/usr/bin/python3
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/11/02
 # Copyright 2026 under the GNU GPL3 License
-# Writes renamed-commands, the table of commands Debian installs under another name, from Debian's own data (ORDER 252b,
-# study row J15). Debian Policy 10.1: "Two different packages must not install programs with different functionality
+# Writes renamed-commands, the table of commands Debian installs under another name, from Debian's own
+# data. Debian Policy 10.1: "Two different packages must not install programs with different functionality
 # but with the same filenames ... If this case happens, one of the programs must be renamed." So `fd` is fd-find's
 # `fdfind` (fdclone has /usr/bin/fd) and `bat` is bat's `batcat` (bacula-console-qt has /usr/sbin/bat).
 # A row is written when both hold:

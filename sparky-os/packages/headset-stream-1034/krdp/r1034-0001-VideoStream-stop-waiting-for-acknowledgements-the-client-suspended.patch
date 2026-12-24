@@ -8,7 +8,7 @@ Description: VideoStream: Stop waiting for acknowledgements the client suspended
  .
  Do not track sent frames as pending while acknowledgements are suspended.
  .
- Backported to the edition's KRdp 6.7.4 (row 1034): the member sits after the
+ Backported to the edition's KRdp 6.7.4: the member sits after the
  edition's frame queue fields, and the edition's sender has two places that
  track a sent frame (sendFrameH264 and sendFrameProgressive), so both skip the
  insertion while acknowledgements are suspended; upstream's single sendFrame

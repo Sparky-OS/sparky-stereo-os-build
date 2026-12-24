@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 Daniel Campos Ramos
-// Queue row 762c test program (never shipped): separate Xlib displays used from several threads at once,
+// Test program (never shipped): separate Xlib displays used from several threads at once,
 // with the RandR calls DisplayXR's runtime makes. Thread 0 keeps one display open and queries it in a
 // loop (as the runtime's depth observer does); the others open a display, query RandR and close it again
 // (as its display snapshot and hotplug poll do). Every RandR call goes through libXext's XextAddDisplay(),

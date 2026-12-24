@@ -3,7 +3,7 @@
 family's glass (glass_levels.py) and its texts (strings9.py).
 
 - The loading screen (KSplash), after the classic startup screen (a box in the middle with the system's logo, its name
-  and version in big black letters and a progress bar), under round 4's rules for the family (queue row 125): the boot
+  and version in big black letters and a progress bar), by the family's rules for loading screens: the boot
   splash's clean background; the Sparky logo where the edition's artwork package installs it, the theme's name in its
   place otherwise; the system's name and version from os-release, the theme's name alone when it cannot be read. The box
   is a classic window frame at the family's glass for dialogs; on a 3D screen the background stays at the screen and
@@ -11,8 +11,8 @@ family's glass (glass_levels.py) and its texts (strings9.py).
 - The login screen (an SDDM theme, QML only), after the classic Multiple Users window (Mac OS 9.0: "Select your name
   from the list, or type your name", then "Log in", then the password; Apple's Mac OS 9 Help): a window titled with
   SDDM's welcome, the list of this computer's people with their pictures, a name field, the session and the power
-  buttons; the password asked in a box of its own. Depth as the lock screen's (Daniel, 2026-10-30: the wallpaper sinks,
-  the interface is at the screen): the pattern behind sunk, the window at the screen, the password box and the
+  buttons; the password asked in a box of its own. Depth as the lock screen's (the wallpaper sinks, the interface is at the
+  screen): the pattern behind sunk, the window at the screen, the password box and the
   session's pop-up menu popped, each text at its element's depth.
 - The menu bar layout: the family's menu bar and dock (kubabbar-glass-menubar), Plasma's window list at the bar's right
   end in the place of the classic Application menu.
@@ -690,7 +690,7 @@ def write_splash():
     (d / "Splash.qml").write_text(SPLASH.format(
         glass=f"{BACKGROUND_ALPHA:.8f}", outline=hexa(OUTLINE), light=hexa(LIGHT), shadow=hexa(SHADOW), face=hexa(FACE),
         text=hexa(TEXT), inactive=hexa(TEXT_INACTIVE), stops=pattern_stops()))
-    # the boot splash's clean background, as the family's own loading screen has it (row 125)
+    # the boot splash's clean background, as the family's own loading screen has it
     shutil.copyfile(LNF / "kubabbar-glass/contents/splash/images/background.png", d / "images/background.png")
 
 

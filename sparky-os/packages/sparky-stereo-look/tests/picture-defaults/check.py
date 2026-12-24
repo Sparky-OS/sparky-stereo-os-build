@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Sparky Stereo OS, queue row 642: on an image with sparky-stereo-look installed, every picture type Qt's image readers
+# Sparky Stereo OS: on an image with sparky-stereo-look installed, every picture type Qt's image readers
 # take opens in Gwenview. Fails when such a type has another default or none, and when the image's readers take a type
 # picture-defaults/readers.txt lacks (a new reader arrived: run picture-defaults/make.py with the new list).
 # Fails too when a type that is not a picture (a sound or a film) opens in Gwenview.

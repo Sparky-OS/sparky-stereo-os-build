@@ -1,9 +1,9 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/26
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS: the next +lc1 source of qt6-base, +stereo3d25 (queue row 121): the staged +stereo3d24+lc1 source
-# (next-source-24.sh, row 863's stage) unpacked, the patches of patches/o121-*.patch appended to its series, the
-# Wayland client's problem messages (lang/, unchanged since +stereo3d23: row 121 adds no sentence a person reads), the manifest of the patches that are ours made
+# Sparky Stereo OS: the next +lc1 source of qt6-base, +stereo3d25: the staged +stereo3d24+lc1 source
+# (made by next-source-24.sh) unpacked, the patches of patches/o121-*.patch appended to its series, the
+# Wayland client's problem messages (lang/, unchanged since +stereo3d23: this version adds no sentence a person reads), the manifest of the patches that are ours made
 # again with them, and the changelog entry of the plain version then the Lean Code entry on top of that source's history
 # (repo/lc-successor.py --in-place --overlay), so the old changelog stays a byte identical suffix. Control, rules, the
 # client's postrm and the symbols are +stereo3d23's, and no symbol is added. +stereo3d25 is the first free number: no
@@ -33,8 +33,8 @@ for p in "$HERE"/patches/o121-*.patch; do
 	cp "$p" "$W/overlay/patches/"
 	echo "$name" >> "$W/overlay/patches/series"
 done
-# the Wayland client's problem messages (ORDER 574, LOCAL5 since ORDER 583), made into its journal catalogs at
-# package build time; every key of the previous catalogs stays, byte for byte (row 121 adds none)
+# the Wayland client's problem messages (LOCAL5), made into its journal catalogs at
+# package build time; every key of the previous catalogs stays, byte for byte (this step adds none)
 [ -e "$W/previous/debian/lang/en" ] || { echo "the previous source has no debian/lang" >&2; exit 2; }
 for l in en pl pt_BR fr de es ja ko zh_CN zh_TW; do
 	grep -vxF -f "$HERE/lang/$l" "$W/previous/debian/lang/$l" && { echo "lang/$l lost a line of the previous catalog" >&2; exit 2; }

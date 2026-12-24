@@ -2,10 +2,10 @@
 # SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# ORDER 467: a program sent to a GPU that stops right after it starts is told and kept (Daniel, 2026-11-01: "either it
-# works or not and the user must know"), and a program that did nothing wrong is not. Black box against a stand-in for
-# the session's systemd (fake-systemd.py) on a private bus: sparky-stereo-gpu-env --died and --survived are what the
-# session's systemd runs for an application's service (share/systemd/user). BIN: sparky-stereo-gpu-env, makefixture.
+# A program sent to a GPU that stops right after it starts is told and kept, and a program that did nothing wrong is
+# not. Black box against a stand-in for the session's systemd (fake-systemd.py) on a private bus:
+# sparky-stereo-gpu-env --died and --survived are what the session's systemd runs for an application's service
+# (share/systemd/user). BIN: sparky-stereo-gpu-env, makefixture.
 # SRC: the package source. Without the --died option every case fails (red), with it they pass (green).
 set -u
 BIN=${BIN:?}

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // A compute shader writes with a 64-bit atomic into one storage buffer and reads another, and declares a third block (the highest
-// binding) that it never reads (ORDER 486, patch 0035). zink numbers the storage buffers of a shader from the last binding down,
+// binding) that it never reads (patch 0035). zink numbers the storage buffers of a shader from the last binding down,
 // so the unread block is index 0, the lowest used index is 1, and the 32-bit view of the buffers started at binding 1 while
 // the 64-bit view started at binding 0: the atomics went to the wrong buffer and nothing changed in the right one.
 // Build: cc -O2 -Wall -Wextra -Werror egl-surfaceless-ssbo64.c -lEGL -lGL; run it on zink (MESA_LOADER_DRIVER_OVERRIDE=zink)

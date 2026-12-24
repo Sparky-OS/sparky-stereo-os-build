@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // capture OUT.png [OUTPUT]: one frame of KWin's ScreenShot2 interface (CaptureScreen for OUTPUT, else
 // CaptureActiveScreen) at the output's native resolution, i.e. in DEVICE pixels, without the cursor,
-// saved as PNG. Prints "size WxH format F". Adapted from the qt-stereo lane's qt-capture.cpp
+// saved as PNG. Prints "size WxH format F". Adapted from qt-capture.cpp
 // (qt-capture.orig.cpp here): the same D-Bus call and pipe read, the stereo checks left out.
 #include <QDBusArgument>
 #include <QDBusConnection>

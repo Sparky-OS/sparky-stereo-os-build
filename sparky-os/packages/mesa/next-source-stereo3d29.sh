@@ -2,7 +2,7 @@
 # Created by Daniel Ramos (Capitain Jack) 2026/11/19
 # Copyright 2026 under the GNU GPL3 License
 # +stereo3d29 from the +28+lc1 source, preserving its history and Lean Code toolkit.
-# ORDER 39: a new Vulkan X11 surface starts with no doubled window (patch 0047): the three fields patch 0041 added were
+# A new Vulkan X11 surface starts with no doubled window (patch 0047): the three fields patch 0041 added were
 # left unset, and a surface reported half its window's width whenever its allocation held old bytes there.
 # Usage: next-source-stereo3d29.sh PREVIOUS.dsc OUT
 set -euo pipefail

@@ -1,7 +1,7 @@
 # sparky-stereo-corectrl
 
-CoreCtrl and LACT in Sparky Stereo OS (queue rows 168 and 601).
-Daniel, 2026-10-17, on CoreCtrl: "maybe integrate and make it run in the background (today it request a root password at every boot)".
+CoreCtrl and LACT in Sparky Stereo OS.
+CoreCtrl runs in the background; stock CoreCtrl asks for the root password at every boot.
 The package does nothing until CoreCtrl or LACT is installed; CoreCtrl comes with the gamer role (task-sparky-stereo-gamer) or by hand, LACT by the hardware layer's detection on AMD cards.
 
 ## No password at login

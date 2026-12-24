@@ -39,7 +39,7 @@ if [ -n "${SPARKY_LC_PREVIOUS_DIR:-}" ]; then
 	PREV_MOUNT=(-v "$(realpath "$SPARKY_LC_PREVIOUS_DIR")":/prev:ro) PREV_ENV=(-e SPARKY_LC_PREVIOUS_DIR=/prev)
 fi
 mkdir -p "$WORK/out"
-# A source is dated by its own newest changelog entry, never by the clock (ORDER 421b); the build record says so.
+# A source is dated by its own newest changelog entry, never by the clock; the build record says so.
 SOURCE_DATE_EPOCH=$(python3 "$HERE/../repo/reproducible.py" changelog "$WORK/$SRC/debian/changelog")
 export SOURCE_DATE_EPOCH SPARKY_SOURCE_DATE_BASIS="the newest changelog entry of $SRC"
 sparky_provenance_init "$IMAGE"

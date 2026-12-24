@@ -4,7 +4,7 @@ Description: GtkGLArea: the views of an X11 stereo area drawn on their window wi
  through main memory for every frame. The child window now has an EGL or GLX
  surface of the display's own configuration, and the area's context draws the
  two views on it with a blit and swaps it: nothing leaves the graphics card.
- Measured for the same work (two 1920x1080 views a frame, row 137, a loaded
+ Measured for the same work (two 1920x1080 views a frame, a loaded
  machine): on zink 60 frames a second for 2.2 ms of processor a frame against
  42 for 17.9 ms, on NVIDIA's own libraries 60 for 0.9 ms against 56 for
  14.5 ms. A software renderer copies through memory either way, and there the
@@ -25,7 +25,7 @@ Description: GtkGLArea: the views of an X11 stereo area drawn on their window wi
  takes it there, and GSK's GL renderer shows nothing for such a texture on
  zink).
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
-Origin: other, Sparky Stereo OS (queue row 137, milestone 3)
+Origin: other, Sparky Stereo OS
 Forwarded: no
 Last-Update: 2026-11-25
 ---

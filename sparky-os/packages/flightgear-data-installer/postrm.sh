@@ -2,10 +2,10 @@
 # postrm script
 set -e
 # The data leaves with the package, on remove as well as on purge, as Debian's data packages and
-# ttf-mscorefonts-installer do (ORDER 399b): every file and directory this package placed is in the lists it kept, and
+# ttf-mscorefonts-installer do: every file and directory this package placed is in the lists it kept, and
 # only those are removed, with what was downloaded. The program is already gone by now, so this is written out here.
 # An upgrade (postrm upgrade of the old version) leaves the data where it is.
-# ORDER 645: a listed path is removed only when the folder that holds it, with every link followed, is still under the data
+# A listed path is removed only when the folder that holds it, with every link followed, is still under the data
 # folder; a path that goes out through a link (Timezone -> ../../zoneinfo) is left alone and said, never followed.
 if [ "$1" = "remove" ] || [ "$1" = "purge" ]; then
 	D=/usr/share/games/flightgear

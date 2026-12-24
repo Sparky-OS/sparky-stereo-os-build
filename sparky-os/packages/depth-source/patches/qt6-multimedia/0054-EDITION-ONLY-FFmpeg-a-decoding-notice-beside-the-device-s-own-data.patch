@@ -10,7 +10,7 @@ read FFmpeg's VA-API data as a DecodingNotice. A video Qt's own VA-API
 device opened and could not take (an H.264 High 4:2:2 film on the AMD
 card, after libmedia-gpu-route answered that it could not ask, or with
 QT_FFMPEG_DECODING_HW_DEVICE_TYPES=vaapi) crashed the player in
-DecodingNotice::gpuName under getFormat (queue row 642, continuation 14).
+DecodingNotice::gpuName under getFormat.
 
 The device's own free and user_opaque are now kept beside the notice and
 given back before the device is freed, as HwFrameContextData::ensure does

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Read the card's MAC timing registers (SIFS, slot, the CCK and OFDM acknowledgement timeouts) through mt7921's own
-debugfs register path, read only (row 1019, continuation 8).
+debugfs register path, read only.
 
 usage: MAIN_SESSION_RUNS_THIS=1 timing-read.py --iface IF --out FILE [--watch SECONDS [--every S]] [--debugfs DIR]
 

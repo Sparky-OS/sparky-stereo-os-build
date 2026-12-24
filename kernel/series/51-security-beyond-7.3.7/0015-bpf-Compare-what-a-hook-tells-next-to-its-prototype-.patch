@@ -21,7 +21,7 @@ Fixes: 28ead3eaabc1 ("bpf: Prevent tail call between progs attached to different
 Signed-off-by: Alexei Starovoitov
 Link: https://patch.msgid.link/20261125032938.670542-8-alexei.starovoitov@gmail.com
 Signed-off-by: Sasha Levin
-[ORDER 606: stable-rc linux-7.3.y 3b8b619b77 (v7.3.8-rc1, upstream 98ff9cff0b94), in no 7.3.y release on 2026-12-04 (kernel.org: latest stable 7.3.7); carried because it completes the fix of CVE-2024-50063 (its Fixes: names 28ead3eaabc1, that CVE's fix, which v7.3.7 has). Stable's own diff and message; the header and trailers name people without their addresses (the house rule for carried headers); applies strictly on v7.3.7 + groups 01-50 in this order. Drop it when the release this kernel moves to has it.]
+[stable-rc linux-7.3.y 3b8b619b77 (v7.3.8-rc1, upstream 98ff9cff0b94), in no 7.3.y release on 2026-12-04 (kernel.org: latest stable 7.3.7); carried because it completes the fix of CVE-2024-50063 (its Fixes: names 28ead3eaabc1, that CVE's fix, which v7.3.7 has). Stable's own diff and message; the header and trailers name people without their addresses (the house rule for carried headers); applies strictly on v7.3.7 + groups 01-50 in this order. Drop it when the release this kernel moves to has it.]
 ---
  include/linux/bpf.h  |  3 +++
  include/linux/btf.h  |  1 +

@@ -10,7 +10,7 @@ The hardware-only AV1 decoder asks FFmpeg for a decoder that has hardware
 configurations (FindHwCapableDecoder): with a libavcodec that also carries
 libdav1d, avcodec_find_decoder() names libdav1d, which has none, and the
 hardware decoder was never used. Carried for VLC Stereo with the hardware-only
-decoder enabled on Linux (0052), queue row 642; the code is upstream's, on
+decoder enabled on Linux (0052); the code is upstream's, on
 3.0.24's ffmpeg_AllocContext.
 ---
 diff --git a/modules/codec/avcodec/audio.c b/modules/codec/avcodec/audio.c

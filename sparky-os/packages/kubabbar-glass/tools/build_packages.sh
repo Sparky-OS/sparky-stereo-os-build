@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build the two milestone 2 packages and stage them with SHA256SUMS. Run inside the fixture image (it has dpkg-deb), as the lane user.
+# Build the toolkit packages and stage them with SHA256SUMS. Run inside the fixture image (it has dpkg-deb), as the calling user.
 #   sparky-stereo-gtk                      GTK 3 and 4 themes for both looks and the script that picks the theme from the KDE colour scheme
 #   sparky-stereo-look-kubabbar-glass      the classic look: Look and Feel, colours, window decoration, Plasma style, application style
 #                                          options, cursors, splash, SDDM theme, 3D icon pilot, wallpaper
@@ -16,7 +16,7 @@ build_gtk=true
 build_look=true
 case "${1:-}" in
 	--look-only) build_gtk=false ;;
-	--gtk-only) build_look=false ;;   # a GTK successor without remaking an accepted look archive (row 59)
+	--gtk-only) build_look=false ;;   # a GTK successor without remaking an accepted look archive
 	'') ;;
 	*) echo "Usage: $0 [--look-only|--gtk-only]" >&2; exit 2 ;;
 esac
@@ -84,7 +84,7 @@ cp -a "$repo/share/themes/." "$g/usr/share/themes/"
 install -m 644 "$repo/lib/systemd/user/sparky-stereo-gtk-sync.path" "$repo/lib/systemd/user/sparky-stereo-gtk-sync.service" "$g/usr/lib/systemd/user/"
 ln -s ../sparky-stereo-gtk-sync.path "$g/usr/lib/systemd/user/graphical-session.target.wants/sparky-stereo-gtk-sync.path"
 install -m 644 "$repo/etc/xdg/autostart/sparky-stereo-gtk-sync.desktop" "$g/etc/xdg/autostart/"
-# KDE's one-time gtk_theme update counts as done for every account, so the sync is the one writer of the theme (row 1221)
+# KDE's one-time gtk_theme update counts as done for every account, so the sync is the one writer of the theme
 install -m 644 "$repo/etc/xdg/kconf_updaterc" "$g/etc/xdg/"
 sparky-stereo-problems catalog sparky-stereo-gtk "$repo/lang/gtk-sync" "$g/usr/lib/systemd/catalog" --subject LOCAL1
 mkdir -p "$g/DEBIAN"
@@ -140,8 +140,8 @@ if "$build_look"; then
 k=$work/sparky-stereo-look-kubabbar-glass
 mkdir -p "$k/usr/share" "$k/usr/bin" "$k/usr/share/sparky/kubabbar-glass-style"
 # The optional menubar package owns its layout and launcher. Copying all of share/
-# also picked up milestone 3's files and made the two packages conflict on upgrade.
-# Kubabbar Glass 9 is a package of its own too (tools/build_glass9_package.sh, queue row 147).
+# also picked up the menu bar's files and made the two packages conflict on upgrade.
+# Kubabbar Glass 9 is a package of its own too (tools/build_glass9_package.sh).
 (cd "$repo/share" && tar cf - --exclude='./plasma/desktoptheme/sparky-stereo-oxygen' --exclude='./themes' \
 	--exclude='./plasma/look-and-feel/kubabbar-glass-menubar' \
 	--exclude='./icons/hicolor/scalable/apps/kubabbar-glass-launcher.svg' \
@@ -189,7 +189,7 @@ Free Software Foundation; version 3 of the License.
 On Debian systems, the complete text of the GNU General Public License version 3 can be found in /usr/share/common-licenses/GPL-3.
 COPYRIGHT
 doc "$k" sparky-stereo-look-kubabbar-glass "$work/look-copyright"
-# The messages of kubabbar-glass-style for sparky-stereo-problems, in the nine languages (ORDER 346f-5, U39).
+# The messages of kubabbar-glass-style for sparky-stereo-problems, in the nine languages.
 sparky-stereo-problems catalog sparky-stereo-look-kubabbar-glass "$repo/lang/apply" "$k/usr/lib/systemd/catalog" --subject LOCAL1
 mkdir -p "$k/DEBIAN"
 cat > "$k/DEBIAN/postrm" <<'POSTRM'
@@ -203,7 +203,7 @@ chmod 755 "$k/DEBIAN/postrm"
 cp "$repo/README.md" "$repo/ABOUT.md" "$k/usr/share/doc/sparky-stereo-look-kubabbar-glass/"
 # The splash imports QtQuick, QtQuick.Effects (the logo drawn in the window's text colour), org.kde.coreaddons (KOSRelease,
 # the system's name) and org.sparky.stereo (StereoDepth); a module that fails to load makes KSplash show nothing of it.
-# The Sparky logo is the artwork package's and is shown only where it is installed: a Recommends (queue row 125).
+# The Sparky logo is the artwork package's and is shown only where it is installed: a Recommends.
 control "$k" sparky-stereo-look-kubabbar-glass "dbus-bin, kde-style-breeze, kwin-style-aurorae, libkf6config-bin, oxygen-icon-theme, sparky-stereo-gtk (>= $gtk_min), sparky-stereo-look (>= $look_min), sparky-stereo-problems, qml6-module-qtquick, qml6-module-qtquick-effects, qml6-module-org-kde-coreaddons, libstereo-layer1 (>= 1.20.0)" \
 	"kde-style-oxygen-qt6, qt6-style-kvantum, qt5-style-kvantum, sddm, sparkyos-artwork" "" \
 	"Kubabbar Glass, the classic Sparky Stereo OS look" \

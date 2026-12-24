@@ -85,7 +85,7 @@ KCM.SimpleKCM {
                 }
             }
         }
-        // Space weather (queue row 857): NOAA's global aurora forecast, the place looked up on this computer
+        // Space weather: NOAA's global aurora forecast, the place looked up on this computer
         Item {
             Kirigami.FormData.isSection: true
             Kirigami.FormData.label: page.tr("Space weather")
@@ -98,7 +98,7 @@ KCM.SimpleKCM {
             checked: kcm.values["SpaceWeather/Enabled"] === "" ? look === "RealWeather" : kcm.values["SpaceWeather/Enabled"] === "true"
             onToggled: kcm.change("SpaceWeather/Enabled", checked ? "true" : "false")
         }
-        // The Sun's state in the clear-day icon of the Real Weather look (row 857, continuation 3): follows the look as the
+        // The Sun's state in the clear-day icon of the Real Weather look: follows the look as the
         // aurora's switch does, the person's choice wins
         Controls.CheckBox {
             id: sunBox

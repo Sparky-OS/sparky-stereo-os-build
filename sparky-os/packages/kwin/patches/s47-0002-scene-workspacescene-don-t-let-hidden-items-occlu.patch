@@ -24,7 +24,7 @@ painting treats them.
 Co-authored-by: Rafał Domecki
 
 Carried unchanged, applied with a 55-line offset (the stereo depth code sits above). The edition's own
-addSolidRegionRecursive, which clears the eye passes below culling windows (ORDER 319), already skips
+addSolidRegionRecursive, which clears the eye passes below culling windows, already skips
 items that are not explicitly visible, so only addOpaqueRegionRecursive needed the check.
 
 Origin: upstream, https://invent.kde.org/plasma/kwin/-/commit/37d327ce46b09fadd722d19812d2481dcbdd0a40

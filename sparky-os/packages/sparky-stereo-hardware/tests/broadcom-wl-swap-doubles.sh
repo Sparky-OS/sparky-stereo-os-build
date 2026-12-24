@@ -1,5 +1,5 @@
 #!/bin/bash
-# Created by Daniel Ramos (Capitain Jack) 2026/11/23 (row 728)
+# Created by Daniel Ramos (Capitain Jack) 2026/11/23
 # Copyright 2026 under the GNU GPL3 License
 # Doubles for the card that two drivers drive, sourced by tests/broadcom-wl-swap.sh (with apt, dpkg and dkms doubled too) and
 # tests/broadcom-wl-swap-rig.sh (with the real apt, dpkg, dkms and modinfo): a MacBookPro9,2's BCM4331 in a sysfs tree under
@@ -30,7 +30,7 @@ swap_machine() {
 	swap_settings_writer
 }
 # swap_settings_writer: the real writer of NetworkManager's settings for the cards wl can drive (bin/sparky-stereo-broadcom-wl-
-# settings, row 728b), pointed at this sysfs tree and its own folders, with a permanent address for each name the card has
+# settings), pointed at this sysfs tree and its own folders, with a permanent address for each name the card has
 # (b43's and wl's differ on purpose: the file must follow the card even then); its calls are written. It runs once now, as
 # udev runs it when the card's interface appears at the start, so b43's address is known before any swap.
 swap_settings_writer() {

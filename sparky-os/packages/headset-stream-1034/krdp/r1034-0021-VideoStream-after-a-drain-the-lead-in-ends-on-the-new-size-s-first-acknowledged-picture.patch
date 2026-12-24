@@ -5,11 +5,10 @@ Subject: [PATCH] VideoStream: after a drain the lead-in ends on the new size's
  first acknowledged picture
 
 The link drained, so the steering's warm-up report and the backlog test have
-nothing more to wait for; they added about 3 s a size on a 3 Mbit/s link
-(row c19-t2-a3). The window starts a quarter second after the new size's first
+nothing more to wait for; they added about 3 s a size on a 3 Mbit/s
+link. The window starts a quarter second after the new size's first
 picture is acknowledged, at most 2 s after the drain.
 
-Row 1034, continuation 19.
 
 Assisted-by: Claude Opus 5.5
 ---

@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# ORDER 70, the partners' card: --category partners, --print compute-env and --print memory, the processor as a choice,
+# the partners' card: --category partners, --print compute-env and --print memory, the processor as a choice,
 # and a card no compute driver reaches said and kept, never replaced. Black box against the built commands, so the same
 # checks run against an older build (red) and this one (green).
 # BIN: folder with sparky-stereo-gpu-env and makefixture. SRC: the package source.

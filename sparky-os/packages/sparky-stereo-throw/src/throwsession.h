@@ -99,7 +99,7 @@ private:
     void startStream(quint64 serial, quint32 node);
     void onReceiverStatus(const QJsonObject &status, int requestId);
     void onMediaStatus(const QJsonObject &payload);
-    // a DLNA television (row 888): Stop, SetAVTransportURI with its DIDL-Lite, Play, then its transport state each 2 s
+    // a DLNA television: Stop, SetAVTransportURI with its DIDL-Lite, Play, then its transport state each 2 s
     void dlnaStart();
     void dlnaPoll();
     QString didl() const;

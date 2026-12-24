@@ -1,5 +1,5 @@
 # NVIDIA's CUDA repository may update compute, never the display driver, which is the edition's (HDMI 3D); Debian's own
-# tools stay Debian's (Daniel, 2026-10-11; ORDER 338). Installed by sparky-stereo-cuda-repo with the repository's source.
+# tools stay Debian's. Installed by sparky-stereo-cuda-repo with the repository's source.
 # apt_preferences(5): "/etc/apt/preferences is parsed first, followed by the files in /etc/apt/preferences.d in
 # lexicographic order", and "The first specific-form record matching an available package version determines the
 # priority of the package version. Failing that, the priority of the package is defined as the maximum of all priorities

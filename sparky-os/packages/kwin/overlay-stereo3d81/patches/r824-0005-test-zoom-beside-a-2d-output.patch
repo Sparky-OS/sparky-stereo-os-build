@@ -71,7 +71,7 @@ index 67255ae..1e78880 100644
 +void ZoomMagnifierStereoTest::testZoomTwoDimensionalOutputBesideStereo()
 +{
 +    // a 2D output beside a 3D one, the pointer on the 3D one: the zoom shows part of the 3D output's area on the 2D output, and
-+    // there every window is as a 2D output shows it, with no eye shift at any zoom (row 824, continuation 1)
++    // there every window is as a 2D output shows it, with no eye shift at any zoom
 +    QFETCH(qreal, zoom);
 +    twoOutputs();
 +    QVERIFY(!QTest::currentTestFailed());

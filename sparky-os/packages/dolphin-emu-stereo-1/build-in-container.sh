@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/19
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, ORDER 39 and row 1270: dolphin-emu 2609.b+dfsg-1+stereo3d3+lc1, inside the build container that build.sh starts.
+# dolphin-emu 2609.b+dfsg-1+stereo3d3+lc1, inside the build container that build.sh starts.
 # /work the job folder, /src Debian's source package, /prev Debian's own dolphin-emu build (the link gate's predecessor),
 # /tools this folder, /toolkit the build tree's sparky-os, /repo the edition's published tree.
 trap 'chown -R 1000:1000 /work' EXIT
@@ -10,8 +10,8 @@ set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive DEB_BUILD_OPTIONS='parallel=4 nocheck'
 export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com
 V=2609.b+dfsg-1 FIRST=2609.b+dfsg-1+stereo3d1 NEXT=2609.b+dfsg-1+stereo3d3
-# stereo3d1 is the published entry (ORDER 39), kept with its text and its date; stereo3d2 was built on 2026-11-19, set aside
-# on 2026-11-20 and never published, so no two different builds carry one number. stereo3d3 (row 1270) is the rebuild on Debian's libfmt12.
+# stereo3d1 is the published entry, kept with its text and its date; stereo3d2 was built on 2026-11-19, set aside
+# on 2026-11-20 and never published, so no two different builds carry one number. stereo3d3 is the rebuild on Debian's libfmt12.
 FIRST_DATE='Fri, 20 Nov 2026 00:12:31 +0000'
 cd /work && mkdir s1 && cd s1
 echo 'f814ca630589a07a3f6963d4c13475c9566fecbe8a77234c63798b9651239a24  /src/dolphin-emu_2609.b+dfsg-1.dsc' | sha256sum -c

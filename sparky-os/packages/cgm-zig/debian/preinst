@@ -1,7 +1,6 @@
 #!/bin/sh
 set -e
-# The edition's zig is the zig (Daniel, 2026-11-02: "WHERE HAVE YOU SEEN WHEN WE OFFER A PACKAGE PEOPLE SHOULD
-# INSTALL DEBIAN's VERSION???"). The Debian Zig Team's zig package (zig-defaults) ships /usr/bin/zig itself, not
+# The edition's zig is the zig. The Debian Zig Team's zig package (zig-defaults) ships /usr/bin/zig itself, not
 # through update-alternatives, so dpkg would put it over this package's alternatives link; the diversion sends every
 # other package's /usr/bin/zig to /usr/bin/zig.distrib (their compiler stays reachable as zig0.16 and the like).
 # A /usr/bin/zig that another package installed is moved aside with it; this package's own link is left in place.

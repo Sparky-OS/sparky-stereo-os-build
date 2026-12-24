@@ -1,5 +1,5 @@
 Description: A phone's screen: its modes, automatic mode and its transmission size
- Row 1034. A split-eye panel offers each size as a split-eye mode and as a
+ A split-eye panel offers each size as a split-eye mode and as a
  plain one: the panel's own per eye, 1280x720, the computer's own screens;
  its plain mode of the panel's whole size stays. Automatic mode, on until
  the person chooses a mode, takes the panel's own size per eye, or the
@@ -9,7 +9,7 @@ Description: A phone's screen: its modes, automatic mode and its transmission si
  kde_output_configuration_v2 30; the output management global is advertised
  at 30, which also makes version 29's set_stereo_glasses reachable.
 Author: Daniel Campos Ramos
-Origin: other, Sparky-OS row 1034
+Origin: other, Sparky Stereo OS
 Forwarded: not-needed
 Last-Update: 2026-12-06
 ---
@@ -44,7 +44,7 @@ index a02146a..6491435 100644
          next.currentMode->setRemoved();
      }
  
-+    // Row 1034: automatic mode chooses a split-eye panel's mode from what it shows, its own desktop or a replica
++    // Automatic mode chooses a split-eye panel's mode from what it shows, its own desktop or a replica
 +    if (next.automaticMode) {
 +        if (const auto mode = automaticVirtualMode(next.modes, m_backend->outputs(), next.replicationSource, next.headsetView)) {
 +            next.currentMode = mode;
@@ -72,7 +72,7 @@ index ae44f44..6bf8cae 100644
      next.dpmsMode = props->dpmsMode.value_or(next.dpmsMode);
      next.uuid = props->uuid.value_or(next.uuid);
  
-+    // Row 1034: automatic mode chooses a split-eye panel's mode from what it shows, its own desktop or a replica
++    // Automatic mode chooses a split-eye panel's mode from what it shows, its own desktop or a replica
 +    if (next.automaticMode) {
 +        if (const auto mode = automaticVirtualMode(next.modes, m_backend->outputs(), next.replicationSource, next.headsetView)) {
 +            next.currentMode = mode;
@@ -100,7 +100,7 @@ index 926e685..7bc9f0a 100644
      return m_information.initialVirtualMode;
  }
  
-+// Row 1034: the modes of a split-eye panel. Each desktop size is offered twice: as a split-eye mode, whose picture
++// The modes of a split-eye panel. Each desktop size is offered twice: as a split-eye mode, whose picture
 +// is two eyes of that size side by side, and as a plain mode, a 2D desktop of that size shown to both eyes. The
 +// sizes are the panel's own per eye (one desktop pixel on one panel pixel), 1280x720, the computer's own screens,
 +// and the panel's whole size as a plain mode, which phones' screens always had. Every mode runs at the panel's
@@ -271,7 +271,7 @@ index 700142b..bb37db0 100644
       */
      bool stereoGlasses() const;
 +    /**
-+     * Row 1034: an output whose picture is sent over a link (a phone's or a headset's split-eye screen) has a
++     * An output whose picture is sent over a link (a phone's or a headset's split-eye screen) has a
 +     * transmission size beside its mode: the size of the whole picture sent, both eyes, empty for automatic.
 +     * Automatic sends the picture at its own size, scaled down by one factor to fit transmissionBound().
 +     */
@@ -344,7 +344,7 @@ index a1ef2e7..7ff45cf 100644
      QSize physicalSize = {0, 0};
      bool splitEye = false;
      bool networked = false;
-+    // Row 1034: the desktop sizes of the computer's own screens, offered as modes of a split-eye panel
++    // The desktop sizes of the computer's own screens, offered as modes of a split-eye panel
 +    QList<QSize> screenSizes;
  
      bool isValid() const;
@@ -380,7 +380,7 @@ index 402ed76..c55c938 100644
      save();
  }
  
-+// Row 1034: what a split-eye panel's saved state gives back: automatic mode (on unless the person chose a mode, which
++// What a split-eye panel's saved state gives back: automatic mode (on unless the person chose a mode, which
 +// is restored when the panel still has it) and the transmission size the person chose
 +static void restoreSplitEyePanel(BackendOutput *output, std::optional<OutputModeline> &mode, std::optional<bool> savedAutomatic, const std::optional<OutputModeline> &savedMode,
 +                                 std::optional<QSize> savedTransmission, OutputChangeSet &changes)
@@ -483,7 +483,7 @@ index 4e28929..3927317 100644
      auto backend = kwinApp()->outputBackend();
      auto panelProperties = properties;
      panelProperties.networked = true;
-+    // Row 1034: a split-eye panel offers the desktop sizes of the computer's own screens among its modes
++    // A split-eye panel offers the desktop sizes of the computer's own screens among its modes
 +    for (BackendOutput *screen : backend->outputs()) {
 +        if (screen->isEnabled() && !screen->isNetworked() && !screen->isPlaceholder() && !screen->isNonDesktop() && !screen->viewSize().isEmpty()
 +            && !panelProperties.screenSizes.contains(screen->viewSize())) {
@@ -620,7 +620,7 @@ index 8c23d3a..e751529 100644
      bool invalid = false;
      OutputConfiguration config;
      QString failureReason;
-+    // Row 1034: outputs given a mode and outputs given automatic mode in this configuration (both at once fails)
++    // Outputs given a mode and outputs given automatic mode in this configuration (both at once fails)
 +    QSet<BackendOutput *> modeSet;
 +    QSet<BackendOutput *> automaticModeSet;
  
@@ -639,7 +639,7 @@ index 8c23d3a..e751529 100644
          }
          change->currentMode = modePtr->modeline();
          change->desiredMode = modePtr->modeline();
-+        // Row 1034: a mode set in a configuration is the person's choice and ends automatic mode
++        // A mode set in a configuration is the person's choice and ends automatic mode
 +        modeSet.insert(output->handle());
 +        if (automaticModeSet.contains(output->handle())) {
 +            failureReason = QStringLiteral("%1 was given a mode and automatic mode at once").arg(output->handle()->name());

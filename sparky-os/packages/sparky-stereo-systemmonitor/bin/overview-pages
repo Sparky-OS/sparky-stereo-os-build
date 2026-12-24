@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """System Monitor's Overview fitted to the computer it runs on (queue row 182).
 
-Daniel, 2026-10-17: "system monitor overview presets for different configs like multiple GPUs and CPUs - current
-default is too narrow for both test targets (this and a10)"; "auto apply by hardware probe".
+KDE's own Overview is made for one graphics card and few processor threads: it is too narrow for a computer with several
+GPUs or many threads, so the preset is made from what the hardware reports and applied by itself.
 
 At a person's login (the autostart entry) this reads what ksystemstats 6.7.4 reads of the computer: its graphics cards
 in ksystemstats' order, which of usage, video memory, temperature and power each card's driver reports, and the number
@@ -558,8 +558,8 @@ def split_list(value):
 
 
 def place_first(chosen):
-    """The computer's own preset stands first in System Monitor's list (Daniel, 2026-11-29: "place it on first
-    result"); the rest of the person's order stays as it was. True when the order was written."""
+    """The computer's own preset stands first in System Monitor's list; the rest of the person's order stays
+    as it was. True when the order was written."""
     order = split_list(kread("pageOrder")) or list(STOCK_PAGES)
     if order[:1] == [chosen]:
         return False

@@ -1,10 +1,10 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/15
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, ORDER 551c: the next +lc1 source of gwenview, koko, kphotoalbum or digikam with the program's own
+# The next +lc1 source of gwenview, koko, kphotoalbum or digikam with the program's own
 # "Enable 3D" from the stereo layer (Stereo::Enable3DAction, Enable3DAction in QML) in place of a second "Not 3D", after
 # the way of ../per-file-choice-albums-551b/next-source.sh: the given +lc1 source unpacked (gwenview's published +10,
-# the staged +2, +2 and +4 of ORDER 551b for the three album programs); this folder's patches appended to its series
+# the staged +2, +2 and +4 of the three album programs); this folder's patches appended to its series
 # (digiKam's catalogue patch from ../../translations, last); the layer's version in Build-Depends; and the plain entry,
 # then the Lean Code entry, on top of that source's history (repo/lc-successor.py --in-place --overlay), so the old
 # changelog stays a byte identical suffix of the new one.
@@ -15,14 +15,15 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../../repo" && pwd)
 TRANSLATIONS=$(cd "$HERE/../../translations" && pwd)
 PKG=$1 DSC=$(readlink -f "$2") OUT=$3
-# the date of this source is its recipe's: SOURCE_DATE_EPOCH, else the last commit touching this folder (ORDER 421b)
+# the date of this source is its recipe's: SOURCE_DATE_EPOCH, else the last commit touching this folder
 SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(python3 "$REPO/reproducible.py" epoch "$HERE")}
 export SOURCE_DATE_EPOCH
 export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com
 GIVEN_VERSION=$(sed -n 's/^Version: //p' "$DSC")
 # Each is built against the layer that has Enable3DAction and stops when it is older: the version in Build-Depends,
 # and -DCMAKE_REQUIRE_FIND_PACKAGE_StereoLayer=ON, which the rules of all four already pass (without it an older
-# libstereo-layer-dev is "not found", CMake prints no error and the program is built without stereo, ORDER 512).
+# libstereo-layer-dev is "not found", CMake prints no error and the program is built without
+# stereo).
 case $PKG in
 gwenview)
 	[ "${GIVEN_VERSION#*:}" = '26.04.0-1+stereo3d10+lc1' ] || { echo "gwenview: the successor is made from +stereo3d10+lc1, not $GIVEN_VERSION" >&2; exit 2; }

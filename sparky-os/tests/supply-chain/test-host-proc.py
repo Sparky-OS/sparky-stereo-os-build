@@ -95,7 +95,7 @@ class HostProc(unittest.TestCase):
         self.red('host-mount', 'docker run -v "/sys:/sys" img true')
         self.green('docker run -v /srv/sysroot:/proc-notes img true')
 
-    # the second reader's plants (row 1358, F6) and their neighbours, one per form
+    # the second reader's plants and their neighbours, one per form
     def test_the_hosts_namespaces(self):
         for name in ('pid', 'ipc', 'uts', 'userns', 'cgroupns'):
             self.red('host-namespace', f'docker run --rm --{name}=host img true')
@@ -189,7 +189,7 @@ class HostProc(unittest.TestCase):
         self.green('grep -q "^ReadOnlyPaths=" "$UNIT"')
         self.green(f'sparky_build_serve docker run --ulimit core=1 "${{SPARKY_PROV_ARGS[@]}}" img bash /tools/build-in-container.sh')
 
-    # the second reading of 2026-12-23 (row 1367): forms of the family that passed without a word, one planted red per form
+    # forms of the family that once passed without a word, one planted red per form
     def test_a_launch_that_may_ask_a_registry(self):
         for form in ('docker run img true', 'docker run --pull missing img true', 'docker run --pull=always img true', 'docker create --name x img',
                      'docker run --pull="${PULL:-missing}" img true', 'docker run img sh -c "echo --pull=never"', 'D=docker\n$D run img true'):
@@ -204,7 +204,7 @@ class HostProc(unittest.TestCase):
         self.assertEqual(self.kinds("run(['docker', 'run', *provenance_args(IMAGE), IMAGE])", 'a/b.py'), [])
         self.assertEqual(self.kinds("c = ['docker', 'run', '--rm']\nc += ['--pull=never', 'img']", 'a/b.py'), [])
 
-    # row 1367, the third round: the second reader's silent spellings, and docker pull and docker build, one planted red per form
+    # The third round: the second reader's silent spellings, and docker pull and docker build, one planted red per form
     def test_a_program_or_a_verb_in_quotes_or_in_a_variable(self):
         for form in ('"docker" run img true', "'docker' run img true", 'docker "run" img true', "docker 'create' img", 'r=run\ndocker $r img true',
                      'r=run\ndocker "$r" img true', 'r=run\ndocker "${r}" img true', 'case $1 in a) v=run;; b) v=create;; esac\ndocker "$v" img true',

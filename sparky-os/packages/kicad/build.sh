@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sparky Stereo OS, ORDER 50 step 3: kicad 10.0.6+dfsg-1+stereo3d1+lc1, Debian testing's own source plus the five patches of
+# Kicad 10.0.6+dfsg-1+stereo3d1+lc1, Debian testing's own source plus the five patches of
 # patches/ (the 3D viewer's stereo pair, fitted to the person's depth limits) and the ten-language sentences of
 # ../../translations/kicad-3d-viewer-stereo.po.patch.  The source and the architecture-dependent package are built
 # (--build=source,any): kicad-demos, kicad-libraries and the kicad-doc-* packages are Debian's, unchanged.

@@ -1,9 +1,9 @@
 #!/bin/sh
 # Builds the image's root file system: Sparky KDE 2026.09's package set on today's Debian testing,
 # the edition (sparky-stereo with its desktop, system, hardware-support and look metas and their
-# Recommends), the edition's kernel and no other (Daniel, 2026-10-24: Debian's kernel has no stereo 3D and
-# is not shipped with the distribution; Secure Boot goes through Debian's shim and GRUB to our signed kernel
-# once the edition's key is enrolled), NVIDIA's 615 userspace with the edition's open modules, the installer
+# Recommends), the edition's kernel and no other (Debian's kernel has no stereo 3D and is not shipped with the
+# distribution; Secure Boot goes through Debian's shim and GRUB to our signed kernel once the edition's key is
+# enrolled), NVIDIA's 615 userspace with the edition's open modules, the installer
 # and the live system. Runs as root inside the build image (privileged, for the chroot's mounts).
 # Mounts: /rootfs (the tree, on an SSD), /cache (apt's archives, outside the tree), /repo (EDITION_REPO=flat: the
 # edition's development repository, read-only; live: empty), /stage (staged packages, a flat repository),
@@ -18,7 +18,7 @@ export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8 EDITION_REPO
 
 mounts() {
 	mountpoint -q $R/proc || mount -t proc proc $R/proc
-	# the kernel is the build host's: no package's script in the chroot writes its settings (row 1358). procps's own is stopped by
+	# the kernel is the build host's: no package's script in the chroot writes its settings. procps's own is stopped by
 	# ischroot; this stops every other one. No step of these scripts writes there. Two commands in the braces, never `&&`: set -e
 	# does not see a failure before `&&` (tests/supply-chain/test-build-loops.sh)
 	mountpoint -q $R/proc/sys || { mount --bind $R/proc/sys $R/proc/sys; mount -o remount,bind,ro $R/proc/sys; }
@@ -88,14 +88,14 @@ if [ "$STEP" = packages ] || [ "$STEP" = all ]; then
 		inr dpkg-divert --list "$f" | grep -q . || inr dpkg-divert --local --rename --add "$f"
 		printf '#!/bin/sh\nexit 0\n' > "$R$f"; chmod 755 "$R$f"
 	done
-	# The programs out of the edition's selections (lists/not-selected.list: Konqueror and KTorrent, queue rows 679 and 680)
+	# The programs out of the edition's selections (lists/not-selected.list: Konqueror and KTorrent)
 	# never come in while the tree is built, whatever recommends them (kde-baseapps recommends Konqueror): apt skips a
 	# recommendation it cannot install, and stops on a package that depends on one of them. pack.sh drops the pin with the
 	# build's others, so a finished system installs them when the person asks; written on resumed trees too.
 	ns=$(grep -v '^#' /edition-lists/not-selected.list | grep . | tr '\n' ' ')
 	[ -n "$ns" ] || { echo "rootfs: lists/not-selected.list names no package" >&2; exit 1; }
-	# The downloads the installer brings to the person's machine (lists/install-downloads.list: digiKam's model files,
-	# queue row 748) are pinned away the same way: sparky-stereo-desktop recommends them, and the image never carries a
+	# The downloads the installer brings to the person's machine (lists/install-downloads.list: digiKam's model
+	# files) are pinned away the same way: sparky-stereo-desktop recommends them, and the image never carries a
 	# declared download (check-no-install-downloads.py).
 	dl=$(grep -v '^#' /edition-lists/install-downloads.list | grep . | tr '\n' ' ')
 	[ -n "$dl" ] || { echo "rootfs: lists/install-downloads.list names no package" >&2; exit 1; }
@@ -150,13 +150,13 @@ if [ "$STEP" = packages ] || [ "$STEP" = all ]; then
 	cp /build/zfs-check.py $R/tmp/
 	inr python3 /tmp/zfs-check.py / || { echo "rootfs: ZFS is not ready; see validation errors above" >&2; exit 1; }
 	rm -f $R/tmp/zfs-check.py
-	# nothing of zram or zswap of ours in the image, and the zram packages not installed (HOUSE-RULES "zram and zswap:
-	# never ours, never on by default; the person may opt in"): every finding names its file and line
+	# nothing of zram or zswap of ours in the image, and the zram packages not installed (zram and zswap are never on by
+	# default; the person may opt in): every finding names its file and line
 	cp /build/zram-check.py $R/tmp/
 	inr python3 /tmp/zram-check.py / || { echo "rootfs: zram or zswap is in the tree; see the gate's findings above" >&2; exit 1; }
 	rm -f $R/tmp/zram-check.py
 	# nothing that downloads data while it is installed (a package declaring Sparky-Install-Download-Size, FlightGear's data): the games and
-	# their data come when the person chooses them while installing, never on the ISO (Daniel, 2026-11-04; ORDER 399b)
+	# their data come when the person chooses them while installing, never on the ISO
 	cp /build/check-no-install-downloads.py $R/tmp/
 	inr python3 /tmp/check-no-install-downloads.py / || { echo "rootfs: a package that downloads data while it is installed, or FlightGear's data, is in the tree; see the gate's findings above" >&2; exit 1; }
 	rm -f $R/tmp/check-no-install-downloads.py

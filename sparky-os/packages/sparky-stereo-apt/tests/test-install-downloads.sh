@@ -2,7 +2,7 @@
 #
 # Created by Daniel Ramos (Capitain Jack) 2026/11/04
 # Copyright 2026 under the GNU GPL3 License
-# The announcement of install-time downloads (ORDER 399b), in a clean Debian testing container, as root. What it proves, each check able to fail:
+# The announcement of install-time downloads, in a clean Debian testing container, as root. What it proves, each check able to fail:
 #   - the declaration reaches the Packages index and apt-cache show (flightgear-data-installer's own fields, from its package)
 #   - a stand-in NetworkManager on the system bus (the real busctl asks it; only NetworkManager is not real) answers Metered: 1 yes, 3 guess-yes,
 #     2 no, 4 guess-no, 0 unknown, and not at all
@@ -11,7 +11,7 @@
 #   - -y: no question, the notice says so and the install goes on; an install of only the named package asks nothing either, and the notice says so
 #   - an upgrade whose declaration did not change is not announced again; a changed one is
 #   - a malformed declaration is said and the install goes on; the setting Announce works in its three values; ten languages
-#   - a package that holds its download on a metered connection (Sparky-Install-Download-Metered: hold, queue row 748) is said to download
+#   - a package that holds its download on a metered connection (Sparky-Install-Download-Metered: hold) is said to download
 #     nothing there, alone, beside one that downloads, and through the reader's own record of what it read (Stereo APTus' way); not
 #     metered it is not announced, and when the state is unknown it is listed with the packages that download
 # Usage: docker run --rm --name flightgear-399b-test -v PKGS:/pkgs:ro -v THIS:/t:ro -v HELPERS:/h:ro IMAGE /t/test-install-downloads.sh

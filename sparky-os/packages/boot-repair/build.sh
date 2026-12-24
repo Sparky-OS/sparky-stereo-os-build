@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sparky Stereo OS: builds boot-repair 4ppa200+stereo3d2+lc1 from SparkyLinux's 4ppa200 source package (queue row 890).
+# Sparky Stereo OS: builds boot-repair 4ppa200+stereo3d2+lc1 from SparkyLinux's 4ppa200 source package.
 # Created by Daniel Ramos (Capitain Jack) 2026/12/18
 # Copyright 2026 under the GNU GPL3 License
 # The shape of packages/calamares (a patch folder, a run script that mounts the recipe and the source) and of

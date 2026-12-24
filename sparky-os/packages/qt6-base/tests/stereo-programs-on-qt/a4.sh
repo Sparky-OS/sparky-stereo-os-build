@@ -1,5 +1,5 @@
 #!/bin/bash
-# a4.sh RESULTS PUB_IMAGE Q24_IMAGE -- row 863 part A4: Qt's own client-side frame around a plain Qt Widgets window
+# a4.sh RESULTS PUB_IMAGE Q24_IMAGE -- Part A4: Qt's own client-side frame around a plain Qt Widgets window
 # (frame-check), resized by the frame's bottom-right corner and then its left edge with fake input, captured after
 # every move with the button down and after each release; on the published set and on the staged Qt, one fresh session
 # each on the AMD card; then the known bad case (FC_STALE=1: the content's border painted at the paint before's size)

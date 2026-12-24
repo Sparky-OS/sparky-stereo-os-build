@@ -1,7 +1,7 @@
 # shellcheck shell=bash
-# Shared helpers of the row 1019 kit (MT7922 frames before a connection). Sourced, never run.
+# Shared helpers of the kit (MT7922 frames before a connection). Sourced, never run.
 # Every script of the kit refuses to start unless MAIN_SESSION_RUNS_THIS=1: the kit changes the radio's driver,
-# firmware or mode and is run by the main session on Daniel's word only.
+# firmware or mode and is run only on the person's own word.
 
 set -euo pipefail
 umask 077
@@ -56,11 +56,10 @@ nm_active_uuid() { # read two ways: on NetworkManager 1.58 (the A10) the device 
 	printf '%s\n' "$u"
 }
 nm_connected() { nmcli -g GENERAL.STATE device show "$1" 2>/dev/null | grep -q '^100'; }
-# The Wi-Fi baseline of the station and the A10 is "disconnected" (Daniel, 2026-11-30: "that network is not to be or
-# stay connected! at neither the station nor the a10"; "both use cable"): no script of the kit brings a connection
-# back after a run. A run takes its own activation down, puts the device's autoconnect flag and the radio switch back
-# as found, and leaves the interface disconnected; a connection found active when the run started is not brought back,
-# and that is said once. nm_leave_disconnected IF UUID-FOUND prints that line.
+# The Wi-Fi baseline of the station and the A10 is "disconnected": no script of the kit brings a connection back after
+# a run. A run takes its own activation down, puts the device's autoconnect flag and the radio switch back as found,
+# and leaves the interface disconnected; a connection found active when the run started is not brought back, and that
+# is said once. nm_leave_disconnected IF UUID-FOUND prints that line.
 nm_leave_disconnected() {
 	if [ -n "${2:-}" ]; then
 		echo "$1 left disconnected: it had a connection when the run started, and the kit brings none back (the Wi-Fi baseline is disconnected, 2026-11-30)"
@@ -69,7 +68,7 @@ nm_leave_disconnected() {
 	fi
 }
 
-# A machine's Wi-Fi as found (row 1019, continuation 4: the A10's baseline is "disconnected" and stays so): the
+# A machine's Wi-Fi as found (the A10's baseline is "disconnected" and stays so): the
 # radio switch, the device's state, its autoconnect flag and its connection. nm_baseline_read IF fills BL_*;
 # nm_baseline_restore IF puts the autoconnect flag and the radio switch back; nm_baseline_report IF prints
 # "baseline: as found (...)" or "baseline: NOT as found: ..." and returns 1 in the second case.
@@ -86,8 +85,8 @@ nm_baseline_text() {
 }
 nm_state() { nmcli -g GENERAL.STATE device show "$1" 2>/dev/null | head -n1 | sed 's/ .*//' || true; }
 # IF [SECONDS]: wait while NetworkManager is between states (40 preparing to 90 secondaries) and print the state it
-# settled on; return 1, printing the last state, when it is still between after SECONDS (default 60). Row 1019,
-# continuation 6: a baseline read mid-reconnect ("state 50") made the next channel's report say "NOT as found".
+# settled on; return 1, printing the last state, when it is still between after SECONDS (default 60).
+# A baseline read mid-reconnect ("state 50") made the next channel's report say "NOT as found".
 nm_settle() {
 	local i s=""
 	for ((i = 0; i < ${2:-60}; i++)); do
@@ -98,7 +97,7 @@ nm_settle() {
 	return 1
 }
 # FILE: who holds a flock on FILE and for how long, from /proc/locks (the holder's PID) and ps (its running time and
-# name); one phrase. Row 1019, continuation 6: a 900 s wait ran out against a series that held the lock longer.
+# name); one phrase. A 900 s wait ran out against a series that held the lock longer.
 lock_holder() {
 	local f ino pid et comm p best="" best_et=-1
 	f=$(readlink -f -- "$1" 2>/dev/null) && ino=$(stat -L -c %i -- "$1" 2>/dev/null) ||

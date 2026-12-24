@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/19
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, ORDER 743: builds fraqtive 0.4.8.1-1+stereo3d1+lc1 (Debian's source plus the two patches of ../patches)
+# Builds fraqtive 0.4.8.1-1+stereo3d1+lc1 (Debian's source plus the two patches of ../patches)
 # by the edition's route: next-source.sh makes the +lc1 source, then packages/depth-source/build.sh builds it through Lean Code
 # with the link and start gate, the HR companion and the build record (lean.release check-debs).
 # Usage: build.sh WORK PUBLISHED_TREE ARCHIVE_DIR
@@ -20,7 +20,7 @@ W=$(mkdir -p "$1" && cd "$1" && pwd) TREE=$(readlink -f "$2") ARCHIVE=$(cd "$3" 
 [ -z "$(ls -A "$W")" ] || { echo "$W is not empty" >&2; exit 1; }
 IMAGE=${SPARKY_BUILD_IMAGE:-sparky-lc-migration:20261020}
 export BUILD_NAME_PREFIX=${BUILD_NAME_PREFIX:-fq743-build} THREADS=${THREADS:-4}
-# the host facts of the build record, and the source date (the last commit touching this recipe, ORDER 421b)
+# the host facts of the build record, and the source date (the last commit touching this recipe)
 SPARKY_SOURCE_DATE_BASIS="the last commit touching sparky-os/upstream/fraqtive"
 sparky_provenance_init "$IMAGE" "$RECIPE"
 export SPARKY_BUILD_IMAGE=$IMAGE

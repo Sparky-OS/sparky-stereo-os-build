@@ -6,8 +6,8 @@
 # /usr/share/sparky-stereo-os/skills into the folders where the assistants read skills. Run by the person
 # (the package never writes into home directories); offered once at login by its autostart entry.
 # Other packages add skill sets of their own: each names its folder in /usr/share/agent-skills/paths.d/NAME.conf (one line
-# "<kind> <absolute path>", as the skills engine reads it), and its skills are linked the same way, after the edition's own
-# (queue row 808). The person's own skill of a name, in any of the folders, always wins: no set's skill of that name is
+# "<kind> <absolute path>", as the skills engine reads it), and its skills are linked the same way, after the edition's
+# own. The person's own skill of a name, in any of the folders, always wins: no set's skill of that name is
 # linked anywhere. A set other than the edition's is linked at login into the folders of the partner programs found,
 # unless the person turned it off (unlink --source NAME).
 # Each skill carries an optional metadata.requires-packages header. Core skills have none and always

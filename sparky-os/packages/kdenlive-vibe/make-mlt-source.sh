@@ -3,7 +3,7 @@
 # Make MLT 7.40.0-1+stereo3d13+lc1 from the staged +stereo3d12 source: upstream's repair of the avformat
 # consumer's start (MLT pull request 1366, issue 1333) as the four commits it merged, each with its author.
 # Without it a consumer whose thread reached its loop before the starter had set "running" stopped at once
-# and looked running for ever: Kdenlive's speech audio export waited on it (ORDER 74).
+# and looked running for ever: Kdenlive's speech audio export waited on it.
 # Usage: make-mlt-source.sh PREDECESSOR.dsc NEW_OUTPUT_DIR IMAGE
 set -euo pipefail
 recipe=$(cd -- "$(dirname -- "$0")" && pwd)
@@ -11,7 +11,7 @@ toolkit=$(cd "$recipe/../.." && pwd)
 predecessor=$(realpath "${1:?the staged mlt_7.40.0-1+stereo3d12+lc1.dsc}")
 output=$(realpath -m "${2:?new output directory}")
 image=${3:?build image}
-# ORDER 61e's staged source, by its sum: nothing else is a predecessor of this recipe.
+# The staged source, by its sum: nothing else is a predecessor of this recipe.
 printf '%s  %s\n' 2ca6f1c8dd602e7da8a67bc05e5ad2463365c02d4a34a600be10193c53effb62 "$predecessor" | sha256sum --check --quiet
 epoch=$(python3 "$toolkit/repo/reproducible.py" epoch "$recipe")
 mkdir "$output"

@@ -8,7 +8,7 @@ listed in its window's children gets the output's sunk and popped limits
 (24.8 fixed point), follows a change of the limits, and loses the property when
 the declaration goes (and comes back when it is declared again) or the window stops listing the child; the top level gets none. The announced support version is 11. Red on +stereo3d58, green on +59.
 
-The last two steps (declared again, child dropped from the list) are the cases of lane 501's own test of the same fix, taken in.
+The last two steps (declared again, child dropped from the list) come from a second test of the same fix.
 
 Assisted-by: Claude Sonnet 5.5 via Claude Code
 ---
@@ -106,7 +106,7 @@ Assisted-by: Claude Sonnet 5.5 via Claude Code
 +    xcb_flush(c.get());
 +    QTRY_COMPARE(limitsOf(child).value_or(std::array<uint32_t, 2>{0, 0}), second);
 +
-+    // the window stops listing the child: the limits go with it (case by lane 501's own test of the same fix)
++    // the window stops listing the child: the limits go with it (a case from a second test of the same fix)
 +    xcb_delete_property(c.get(), window->window(), atoms->kde_net_wm_stereo_content_children);
 +    xcb_flush(c.get());
 +    QTRY_VERIFY(!limitsOf(child).has_value());

@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
 # SPDX-License-Identifier: MIT
-"""Copy a recipe folder as its checkout holds it (ORDER 339's rule; Daniel, 2026-10-29: "nothing private online").
+"""Copy a recipe folder as its checkout holds it, so that no private file beside it is published.
 
 Inside a git work tree: exactly the files git tracks, with their working bytes (`git ls-files --stage -z`), refusing
 unresolved index entries, submodules and symlinked parents. Outside one: the folder without __pycache__ and *.pyc.

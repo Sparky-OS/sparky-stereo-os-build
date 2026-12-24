@@ -1,4 +1,4 @@
-// ORDER 348 measurement: renders the corpus with Qt SVG's QSvgRenderer into deep QImage targets and prints the raw
+// Measurement: renders the corpus with Qt SVG's QSvgRenderer into deep QImage targets and prints the raw
 // stored values (no QColor round trip on readback) as JSON lines, with every message Qt SVG logged for that render.
 // Usage: qt_render CORPUS_DIR > results.jsonl     (QT_QPA_PLATFORM=offscreen)
 #include <QCoreApplication>

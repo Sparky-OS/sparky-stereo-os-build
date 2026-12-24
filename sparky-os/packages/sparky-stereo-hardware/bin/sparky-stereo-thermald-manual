@@ -1,22 +1,20 @@
 #!/bin/bash
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/11/07
 # Copyright 2026 under the GNU GPL3 License
-# thermald runs on Intel CPUs only (ORDER 43). Before 0.1.24 the metapackage sparky-stereo-hardware-support installed it on
+# thermald runs on Intel CPUs only. Before 0.1.24 the metapackage sparky-stereo-hardware-support installed it on
 # every machine as an automatic package; it no longer depends on it. This settles the machines that have it, once:
 #   Intel CPU        thermald stays: marked manually installed, so `apt autoremove` keeps it ("Intel machines keep it").
 #   other CPU        thermald marked automatic (our old metapackage put it there) and needed by no installed package is removed
 #                    (apt-get remove, not purge: its configuration stays) and the journal says why.
-#                    One marked manual (the person installed it) is left as it is, even though it cannot run there
-#                    (Daniel, 2026-11-07: "If manually installed leave it, maybe a intel user is planning a migration").
-# Same shape as nvidia-i386 (ORDER 363b):
+#                    One marked manual (the person installed it) is left as it is, even though it cannot run there.
+# Same shape as nvidia-i386:
 #   check    after every dpkg run (dpkg's post-invoke hook) and in the postinst: does nothing unless there is something to
 #            settle. Inside an apt run apt rewrites its state file when the run ends, so a change made now would be lost: it
 #            starts sparky-stereo-hardware-thermald-manual.service without waiting (systemctl --no-block).
 #   auto     the unit's step: waits until no apt or dpkg run holds dpkg's locks (apt-get check with DPkg::Lock::Timeout=-1),
 #            settles, writes the stamp and says so in the journal. It never runs again: a later choice of the person stays.
-# The other direction, once per installed system (row 667): an Intel machine gets thermald without anyone opening Hardware
-# Setup (Daniel, 2026-10-08: "the default being set not waiting for the user"). Before, only Hardware Setup's plan installed
-# it, so a machine whose owner never pressed that button ran without it.
+# The other direction, once per installed system: an Intel machine gets thermald without anyone opening Hardware
+# Setup. Before, only Hardware Setup's plan installed it, so a machine whose owner never pressed that button ran without it.
 #   first    sparky-stereo-hardware-thermald-first.service, at the first start (and right after the package is installed or
 #            upgraded): on an Intel CPU where thermald was never installed, it is downloaded and installed; on a metered
 #            connection nothing is downloaded and the problem is kept with its Repair; a failed installation is kept with

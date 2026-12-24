@@ -18,7 +18,7 @@ while IFS= read -r dir; do BUILD_DIRS+=(--build-dir "$dir"); done < "$W/stagedir
 "$PY" -I "$R/check-supply-chain.py" provenance "$W/provenance" --tree /dest
 cd "$P"
 EXTRA=()
-# ORDER 428: which toolkit made the tree (the round runs from a frozen worktree of the build repository at this commit)
+# Which toolkit made the tree (the round runs from a frozen worktree of the build repository at this commit)
 if [ -n "${ROUND_BUILD_COMMIT:-}" ]; then
 	[[ $ROUND_BUILD_COMMIT =~ ^[0-9a-f]{40}$ ]] || { echo "ROUND_BUILD_COMMIT is not a full commit id: $ROUND_BUILD_COMMIT" >&2; exit 1; }
 	printf '{\n  "round": "%s",\n  "buildRepository": "https://github.com/Sparky-OS/sparky-stereo-os-build",\n  "buildRepositoryCommit": "%s"\n}\n' \

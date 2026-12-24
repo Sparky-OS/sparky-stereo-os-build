@@ -1,7 +1,7 @@
 #!/bin/bash
-# Row 1016, continuation 2: boot the Plasma guest and keep it up for a person's session, driven from the host through
+# Boot the Plasma guest and keep it up for a person's session, driven from the host through
 # QEMU's QMP socket (tools/qmp.py: screen captures, the USB tablet, keys) and the command channel (scripts dropped in
-# RESULTS/plasma/cmd). Container hs1016-plasma: the lane's user, /dev/kvm only, no network, 4 CPUs; the root image read
+# RESULTS/plasma/cmd). Container hs1016-plasma: the calling user, /dev/kvm only, no network, 4 CPUs; the root image read
 # only (a throwaway overlay); the kit and the stage shared read only.
 # usage: plasma-run.sh start | stop      (QMP socket: SCRATCH/plasma-q/qmp.sock; console: SCRATCH/plasma-q/console.log)
 set -euo pipefail

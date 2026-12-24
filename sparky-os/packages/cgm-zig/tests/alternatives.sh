@@ -2,14 +2,14 @@
 # Created by Daniel Ramos (Capitain Jack) 2026/11/03
 # Copyright 2026 under the GNU GPL3 License
 # Last update 2026/11/03
-# The edition's zig stays the zig with another zig installed too (ORDER 361), in a disposable container as root with
+# The edition's zig stays the zig with another zig installed too, in a disposable container as root with
 # Debian's archive configured: the Debian Zig Team's packaging (zig, which owns /usr/bin/zig, and zig0.16) installed
 # after this package and before it, reinstalled, this package removed and purged, and an upgrade from an earlier
 # cgm-zig. Prints PASS and FAIL lines and exits 1 on any FAIL.
 #   alternatives.sh CGM_ZIG_DEB OTHER_ZIG_DIR [EARLIER_CGM_ZIG_DEB]
 # OTHER_ZIG_DIR holds zig_*.deb, zig0.16_*.deb and zig0.16-dev_*.deb.
 set -u
-# apt over HTTPS only (ORDER 400b, CVE-2026-109518): the container mounts the host's CA bundle at /run/host-ca.crt and
+# apt over HTTPS only (CVE-2026-109518): the container mounts the host's CA bundle at /run/host-ca.crt and
 # tools/https-only-apt.sh at /run/https-only-apt.sh (read-only); a missing helper stops the script
 sh /run/https-only-apt.sh || exit 1
 NEW=$(realpath "${1:?Usage: alternatives.sh CGM_ZIG_DEB OTHER_ZIG_DIR [EARLIER_CGM_ZIG_DEB]}")

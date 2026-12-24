@@ -16,7 +16,7 @@ cannot collide (deb-src-control(5): "these user-defined fields will be using the
 point in the future collide with officially recognized fields"; the edition's Sparky-Lean-Code field does the same). A source
 package carries them as XB-Sparky-Install-Download-Size and XB-Sparky-Install-Download-Source.
 
-A third field says what the package does on a metered connection (queue row 748):
+A third field says what the package does on a metered connection:
 
     Sparky-Install-Download-Metered: hold
 

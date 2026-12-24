@@ -1,6 +1,6 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/22
-# kf6-kiconthemes 6.32.0-1+stereo3d2+lc1 (queue row 77 milestone 1, row 752): the round's +stereo3d1 source plus
+# kf6-kiconthemes 6.32.0-1+stereo3d2+lc1: the round's +stereo3d1 source plus
 # patches/s2-0001 (a stereo folder the loader refuses is told to the theme's author) and s2-0002 (an icon the theme
 # has in stereo gives each eye its view while Qt draws a window once per eye).
 # Same shape as packages/plasma-workspace/build-job-tray-menu.sh: one step on from a predecessor pinned by hash.

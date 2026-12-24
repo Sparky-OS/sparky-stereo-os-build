@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/14
 # Copyright 2026 under the GNU GPL3 License
-# The Cooling page of System Settings for a computer an older Hardware Setup gave to CoolerControl, once per installed system (row 790).
+# The Cooling page of System Settings for a computer an older Hardware Setup gave to CoolerControl, once per installed system.
 # Container, root, no network: apt reads two file sources the runner mounts, the edition's published tree at /repo (signed, with its
 # key /repo/sparky-stereo-repo.asc; the published sparky-stereo-hardware and its dependencies) and a flat folder of the packages under
 # test at /stage (sparky-stereo-hardware, coolercontrold, coolercontrol, sparky-stereo-cooling: the successors); /old holds the earlier

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sparky Stereo OS, ORDER 50 step 2: netgen 6.2.2606+dfsg1-3+stereo3d1+lc1, Debian testing's own source plus the four patches of patches/.
+# Netgen 6.2.2606+dfsg1-3+stereo3d1+lc1, Debian testing's own source plus the four patches of patches/.
 #   build.sh DEBIAN.dsc WORK   (disposable container with the build dependencies, bubblewrap, python3, devscripts; TREE mounted)
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)

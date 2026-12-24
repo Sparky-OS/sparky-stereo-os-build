@@ -1,14 +1,12 @@
-Description: EDITION-ONLY show a 3D video in 3D by default
- Daniel Ramos, 2026-10-14, answering the stereo integrations study: "Kdenlive
- 3D preview on by default on a stereo desktop: YES." Both monitors now start
- with Preview at 3D (stereo3d_preview and stereo3d_clip_preview, 2). The
- monitor offers 3D only where the compositor takes stereo content
- (StereoLayer::isSupported(): kde_stereo_content_manager_v1 beside
- wl_subcompositor, wp_viewporter and wl_shm), so on any other desktop the
- menu has no 3D entry, the packed frame is shown as before, and nothing is
- said. A person's own choice is kept: KConfig writes a value that differs
- from this default, Packed Frame as It Is included
- (KConfigSkeletonGenericItem::writeConfig).
+Description: EDITION-ONLY show a 3D video in 3D by default Both
+ monitors now start with Preview at 3D (stereo3d_preview and
+ stereo3d_clip_preview, 2). The monitor offers 3D only where the compositor
+ takes stereo content (StereoLayer::isSupported():
+ kde_stereo_content_manager_v1 beside wl_subcompositor, wp_viewporter and
+ wl_shm), so on any other desktop the menu has no 3D entry, the packed frame
+ is shown as before, and nothing is said. A person's own choice is kept:
+ KConfig writes a value that differs from this default, Packed Frame as It Is
+ included (KConfigSkeletonGenericItem::writeConfig).
  .
  The edition's build only; the patches offered upstream keep the packed
  frame as the default.

@@ -16,17 +16,16 @@ Description: video adapter: read the follower's formats again before a negotiati
  The whole list is read again only when the follower's first format
  changed (a camera's held mode, read without asking the device) or the
  follower announced new formats. Reading it before every enumeration
- from the start (continuation 9's form) stalled a link to a suspended
- camera node for seconds: a link's format search enumerates this port
- from the start once for every format of its peer until one matches
- (link_find_format), and each read opened the device nine times and
- asked it once per mode (a UVC probe). Measured on the real-driver rig
- (uvcvideo on the UVC gadget) with PipeWire's debug log: Kamoso's
- viewfinder links tried 408 of its formats and its video links 818, the
- list was read 407 and 817 times, and the link stayed "negotiating" for
- 3.8 to 10.9 s, the daemon's main loop doing nothing else; now 0 reads
- and 0.03 to 0.08 s, and the device answered 627 probes in the boot
- instead of 90132.
+ from the start stalled a link to a suspended camera node for seconds: a
+ link's format search enumerates this port from the start once for every
+ format of its peer until one matches (link_find_format), and each read
+ opened the device nine times and asked it once per mode (a UVC probe).
+ Measured on the real-driver rig (uvcvideo on the UVC gadget) with
+ PipeWire's debug log: Kamoso's viewfinder links tried 408 of its formats
+ and its video links 818, the list was read 407 and 817 times, and the link
+ stayed "negotiating" for 3.8 to 10.9 s, the daemon's main loop doing
+ nothing else; now 0 reads and 0.03 to 0.08 s, and the device answered 627
+ probes in the boot instead of 90132.
  .
  Upstream master avoids repeated device queries during one negotiation
  in the core instead, for every link (7f8ea8986, 20e81171b, a08117400,

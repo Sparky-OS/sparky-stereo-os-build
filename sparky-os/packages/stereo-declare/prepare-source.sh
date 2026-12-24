@@ -18,7 +18,7 @@ git -C "$clone" archive --format=tar --prefix="$prefix/" "$rev" | tar -x -C "$ou
 cp -a "$out/export/$prefix/debian" "$out/debian-export"
 rm -r "$out/export/$prefix/debian"
 stamp=$(git -C "$clone" log -1 --format=%ct "$rev")
-# The source is dated by its release commit, never by the clock (ORDER 421b); debian/ is normalized before each dpkg-source -b.
+# The source is dated by its release commit, never by the clock; debian/ is normalized before each dpkg-source -b.
 export SOURCE_DATE_EPOCH=$stamp
 tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$stamp" -C "$out/export" -cf - "$prefix" | xz -T4 -6 > "$out/plain/stereo-declare_1.12.2.orig.tar.xz"
 cd "$out/plain"

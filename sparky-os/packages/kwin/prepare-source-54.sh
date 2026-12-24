@@ -8,7 +8,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 out=$(realpath -m "$1")
 input=$(realpath "$2")
 toolkit=$(realpath "$3")
-# ORDER 421: the source's date is the recipe's, the date of its own changelog entry: no clock, zone, umask or checkout time
+# The source's date is the recipe's, the date of its own changelog entry: no clock, zone, umask or checkout time
 # reaches the bytes (SOURCE_DATE_EPOCH for dpkg-source's tar times, debian/ and its include-binaries normalized before each dpkg-source -b).
 entry_date=$(sed -n 's/^ -- [^>]*>  //p' "$HERE/changelog-stereo3d54.txt" | head -1)
 SOURCE_DATE_EPOCH=$(date -u -d "$entry_date" +%s)
@@ -24,7 +24,7 @@ cp "$input/kwin_6.7.4-2+stereo3d53+lc1.dsc" "$input/kwin_6.7.4-2+stereo3d53+lc1.
 dpkg-source -x kwin_6.7.4-2+stereo3d53+lc1.dsc source
 python3 "$toolkit/repo/plain-from-lc.py" --save-plan "$out/published-preserve.json" source
 cd source
-# +53 carries every earlier patch, including ORDER 485's X11 limits.
+# +53 carries every earlier patch, including the X11 limits.
 grep -qx s53-0002-autotests-A-declared-X11-child-is-shown-only-where.patch debian/patches/series
 for patch in "$HERE"/patches/s54-*.patch; do
     name=$(basename "$patch")
@@ -32,7 +32,7 @@ for patch in "$HERE"/patches/s54-*.patch; do
     cp "$patch" "debian/patches/$name"
     printf '%s\n' "$name" >> debian/patches/series
 done
-# Retain the previous notices and add Daniel's s54 patches to provenance.
+# Retain the previous notices and add the edition's s54 patches to provenance.
 python3 "$toolkit/repo/provenance-files.py" . 's??-????-*.patch'
 dpkg-source --before-build .
 python3 - "$HERE/changelog-stereo3d54.txt" <<'CHANGELOG'

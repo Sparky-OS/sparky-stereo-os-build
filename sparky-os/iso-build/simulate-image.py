@@ -93,7 +93,7 @@ def main():
                     if line.strip() and not line.startswith('#')]
     if not not_selected:
         raise ValueError(f'{args.not_selected} names no package')
-    # and the downloads the installer brings (lists/install-downloads.list beside it, queue row 748)
+    # and the downloads the installer brings (lists/install-downloads.list beside it)
     downloads = args.not_selected.with_name('install-downloads.list')
     not_selected += [line.strip() for line in downloads.read_text().splitlines() if line.strip() and not line.startswith('#')]
     (out / 'preferences.d' / 'beta-build-not-selected').write_text(
@@ -156,7 +156,7 @@ def main():
            for p in final.values()):
         raise ValueError('Debian kernel/headers in resolved image')
     # a package that downloads data while it is installed (Sparky-Install-Download-Size in its control file) never belongs on the image:
-    # the games and their data come when the person chooses them while installing (Daniel, 2026-11-04; ORDER 399b)
+    # the games and their data come when the person chooses them while installing
     downloaders = sorted(p['Package'] for p in final.values() if 'Sparky-Install-Download-Size' in p)
     if downloaders:
         raise ValueError('image packages that download data when installed (Sparky-Install-Download-Size): ' + ' '.join(downloaders))

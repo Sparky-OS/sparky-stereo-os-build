@@ -1,5 +1,5 @@
 #!/bin/bash
-# Row 1016: the hotspot settings in one language, as a person opens them: System Settings' network page started in the
+# The hotspot settings in one language, as a person opens them: System Settings' network page started in the
 # person's session with LANGUAGE set, the Configuration button, the dialog scrolled to the hotspot's rows; the capture
 # is cropped to the dialog (the guest's hotspot password is the kit's public test string, so nothing secret is kept).
 # usage: plasma-lang.sh LOCALE (en_US, pl_PL, pt_BR, fr_FR, de_DE, es_ES, ja_JP, ko_KR, zh_CN, zh_TW)

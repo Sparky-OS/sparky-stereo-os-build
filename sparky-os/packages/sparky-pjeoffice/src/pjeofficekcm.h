@@ -23,7 +23,7 @@ class PjeOfficeKcm : public KQuickConfigModule
     Q_PROPERTY(bool signerAnswers READ signerAnswers NOTIFY stateChanged)
     Q_PROPERTY(bool restartPending READ restartPending NOTIFY stateChanged)
     Q_PROPERTY(bool certificateToolInstalled READ certificateToolInstalled CONSTANT)
-    // row 498: the token library the launcher hands the signer, and a connected token whose maker's software is missing
+    // The token library the launcher hands the signer, and a connected token whose maker's software is missing
     Q_PROPERTY(QString tokenLibrary READ tokenLibrary NOTIFY tokensChanged)
     Q_PROPERTY(QString missingToken READ missingToken NOTIFY tokensChanged)
 

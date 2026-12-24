@@ -11,7 +11,7 @@ namespace SparkyGraphics
 
 // What the session's systemd knows of an application it ran: KIO starts every program from a desktop entry as a
 // transient service, app-NAME@ID.service (XDG standardization for applications, systemd.io/DESKTOP_ENVIRONMENTS), and
-// systemd keeps how that service ended. ORDER 467 asks it, never a watcher of our own.
+// systemd keeps how that service ended. This asks it, never a watcher of our own.
 struct UnitFacts {
     bool found = false; // the unit is on the session's systemd
     QString error; // why not, when it is not

@@ -1,7 +1,7 @@
 #!/bin/bash
-# Sparky Stereo OS: build plasma-wayland-protocols 1.21.0-1+stereo3d14 through Lean Code, inside build-14.sh's container (queue row 121).
+# Sparky Stereo OS: build plasma-wayland-protocols 1.21.0-1+stereo3d14 through Lean Code, inside build-14.sh's container.
 # Created by Daniel Ramos (Capitain Jack) 2026/11/26. Copyright 2026 under the GNU GPL3 License.
-# /src holds the +14 source prepare-source-14.sh made; /prev the milestone 1 +13 binary; /repo, /extra, /toolkit as build-14.sh says.
+# /src holds the +14 source prepare-source-14.sh made; /prev the +13 binary; /repo, /extra, /toolkit as build-14.sh says.
 set -euo pipefail
 cp /run/host-ca.crt /etc/ssl/certs/ca-certificates.crt
 unset DISPLAY WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS XAUTHORITY

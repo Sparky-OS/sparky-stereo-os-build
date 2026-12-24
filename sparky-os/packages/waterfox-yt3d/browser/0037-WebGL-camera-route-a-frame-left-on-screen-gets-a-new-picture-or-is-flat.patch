@@ -1,4 +1,4 @@
-Description: WebGL camera route: a frame left on screen with an earlier fit gets a new picture, or is shown flat (row 1207)
+Description: WebGL camera route: a frame left on screen with an earlier fit gets a new picture, or is shown flat
  A page that draws only on a change leaves its last frame on screen, drawn with the fit of an earlier frame. Each frame keeps
  the parallax its scene was drawn with (the fit, the views together, or before the first answer the limits' default, affine in
  the depth value too). The answers are looked at between frames on the context's own timer (every 4 ms for 250 ms after a
@@ -114,7 +114,7 @@ index 4f65f28b..9479f65d 100644
 +}
 +
 +// The camera hack's frame on screen was drawn with a fit its own depth does
-+// not match (row 1207, continuation 3; WebGLContext::LookAtStereoStill): the
++// not match (WebGLContext::LookAtStereoStill): the
 +// page is given the signal a real change of its window gives, a resize event
 +// at its window run in the rendering steps as at a real resize, its size
 +// unchanged, so that it draws again; or the frame is presented again flat;
@@ -223,7 +223,7 @@ index 1e9b65f8..c53607a1 100644
    void EmulateLoseContext() const;
    void OnContextLoss(webgl::ContextLossReason) const;
 +  // The camera hack's frame on screen was drawn with a fit its own depth does
-+  // not match (row 1207, continuation 3).
++  // not match.
 +  void OnStereoRedraw(webgl::StereoRedraw aKind);
 +  static bool StereoPersonInteracting();
    void RestoreContext(webgl::LossStatus requiredStatus) const;
@@ -331,7 +331,7 @@ index 5199ba45..e7406baa 100644
 +  // A camera of another kind than the fit was made for (Perspective view
 +  // switched on or off): the fit says nothing about its depth values, so its
 +  // frame is drawn with the views together, and its own answer brings the
-+  // fitted picture (row 1207, continuation 3, part 4).
++  // fitted picture.
 +  if (!(mStereoFitKinds & (aCamera.orthographic ? 2 : 1))) {
 +    return aCamera.mono;
 +  }
@@ -599,7 +599,7 @@ index 5199ba45..e7406baa 100644
    }
  }
  
-+// A frame left on screen (row 1207, continuation 3). A page that draws only
++// A frame left on screen. A page that draws only
 +// when something changes (Onshape, three.js on demand) leaves its last frame
 +// on screen; drawn before its own answer was in, it was drawn with the fit of
 +// an earlier frame (a jump of its camera, the end of a turn, a first frame),
@@ -608,9 +608,9 @@ index 5199ba45..e7406baa 100644
 +// at between frames on a short timer of the context's own (LookAtStereoStill,
 +// part 1); when the answer of the frame on screen puts either of its ends more
 +// than half an output pixel from where it was drawn, the page is given the
-+// signal a real change of its window gives, once (part 2); and a frame outside
++// signal a real change of its window gives, once; and a frame outside
 +// the person's limits that gets no new picture is presented again with the
-+// left eye's picture in both eyes until the page draws (part 3).
++// left eye's picture in both eyes until the page draws.
 +
 +// What the frame's scene is drawn with, at each draw of a recognised camera
 +// with depth into the canvas or into a framebuffer drawn per eye
@@ -1082,8 +1082,8 @@ index ef8f024b..6b1b9b54 100644
                              float aFarthest, float aMost, bool aThing,
 -                            bool aAtPresent, double aTakeMs);
 +                            StereoTakeAt aAt, double aTakeMs);
-+  // A frame left on screen with a fit its own depth does not match (row 1207,
-+  // continuation 3): the answers are looked at without a draw, the page is
++  // A frame left on screen with a fit its own depth does not
++  // match: the answers are looked at without a draw, the page is
 +  // asked once for a new picture, and a frame outside the person's limits
 +  // that gets none is presented again flat (NoteStereoStill below).
 +  void NoteStereoDrawn(uint8_t aKinds, bool aCanvas);
@@ -1205,8 +1205,8 @@ index ef8f024b..6b1b9b54 100644
 +  uint32_t mStereoSignals = 0;
 +  uint32_t mStereoFlatPresents = 0;
 +  // How often the context looks at answers on their way and at the frame on
-+  // screen, and for how long after a present it waits for an answer (row
-+  // 1207, continuation 3): the same zero-time check as at a draw, never a
++  // screen, and for how long after a present it waits for an
++  // answer: the same zero-time check as at a draw, never a
 +  // wait. WebGL's own sync objects are polled four times a frame
 +  // (kPollPendingSyncs_DelayMs).
 +  static constexpr uint32_t kStereoLookMs = 4;
@@ -1272,7 +1272,7 @@ index bf2829bf..0152f68e 100644
        note(kinds, flat);
      }
 +    if (kinds && !noDepth && !over) {
-+      // The scene: what it is drawn with (row 1207, continuation 3).
++      // The scene: what it is drawn with.
 +      NoteStereoDrawn(kinds, true);
 +    }
      if (kinds && over) {
@@ -1301,8 +1301,8 @@ index f1365621..4cd382f3 100644
 +};
 +
 +// What the host of the camera hack asks of the page's side for a frame left
-+// on screen with a fit its own depth does not match (row 1207, continuation
-+// 3): a new picture (the signal a real change of its window gives), the frame
++// on screen with a fit its own depth does not
++// match: a new picture (the signal a real change of its window gives), the frame
 +// presented again flat, or only said (the frame is drawn with the views
 +// together already).
 +// SwapChainOptions::stereoPresentFlags: the frame on screen again, flat; and

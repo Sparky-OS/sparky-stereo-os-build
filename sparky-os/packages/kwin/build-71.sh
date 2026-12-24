@@ -1,8 +1,8 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/26. Copyright 2026 under the GNU GPL3 License.
-# +71 (queue row 1001): the +70 route for the source prepare-source-71.sh makes (+70 with the recording patch of row 192).
+# +71: the +70 route for the source prepare-source-71.sh makes (+70 with the recording patch).
 # Usage: build-70.sh WORK SOURCE_DIR PREVIOUS_DIR REPO_DIR ARCHIVE_DIR EXTRA_DIR PREVIOUS_SIBLINGS_FILE
-# Run with the lane's DOCKER_HOST, SPARKY_BUILD_IMAGE, BUILD_NAME_PREFIX and recipe SOURCE_DATE_EPOCH.
+# Run with the caller's DOCKER_HOST, SPARKY_BUILD_IMAGE, BUILD_NAME_PREFIX and recipe SOURCE_DATE_EPOCH.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/../../repo/build-provenance.sh"

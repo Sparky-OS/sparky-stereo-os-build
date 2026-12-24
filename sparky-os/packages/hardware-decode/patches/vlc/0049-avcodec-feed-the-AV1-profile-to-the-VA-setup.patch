@@ -7,7 +7,7 @@ Last-Update: 2026-12-06
 
 The hardware-only decoder opens its hardware before FFmpeg has read a frame,
 so the profile of the sequence header goes into the codec context, where the
-VA-API module reads it. Carried for VLC Stereo, queue row 642.
+VA-API module reads it. Carried for VLC Stereo.
 ---
 diff --git a/modules/codec/avcodec/video.c b/modules/codec/avcodec/video.c
 index 2a3aed8..9fddc4a 100644

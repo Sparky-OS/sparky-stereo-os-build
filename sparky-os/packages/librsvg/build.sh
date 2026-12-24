@@ -3,7 +3,7 @@
 # Created by Daniel Ramos (Capitain Jack) 2026/11/02
 # Copyright 2026 under the GNU GPL3 License
 # Source package once (the CSS colour patch after Debian's series, the changelog entry), then the Lean Code source, then
-# the build with the link and start gate against Debian's 2.63.3+dfsg-1 build, then the colour test (ORDER 348).
+# the build with the link and start gate against Debian's 2.63.3+dfsg-1 build, then the colour test.
 # Debian vendors the Rust crates in debian/missing-sources, which Lean Code leaves as they are (lean/source_tree.py
 # does not project debian/), so Cargo's checksums hold. Candidates stay in WORK; the colour test's results in
 # WORK/colour-test. A guard stops the build below 12 GB free on / or 10 GB on the WORK disk (Rust builds fill disks).

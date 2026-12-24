@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
 # SPDX-License-Identifier: GPL-3.0-or-later
-# kwin 4:6.7.4-2+stereo3d73: the one successor of row 1034's staged +72, for rows 1034, 1036 and 1037 (headset-stream/).
+# kwin 4:6.7.4-2+stereo3d73: the one successor of the staged +72 (headset-stream/).
 # A phone's or headset's split-eye screen gets a list of modes (each size split-eye and plain: the panel's own per eye,
 # 1280x720, the computer's screens; the panel's whole size stays a plain mode), automatic mode as a state of its
 # configuration (the panel's own size per eye, or the replicated screen's), and a transmission size of its own beside its

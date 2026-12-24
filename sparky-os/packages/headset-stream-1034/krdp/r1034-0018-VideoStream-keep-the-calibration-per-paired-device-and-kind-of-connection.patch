@@ -4,12 +4,11 @@ Date: Mon, 7 Dec 2026 08:31:09 -0300
 Subject: [PATCH] VideoStream: keep the calibration per paired device and kind
  of connection; tell when the desktop's resolution cannot be sent
 
-Row 1034, milestone 3, step 2 (continuation 18). Daniel, 2026-12-04: "Calibration - once per device/connection type"; "When the res can not be transmitted, inform the user that the auto mode answer to some requirements, and that he's free to change it in the KDE Monitor setings".
 - HeadsetCalibration_p.h: the kind of connection from the interface the session arrives on (wired, wifi, hotspot, wifi-direct, usb, loopback, other: sysfs and NetworkManager's device type and Wi-Fi mode) and CalibrationStore (/krdpheadsetcalibrationrc, a group per panel identity and kind);
 - the search's result is kept when it settles and used again at the next Catch for the same desktop picture size, codec and refresh, with no calibrating phase;
 - the person is told through sparky-stereo-problems (krdp transmission-resolution, LOCAL9 sent smaller, LOCAL10 no size holds) with Open Display Configuration and Calibrate again; cleared when the desktop's size is sent or the person chooses a size;
 - krdpserver --calibrate-again IDENTITY KIND forgets the kept result; a stream that used it calibrates at once (a watch on the state folder).
-The kinds, the rule for using a kept result and the wording beyond his sentence are ours. Assisted-by: Claude Opus 5.5
+Assisted-by: Claude Opus 5.5
 ---
  autotests/CMakeLists.txt             |   1 +
  autotests/HeadsetCalibrationTest.cpp | 152 +++++++++++++++
@@ -219,7 +218,7 @@ index 703f15c2..52bc4628 100644
      about.processCommandLine(&parser);
  
 +    if (parser.isSet(u"calibrate-again"_s)) {
-+        // "Calibrate again" of the told problem (row 1034): the running stream watches the person's state file
++        // "Calibrate again" of the told problem: the running stream watches the person's state file
 +        const auto arguments = parser.positionalArguments();
 +        if (arguments.size() != 2) {
 +            qWarning() << "--calibrate-again takes the headset's identity and the kind of connection";
@@ -276,11 +275,11 @@ index 00000000..d83518d3
 +
 +namespace KRdp
 +{
-+// The kind of connection a headset's session arrives on, as this computer can observe it (row 1034, milestone 3; Daniel,
-+// 2026-12-04: "Calibration - once per device/connection type (for example, using by router and ethernet is one
-+// calibration, while running with the same machine/phone over "direct wifi" is other)"). The main session's reading: a
-+// kind is told by the interface the session arrives on. Ours: the names and how each is read (the interface's own sysfs
-+// folder, and NetworkManager for what a Wi-Fi interface is doing):
++// The kind of connection a headset's session arrives on, as this computer can observe it (one calibration per device and kind
++// of connection). A kind is told by the interface the
++// session arrives on. Ours: the names and how each is
++// read (the interface's own sysfs folder, and
++// NetworkManager for what a Wi-Fi interface is doing):
 +// - "wired": an Ethernet interface of this computer (the phone comes through the router);
 +// - "wifi": this computer joined a Wi-Fi network (the router's);
 +// - "hotspot": this computer's own access point (the phone joined the computer);
@@ -437,8 +436,8 @@ index 00000000..d83518d3
 +}
 +}
 +
-+// One calibration's result, kept per paired device and kind of connection (Daniel, 2026-12-04: "Calibration - once per
-+// device/connection type"), and what it was measured for. Ours: a kept result is used again only for the same desktop
++// One calibration's result, kept per paired device and kind of connection, and what
++// it was measured for. Ours: a kept result is used again only for the same desktop
 +// picture size, codec and refresh; anything else is calibrated again and replaces it.
 +struct StoredCalibration {
 +    QSize desktop;
@@ -538,7 +537,7 @@ index 95d8d30f..a9f26cf1 100644
  
      freerdp_peer *rdpPeer() const;
 +    /**
-+     * The socket this session runs on (row 1034: the interface it arrives on tells the kind of connection).
++     * The socket this session runs on (the interface it arrives on tells the kind of connection).
 +     */
 +    qintptr socketHandle() const;
      rdpContext *rdpPeerContext() const;
@@ -575,7 +574,7 @@ index 5be2cedb..51b9e025 100644
      QString panelOutputName;
      QString calibratingText;
      bool conversionOnCard = false;
-+    // Row 1034, milestone 3, step 2: the calibration's result kept per paired device and kind of connection
++    // The calibration's result kept per paired device and kind of connection
 +    // (HeadsetCalibration_p.h) and used again at the next Catch; a new calibration when the person asks (Automatic chosen
 +    // again in Display Settings, or "Calibrate again" on the told problem, which forgets the kept result).
 +    CalibrationStore calibrations;
@@ -663,8 +662,8 @@ index 5be2cedb..51b9e025 100644
  
 +bool VideoStream::reuseCalibration()
 +{
-+    // A calibration is made once per paired device and kind of connection (Daniel, 2026-12-04: "Calibration - once per
-+    // device/connection type"): its kept result is used again at the next Catch over the same kind of connection, with
++    // A calibration is made once per paired device and kind of
++    // connection: its kept result is used again at the next Catch over the same kind of connection, with
 +    // no calibrating phase, while the person's Transmission resolution is Automatic.
 +    if (!d->connection) {
 +        const int socket = int(d->session->socketHandle());
@@ -736,8 +735,8 @@ index 5be2cedb..51b9e025 100644
 +
 +void VideoStream::tellTransmission(bool held, const QSize &sent, const QSize &desktop)
 +{
-+    // Daniel, 2026-12-04: "When the res can not be transmitted, inform the user that the auto mode answer to some
-+    // requirements, and that he's free to change it in the KDE Monitor setings". Told through the edition's problems engine
++    // When the desktop's resolution cannot be transmitted, the person is told that the automatic mode answers to some
++    // requirements and that it can be changed in Display Settings. Told through the edition's problems engine
 +    // in the person's language (LOCAL9 to LOCAL12 of debian/catch-capability-lang), with the way there and a new
 +    // calibration; kept again with the same message it keeps its first time and the person's hide, so it is told once.
 +    const auto engine = QStringLiteral("/usr/bin/sparky-stereo-problems");

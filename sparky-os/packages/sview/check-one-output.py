@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Sparky Stereo OS: checks that an sview package carries one output, Stereo KWin's (ORDER 312).
+# Sparky Stereo OS: checks that an sview package carries one output, Stereo KWin's.
 # Created by Daniel Ramos (Capitain Jack) 2026/10/31
 # Copyright 2026 under the GNU GPL3 License
 # Stereo KWin's outputs convert the declared side-by-side pair for every display, so the edition's sView

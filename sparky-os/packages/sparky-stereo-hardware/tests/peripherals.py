@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 # Created by Daniel Ramos (Capitain Jack) 2026/11/17
 # Copyright 2026 under the GNU GPL3 License
-"""Lights and peripherals by detection (ORDER 108, milestone 6): the plan for recorded USB listings, board makers and OpenLinkHub.
+"""Lights and peripherals by detection: the plan for recorded USB listings, board makers and OpenLinkHub.
 
 Runs inside the container tests/container-detection.sh builds. Each case is a set of fact files; the plan comes from
 `sparky-stereo-hardware --auto --dry-run --fixture`, so the tool's own path is what is tested.
@@ -38,7 +38,7 @@ cases = [
     ('a Razer keyboard', {'lsusb': usb('1532:0243')}, {'openrazer-daemon', 'openrazer-driver-dkms', 'openrgb'}, set(),
      ['fact\tperipheral\topenrazer\t1532:0243'], []),
     # the clash of 2026-11-06: an iCUE LINK System Hub. OpenLinkHub, the edition's package of upstream's program, is installed for it and
-    # owns it; OpenRGB is not installed for it (Daniel, 2026-11-17: "I agree with the corsair plan - the user can always change it inside openrgb")
+    # owns it; OpenRGB is not installed for it
     ('an iCUE LINK hub', {'lsusb': usb(HUB)}, {'openlinkhub'}, {'openrgb', 'liquidctl'},
      ['fact\tperipheral\topenlinkhub\t' + HUB, f'owner\t{HUB}\topenlinkhub\tnot OpenRGB\tCorsair_iCUE_Link_System_Hub'], ['action\topenrgb-session']),
     # the same hub with upstream's own install on the machine (/opt/OpenLinkHub): the person's, so the package is not planned beside it
@@ -59,14 +59,14 @@ cases = [
     # a hub and a keyboard together: each goes to its own tool
     ('a hub and a keyboard', {'lsusb': usb(HUB, '1b1c:1b11')}, {'openlinkhub', 'openrgb'}, {'liquidctl'},
      ['fact\tperipheral\topenlinkhub\t' + HUB, 'fact\tperipheral\topenrgb\t1b1c:1b11'], []),
-    # headsets (milestone 10): HeadsetControl drives the battery, sidetone and lights through the headset's own interface; a headset OpenRGB lists
+    # headsets: HeadsetControl drives the battery, sidetone and lights through the headset's own interface; a headset OpenRGB lists
     # too gets both (no clash has been seen, and the person can take either away)
     ('a HyperX headset', {'lsusb': usb('03f0:018b')}, {'headsetcontrol', 'sparky-stereo-headset'}, {'openrgb', 'openlinkhub'}, ['fact\tperipheral\theadsetcontrol\t03f0:018b'], []),
     ('a Logitech headset that OpenRGB lists too', {'lsusb': usb('046d:0a87')}, {'headsetcontrol', 'sparky-stereo-headset', 'openrgb'}, set(),
      ['fact\tperipheral\theadsetcontrol\t046d:0a87', 'fact\tperipheral\topenrgb\t046d:0a87'], []),
     ('a HyperX headset and a HeadsetControl made by upstream\'s makefile', {'lsusb': usb('03f0:018b'), 'headsetcontrol-local': 'yes\n'}, set(), {'headsetcontrol', 'sparky-stereo-headset'},
      ['fact\tperipheral\theadsetcontrol-local\t03f0:018b'], []),
-    # LACT (milestone 10): an AMD display controller gets LACT, which owns the card; CoreCtrl is not installed for it
+    # LACT: an AMD display controller gets LACT, which owns the card; CoreCtrl is not installed for it
     ('an AMD Radeon card', {'lspci': AMD}, {'lact', 'sparky-stereo-graphics-card'}, {'corectrl', 'openrgb', 'sparky-stereo-lights'},
      ['fact\tperipheral\tlact\t1002:73bf', 'owner\t1002:73bf\tlact\tnot CoreCtrl\tAMD graphics card'], []),
     ('an AMD Radeon card and a CoreCtrl the person installed', {'lspci': AMD, 'corectrl': 'yes\n'}, set(), {'lact', 'corectrl', 'sparky-stereo-graphics-card'},
@@ -86,8 +86,8 @@ cases = [
      {'i2c-tools', 'openrgb'}, set(), ['fact\tsmbus-modules\ti2c-dev i2c-i801'], []),
     ('a Gigabyte laptop board', {'dmi-board-vendor': 'Gigabyte Technology Co., Ltd.\n', 'laptop': '0\n'}, set(), {'i2c-tools', 'openrgb', 'sparky-stereo-lights'}, [],
      ['action\ti2c-dev', 'action\topenrgb-session']),
-    # CoolerControl (milestone 13): the board's fan channels read from hwmon (no module loaded, no probing), and the liquid coolers liquidctl drives.
-    # What the person gets is the Cooling page of System Settings with the service (row 790): the plan names coolercontrold and
+    # CoolerControl: the board's fan channels read from hwmon (no module loaded, no probing), and the liquid coolers liquidctl drives.
+    # What the person gets is the Cooling page of System Settings with the service: the plan names coolercontrold and
     # sparky-stereo-cooling, never upstream's window (coolercontrol), which stays where it is installed.
     ('a board with seven fan channels', {'hwmon-fans': 'k10temp\t0\nnct6798\t7\n'}, {'coolercontrold', 'sparky-stereo-cooling'}, {'lact', 'coolercontrol'},
      ['fact\tperipheral\tcoolercontrol\thwmon:nct6798'], []),

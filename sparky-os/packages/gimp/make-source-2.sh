@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/26
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS: gimp 3.2.8-1+stereo3d2+lc1 (queue row 137 with row 148, the stereo GIMP's milestone 2: depth layers),
+# Sparky Stereo OS: gimp 3.2.8-1+stereo3d2+lc1 (the stereo GIMP with depth layers),
 # the successor of 3.2.8-1+stereo3d1+lc1 made by repo/lc-successor.py --in-place --overlay: the predecessor's debian/
 # stays as it is (its changelog a byte identical suffix of the new one) but for this tree's Lean Code toolkit and the
 # overlay: the two depth layers' patches after the series, debian/control (Build-Depends libstereo-policy-dev, the

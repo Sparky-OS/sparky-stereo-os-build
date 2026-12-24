@@ -1,7 +1,7 @@
 #!/bin/sh
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/11/14
 # Copyright 2026 under the GNU GPL3 License
-# GRUB's menu is never drawn without a loaded font (sparky-stereo-boot, ORDER 572).
+# GRUB's menu is never drawn without a loaded font (sparky-stereo-boot).
 # Debian's 00_header writes "if loadfont FONT; then set gfxmode=...; load_video; insmod gfxterm; ...; fi" and then
 # "terminal_output gfxterm" whether the font loaded or not. When GRUB_FONT names a font file (the edition's sized
 # font, or the person's), two things make that loadfont fail: Secure Boot, where Debian's signed GRUB refuses every
@@ -30,7 +30,7 @@ if [ "${sparky_menu_once}" = 1 ]; then
 	save_env sparky_menu_once
 fi
 ONCE
-# After a start that did not finish (0.1.11, ORDER 572b): GRUB's recordfail, which Debian's grub2 carries switched off
+# After a start that did not finish (0.1.11): GRUB's recordfail, which Debian's grub2 carries switched off
 # (debian/patches/quick-boot.patch by Colin Watson, Richard Laager and Robie Basak: 00_header writes the function and
 # 10_linux the call only when GRUB was configured with --enable-quick-boot, which debian/rules gives Ubuntu's build
 # alone). The function is written here, as 00_header would write it, when 30-sparky-stereo-boot.cfg found a place
@@ -93,7 +93,7 @@ export sparky_stereo_check
 CHECK
 	;;
 esac
-# The call (0.1.13, rows 629/802): Debian's 10_linux writes "load_video" into each of its entries unless
+# The call (0.1.13): Debian's 10_linux writes "load_video" into each of its entries unless
 # GRUB_GFXPAYLOAD_LINUX=text, GRUB runs a function by its last definition (grub-core/script/function.c), and GRUB sets
 # "chosen" to the entry's id, "parent>child" inside a submenu, before it runs the entry (grub-core/normal/menu.c). So
 # 00_header's own load_video is written again under another name, and a load_video that first records the start, for

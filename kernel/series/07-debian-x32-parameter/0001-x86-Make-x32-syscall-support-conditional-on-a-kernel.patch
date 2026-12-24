@@ -25,7 +25,7 @@ Debian-patch: debian/patches/features/x86/x86-make-x32-syscall-support-condition
 [kernel-soul: rebased on v7.3-rc6. do_syscall_x32() in syscall_64.c and the declarations in
  asm/syscall.h moved since the patch was written, so those two hunks were placed by hand
  (same code, new place); "paramter" corrected to "parameter" in the Kconfig help.]
-[ORDER 606: Debian's own form of linux 7.3.7-1 (salsa.debian.org/kernel-team/linux tag debian/7.3.7-1), on v7.3.7: stable e7b992081b ("x86/entry: Fix ptrace regression", Thomas Gleixner, upstream b697faab2c92, v7.3.5) made do_syscall_x32() test CONFIG_X86_X32_ABI first and return whether it ran a call, so Debian moved the x32_enabled test there as an early "return false"; an x32 call while x32 is off still gets -ENOSYS, as any unknown call does. The "parameter" correction in the Kconfig help (ours since build 13) is kept; every other line is Debian's.]
+[Debian's own form of linux 7.3.7-1 (salsa.debian.org/kernel-team/linux tag debian/7.3.7-1), on v7.3.7: stable e7b992081b ("x86/entry: Fix ptrace regression", Thomas Gleixner, upstream b697faab2c92, v7.3.5) made do_syscall_x32() test CONFIG_X86_X32_ABI first and return whether it ran a call, so Debian moved the x32_enabled test there as an early "return false"; an x32 call while x32 is off still gets -ENOSYS, as any unknown call does. The "parameter" correction in the Kconfig help (ours since build 13) is kept; every other line is Debian's.]
 ---
  .../admin-guide/kernel-parameters.txt         |  4 ++
  arch/x86/Kconfig                              |  8 +++

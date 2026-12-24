@@ -10,8 +10,7 @@ Description: Drop stale frame state when rebuilding the encoder on resize
  m_lastFrame, and resets the pending frame counters. Add a regression
  test covering it.
  .
- Backported to the edition's KPipeWire 6.7.4 (row 1034) on top of the
- previous patch; the code is upstream's.
+ Backported to the edition's KPipeWire 6.7.4 on top of the previous patch; the code is upstream's.
 Author: Nick Haghiri <nick@haghiri.net>
 Origin: backport, https://invent.kde.org/plasma/kpipewire/-/commit/78bb6a42705d5062e216329ba7f2788be532ba92
 Applied-Upstream: KPipeWire master, commit 78bb6a42705d5062e216329ba7f2788be532ba92

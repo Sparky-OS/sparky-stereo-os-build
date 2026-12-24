@@ -4,7 +4,7 @@
 """check-payload-build-records.py DEB...: a package's payload holds no folder of the build's Lean Code records.
 lean.source_tree keeps its native pass's report and authored copies in .sparky-lc/ at the top of the build tree; a
 package that installs a copy of that tree (DKMS sources) must leave it out, or it ships the report of the toolkit that
-built it (ORDER 311). Prints each archive's verdict; exits 1 if any payload has such a path."""
+built it. Prints each archive's verdict; exits 1 if any payload has such a path."""
 import os
 import subprocess
 import sys

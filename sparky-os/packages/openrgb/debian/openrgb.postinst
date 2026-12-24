@@ -2,7 +2,7 @@
 set -e
 #DEBHELPER#
 if [ "$1" = configure ]; then
-	# ORDER 358: configure the installed rules even if activating them fails.
+	# Configure the installed rules even if activating them fails.
 	# debhelper 14.5, autoscripts/postinst-systemd-restart, similarly completes:
 	# systemctl --system daemon-reload >/dev/null || true
 	# We show the error and keep a repair; this is our behavior, not a Policy exception.

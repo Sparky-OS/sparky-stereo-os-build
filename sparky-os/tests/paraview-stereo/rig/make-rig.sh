@@ -3,7 +3,7 @@
 # with Debian testing taken from snapshot.debian.org at one instant (rig/prelude.sh, SNAP, default 20261119T023717Z, see
 # rig/SNAPSHOT.md) and brought up to it with dist-upgrade, deb-multimedia from its frozen signed index ($S/frozen/dmo), the
 # published edition tree r1118a at pin 1001 (Stereo KWin, Mesa, Xwayland), libstereo-declare1 and python3-stereo-declare
-# 1.12.1 (copies in $S/frozen/sd, with lane 750e's sums), Debian's own jmol, paraview and python3-matplotlib (Tk and Qt
+# 1.12.1 (copies in $S/frozen/sd, checked by their sums), Debian's own jmol, paraview and python3-matplotlib (Tk and Qt
 # backends), the capture and driving tools, five locales and CJK fonts. apt's dist-upgrade simulation of the finished image
 # goes to runs/apt-distupgrade-TAG.txt; it must say 0 upgraded and 0 not upgraded.
 set -euo pipefail

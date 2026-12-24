@@ -11,7 +11,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 # (a first run with one Enter at 15 s lost it and sat at the GRUB menu); extra Enters land on Plymouth and do nothing.
 STEPS=${STEPS:-"10:shot:m10,8:shot:m18,0:key:ret,10:shot:m28,0:key:ret,10:shot:m38,0:key:ret,10:shot:m48,0:key:ret,5:shot:t53,45:shot:t98,45:shot:t143,45:shot:t188,45:shot:t233,45:shot:t278,45:shot:t323"}
 mkdir -p "$OUT"
-run_pair() {   # both media for one case, one after the other (4 CPU threads for the lane)
+run_pair() {   # both media for one case, one after the other (4 CPU threads)
   local c=$1
   for m in ${MEDIA:-cd usb}; do
     python3 "$HERE/bootmatrix.py" --iso "$ISO" --fw "$c" --media "$m" --out "$OUT/$c-$m" --steps "$STEPS" ${EXTRA:-} \

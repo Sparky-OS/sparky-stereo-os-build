@@ -2,7 +2,7 @@
 # Created by Daniel Ramos (Capitain Jack) 2026/11/27
 # Copyright 2026 under the GNU GPL3 License
 #
-# Builds sparky-stereo-corectrl (hand assembled, Paweł's formula): CoreCtrl and LACT in the edition (queue rows 168 and 601).
+# Builds sparky-stereo-corectrl (hand assembled, Paweł's formula): CoreCtrl and LACT in the edition.
 #   build.sh OUTDIR
 # SPARKY_BUILD_IMAGE names the build image: Debian testing with dpkg-dev, gcc, node-acorn, nodejs, perl, python3,
 # python3-yaml and sparky-stereo-problems (its catalog verb makes the journal catalogues).
@@ -12,7 +12,7 @@ OUT=$(readlink -f "${1:-.}")
 PKG=sparky-stereo-corectrl
 VERSION=0.1.3+lc1
 IMAGE=${SPARKY_BUILD_IMAGE:?set SPARKY_BUILD_IMAGE to the build image (see the header)}
-# the host's facts for the build record, and the source date from the recipe's last commit (ORDER 394b, ORDER 421b)
+# the host's facts for the build record, and the source date from the recipe's last commit
 . "$HERE/../../repo/build-provenance.sh"
 sparky_provenance_init "$IMAGE" "$HERE"
 umask 022
@@ -65,7 +65,7 @@ CONTROL
 (cd "$D" && find usr -type f -exec md5sum {} + | sort -k2) >"$D/DEBIAN/md5sums"
 chmod 644 "$D/DEBIAN/control" "$D/DEBIAN/md5sums" "$D/DEBIAN/conffiles"
 # the gate runs in a container that is given the host's facts; the source package is built again with dpkg-buildpackage
-# (repo/rebuild-script-source.py), so check-debs writes the complete build record (ORDER 639)
+# (repo/rebuild-script-source.py), so check-debs writes the complete build record
 TREE=$(cd "$HERE/../../.." && pwd)
 docker run --rm --name "${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINER_PREFIX-}lean-standalone-$PKG" --ulimit core=1 --cpus "${CPUS:-4}" --network none --platform linux/amd64 \
 	--user "$(id -u):$(id -g)" "${SPARKY_PROV_ARGS[@]}" -e HOME=/tmp -e PYTHONPATH="$TREE/sparky-os" \

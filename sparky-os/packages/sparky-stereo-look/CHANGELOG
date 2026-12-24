@@ -1,18 +1,18 @@
 20261210.685.3~sparky9~0 (2026-12-10)
-  * The one-time update follows the look (queue row 685, continuation 1): a panel never set gets the global theme's
+  * The one-time update follows the look: a panel never set gets the global theme's
     default for panels written once (scripting's panel.opacity reports it in plasma-workspace 4:6.7.4-2+stereo3d17);
     under a look that names none (Breeze) nothing is written and Plasma's Adaptive stays. 20261210.685.2 wrote
     translucent whatever the look, also over a new Breeze account's first panel.
   * Sparky black's layout names its panel's opacity (translucent), added at build time by
     sparkyblack/layout-panel-opacity.py: Plasma's serialized-layout loader writes Adaptive for a panel that names none,
     so a new Sparky black account's panel was Adaptive and fully opaque beside a maximized window (its style has no
-    solid/ panel; the fallback style's is opaque). Daniel's layout is otherwise unchanged, byte for byte.
-  * Supersedes 20261210.685.2~sparky9~0 (staged in the lane, never accepted), with sparky-stereo-look-sparkyblack and
+    solid/ panel; the fallback style's is opaque). The layout is otherwise unchanged, byte for byte.
+  * Supersedes 20261210.685.2~sparky9~0 (staged, never accepted), with sparky-stereo-look-sparkyblack and
     sparky-stereo-look-qplatinum of the same version.
 
 20261210.685.2~sparky9~0 (2026-12-10)
-  * A panel whose opacity was never set (one the person adds) is translucent in every look of the edition (queue row
-    685, continuation 1): this global theme's defaults, and Sparky black's and QPlatinum's, name
+  * A panel whose opacity was never set (one the person adds) is translucent in every look of the
+    edition: this global theme's defaults, and Sparky black's and QPlatinum's, name
     [Desktop][org.kde.plasma.desktop][Panel] Opacity=translucent, which plasma-workspace 4:6.7.4-2+stereo3d17 reads
     (Depends); a look that names none keeps Plasma's Adaptive. Before, now that the styles offer the choice, a panel the
     person added took Plasma's Adaptive (opaque beside a maximized window).
@@ -24,9 +24,7 @@
   * Builds sparky-stereo-look-sparkyblack and sparky-stereo-look-qplatinum at this version (20261129 before).
 
 20261210.685.1~sparky9~0 (2026-12-10)
-  * Panels are translucent, as on Daniel's station (queue row 685; Daniel, 2026-11-18: "the taskbar is not
-    transparent enought"; 2026-11-26, his station against the test laptop: "a10 is black and barely transparent - not
-    good, here is excelent"). The layout makes a new account's panel translucent (panel.opacity "translucent"), and a
+  * Panels are translucent; a test laptop's panel had been black and barely transparent. The layout makes a new account's panel translucent (panel.opacity "translucent"), and a
     one-time update of Plasma's desktop shell
     (/usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates/sparky-stereo-panel-translucent.js, run once per
     account at the first start of the desktop after this update and recorded in plasmashellrc [Updates] performed) sets
@@ -42,13 +40,13 @@
     check overwrites a chosen Opaque), every layout of both looks, each style's opacity choice.
 
 20261210.679.6~sparky9~0 (2026-12-10)
-  * 20261210.679.5's content built again from a recipe branch none of whose commits carries a key-like literal (queue
-    rows 677 and 676, continuation 7); no change of its own.
+  * 20261210.679.5's content built again from a recipe branch none of whose commits carries a key-like
+    literal; no change of its own.
   * Supersedes 20261210.679.5~sparky9~0 (staged, never published).
 
 20261210.679.5~sparky9~0 (2026-12-10)
-  * The move's flat look holds for the picture it carried only (queue rows 677 and 676, continuation 6; the main
-    session's decision): where 20261210.679.4 moved such a desktop with Stereo Image's "Enable 3D" off, so every later
+  * The move's flat look holds for the picture it carried
+    only: where 20261210.679.4 moved such a desktop with Stereo Image's "Enable 3D" off, so every later
     picture was shown as the file is and the stereo pairs Stereo Variety sets there stayed flat, the move now names
     that picture in Stereo Image's KeepFlatPicture (its Image value as written). Stereo Image shows it as the file is
     while it is the wallpaper; any other picture follows "Enable 3D", which the move never writes and which stays the
@@ -57,41 +55,39 @@
   * Supersedes 20261210.679.4~sparky9~0 (staged, never published).
 
 20261210.679.4~sparky9~0 (2026-12-10)
-  * The move once per account keeps how a desktop looked (queue rows 677 and 676, continuation 5): Plasma's Image
-    showed every picture whole, and the stereo layer that Stereo Image draws through makes a pair of a picture with no
-    mark and no per-file choice when its shape (2:1 to 3.6:1, such as a 3440x1440 ultrawide picture) or its colours say
-    so. A desktop whose own picture the layer would show as a pair only for those reasons is moved with Stereo Image's
-    "Enable 3D" off (Enable3D=false), so it shows the whole picture as before; the person turns it on in the
-    wallpaper's settings. A picture with a mark of its own, or with the person's per-file choice, is moved with 3D on;
-    nothing is written into the per-file store or the picture. The layer's decision is read with
-    plasma-stereo-wallpaper's /usr/libexec/plasma-stereo-wallpaper/stereo-decision (Depends >= 0.1.1-4+lc1). A picture
-    the layer cannot read (a damaged file) has nothing to keep flat and moves with 3D on; a decision that cannot be had
-    (the program missing, failing or not answering) keeps the move undone and said, as any move that cannot be made.
-  * Supersedes 20261210.679.3~sparky9~0, built and measured in the lane, never handed back: it kept the move of a
+  * The move once per account keeps how a desktop looked: Plasma's Image showed every picture whole, and the stereo
+    layer that Stereo Image draws through makes a pair of a picture with no mark and no per-file choice when its shape
+    (2:1 to 3.6:1, such as a 3440x1440 ultrawide picture) or its colours say so. A desktop whose own picture the layer
+    would show as a pair only for those reasons is moved with Stereo Image's "Enable 3D" off (Enable3D=false), so it
+    shows the whole picture as before; the person turns it on in the wallpaper's settings. A picture with a mark of its
+    own, or with the person's per-file choice, is moved with 3D on; nothing is written into the per-file store or the
+    picture. The layer's decision is read with plasma-stereo-wallpaper's
+    /usr/libexec/plasma-stereo-wallpaper/stereo-decision (Depends >= 0.1.1-4+lc1). A picture the layer cannot read (a
+    damaged file) has nothing to keep flat and moves with 3D on; a decision that cannot be had (the program missing,
+    failing or not answering) keeps the move undone and said, as any move that cannot be made.
+  * Supersedes 20261210.679.3~sparky9~0, built and measured, never handed back: it kept the move of a
     desktop whose picture the layer cannot read undone, with a problem at every login.
 
 20261210.679.2~sparky9~0 (2026-12-10)
-  * The successor of the merged 20261210.679.1 (queue rows 677 and 676, continuations 3 and 4; built after lane 679's
-    work entered build main, merged into the rows' branch with a merge commit). Its changes were measured as
-    20261210.677.2 and 20261210.677.3, never shipped.
+  * The successor of the merged 20261210.679.1.
+    Its changes were measured as 20261210.677.2 and 20261210.677.3, never shipped.
   * Every desktop Plasma creates (a new account's, a screen connected after the first login, the desktops of a new
     activity) gets the wallpaper type and the icons' arrangement named once, in this global theme's defaults:
     [Desktop][org.kde.plasma.desktop] WallpaperPlugin=org.sparky.stereoimage and its [General] group, arrangement=1
-    (the icons down the left edge, Daniel's default of 2026-11-18). plasma-workspace's shell sets them as it creates
-    each desktop, whatever type the account's other desktops are on (the main session's reading, REVIEW-c3); before, a
+    (the icons down the left edge, the edition's default). plasma-workspace's shell sets them as it creates
+    each desktop, whatever type the account's other desktops are on; before, a
     second screen and a new activity got Plasma's own Image and the icons along the first line. The layout script sets
     neither now, and the move once per account takes its target from the same WallpaperPlugin line.
   * LOCAL3: the problem Plasma's shell keeps through sparky-stereo-problems when the type named here is not installed,
-    in ten languages (the lane's drafts).
+    in ten languages (the drafts).
   * Depends on plasma-workspace (>= 4:6.7.4-2+stereo3d16+lc1), the shell that reads these defaults.
 
 20261210.679.1~sparky9~0 (2026-12-10)
-  * One generation of two lanes' changes, both built on 20261207.1~sparky9~0: 20261210.677.1 of queue rows 676 and
-    677 (build main 9d6f9cdf5; its entries follow below) and 20261210.1 of queue rows 679 and 680 (never published;
+  * One generation of two lanes' changes, both built on 20261207.1~sparky9~0: 20261210.677.1
+    (build main 9d6f9cdf5; its entries follow below) and 20261210.1 (never published;
     its changes are the entries of this version), merged with a merge commit of build main into the rows' branch.
-  * Links and web pages open in the Stereo Browser, .torrent files and magnet links in qBittorrent (queue rows 679 and
-    680; Daniel, 2026-11-18: "we default to stereo browser"; "qbittorrent instead of the kde tool for it, so that's our
-    default as well"): x-scheme-handler/http and https, text/html and application/xhtml+xml name
+  * Links and web pages open in the Stereo Browser, .torrent files and magnet links in
+    qBittorrent: x-scheme-handler/http and https, text/html and application/xhtml+xml name
     sparky-stereo-browser.desktop, application/x-bittorrent and x-scheme-handler/magnet name
     org.qbittorrent.qBittorrent.desktop, in /etc/xdg/kde-mimeapps.list, made by internet-defaults/make.py from
     internet-defaults/programs.txt; a build stops when the list and the file differ, and tests/internet-defaults/check.py
@@ -106,8 +102,8 @@
     default" (xdg-settings set) writes the person's own key, which stays theirs. internet-defaults/make.py --check stops a
     build when the key and the list's x-scheme-handler/http differ.
   * The panel pins the Stereo Browser where it pinned firefox.desktop (firefox-esr's entry is firefox-esr.desktop, so that
-    pin showed the "unknown" icon on a new account). The Steam pin stays in its place after the browser (the main
-    session's decision in review): Steam comes with the gamer role, and until it is installed its pin is hidden by the
+    pin showed the "unknown" icon on a new account). The Steam pin stays in its place after the browser:
+    Steam comes with the gamer role, and until it is installed its pin is hidden by the
     task manager instead of showing the "unknown" icon.
   * Depends on libtaskmanager6 (>= 4:6.7.4-2+stereo3d15+lc1), the task manager that hides a pinned launcher whose program
     is not installed and shows it again once the program is installed (plasma-workspace +stereo3d15), so the "unknown"
@@ -116,11 +112,11 @@
 20261210.677.1~sparky9~0 (2026-12-10)
   * The move once per account leaves panels: Plasma keeps a wallpaperplugin key for a panel too (formfactor 2 or 3,
     on a screen edge), and 20261210.677 moved a panel's key along with the desktop's (no wallpaper is drawn there, but
-    it is not the person's desktop). Found by the lane's account rows; the move's test has the panel as Plasma writes it.
+    it is not the person's desktop). Found by the account rows; the move's test has the panel as Plasma writes it.
 
 20261210.677~sparky9~0 (2026-12-10)
-  * Built on 20261207.1~sparky9~0 (build main c200b5029) by the lane of queue rows 676 and 677; the ".677" marks that
-    lane's generation.
+  * Built on 20261207.1~sparky9~0 (build main c200b5029); the ".677" marks this
+    generation of the package.
   * The desktop's wallpaper type is the edition's Stereo Image (org.sparky.stereoimage, plasma-wallpaper-stereo-image,
     now a Depends): a flat picture as on Plasma's Image, a stereo pair in 3D on a 3D screen and as its left view on a 2D
     one. The published image had no Stereo Image at all (the package was on no image list) and a new account got
@@ -137,16 +133,16 @@
     session through Plasma's own scripting; the desktop stays as it was meanwhile.
 
 20261207.1~sparky9~0 (2026-12-07)
-  * DSD files (DSF and DFF) open in VLC Stereo, which plays them since +stereo3d30 (FFmpeg's DSD decoders through its
-    avcodec module; queue row 642, continuation 15): they opened in Haruna while VLC Stereo played no DSD, by the main
-    session's rule of a program with a window that plays the type, Elisa where it plays it and VLC Stereo for the rest.
+  * DSD files (DSF and DFF) open in VLC Stereo, which plays them since +stereo3d30 (FFmpeg's DSD decoders through its avcodec
+    module): they opened in Haruna while VLC Stereo played no DSD, by the rule of a program with a window that plays the
+    type, Elisa where it plays it and VLC Stereo for the rest.
   * TTA files open in VLC Stereo instead of Elisa: Elisa plays a mono TTA in the left speaker only (deb-multimedia's
     libvlc takes no channel layout from FFmpeg's TTA decoder), VLC Stereo +stereo3d30 in both. Elisa and Haruna stay in
     Open With.
 
 20261207~sparky9~0 (2026-12-07)
-  * Every sound type opens in a program with a window that plays it (queue row 642; the main session's default of
-    2026-12-06): Elisa for the 24 types it plays, Haruna for DSD (DSF and DFF, which neither Elisa nor VLC Stereo
+  * Every sound type opens in a program with a window that plays it (the edition's
+    default): Elisa for the 24 types it plays, Haruna for DSD (DSF and DFF, which neither Elisa nor VLC Stereo
     plays), VLC Stereo for the other 39 sound types of the MIME database, among them MIDI, tracker modules, raw TrueHD,
     CUE sheets and the M3U, M3U8, PLS and ASX playlists, which Elisa opens without playing. Made by
     sound-defaults/make.py from the measured lists (elisa.txt, others.txt: each sample opened in the program in the rig
@@ -162,8 +158,8 @@
     share the group; the picture defaults are unchanged.
 
 20261206.1~sparky9~0 (2026-12-06)
-  * Every still picture type Qt's image readers show opens in Gwenview, raw photos included (queue row 642; the main
-    session's default of 2026-12-06): 57 types, made by picture-defaults/make.py from the readers' own list
+  * Every still picture type Qt's image readers show opens in Gwenview, raw photos included (the edition's
+    default): 57 types, made by picture-defaults/make.py from the readers' own list
     (picture-defaults/readers.txt, asked of QImageReader on a fresh image); a build stops when the list and the file
     differ, and tests/picture-defaults/check.py fails on an image where such a type opens in another program. On a
     fresh image 24 of them opened elsewhere: JPEG 2000 and PCX in PDF Arranger, DDS, OpenEXR, QOI, OpenRaster, WBMP,
@@ -174,62 +170,58 @@
 
 20261206~sparky9~0 (2026-12-06)
   * Films whose type is not under video/ open in VLC Stereo like every other 2D film: MXF (application/mxf) and
-    RealMedia (application/vnd.rn-realmedia) opened in mpv on a fresh image (queue row 642).
-  * A stereoscopic Matroska film saved as .mk3d (video/x-matroska-3d) opens in Bino, the edition's 3D player
-    (Daniel, 2026-10-24); it opened in Haruna (queue row 642).
+    RealMedia (application/vnd.rn-realmedia) opened in mpv on a fresh image.
+  * A stereoscopic Matroska film saved as .mk3d (video/x-matroska-3d) opens in Bino, the edition's 3D
+    player; it opened in Haruna.
 
 20261129~sparky9~0 (2026-11-29)
   * Install the edition credential service with the default Plasma desktop: the look depends on
-    sparky-stereo-wallet-session, so KDE Wallet answers a program that saves a password after a graphical login
-    (queue rows 66 and 683; accepted by Daniel on 2026-11-29). Staged first as 20261125.3, which the published
-    20261126 superseded before it was published.
+    sparky-stereo-wallet-session, so KDE Wallet answers a program that saves a password after a graphical login.
+    Staged first as 20261125.3, which the published 20261126 superseded before it was published.
 
 20261126~sparky9~0 (2026-11-26)
-  * Sparky Stereo Oxygen, the edition's Plasma style, carries Sparky Black's translucency (queue row 125; Daniel,
-    2026-10-15: "both, kubabbar glass and stereo oxygen must carry the same transluscent configs every where (Sparky
-    Black transluscent levels transplanted to both sparky stereo themes)"): the panel, pop-ups, notifications, tooltips
-    and widget backgrounds at Sparky Black's levels as KSvg draws Sparky Black's style (8-bit alpha: the panel 129 at the
-    bottom edge, 44 at the top and the sides, 164 without an edge; pop-ups and tooltips 157; widget backgrounds 80,
-    translucent ones 60), Oxygen's own drawing kept; the solid and opaque variants (a panel set to Opaque) keep 232. For
-    these surfaces this replaces the 91 % of 2026-10-14 ("same as sunk windows"); KWin's values for windows stay.
+  * Sparky Stereo Oxygen, the edition's Plasma style, carries Sparky Black's
+    translucency: the panel, pop-ups, notifications, tooltips and widget backgrounds at Sparky Black's levels as KSvg
+    draws Sparky Black's style (8-bit alpha: the panel 129 at the bottom edge, 44 at the top and the sides, 164 without
+    an edge; pop-ups and tooltips 157; widget backgrounds 80, translucent ones 60), Oxygen's own drawing kept; the solid
+    and opaque variants (a panel set to Opaque) keep 232. For these surfaces this replaces the earlier 91 %; KWin's
+    values for windows stay.
     The style's description says so in ten languages.
-  * Its texts read at 4.5:1 or more over these surfaces as seen over the edition's wallpaper (Daniel, 2026-11-25: "yes,
-    fix them. bring them to a readable level"): 19 colours of its Window, View, Button and Header groups lightened,
+  * Its texts read at 4.5:1 or more over these surfaces as seen over the edition's
+    wallpaper: 19 colours of its Window, View, Button and Header groups lightened,
     lightness only, hues kept, the meaningful pairs at least 5 (CIEDE2000) apart.
 
 20261125.2~sparky9~0 (2026-11-25)
   * QPlatinum: each of zinjanthr0pus's four colour schemes is offered as its author made it too, beside the edition's
-    readable one, which the look keeps as its default (queue row 68; Daniel, 2026-11-25: "on qplatinum - offer both, our
-    is default"): QPlatinum3, QPlatinum CDE, PinePlat-wip and WarmColorsPlatinum keep their names for the readable
+    readable one, which the look keeps as its
+    default: QPlatinum3, QPlatinum CDE, PinePlat-wip and WarmColorsPlatinum keep their names for the readable
     schemes, and the originals are listed as "... (zinjanthr0pus's original colours)" in ten languages
     (QPlatinum3Original.colors and the like: the author's files with only the name and two author keys added).
 
 20261125.1~sparky9~0 (2026-11-25)
   * Every text of the edition's looks reads at 4.5:1 or more (WCAG 2.2, 1.4.3) on its group's normal and alternate
     background, in focused and in unfocused windows, as KColorScheme itself gives the colours, each hue kept as close as
-    the ratio allows (queue row 68; Daniel, 2026-11-25: "yes, fix them. bring them to a readable level"): Sparky Stereo
-    Oxygen Dark (its visited texts, its Selection group and every other text the measure found; the Selection group's
-    alternate background, a blue left from Oxygen, is now the selection's orange) and the default Plasma style's own
-    colours; Sparky Black's colours, now its own scheme Sparky Stereo Oxygen (KDE's Oxygen corrected; Oxygen stays
-    selectable), and its Plasma style's colours; QPlatinum's four schemes, now carried in this recipe. Where a text moved,
-    the meaningful pairs (negative, positive and neutral against each other, link against visited, negative and positive
-    against the normal text) are kept as far apart as they were, for normal vision and seven kinds of colour vision, or
-    at 5 (CIEDE2000), except where a background leaves too narrow a band (listed in the row's tables). An alternate
-    background moves, lightness only, only where no text can read on both. Earthtones Platinum's unfocused windows no
-    longer fade their texts toward the background (its colour fade stays): with that fade a readable text had to be
-    near black and lost its colour. Colour groups and keys a scheme left to KDE's defaults are written out as KDE gives
-    them, corrected.
+    the ratio allows: Sparky Stereo Oxygen Dark (its visited texts, its Selection group and every other text the measure
+    found; the Selection group's alternate background, a blue left from Oxygen, is now the selection's orange) and the
+    default Plasma style's own colours; Sparky Black's colours, now its own scheme Sparky Stereo Oxygen (KDE's Oxygen
+    corrected; Oxygen stays selectable), and its Plasma style's colours; QPlatinum's four schemes, now carried in this
+    recipe. Where a text moved, the meaningful pairs (negative, positive and neutral against each other, link against
+    visited, negative and positive against the normal text) are kept as far apart as they were, for normal vision and
+    seven kinds of colour vision, or at 5 (CIEDE2000), except where a background leaves too narrow a band (listed in the
+    row's tables). An alternate background moves, lightness only, only where no text can read on both. Earthtones
+    Platinum's unfocused windows no longer fade their texts toward the background (its colour fade stays): with that fade
+    a readable text had to be near black and lost its colour. Colour groups and keys a scheme left to KDE's defaults are
+    written out as KDE gives them, corrected.
   * KDE's original Breeze for Konsole stays selectable as "Breeze (KDE's original colours)", in ten languages
     (/usr/share/konsole/BreezeKDEOriginal.colorscheme), beside the edition's Breeze, which shadows Konsole's built-in one
-    of the same name (Daniel, 2026-10-08: "do not remove functionality").
+    of the same name.
   * Sparky Stereo Oxygen Dark's active window title text (255,232,223), set by the edition on 2026-10-31, is the value of
     Benoit Marchand's commit 31fa64d2 in KDE's Oxygen ("OxygenDark: Improve active titlebar text contrast", merge
     request 156), merged upstream on 2026-10-19: credited in ATTRIBUTIONS.md and the copyright file.
   * Depends on sparky-stereo-gtk (>= 20261125~sparky9~0+lc1), whose GTK themes take the same corrected colours.
 
 20261125~sparky9~0 (2026-11-25)
-  * The two contrast failures of the edition's look are fixed for everyone (queue row 68; the accessibility study's answer 5,
-    accepted by Daniel on 2026-10-14: "The two contrast failures are fixed for everyone, and the hues become a switch"):
+  * The two contrast failures of the edition's look are fixed for everyone:
     Sparky Stereo Oxygen Dark's negative, positive and link texts were 1.7 to 2.8:1 on their backgrounds; each now reaches
     4.5:1 (WCAG 2.2, 1.4.3) on its own group's normal and alternate background with its CIE LCh hue kept within 0.4
     degrees (View: 244,71,44, 61,152,78 and 85,132,225; Window, Button, Tooltip and Complementary likewise); the
@@ -238,28 +230,28 @@
     235,95,74, 4.55:1 instead of 192,57,43 at 2.8:1; every other line is Konsole 26.08.3's
 
 20261123.2~sparky9~0 (2026-11-23)
-  * Depends on kde-style-oxygen-qt5, plasma5-integration and fonts-oxygen, and on sparky-stereo-gtk (>= 20261123~sparky9~0+lc1), which brings gtk2-engines-oxygen: an upgrade never installs a Recommends the installed look already had, so as Recommends the Qt 5 style never reached an installed machine (measured, queue row 59)
+  * Depends on kde-style-oxygen-qt5, plasma5-integration and fonts-oxygen, and on sparky-stereo-gtk (>= 20261123~sparky9~0+lc1), which brings gtk2-engines-oxygen: an upgrade never installs a Recommends the installed look already had, so as Recommends the Qt 5 style never reached an installed machine (measured)
 
 20261123.1~sparky9~0 (2026-11-23)
-  * Recommends plasma5-integration, Plasma's platform theme for Qt 5 programs, so that a Qt 5 program follows the person's Application Style, colours, fonts and icons (queue row 59; Daniel, 2026-10-08: "for the other ... personalization is there")
+  * Recommends plasma5-integration, Plasma's platform theme for Qt 5 programs, so that a Qt 5 program follows the person's Application Style, colours, fonts and icons
 
 20261123~sparky9~0 (2026-11-23)
-  * Recommends fonts-oxygen and gtk2-engines-oxygen beside kde-style-oxygen-qt5: the whole Oxygen suite, which the edition now builds (queue row 59; Daniel, 2026-10-14: "we need the entire oxygen suite from kde")
+  * Recommends fonts-oxygen and gtk2-engines-oxygen beside kde-style-oxygen-qt5: the whole Oxygen suite, which the edition now builds
 
 20261118.7~sparky9~0 (2026-11-20)
-  * Translate the Sparky Black Plasma, icon and SDDM metadata. (ORDER 46)
+  * Translate the Sparky Black Plasma, icon and SDDM metadata.
 
 20261118.6~sparky9~0 (2026-11-20)
-  * Translate the Oxygen, Sparky Black and QPlatinum look-and-feel descriptions and carry their names in all ten locales. (ORDER 46)
+  * Translate the Oxygen, Sparky Black and QPlatinum look-and-feel descriptions and carry their names in all ten locales.
 
 20261118.5~sparky9~0 (2026-11-18)
   * The comments of the model types in /etc/xdg/kde-mimeapps.list and of the desktop arrangement in the layout script are plain descriptions
 
 20261118.4~sparky9~0 (2026-11-18)
   * A 3D model opens in the Stereo Model Viewer by default: /etc/xdg/kde-mimeapps.list names it for its 18 model types (the one place of the edition's
-    defaults per file type); F3D stays in Open With and a person's own ~/.config/mimeapps.list still wins (ORDER 17, milestone 7)
-  * The desktop's Folder View arrangement is 1 on a fresh layout, the value Daniel's machines carry (ORDER 704; "arrange desktop icons in line, not in
-    collums"): System Settings lists it as "In Rows"; measured on this Plasma, the icons then stack down the first column (the default 0 lays
+    defaults per file type); F3D stays in Open With and a person's own ~/.config/mimeapps.list still wins
+  * The desktop's Folder View arrangement is 1 on a fresh layout, set by
+    value: System Settings lists it as "In Rows"; measured on this Plasma, the icons then stack down the first column (the default 0 lays
     them along the first line). An account that already has a desktop keeps its own choice
 
 20261118.3~sparky9~0 (2026-11-18)
@@ -270,31 +262,27 @@
   * Seed KDE Trash and Home desktop shortcuts once, with KDE catalogue labels and personal removals preserved
 
 20261118.1~sparky9~0 (2026-11-18)
-  * Merge ORDER 668 session, Application Menu and Oxygen sound defaults with current main.
-  * Retain ORDER 672 loading screen unchanged.
+  * Merge the session, Application Menu and Oxygen sound defaults with current main.
+  * Retain loading screen unchanged.
 
 20261118~sparky9~0 (2026-11-18)
-  * Restore Daniel Campos Ramos's original Sparky Black loading screen as the default (ORDER 672)
+  * Restore Daniel Campos Ramos's original Sparky Black loading screen as the default
   * Background at the sunk limit, box and progress at the popped limit, original logo at twice the popped limit through stereo-layer 1.22.0
-  * Keep ORDER 571's boot-picture splash installed and selectable; preserve the person's chosen splash
+  * Keep the boot-picture splash installed and selectable; preserve the person's chosen splash
 20261117~sparky9~0 (2026-11-17)
   * The panel's launcher is the Application Menu, the cascading one (org.kde.plasma.kicker), on a fresh layout; before, the
     layout loaded KDE's default panel with Kickoff. A session starts empty (ksmserverrc loginMode=emptySession), so a
-    program that upset the last session is not started again, and logging out asks no confirmation
-    (confirmLogout=false). ORDER 668; Daniel, 2026-11-17, on a freshly installed MacBook: "some defaults are not being
-    applyed - meny type, some power settings, new session instead of continuing the last (in case something is messing
-    with the session) and don't ask for confirmation"; "read what it has now, then copy it to our defaults". An existing
-    panel and a person's own choices are kept: the layout is used only where there is no panel, and /etc/xdg is read
-    below the person's own files
-  * The sound theme is Oxygen (kdeglobals [Sounds] Theme=oxygen; oxygen-sounds is a dependency). Daniel, 2026-11-17:
-    "our default sound theme should be oxygen". KDE's own default is Ocean; a person's own choice wins
+    program that upset the last session is not started again, and logging out asks no confirmation (confirmLogout=false).
+    An existing panel and a person's own choices are kept: the layout is used only where there is no panel, and /etc/xdg is
+    read below the person's own files
+  * The sound theme is Oxygen (kdeglobals [Sounds] Theme=oxygen; oxygen-sounds is a dependency).
+    KDE's own default is Ocean; a person's own choice wins
 
 20261115~sparky9~0 (2026-11-15)
-  * The loading screen after the login is ours (ORDER 571; Daniel, 2026-11-08: "on KDE - splash screen is not ours", and
-    2026-11-14: "one more detail, kde loading is the deault KDE one, not ours, why?"). The theme's splash was KDE's 2014
-    splash (Marco Martin), copied from Oxygen's global theme with its KDE gear, bar and background; now it is the boot
-    splash's picture (sparky-stereo-plymouth's sparky-stereo-lines: its background, the swirl with its orbits and electrons,
-    the SparkyOS logo), placed as that theme places it, so the screen is one picture from power-on to the desktop.
+  * The loading screen after the login is ours. The theme's splash was KDE's 2014 splash (Marco Martin), copied from
+    Oxygen's global theme with its KDE gear, bar and background; now it is the boot splash's picture
+    (sparky-stereo-plymouth's sparky-stereo-lines: its background, the swirl with its orbits and electrons, the SparkyOS
+    logo), placed as that theme places it, so the screen is one picture from power-on to the desktop.
   * On a screen in a 3D mode each part stands at the boot splash's level inside the person's limits for that screen, which
     Stereo KWin sends: the background on the screen, the swirl at half the popped limit, the logo at the popped limit, the
     electrons popping where their curve rises and sinking where it falls; the same numbers the boot splash shows for the
@@ -303,11 +291,10 @@
     awake. The chooser's preview is a capture of it. Oxygen's splash stays selectable; a Theme the person chose stays.
 
 20261108~sparky9~0 (2026-11-08)
-  * The KDE splash is ours by default (ORDER 472; Daniel, 2026-11-08: "on KDE - splash screen is not ours"): /etc/xdg/ksplashrc
-    names the Sparky Stereo Oxygen splash. KSplash takes Breeze when no ksplashrc says otherwise, and a global theme's defaults
-    file is only applied when the person applies the theme. KConfig reads /etc/xdg below the person's file, key by key: a new
-    user, or one whose ksplashrc is empty or has no Theme key, gets ours; a Theme the person chose (another global theme, None)
-    stays. The package never writes a person's file
+  * The KDE splash is ours by default: /etc/xdg/ksplashrc names the Sparky Stereo Oxygen splash. KSplash takes Breeze when no
+    ksplashrc says otherwise, and a global theme's defaults file is only applied when the person applies the theme. KConfig
+    reads /etc/xdg below the person's file, key by key: a new user, or one whose ksplashrc is empty or has no Theme key, gets
+    ours; a Theme the person chose (another global theme, None) stays. The package never writes a person's file
 
 20261103.2~sparky9~0 (2026-11-03)
   * Pin Stereo APTus first in the new-user panel layout
@@ -327,7 +314,7 @@
 -------------------------------------------------------------------------------
   Version 20261102.1~sparky9~0 (2026-11-02)
 -------------------------------------------------------------------------------
-  * Correct the historical Kubabbar Glass credit: Daniel's desktop look is an option, not the edition default; no settings change
+  * Correct the historical Kubabbar Glass credit: the look, Daniel Ramos's, is an option, not the edition default; no settings change
 
 -------------------------------------------------------------------------------
   Version 20261031~sparky9~0 (2026-10-31)
@@ -376,7 +363,7 @@
 -------------------------------------------------------------------------------
   Version 20261014.6~sparky9~0 (2026-10-14)
 -------------------------------------------------------------------------------
-  * Kubabbar Glass, milestone 2 (Daniel's own desktop look, an option; the edition's look stays Sparky Stereo Oxygen): inside Kubabbar Glass, Breeze, the look of the Quick Settings window, is the application style; Fusion, Kvantum and Oxygen stay as options (kubabbar-glass-style)
+  * Kubabbar Glass (a look offered as an option; the edition's look stays Sparky Stereo Oxygen): inside Kubabbar Glass, Breeze, the look of the Quick Settings window, is the application style; Fusion, Kvantum and Oxygen stay as options (kubabbar-glass-style)
   * New: sparky-stereo-gtk, GTK 3 and GTK 4 themes for Kubabbar Glass and Sparky Stereo Oxygen, picked from the KDE colour scheme at login and when it changes
   * Window buttons keep KDE's layout (window menu and all-desktops pin left; help, minimize, maximize, close right), drawn again in the modernised box form
   * Cursors, splash and SDDM theme for Kubabbar Glass; the look applies in one step (Look and Feel with its colours)
@@ -385,39 +372,39 @@
 -------------------------------------------------------------------------------
   Version 20261014.5~sparky9~0 (2026-10-14)
 -------------------------------------------------------------------------------
-  * Widget backgrounds at 91 % alpha, the background only (Daniel: "apply the same opacit to widgets backgrounds, partner - only the background", "same as sunk windows"): the default Plasma style is now Sparky Stereo Oxygen, Oxygen's own with every widget, panel, tooltip and dialog background at 91 %, measured 232/255 in the compositor; Oxygen stays installable
+  * Widget backgrounds at 91 % alpha, the background only: the default Plasma style is now Sparky Stereo Oxygen, Oxygen's own with every widget, panel, tooltip and dialog background at 91 %, measured 232/255 in the compositor; Oxygen stays installable
   * Blur and contrast are off by default ("it's not blurred - it's alpha channel")
-  * New: sparky-stereo-look-kubabbar-glass, Daniel's classic look, milestone 1 (colour scheme, Plasma style, window decoration, wallpaper, global theme); his preferred look on his own desktop, GTK coverage and the 3D icons follow in milestone 2; it is an edition option, while Sparky Stereo Oxygen is the edition default
+  * New: sparky-stereo-look-kubabbar-glass, the classic look of Daniel Ramos (colour scheme, Plasma style, window decoration, wallpaper, global theme); GTK coverage and the 3D icons follow; it is an edition option, while Sparky Stereo Oxygen is the edition default
 
 -------------------------------------------------------------------------------
   Version 20261014.4~sparky9~0 (2026-10-14)
 -------------------------------------------------------------------------------
-  * The mouse wheel on a title bar rolls the window up and down (Daniel, 2026-10-14: "roll the mouse up on the bar - roll the window, roll it down on the same place - unroll it"): KWin's Shade/Unshade wheel action, the Mac OS 8 window shade; X11 windows roll today, Wayland windows when the edition's KWin gains Wayland shading (KDE bug 377162)
+  * The mouse wheel on a title bar rolls the window up and down: KWin's Shade/Unshade wheel action, the Mac OS 8 window shade; X11 windows roll today, Wayland windows when the edition's KWin gains Wayland shading (KDE bug 377162)
 
 -------------------------------------------------------------------------------
   Version 20261014.3~sparky9~0 (2026-10-14)
 -------------------------------------------------------------------------------
-  * Konsole as Daniel sets it (2026-10-14: "take all my defaults"): the tab bar always shown at the top with its quick buttons, new tabs next to the current one, no status bar, closing all empty tabs without asking, and no warning when pasting a long text; window sizes stay each user's own
+  * Konsole's defaults: the tab bar always shown at the top with its quick buttons, new tabs next to the current one, no status bar, closing all empty tabs without asking, and no warning when pasting a long text; window sizes stay each user's own
 
 -------------------------------------------------------------------------------
   Version 20261014.2~sparky9~0 (2026-10-14)
 -------------------------------------------------------------------------------
   * Konsole's split terminals follow the mouse too (/etc/xdg/konsolerc, KonsoleWindow FocusFollowsMouse): the terminal under the pointer takes the keyboard, no click needed
-  * Why focus follows the mouse, in windows since 20261013.1 and now inside programs (Daniel, 2026-10-14): fewer clicks and less mouse travel, so less repetitive strain injury (RSI, "LER" in Portuguese), and mice whose buttons last longer, so less e-waste
-  * Daniel expects it to help in VR and headset views too, where a click is harder than a look or a point; that is his theory, not yet tested
+  * Why focus follows the mouse, in windows since 20261013.1 and now inside programs: fewer clicks and less mouse travel, so less repetitive strain injury (RSI, "LER" in Portuguese), and mice whose buttons last longer, so less e-waste
+  * It is expected to help in VR and headset views too, where a click is harder than a look or a point; not yet tested
   * Click to focus stays one setting away in System Settings, Window Management, Window Behaviour, and in Konsole's settings
 
 -------------------------------------------------------------------------------
   Version 20261014.1~sparky9~0 (2026-10-14)
 -------------------------------------------------------------------------------
   * Translucency on again: KWin 6 names the effect "translucency"; the old kwin4_effect_translucency keys left it off
-  * Inactive windows and dialogs at 91 % opacity, plain alpha with no blur, as on Daniel's own laptop: sunk windows and floating dialogs see the desktop through them
+  * Inactive windows and dialogs at 91 % opacity, plain alpha with no blur: sunk windows and floating dialogs see the desktop through them
   * Full-screen windows stay opaque, so a film or a game on one screen does not fade when the mouse moves to the other
 
 -------------------------------------------------------------------------------
   Version 20261013.1~sparky9~0 (2026-10-13)
 -------------------------------------------------------------------------------
-  * Focus follows the mouse, raised automatically after 750 ms, with a 300 ms focus delay: Daniel's own settings as the edition's default
+  * Focus follows the mouse, raised automatically after 750 ms, with a 300 ms focus delay: the edition's default
 -------------------------------------------------------------------------------
   Version 20261012.1~sparky9~0 (2026-10-12)
 -------------------------------------------------------------------------------
@@ -450,7 +437,7 @@
 -------------------------------------------------------------------------------
   Version 20261005~sparky9~0 (2026-10-05)
 -------------------------------------------------------------------------------
-  * The default look is Oxygen, whole (Daniel, 2026-10-05): the Oxygen application style and the Oxygen window decoration replace the qt6ct style and the Plastik borders
+  * The default look is Oxygen, whole: the Oxygen application style and the Oxygen window decoration replace the qt6ct style and the Plastik borders
   * sparky-stereo-look depends on kde-style-oxygen-qt6 and kwin-decoration-oxygen (were recommended); Sparky black now names qt6ct and kwin-style-aurorae itself
 -------------------------------------------------------------------------------
   Version 20261002~sparky9~0 (2026-10-02)

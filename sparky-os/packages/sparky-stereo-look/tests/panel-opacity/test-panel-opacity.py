@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Created by Daniel Ramos (Capitain Jack) 2026/12/10
 # Copyright 2026 under the GNU GPL3 License
-"""The panel's opacity (queue row 685): every default layout of the edition's two looks makes its panels translucent,
+"""The panel's opacity: every default layout of the edition's two looks makes its panels translucent,
 the one-time update of Plasma's desktop shell sets translucent only where a panel's opacity was never set, and each
 look's Plasma style lets the person choose the panel's opacity in its settings.
 
@@ -39,7 +39,7 @@ STYLES = {
 }
 # each global theme's defaults: the default for a panel whose opacity was never set, read by plasma-workspace
 # 4:6.7.4-2+stereo3d17 ([Desktop][org.kde.plasma.desktop][Panel] Opacity); the Kubabbar looks also name the edition's
-# desktop type and icon arrangement, as the main look does (rows 677 and 676)
+# desktop type and icon arrangement, as the main look does
 KUBABBAR_LNF = {name: KUBABBAR / f'share/plasma/look-and-feel/{name}/contents/defaults'
                 for name in ('kubabbar-glass', 'kubabbar-glass-menubar', 'kubabbar-glass-9', 'kubabbar-glass-9-menubar')}
 DEFAULTS = {

@@ -30,7 +30,7 @@ find "$D" -name '*.so' -o -path '*/kauth/libexec/sparkystereo_graphics_helper' -
 # the boot service is on from the start, as the edition's other services are
 mkdir -p "$D/usr/lib/systemd/system/multi-user.target.wants"
 ln -s ../sparky-stereo-gpu-record.service "$D/usr/lib/systemd/system/multi-user.target.wants/sparky-stereo-gpu-record.service"
-# the problems are kept by the edition's one engine and shown by its session notifier (ORDER 350): the page's own
+# the problems are kept by the edition's one engine and shown by its session notifier: the page's own
 # messages, word for word from its .po files, as journal catalogs the engine reads in the person's language
 mkdir -p "$D/usr/lib/systemd/catalog"
 sparky-stereo-problems catalog $PACKAGE "$HERE/po" "$D/usr/lib/systemd/catalog" --domain kcm_sparkystereo_graphics \
@@ -424,7 +424,7 @@ clean:
 build build-arch build-indep binary-indep:
 EOS
 chmod +x "$S/debian/rules"
-# A native package is dated by its own newest changelog entry (ORDER 421b); the tree is normalized so the checkout time and the umask stay out
+# A native package is dated by its own newest changelog entry; the tree is normalized so the checkout time and the umask stay out
 SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(python3 "$REPRO" changelog "$S/debian/changelog")}
 export SOURCE_DATE_EPOCH
 python3 "$REPRO" normalize "$SOURCE_DATE_EPOCH" "$S"

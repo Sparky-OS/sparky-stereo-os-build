@@ -1,5 +1,5 @@
 #!/bin/bash
-# The first real x86-64-v3 build of one of our libraries, installed by apt by the processor (ORDER 108, milestone 2 part C).
+# The first real x86-64-v3 build of one of our libraries, installed by apt by the processor.
 # libstereo-av1 of the published stereo-layer 1.18.0-1+lc1, built twice from that source package with the source's own av-only profile,
 # unchanged debian/rules, tests on; the second time with DEB_CFLAGS_MAINT_APPEND and DEB_CXXFLAGS_MAINT_APPEND = -march=x86-64-v3.
 # Usage: [POOL=…/pool/main/s/stereo-layer] libstereo-av1.sh BASE_DEB_DIR V3_DEB_DIR WORK   (DOCKER_HOST set; IMAGE defaults to gr108-base:testing-20261027)

@@ -1,6 +1,6 @@
 # Ollama, split by hardware
 
-Ollama 0.40.16 (MIT, https://github.com/ollama/ollama), upstream's own release build for Linux amd64 and its ROCm bundle, repackaged for Sparky Stereo OS (ORDER 70).
+Ollama 0.40.16 (MIT, https://github.com/ollama/ollama), upstream's own release build for Linux amd64 and its ROCm bundle, repackaged for Sparky Stereo OS.
 It is the local engine the edition's Partners page turns on: nothing runs and nothing is downloaded until the person chooses it there.
 
 ## The packages

@@ -1,9 +1,9 @@
 #!/usr/bin/python3
-# The splash's levels are the ones the theme had before ORDER 472, from the person's limits, scaled by the screen only.
+# The splash's levels are the ones the theme had in earlier versions, from the person's limits, scaled by the screen only.
 # usage: depth-limits.py GENERATED.script [POPPED SUNK]
-# The script takes the limits from Plymouth (Window.GetStereoPoppedLimit and GetStereoSunkLimit, ORDER 481); the test gives
-# it the same two numbers. Daniel, 2026-11-19: "one separation setting, centralized, tailored TO THE SCREEN not to the
-# element size". At the display's default limits (popped 4, sunk 10) the levels are those of 20261025: step 4.54, logo 9.08,
+# The script takes the limits from Plymouth (Window.GetStereoPoppedLimit and GetStereoSunkLimit); the test gives
+# it the same two numbers.
+# At the display's default limits (popped 4, sunk 10) the levels are those of 20261025: step 4.54, logo 9.08,
 # electron pop 4 and sink 6 px at a view 1920 wide; on a screen the eye's width over 1920 scales them (Stereo KWin's
 # lround(limit * outputWidth / 1920)), and nothing else: no logo, sprite or element size enters.
 import math, re, sys

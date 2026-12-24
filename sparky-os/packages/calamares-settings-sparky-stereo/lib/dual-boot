@@ -6,10 +6,8 @@
 # Runs in the installed system during installation (Calamares, shellprocess@dualboot), before the
 # bootloader step. When os-prober finds another system on the computer (Windows, another Linux):
 #  - GRUB runs os-prober at every update-grub, so the other system is in the boot menu, and sparky-stereo-boot
-#    shows the menu instead of hiding it (Daniel, 2026-10-07: "dual boot found at install: os-prober on and
-#    menu shown; single OS: os-prober off, menu hidden"; 2026-11-14: "if it has windows ok"). Debian turns
-#    os-prober off by default (GRUB_DISABLE_OS_PROBER) because it mounts other partitions; a computer with
-#    no other system keeps that;
+#    shows the menu instead of hiding it. Debian turns os-prober off by default (GRUB_DISABLE_OS_PROBER) because
+#    it mounts other partitions; a computer with no other system keeps that;
 #  - with Windows, the hardware clock also stays in local time, as Windows keeps it, so both show the right time.
 # ADJTIME, GRUBD and OS_PROBER can be set for tests.
 ADJTIME=${ADJTIME:-/etc/adjtime}

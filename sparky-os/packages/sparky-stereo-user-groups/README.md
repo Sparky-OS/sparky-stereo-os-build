@@ -1,6 +1,5 @@
 sparky-stereo-user-groups
 Every desktop user gets the groups a desktop needs, without asking: games, dialout, plugdev, audio, video, bluetooth, netdev, lpadmin, scanner, kvm, render and sambashare.
-Daniel, 2026-10-10: "this is a pain all the time for users coming from windows, where they don't even know this type of thing exists".
 
 Copyright (C) 2026 Daniel Ramos (Capitain Jack), see copyright file.
 

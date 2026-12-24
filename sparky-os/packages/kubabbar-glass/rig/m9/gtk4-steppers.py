@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""GTK 4's scroll arrows (the edition's gtk4 +stereo3d4, row 147 milestone 3), from the installed library, in a real
+"""GTK 4's scroll arrows (the edition's gtk4 +stereo3d4), from the installed library, in a real
 window under an X server: the stepper nodes and their order; no room taken under a theme without stepper rules; the
 two of each placement shown when a theme sizes them; their sensitivity at both ends and in right-to-left text; and
 real pointer input through xdotool: a click moves one step, a held button keeps scrolling, the secondary button moves

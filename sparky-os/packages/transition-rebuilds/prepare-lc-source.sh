@@ -4,7 +4,7 @@
 # Created by Daniel Ramos (Capitain Jack) 2026/11/06
 # Copyright 2026 under the GNU GPL3 License
 # The published source's Lean Code source-consumer plan (debian/sparky-lean-preserve.json) is saved by plain-from-lc.py
-# (--save-plan) and handed back to lean.debian_prepare (--preserve-plan), the shared way of every route (ORDER 433, 435). The new
+# (--save-plan) and handed back to lean.debian_prepare (--preserve-plan), the shared way of every route. The new
 # plan must equal the published one byte for byte; otherwise debian_prepare stops and names the source, and no source is written
 # that lost its plan.
 # Folders (environment, the defaults are the container's): WORK, SRC (the published .dsc and every file it names), ENTRY (the
@@ -32,10 +32,10 @@ for line in dsc.read_text().split('Checksums-Sha256:\n', 1)[1].splitlines():
     shutil.copy2(dsc.parent / name, name)
 COPY
 dpkg-source -x "$DSC" t >/dev/null
-# the published plan is saved beside the tree and handed back to lean.debian_prepare, which checks it byte for byte (ORDER 435)
+# the published plan is saved beside the tree and handed back to lean.debian_prepare, which checks it byte for byte
 python3 "$TOOLKIT/repo/plain-from-lc.py" $PLAIN_OPTIONS --save-plan "$WORK/published-preserve.json" t
 # PATCHES (optional): a folder whose patches a successor with a source change of its own adds to the end of the series,
-# applied here so the plain source is built with them (row 818, marble-quick-pair); empty for a transition rebuild. Its
+# applied here so the plain source is built with them (marble-quick-pair); empty for a transition rebuild. Its
 # subfolder debian/, when present, holds files the successor adds to debian/ (a Lean Code declaration such as
 # sparky-lean-retired-stereo-imports); a file the published source already has is never replaced.
 if [ -n "${PATCHES:-}" ]; then

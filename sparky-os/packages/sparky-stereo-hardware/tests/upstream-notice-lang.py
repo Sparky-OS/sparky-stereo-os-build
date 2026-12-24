@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 # Created by Daniel Ramos (Capitain Jack) 2026/11/18
 # Copyright 2026 under the GNU GPL3 License
-# The notice of upstream's own OpenLinkHub install beside the package (ORDER 108 milestone 8) in the ten languages: LOCAL88 (the title) and
+# The notice of upstream's own OpenLinkHub install beside the package in the ten languages: LOCAL88 (the title) and
 # LOCAL89 (the text, no placeholder) exist in every problems-lang file, say it in that language (not the English line), and carry the
 # commands of the way over and the README.Debian that holds them, unchanged.
 import pathlib, re

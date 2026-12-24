@@ -10,7 +10,7 @@ Description: Bluetooth: keep packets that come before the device listens
  connects (connectNotify). Upstream master runs Bluetooth on the main
  thread (13f2600eb), where this window does not exist.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
-Origin: vendor, https://github.com/Sparky-OS/sparky-stereo-os (queue row 990, fork branch order990)
+Origin: vendor, https://github.com/Sparky-OS/sparky-stereo-os (fork branch order990)
 Bug-Upstream: none: upstream master removed the worker thread (13f2600eb, "Run Bluetooth on the main thread"), which needs its refactor 0d630ecb3
 Forwarded: no
 Assisted-by: Claude Opus 5.5

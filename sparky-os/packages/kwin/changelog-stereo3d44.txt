@@ -8,7 +8,7 @@ kwin (4:6.7.4-2+stereo3d44) unstable;
     popups) and override-redirect X11 menus are placed in, so a popped popup
     never touches the edge, where the edge rule would flatten it to the
     screen's level. A popup that cannot fit inside the border keeps stock
-    placement on that axis. Outputs that do not show 3D are unchanged
-    (ORDER 418).
+    placement on that axis. Outputs that do not show 3D are
+    unchanged.
 
  -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Fri, 06 Nov 2026 14:17:11 +0000

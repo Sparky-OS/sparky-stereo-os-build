@@ -64,7 +64,7 @@ void CameraKcm::refresh()
     QVariantList list;
     QString now;
     for (const CameraInfo &c : infos) {
-        // the programs using the camera, and a frame PipeWire's converter left out for it (row 682, continuation 9)
+        // the programs using the camera, and a frame PipeWire's converter left out for it
         QStringList use = useLines(c);
         const QString dropped = frameDroppedSentence(c);
         if (!dropped.isEmpty()) {
@@ -358,7 +358,7 @@ void CameraKcm::save()
                 choice.packing = m_packing == QLatin1String("mono") ? QString() : m_packing;
             }
             if (dev.isOpen()) {
-                // only what is a setting, and the mode only when the person chose one here (ORDER 678 and 682)
+                // only what is a setting, and the mode only when the person chose one here
                 choice = choiceFromDevice(dev, choice, m_modeChosen.contains(name));
                 if (m_modeDefault.contains(name)) {
                     choice.hasMode = false;

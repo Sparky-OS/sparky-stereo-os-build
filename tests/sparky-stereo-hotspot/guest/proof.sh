@@ -1,5 +1,5 @@
 #!/bin/bash
-# Row 1016's proof guest: one scenario per boot (kernel command line hs1016.scenario=NAME), results in /results/NAME.
+# The proof guest: one scenario per boot (kernel command line hs1016.scenario=NAME), results in /results/NAME.
 set -u
 # bash reads a script as it runs: run a copy, so an edit of the kit on the host never reaches a running guest
 if [ "${HS1016_COPY:-}" != 1 ]; then
@@ -321,7 +321,7 @@ pkexec)
 	check "and stops it" wait_for 15 not is_ap
 	;;
 foreign)
-	# the station's case (continuation 2): the saved hotspot brought up by NetworkManager itself, not by the engine
+	# the station's case: the saved hotspot brought up by NetworkManager itself, not by the engine
 	install_pkg; radios; uplink
 	iw phy phy0 channels >"$R/channels.txt" 2>&1
 	sparky-stereo-hotspot status --iface wlan0 >"$R/status-none.txt" 2>&1; echo "exit $?" >>"$R/status-none.txt"
@@ -371,7 +371,7 @@ person-channel)
 	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1
 	;;
 firewalld)
-	# a person's firewalld, running (continuation 2): told, never changed by the hotspot
+	# a person's firewalld, running: told, never changed by the hotspot
 	radios; uplink
 	systemctl start firewalld.service
 	wait_for 30 sh -c 'firewall-cmd --state | grep -qx running'
@@ -403,7 +403,7 @@ firewalld)
 	check "the notice ends with the hotspot" not has_problem firewall
 	;;
 ufw)
-	# a person's ufw, enabled (continuation 2): told, never changed by the hotspot
+	# a person's ufw, enabled: told, never changed by the hotspot
 	radios; uplink
 	ufw --force enable >"$R/ufw-enable.txt" 2>&1
 	# red, before the package: a hotspot comes up and nothing tells the person that ufw is on
@@ -434,7 +434,7 @@ ufw)
 	check "the notice ends with the hotspot" not has_problem firewall
 	;;
 negotiate)
-	# milestone 2's engine side: the asking devices' channels (Daniel, 2026-12-01: "our programs negotiate, not the link")
+	# the engine side: the asking devices' channels
 	install_pkg; radios; uplink
 	start_with() { # start_with OUTFILE BINARY LINE...: the request with the devices' lines
 		local o=$1 bin=$2; shift 2
@@ -533,7 +533,7 @@ reasonip)
 	mv /usr/sbin/dnsmasq.away /usr/sbin/dnsmasq
 	;;
 lifecycle)
-	# found by the main session on the station and the A10 with 0.1.3 (review 2): an upgrade left the life on the old
+	# found on two machines with 0.1.3: an upgrade left the life on the old
 	# program; status after a stop said "The hotspot is on channel N"; the applet's "Last start:" after a refused
 	# start said the start before it. Red on the program of 0.1.3 (the stage the station got), green on 0.1.4
 	radios; uplink
@@ -590,7 +590,7 @@ lifecycle)
 	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1
 	;;
 cable)
-	# continuation 3, item 4: when no Wi-Fi works for both, the cable carries the link, and it is named only when it will
+	# When no Wi-Fi works for both, the cable carries the link, and it is named only when it will
 	radios; uplink
 	mkdir -p /run/old && dpkg-deb -x /stage/old/sparky-stereo-hotspot_0.1.3_amd64.deb /run/old
 	install_pkg
@@ -666,7 +666,7 @@ cable)
 	gadget_down
 	;;
 nmwidth)
-	# continuation 3, item 1: the width where it is born. NetworkManager 1.58 asks the secondary channel above only, so
+	# The width where it is born. NetworkManager 1.58 asks the secondary channel above only, so
 	# the upper member of a 40 MHz pair is served 20 MHz wide or not at all; the edition's network-manager asks below
 	install_pkg; radios
 	nmcli -g VERSION general | sed 's/^/NetworkManager here: /' >>"$LOG"; dpkg-query -W -f='${Version}\n' network-manager >"$R/nm-before.txt"
@@ -703,7 +703,7 @@ nmwidth)
 	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1
 	;;
 restart-keeps)
-	# continuation 6, item 1: what a restart of NetworkManager keeps, for each way a hotspot starts, with the package
+	# What a restart of NetworkManager keeps, for each way a hotspot starts, with the package
 	# in the stage (0.1.4 for the measurement): the profile, its secret, whether NetworkManager brings it up by itself,
 	# what the dispatcher says, and whether a unit NetworkManager.service wants runs at the restart
 	install_pkg; radios; uplink
@@ -770,7 +770,7 @@ restart-keeps)
 	check "no secret in the measured profile lines" sh -c '! grep -q test-pass-1016 "$R/profiles.txt"'
 	;;
 restart)
-	# continuation 6, item 2: a hotspot that was up when NetworkManager restarted comes back with the same choice and
+	# A hotspot that was up when NetworkManager restarted comes back with the same choice and
 	# says so; where it cannot, the person is told at once; a stop is never undone. Red: 0.1.4 in the same guest
 	radios; uplink
 	disp_log_on
@@ -909,7 +909,7 @@ restart)
 	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1
 	;;
 path)
-	# continuation 6, item 3: the internet's path through an uplink NetworkManager does not manage, Docker absent
+	# The internet's path through an uplink NetworkManager does not manage, Docker absent
 	radios; uplink
 	systemctl stop docker.service docker.socket containerd.service >/dev/null 2>&1
 	iptables -w -F; iptables -w -X; iptables -w -t nat -F; iptables -w -t nat -X; iptables -w -P FORWARD ACCEPT
@@ -985,7 +985,7 @@ path)
 	journalctl -b --no-pager -u 'sparky-stereo-hotspot*' >"$R/units-journal.txt"
 	;;
 transition)
-	# continuation 6: the round's own upgrade on a machine whose hotspot 0.1.4 started: the engine 0.1.5 and the
+	# The round's own upgrade on a machine whose hotspot 0.1.4 started: the engine 0.1.5 and the
 	# edition's network-manager installed in one dpkg run with that hotspot up. 0.1.4's profile is volatile, so
 	# NetworkManager's restart takes it and its password: it cannot come back, and that is said at once
 	radios; uplink
@@ -1018,7 +1018,7 @@ transition)
 	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1
 	;;
 sleep-keeps)
-	# continuation 7, item 2: what a suspend and resume, and a crash of NetworkManager (killed, restarted by systemd), do
+	# What a suspend and resume, and a crash of NetworkManager (killed, restarted by systemd), do
 	# to a hotspot that is up, for each way it starts, with the package in the stage (0.1.5 for the measurement): off or
 	# back, said or not, the phone rejoining, the profile, what the dispatcher sees. The phone and the other networks
 	# are radios of this same guest, so they sleep with it: a real phone stays awake (said in the report)
@@ -1096,7 +1096,7 @@ sleep-debug)
 	say "DEBUG problems $(problem_keys) $(problem_text not-back)"
 	;;
 sleep)
-	# continuation 7, item 2: a hotspot that was up when the computer went to sleep comes back after the wake with the
+	# A hotspot that was up when the computer went to sleep comes back after the wake with the
 	# same choice and says so; where it cannot, the person is told at once; a stop is never undone, nor is networking
 	# switched off; the wake has its own switch. Red: 0.1.5 in the same guest. Booted with RESULT_DISK=1 (the 9p share
 	# does not survive a suspend). The phone and the other networks are radios of this guest and sleep with it
@@ -1223,7 +1223,7 @@ sleep)
 	nmcli networking on; sleep 40
 	check "networking on again: the person's stop is not undone" not is_ap
 	check "networking: nothing is said" none_kept
-	# the station step's sleep verb, as the main session will run it
+	# the station step's sleep verb, as a person runs it
 	hs_start x start-step.txt; wait_for 15 unit_active
 	bash /run/kit-copy/station-step.sh sleep wlan0 20 >"$R/station-sleep.txt" 2>&1
 	check "the station step's sleep: woke, back on a channel, its life, and the sentence" sh -c 'grep -q "^== woke" "$1" && grep -q "^== after .*access point: channel" "$1" && grep -q "^the hotspot.s life: active" "$1" && grep -q "woke from sleep; the hotspot is on again" "$1"' sh "$R/station-sleep.txt"
@@ -1236,7 +1236,7 @@ sleep)
 	check "no file of the hotspot's own holds the secret" sh -c '! grep -rqs test-pass-1016 /run/sparky-stereo-hotspot /var/lib/sparky-stereo-hotspot'
 	;;
 crash)
-	# continuation 7, item 2: NetworkManager killed or crashed, restarted by systemd (Restart=on-failure): no dispatcher
+	# NetworkManager killed or crashed, restarted by systemd (Restart=on-failure): no dispatcher
 	# "down" comes; a hotspot that was up comes back with the same choice and says so (the package's drop-in for
 	# NetworkManager.service, ExecStopPost nm-stopped); where it cannot, told at once; the restart's switch covers it.
 	# Red: 0.1.5 in the same guest
@@ -1347,7 +1347,7 @@ crash)
 	nm_restart clean
 	check "a clean restart: said as a restart" wait_for 90 problem_has back "^NetworkManager restarted; the hotspot is on again on channel"
 	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1; wait_for 15 not is_ap
-	# the station step's crash verb, as the main session will run it
+	# the station step's crash verb, as a person runs it
 	hs_start x start-step.txt; wait_for 15 unit_active
 	bash /run/kit-copy/station-step.sh crash wlan0 >"$R/station-crash.txt" 2>&1
 	check "the station step's crash: back on a channel, its life, and the sentence" sh -c 'grep -q "^== after .*access point: channel" "$1" && grep -q "^the hotspot.s life: active" "$1" && grep -q "stopped unexpectedly and was started again" "$1"' sh "$R/station-crash.txt"

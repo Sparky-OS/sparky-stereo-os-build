@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/04
 # Copyright 2026 under the GNU GPL3 License
-# ORDER 346f-3b: "sparky-stereo-integration is installed" always means "the catalogue (integrations.map) is present". In a clean container
+# "sparky-stereo-integration is installed" always means "the catalogue (integrations.map) is present". In a clean container
 # with the dependencies of the runner already installed (no network), a flat local repository of the given .deb files: apt-get install
 # sparky-stereo-integration alone, then the runner's Install action (a fake konsole records what apt would be asked to install), then
 # remove and purge in both orders. Run as root.

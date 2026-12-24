@@ -1,5 +1,5 @@
 #!/bin/bash
-# Row 1016, continuation 4: two real KDE Connect daemons on a real link, in the Plasma guest. The computer's is the
+# Two real KDE Connect daemons on a real link, in the Plasma guest. The computer's is the
 # person's own kdeconnectd (the staged kdeconnect +stereo3d5, started in the person's Plasma session, so pkexec meets an
 # active local session as on a desktop); the phone's is kdeconnectcore's Daemon with its LAN link provider in the
 # "phone" namespace (the asker, tests/sparky-stereo-hotspot/kdc-asker, from /stage/asker), on a veth pair: the network

@@ -59,8 +59,8 @@ struct ModeCandidate {
     double fps = 0;
 };
 
-// The mode a camera the person has not set starts at (Daniel 2026-11-18, ORDER 682: "the best resolution then best framerate
-// in this order of priority"): the largest picture, and at that size the highest frame rate. Ties: the wider picture for two
+// The mode a camera the person has not set starts at (the best resolution first, then the best frame
+// rate): the largest picture, and at that size the highest frame rate. Ties: the wider picture for two
 // sizes of one pixel count, then the format that needs no decoding, then the driver's own order. allowedFormats, when not empty,
 // is a known machine's caveat (sparky-stereo-hardware's table): only those formats are considered.
 std::optional<Mode> bestMode(const QList<ModeCandidate> &candidates, const QStringList &allowedFormats = {});

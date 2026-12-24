@@ -1,5 +1,5 @@
-// stereo-widget-move: stereo QOpenGLWidgets under alien ancestors whose windows must move while the window repaints
-// (queue row 863). The edition's qt6-base gives such a widget a native window of its own (a subsurface on Wayland), and
+// stereo-widget-move: stereo QOpenGLWidgets under alien ancestors whose windows must move while the window
+// repaints. The edition's qt6-base gives such a widget a native window of its own (a subsurface on Wayland), and
 // its alien ancestors do not move that window when they move. The test moves the ancestors step by step while every GL
 // widget animates, so the window always repaints, and says where each stereo window stands after each step.
 // Two stereo widgets, as FreeCAD's two 3D views of one document: the first a plain stereo QOpenGLWidget drawn in

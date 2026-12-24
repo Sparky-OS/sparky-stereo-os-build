@@ -1,7 +1,7 @@
 mesa (26.1.6-1+stereo3d25) forky; urgency=medium
 
   * The Vulkan stereo layer gives an X11 window its pair where the X server
-    has no DRI3, as with Xwayland without glamor (ORDER 623): the driver's
+    has no DRI3, as with Xwayland without glamor: the driver's
     presentation puts its picture into the window there, so the window is
     declared for Stereo KWin to make it two views wide, and the driver's
     swapchain of both views is made once it is (at most a second,

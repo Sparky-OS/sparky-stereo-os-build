@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""read-trace.py's records line (continuation 7): per client attempt, what the station, device and BSS records said
+"""read-trace.py's records line: per client attempt, what the station, device and BSS records said
 when the first authentication left, said against the attempt (its access point, the card, another address), never
 as an address; a record naming a stale peer read as such; a trace without the record probes read as not captured."""
 import os
@@ -94,7 +94,7 @@ check("a trace without the record probes: not captured", "not captured" in r)
 check("no masked name in the records lines", all("addr-" not in l for l in out.splitlines() if l.startswith("records")))
 
 
-# continuation 11: the records' own bytes (probe mt1019_mcusend), a station record for 5 GHz and a BSS record still
+# The records' own bytes (probe mt1019_mcusend), a station record for 5 GHz and a BSS record still
 # on channel 1 with an ERP basic PHY; the address bytes inside them must never be printed
 def arrays(b):
     b = bytes(b) + bytes(256 - len(b))

@@ -1,5 +1,5 @@
-# ORDER 428 (Claude Sonnet 5.5 lane, for Opus): checks of an upgrade proof that read apt's own Inst and Remv lines and the
-# dpkg database, so a run cannot pass by testing nothing (memory no-silent-fallbacks, "Proofs that cannot lie").
+# Checks of an upgrade proof that read apt's own Inst and Remv lines and the
+# dpkg database, so a run cannot pass by testing nothing ("Proofs that cannot lie").
 # Sourced after proof-common.sh. Every check calls pass or fail from proof-common.sh; a check that cannot run is a FAIL.
 # Each function is also run on planted failures by test-checks.sh (red) so the checks can be seen to fail.
 

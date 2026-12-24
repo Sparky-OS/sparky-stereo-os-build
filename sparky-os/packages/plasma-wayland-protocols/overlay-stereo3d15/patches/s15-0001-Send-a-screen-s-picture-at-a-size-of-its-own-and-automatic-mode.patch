@@ -11,10 +11,9 @@ transmission_size capability, the transmission_size event (the size chosen,
 0 0 for automatic; the device's panel; the size sent now) and the
 set_transmission_size request. The compositor may choose such an output's
 mode itself: the automatic_mode capability, event and request.
-Row 1034 (queue rows 1034 and 1036), Sparky Stereo OS.
 
 Assisted-by: Claude Opus 5.5
-Origin: other, Sparky-OS row 1034
+Origin: other, Sparky Stereo OS
 Forwarded: not-needed
 Last-Update: 2026-12-06
 
@@ -180,7 +179,7 @@ diff -ruN a/tests/virtual-stereo-contract.py b/tests/virtual-stereo-contract.py
  
 +    def test_transmission_size_and_automatic_mode(self):
 +        # device version 32, configuration version 30: the size a screen's picture is sent at over its link, and the
-+        # compositor choosing a screen's mode itself (row 1034)
++        # compositor choosing a screen's mode itself
 +        device = ET.parse(ROOT / 'kde-output-device-v2.xml')
 +        capabilities = {entry.get('name'): (int(entry.get('value'), 0), entry.get('since'))
 +                        for entry in device.findall("interface[@name='kde_output_device_v2']/enum[@name='capability']/entry")}

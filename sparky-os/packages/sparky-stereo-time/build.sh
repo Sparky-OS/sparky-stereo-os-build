@@ -6,7 +6,7 @@
 # service (NTS where it offers it) from a TSV of verified rows, else its country pool. A oneshot
 # service runs at boot before chrony; a watcher runs it again when timedated reports a new timezone;
 # a timer checks after the start and every hour that the chosen servers answer. What fails is said and
-# kept by the edition's one engine, sparky-stereo-problems (lib/problems.py, ORDER 350), whose notifier shows
+# kept by the edition's one engine, sparky-stereo-problems (lib/problems.py), whose notifier shows
 # it in the session; the messages are built into journal catalogs by its catalog command.
 # Needs dpkg-deb and sparky-stereo-problems; run it in a throwaway container or on any Debian.
 # Last update 2026/11/02
@@ -45,7 +45,7 @@ ln -s ../sparky-stereo-time.service "$D/usr/lib/systemd/system/multi-user.target
 ln -s ../sparky-stereo-time-watch.service "$D/usr/lib/systemd/system/multi-user.target.wants/sparky-stereo-time-watch.service"
 ln -s ../sparky-stereo-time-check.timer "$D/usr/lib/systemd/system/timers.target.wants/sparky-stereo-time-check.timer"
 
-# The maintainer scripts never hide a failure (Daniel, 2026-11-01). The time servers, the units and the watcher are
+# The maintainer scripts never hide a failure. The time servers, the units and the watcher are
 # said and kept by problems.py, and the package configures, as debhelper's own service starts do
 # (deb-systemd-invoke start ... || true): chrony keeps the sources it had, and sparky-stereo-time --repair does the
 # step again. A masked unit is the system's own choice and is said.
@@ -159,7 +159,7 @@ if [ "$1" = "remove" ] || [ "$1" = "purge" ]; then
 		fi
 	fi
 fi
-# a problem of a package that is gone cannot be repaired by it (ORDER 350): the engine lets go of them
+# a problem of a package that is gone cannot be repaired by it: the engine lets go of them
 if [ "$1" = "remove" ] && command -v sparky-stereo-problems >/dev/null; then
 	sparky-stereo-problems clear --all sparky-stereo-time || failed=1
 fi

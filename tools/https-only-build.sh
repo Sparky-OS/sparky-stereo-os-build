@@ -1,6 +1,6 @@
 #!/bin/sh
 # docker build with the two named contexts every Dockerfile of the edition's build machinery needs for its apt steps
-# (ORDER 400b; CVE-2026-109518, DSA-6607-1). The Dockerfiles' RUN lines bring the helper and the host's CA bundle in with
+# (CVE-2026-109518, DSA-6607-1). The Dockerfiles' RUN lines bring the helper and the host's CA bundle in with
 #   RUN --mount=type=bind,from=https-only-apt,source=https-only-apt.sh,target=/run/https-only-apt.sh \
 #       --mount=type=bind,from=host-ca,source=ca-certificates.crt,target=/run/host-ca.crt \
 #       sh /run/https-only-apt.sh && apt-get ...
@@ -10,7 +10,7 @@
 # Use: tools/https-only-build.sh [docker build arguments]     (the same arguments as docker build)
 # The block the helper writes (apt.conf.d/00sparky-block-plain-http) stays in the image, so the image refuses plain HTTP on its
 # own and its apt needs /run/host-ca.crt: a container started from it that runs apt starts with the helper, like every container.
-# Before docker build, dockerfile-images.py stops with a sentence when an image the Dockerfile needs is not on this machine (row 1367):
+# Before docker build, dockerfile-images.py stops with a sentence when an image the Dockerfile needs is not on this machine:
 # docker build would ask a registry for it, and has no --pull=never. The builder is Docker's own, the one that sees the local images.
 # Remove with the helper once apt 3.3.6 is in Debian testing and in the images we start from.
 set -eu

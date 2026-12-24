@@ -2,7 +2,7 @@
 
 A package of ours can stop being installable without any change on our side.
 Debian testing moves a library to a new soname, the old library leaves the archive, and our published build still depends on it.
-On 31 October 2026 kdenlive 26.08.1-1+stereo3d5+lc1 depended on `libkddockwidgets-qt6-3 (>= 2.2.5)`, which kddockwidgets 2.5.1 replaced with `libkddockwidgets-qt6-4`, so no fresh system, the image included, could install Kdenlive (ORDER 317).
+On 31 October 2026 kdenlive 26.08.1-1+stereo3d5+lc1 depended on `libkddockwidgets-qt6-3 (>= 2.2.5)`, which kddockwidgets 2.5.1 replaced with `libkddockwidgets-qt6-4`, so no fresh system, the image included, could install Kdenlive.
 `sparky-os/repo/check-installable.py` finds such packages, and the publisher runs it before signing.
 
 This folder is the edition's binNMU: the published source, rebuilt unchanged against today's testing, with a new `+stereo3dN` and one changelog entry that names the order and the transition.

@@ -109,7 +109,7 @@ SOURCES = {
     'plasma-workspace-wallpaper-cost.po.patch': ('plasma-workspace', None),
     'powerdevil-graphics-link.po.patch': ('powerdevil', None),
     'vlc-spatial-video.po.patch': ('vlc', 'vlc', 'usr/share/vlc-stereo/locale'),
-    # ORDER 46b and 46c (catalogue-rebuilds/order46b.md and order46c-receivers.tsv: the source each patch is for)
+    # The catalogue rebuilds (catalogue-rebuilds/order46b.md and order46c-receivers.tsv: the source each patch is for)
     'command-not-found-order46b.po.patch': ('command-not-found', 'command-not-found'),
     'digikam-order46c-catalogues.patch': ('digikam', None),
     'dolphin-order46c-catalogues.patch': ('dolphin', None),
@@ -151,7 +151,7 @@ SOURCES = {
     'vlc-order46c-catalogues.patch': ('vlc', 'vlc', 'usr/share/vlc-stereo/locale'),
     'wine-sbs-view-order46c-catalogues.patch': ('wine-sbs-view', 'wine-sbs-view'),
     'xscreensaver-order46c-catalogues.patch': ('xscreensaver', 'xscreensaver'),
-    # rows 507 and 626: the Spanish of the 46b patches, rebased onto the staged generation each rides on
+    # The Spanish of the 46b patches, rebased onto the staged generation each rides on
     'krdp-spanish-on-stereo3d15.po.patch': ('krdp', None),
     'plasma-workspace-spanish-on-stereo3d14.po.patch': ('plasma-workspace', None),
     'powerdevil-spanish-on-stereo3d5.po.patch': ('powerdevil', None),

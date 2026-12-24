@@ -16,7 +16,7 @@ enum class Category {
     Games,
     Browsers,
     Other,
-    // ORDER 70: the card the edition's partners (local AI engines) compute on; not a kind of program that draws, so it is
+    // The card the edition's partners (local AI engines) compute on; not a kind of program that draws, so it is
     // not in allCategories()
     Partners,
 };

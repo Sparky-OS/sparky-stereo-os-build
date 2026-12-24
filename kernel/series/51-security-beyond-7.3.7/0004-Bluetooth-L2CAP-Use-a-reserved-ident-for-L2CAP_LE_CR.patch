@@ -34,7 +34,7 @@ Signed-off-by: Nguyen Ngoc Thang
 Assisted-by: OpenCode:claude-fable-5.2
 Signed-off-by: Luiz Augusto von Dentz
 Signed-off-by: Sasha Levin
-[ORDER 606: stable-rc linux-7.3.y 91bc57a19f (v7.3.8-rc1, upstream 06b6fbe05f5c), in no 7.3.y release on 2026-12-04 (kernel.org: latest stable 7.3.7); carried because it completes the fix of CVE-2026-72333 (its Fixes: names 6e1930ece855, that CVE's fix, which v7.3.7 has); needs 0bbe3a724f, which stable marks Stable-dep-of and which comes first here. Stable's own diff and message; the header and trailers name people without their addresses (the house rule for carried headers); applies strictly on v7.3.7 + groups 01-50 in this order. Drop it when the release this kernel moves to has it.]
+[stable-rc linux-7.3.y 91bc57a19f (v7.3.8-rc1, upstream 06b6fbe05f5c), in no 7.3.y release on 2026-12-04 (kernel.org: latest stable 7.3.7); carried because it completes the fix of CVE-2026-72333 (its Fixes: names 6e1930ece855, that CVE's fix, which v7.3.7 has); needs 0bbe3a724f, which stable marks Stable-dep-of and which comes first here. Stable's own diff and message; the header and trailers name people without their addresses (the house rule for carried headers); applies strictly on v7.3.7 + groups 01-50 in this order. Drop it when the release this kernel moves to has it.]
 ---
  include/net/bluetooth/l2cap.h |  5 +++++
  net/bluetooth/l2cap_core.c    | 28 +++++++++++-----------------

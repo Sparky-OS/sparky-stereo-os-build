@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
 # SPDX-License-Identifier: MIT
-# The C and C++ migration of dpkg-stereo 0.1.20 (ORDER 334; 0.1.17's was ORDER 303), as an ordinary user in a
+# The C and C++ migration of dpkg-stereo 0.1.20 (0.1.17 had an earlier one), as an ordinary user in a
 # disposable dpkg root: an older dpkg-stereo (0.1.19, every authored line kept; or 0.1.15, #line directives)
 # projects the headers of the given packages; one header is then edited by hand and the .deb of HELD is kept
 # out of APT's cache; the new dpkg-stereo runs what its postinst runs (--repair-consumers); then HELD's .deb

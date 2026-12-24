@@ -1,5 +1,5 @@
 #!/bin/bash
-# Row 1016: every message of sparky-stereo-hotspot in the ten languages, rendered by the problems engine as the person
+# Every message of sparky-stereo-hotspot in the ten languages, rendered by the problems engine as the person
 # sees it. Runs inside a throwaway container as root (it writes catalogs and generates locales).
 #   languages.sh DEB
 # Red: before the package's catalogs are there, no language renders the sentence (the engine says the message is

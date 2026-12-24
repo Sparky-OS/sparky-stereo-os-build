@@ -4,7 +4,7 @@
 # usage: unit-test.sh SOURCE_TREE LABEL   (settings: BUILD_IMAGE, an image with network-manager's build dependencies
 # (make it with BUILD_IMAGE_FROM=BASE_IMAGE: apt-get build-dep network-manager, committed under BUILD_IMAGE);
 # PREFIX, CONTAINER_IDS, DOCKER_HOST). The tree is mounted read only; the build happens in the container.
-# Sparky Stereo OS, row 671.
+# Sparky Stereo OS.
 set -euo pipefail
 L=$(cd "$(dirname "$0")" && pwd)
 src=$(cd "${1:?source tree}" && pwd); label=${2:?label}

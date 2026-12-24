@@ -656,7 +656,7 @@ def render_name(name, out, scratch, sizes, loop_sizes, supersample, samples, sta
 
 
 def rerender_edges(name, out, scratch, size):
-    """Fit the features again at a larger size, as the thin flake branch of milestone 2 was: a feature only a few
+    """Fit the features again at a larger size, as the thin flake branch was: a feature only a few
     pixels across at 64 px gives too few samples for a stable horizontal fit. The 64 px renders are kept beside."""
     recipe_path = out/'geometry.json'
     recipe = json.loads(recipe_path.read_text())

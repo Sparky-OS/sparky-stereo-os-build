@@ -28,8 +28,8 @@ export XDG_CONFIG_HOME=$T/c XDG_CONFIG_DIRS=$T/c XDG_DATA_HOME=$T/d XDG_DATA_DIR
 got=$(SPARKY_STEREO_GRAPHICS_ROOT=$T/host "$BIN/sparky-stereo-gpu-env" --category browsers --print gpu)
 [ "$got" = "NVIDIA GeForce RTX 3060 Lite Hash Rate" ] || { echo "FAIL cli profile from the daemon: $got"; exit 1; }
 echo "powerprofiles: cli follows the daemon's performance profile"
-# the daemon gone, on a bus that still runs, and no bus at all: said, never Balanced in its place (ORDER 346a, U24);
-# browsers on Automatic follow the profile, so they cannot be placed, and say why (exit status 5, Automatic's: ORDER 346g); an
+# the daemon gone, on a bus that still runs, and no bus at all: said, never Balanced in its place;
+# browsers on Automatic follow the profile, so they cannot be placed, and say why (exit status 5, Automatic's); an
 # explicit profile is honoured
 kill $PPD; wait $PPD 2>/dev/null
 got=$(SPARKY_STEREO_GRAPHICS_ROOT=$T/host "$BIN/sparky-stereo-gpu-env" --category browsers --print gpu 2>"$T/err"); rc=$?

@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-# Row 498 rig: a virtual smart card for vsmartcard's vpcd reader (pcscd's ifd-vpcd), written for this test because
+# A virtual smart card for vsmartcard's vpcd reader (pcscd's ifd-vpcd), written for this test because
 # python3-virtualsmartcard 3.3+dfsg-2 does not start on Debian testing (its CryptoUtils falls back to Python 2's `sha`).
 # vpcd's protocol (vsmartcard, ifd-vpcd.c): the card connects to vpcd's port; every message is a 2-byte big-endian
 # length and a payload; a 1-byte payload is a control (0 power off, 1 power on, 2 reset, 4 send the answer to reset),
@@ -86,7 +86,7 @@ class Card:
             data, self.pending = self.pending[:256], self.pending[256:]
             return data + (bytes([0x61, min(len(self.pending), 0xFF)]) if self.pending else b'\x90\x00')
         if ins == 0x20:
-            # VERIFY: a PIN is never checked here (row 498: no PIN in any test)
+            # VERIFY: a PIN is never checked here (no PIN in any test)
             return b'\x69\x82'
         if ins == 0x47:
             return b'\x6A\x88'

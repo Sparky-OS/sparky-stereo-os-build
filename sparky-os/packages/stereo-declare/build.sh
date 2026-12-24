@@ -3,7 +3,7 @@
 # Usage: build.sh source WORK CLONE IMAGE
 #        build.sh binary WORK SOURCE_DIR PREVIOUS_DIR IMAGE amd64|i386
 # IMAGE is an existing prepared SDK. Archive configuration/keyring paths must be
-# container paths beneath /archive. The coordinator supplies its resource guard.
+# container paths beneath /archive. The caller supplies the resource guard.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/../../repo/build-provenance.sh"

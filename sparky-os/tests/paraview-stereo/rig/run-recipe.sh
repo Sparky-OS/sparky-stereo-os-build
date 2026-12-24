@@ -2,8 +2,8 @@
 # usage: run-recipe.sh vtk9|paraview|jmol|stereo-matplotlib   -- host side: provenance (build-provenance.sh), then the
 # recipe's build.sh in a builder container, then the Lean Code release gate (check-debs) on the packages. The build tree
 # goes to $WORKROOT/NAME (default /mnt/games/k3d-temp/build/science-paraview-50f), with the temporary folder and the link
-# gate's scratch inside it (TMPDIR, SPARKY_LC_SCRATCH), so nothing large lands on the root disk; the logs go to this
-# lane's scratch.
+# gate's scratch inside it (TMPDIR, SPARKY_LC_SCRATCH), so nothing large lands on the root disk; the logs go to the
+# caller's scratch.
 set -euo pipefail
 S=/var/lib/sparky-lanes/science-paraview-50f; L=/K3D/partners/queue/science-paraview-edition-build-and-vtk-draw-buffer-50f
 export DOCKER_HOST=unix://$L/docker.sock

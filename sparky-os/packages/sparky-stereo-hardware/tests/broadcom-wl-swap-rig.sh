@@ -1,5 +1,5 @@
 #!/bin/bash
-# Created by Daniel Ramos (Capitain Jack) 2026/11/23 (row 728)
+# Created by Daniel Ramos (Capitain Jack) 2026/11/23
 # Copyright 2026 under the GNU GPL3 License
 # The swap between b43 and wl and its way back with the real apt, dpkg, dkms, modinfo, modprobe configuration and problems
 # engine, in a container started with --network none, as root, from an image that has dkms, the running kernel's published

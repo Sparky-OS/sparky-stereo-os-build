@@ -96,7 +96,7 @@ index 4118385..9b33942 100644
  		}
  	}
 +	/* the converter's own sparky.* properties (sparky.video.frame-dropped: a frame its copy left out) reach the node's
-+	 * properties, where the session manager's hook or a settings page reads them to say it (row 682) */
++	 * properties, where the session manager's hook or a settings page reads them to say it */
 +	if ((info->change_mask & SPA_NODE_CHANGE_MASK_PROPS) && info->props != NULL) {
 +		const struct spa_dict_item *it;
 +
@@ -155,7 +155,7 @@ index 696dd5e..886a26e 100644
 +#define FRAME_DROPPED_KEY "sparky.video.frame-dropped"
 +
 +/* On the main loop: the dropped frame is put on the node's properties, so whoever made the node can say it to the person
-+ * (row 682: the Camera page reads sparky.video.frame-dropped from the camera's node); a log line is not said to anyone. */
++ * (the Camera page reads sparky.video.frame-dropped from the camera's node); a log line is not said to anyone. */
 +static int do_tell_frame_drop(struct spa_loop *loop, bool async, uint32_t seq,
 +		const void *data, size_t size, void *user_data)
 +{

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/27
 # Copyright 2026 under the GNU GPL3 License
-# Builds the anti-cheat restart successor of the staged restart to UEFI setup source (row 190).
+# Builds the anti-cheat restart successor of the staged restart to UEFI setup source.
 set -euo pipefail
 trap 'chown -R 1000:1000 /work' EXIT
 : "${SOURCE_DATE_EPOCH:?}" "${SOURCE_DATE_RFC2822:?}"

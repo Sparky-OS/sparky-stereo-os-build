@@ -1,5 +1,5 @@
 #!/bin/bash
-# Row 1016: a per-package recipe (sparky-os/packages/NAME/build.sh that takes SOURCE_DSC, BUILD_ROOT, OUT, LEAN_TOOLKIT,
+# A per-package recipe (sparky-os/packages/NAME/build.sh that takes SOURCE_DSC, BUILD_ROOT, OUT, LEAN_TOOLKIT,
 # SPARKY_LC_ARCHIVE_CONFIG and SPARKY_LC_SCRATCH, as kf6-networkmanager-qt's and network-manager's do) run in the build
 # guest, for the same reason as catalogue-in-guest.sh: its Lean Code gate needs bubblewrap, which a confined container
 # cannot give. The guest installs the source's build dependencies and bubblewrap, then runs the recipe as an ordinary
@@ -12,7 +12,7 @@
 # SPARKY_LC_ARCHIVE_DIR (mounted at /archive), SPARKY_BUILD_IMAGE, TOOLS_IMAGE; SIBLINGS_DIR (optional); EDITION_SOURCE=1
 # (optional): the published tree is also the guest's apt source, pinned at 1001 as build-dh-lean-inner.sh pins it, so the build
 # dependencies are the edition's own builds (its Qt, KDE Frameworks and Plasma) and not Debian's, with deb-multimedia beside it
-# as there (the edition's media stack sits on it: its libheif plugin needs deb-multimedia's libx265) (row 602).
+# as there (the edition's media stack sits on it: its libheif plugin needs deb-multimedia's libx265).
 set -euo pipefail
 : "${DOCKER_HOST:?the Docker socket to use}"; export DOCKER_HOST
 PREFIX=${PREFIX:-recipeguest}

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Row 681: what Dolphin's main thread waits on while a mounted folder's server is away. In the guest, as root:
+# What Dolphin's main thread waits on while a mounted folder's server is away. In the guest, as root:
 #   freeze-trace.sh SECONDS        (Dolphin must show the mounted folder; F5 comes from the host)
 # strace follows only the main thread (TID = PID) and keeps the file system calls with their durations (-T).
 . /kit/guest/lib.sh

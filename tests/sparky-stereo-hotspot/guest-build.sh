@@ -1,7 +1,7 @@
 #!/bin/bash
-# Build the row 1016 proof guest: root image (ext4), initramfs and kernel, from the published linux-image package.
-# usage: guest-build.sh SCRATCH KERNEL_DEB PROBLEMS_DEB [OUT]   (on the host, DOCKER_HOST set to the lane's socket)
-# Sparky Stereo OS, row 1016; modeled on row 1019's tools/guest-build.sh (lane mt7922-frames-1019). The guest has what a hotspot meets on a person's
+# Build the proof guest: root image (ext4), initramfs and kernel, from the published linux-image package.
+# usage: guest-build.sh SCRATCH KERNEL_DEB PROBLEMS_DEB [OUT]   (on the host, DOCKER_HOST set to the container socket)
+# Sparky Stereo OS; modeled on the guest build of the Wi-Fi frames work (not in this repository). The guest has what a hotspot meets on a person's
 # machine: NetworkManager and wpa_supplicant as Debian ships them, Docker (Debian's docker.io, which sets the FORWARD
 # policy to drop), polkit, hostapd for the other networks, the upstream-signed regulatory database with Brazil's domain
 # (so 5 GHz 149-165 may serve, as on the station's card), and the published problems engine.
@@ -102,7 +102,7 @@ docker cp ${PREFIX}-guestroot:/boot/HS1016-PACKAGES "$G/PACKAGES" 2>/dev/null ||
 note_id ${PREFIX}-guestroot
 docker rm ${PREFIX}-guestroot >/dev/null
 
-# the ext4 image: extracted as root inside a throwaway container, the image file handed back to the lane's user
+# the ext4 image: extracted as root inside a throwaway container, the image file handed back to the calling user
 docker rm -f ${PREFIX}-guestimg >/dev/null 2>&1 || true
 docker run --pull=never -d --name ${PREFIX}-guestimg --ulimit core=1 --network none -v "$G":/g "$TOOLS_IMAGE" sh -c "
 set -e

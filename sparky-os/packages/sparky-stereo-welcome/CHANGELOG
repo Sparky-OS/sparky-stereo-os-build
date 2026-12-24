@@ -1,15 +1,15 @@
 -------------------------------------------------------------------------------
   Version 20261210~sparky9~0 (2026-12-10)
 -------------------------------------------------------------------------------
-  * Built as a source closure (queue row 677): build.sh runs build-job.sh in the build image with the host's
+  * Built as a source closure: build.sh runs build-job.sh in the build image with the host's
     provenance facts, the source is built again with dpkg-buildpackage and the gate writes the build record, so the
     package comes with its buildinfo, changes and build record. 20261209 was packed without them and never published.
     The pages, pictures and translations are 20261209's, unchanged.
 -------------------------------------------------------------------------------
   Version 20261209~sparky9~0 (2026-12-09)
 -------------------------------------------------------------------------------
-  * The page A Wallpaper That Changes by Itself says what Stereo Variety 0.9.2-1+stereo3d3 does (rows 677, 676 and
-    980): it changes the wallpaper every three minutes and starts by itself at every login; its first start asks
+  * The page A Wallpaper That Changes by Itself says what Stereo Variety 0.9.2-1+stereo3d3
+    does: it changes the wallpaper every three minutes and starts by itself at every login; its first start asks
     nothing, its online sources are already ticked beside the folders where wallpapers are kept; on a metered
     connection it downloads nothing, keeps changing with the pictures of the computer and the ones it saved, and
     downloads again by itself afterwards. The page's text and its nine translations are replaced; each translation
@@ -19,17 +19,17 @@
   Version 20261125.2~sparky9~0 (2026-11-25)
 -------------------------------------------------------------------------------
   * The Touch and Tablet Mode page is shown only on a computer with a touch screen of its own, where the hardware layer
-    found one (Daniel, 2026-11-25: "Only with a touch screen"): show: Welcome.Distro.flag("TouchScreen")
+    found one: show: Welcome.Distro.flag("TouchScreen")
   * Three pages after KDE's own, before the SparkyLinux page, each with a few plain sentences, why, how to change it and a
-    button to its setting, in the ten languages (ORDER 63/720, Daniel, 2026-11-25: "pick the ones you think are valuable
-    enought to be there"): Your 3D Depth, Set Once (3D Depth); A Wallpaper That Changes by Itself (Stereo Variety's
+    button to its setting, in the ten
+    languages: Your 3D Depth, Set Once (3D Depth); A Wallpaper That Changes by Itself (Stereo Variety's
     Preferences; shown only where Variety is installed: sparky-stereo-welcome-variety.sh sets [Distribution] Variety);
     Keys and Sessions You Know from Windows (Shortcuts, Desktop Session). The SparkyLinux and Help Test pages are now 05
     and 06.
 -------------------------------------------------------------------------------
   Version 20261125.1~sparky9~0 (2026-11-25)
 -------------------------------------------------------------------------------
-  * Milestone 2 (ORDER 63 and 720): one first-run window. Sparky Welcome's first-run start is skipped where the Welcome
+  * one first-run window. Sparky Welcome's first-run start is skipped where the Welcome
     Center carries the edition's first page (a drop-in for app-sparky\x2dwelcome\x2dfirst@autostart.service, owned by
     this package); Sparky Welcome stays installed and in the menu as Welcome
   * After KDE's own pages: Touch and Tablet Mode; Welcome to the Sparky World!, every element of Sparky Welcome with its
@@ -44,13 +44,13 @@
 -------------------------------------------------------------------------------
   Version 20261125~sparky9~0 (2026-11-25)
 -------------------------------------------------------------------------------
-  * Initial release (ORDER 63 and 720, milestone 1): the edition's first run is KDE's own Welcome Center (Plasma
+  * Initial release: the edition's first run is KDE's own Welcome Center (Plasma
     Welcome), which opens by itself at the first login of a new account (its kded module, LastSeenVersion empty) and not
     again after it
   * Two pages shown first, before KDE's own pages (Plasma Welcome's first-pages folder, plasma-welcome
     6.7.4-1+stereo3d1): Sparky Stereo OS in one screen, with the SparkyOS artwork's four 3D screens as a stereo pair
     (stereo-layer's StereoPicture) and a button that opens Display Configuration; and Point, Then Type, which says that the
-    window under the pointer gets the keys, why (Daniel Ramos's words) and where to change it, with a button that opens
+    window under the pointer gets the keys, why and where to change it, with a button that opens
     Window Behavior and a drawing of two windows with depth on a 3D screen (stereo-layer's StereoDepth)
   * Breaks sparky-stereo-info (<< 20261125~sparky9~0), whose earlier versions kept the Welcome Center from opening at
     the first login

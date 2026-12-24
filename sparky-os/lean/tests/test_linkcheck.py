@@ -179,7 +179,7 @@ def test_static_elf_passes_in_any_locale(tmp_path, monkeypatch):
     assert linkcheck.resolve(root, qualified=context.qualify(binary)) == {}
 
 
-# ORDER 340: an ELF file the host's dynamic loader never loads. qemu-system-data (Architecture: all) ships
+# An ELF file the host's dynamic loader never loads. qemu-system-data (Architecture: all) ships
 # QEMU's guest firmware in /usr/share/qemu, and QEMU's machine models read it with load_elf() into the guest
 # (hw/hppa/machine.c, hw/ppc/mac_newworld.c, hw/sparc/sun4m.c, hw/sparc64/sun4u.c). Each shape below is the
 # readelf -h -l -d of one such file in qemu-system-data 1:11.1.2+ds-3+stereo3d6+lc1 and +stereo3d7+lc1: its
@@ -217,7 +217,7 @@ def foreign_elf(machine, bits=32, big=True, kind=2, interp=None, dynamic=False):
 
 
 def with_machine(path, machine):
-    """The bytes of an ELF file built here, with another e_machine (the foreign-dynamic negative of lane 255)."""
+    """The bytes of an ELF file built here, with another e_machine (the foreign-dynamic negative)."""
     import struct
     data = bytearray(Path(path).read_bytes())
     struct.pack_into('<H' if data[5] == 1 else '>H', data, 18, machine)
@@ -315,7 +315,7 @@ def test_usr_share_is_no_blanket_skip(tmp_path):
 
 
 def test_lane_255_probe_controls_unchanged(tmp_path):
-    """Lane 255's probe: loader_command accepts a native static program as static and refuses a foreign dynamic one."""
+    """The probe with a static program: loader_command accepts a native static program as static and refuses a foreign dynamic one."""
     import types
     cc = shutil.which('gcc')
     if not cc:
@@ -356,7 +356,7 @@ def test_static_pie_program_needs_no_loader(tmp_path):
 
 
 def _recommends_case(tmp_path):
-    """fltk1.4-games' shape (ORDER 311 step 4): a game links a library its package only Recommends (Debian's rules send
+    """fltk1.4-games' shape: a game links a library its package only Recommends (Debian's rules send
     flpuzzle's GL libraries to Recommends with dpkg-shlibdeps -dRecommends); the library's package is in the archive."""
     from lean.tests.archive_fixtures import signed_archive, deb
     (tmp_path / 'gl.c').write_text('int gl_window(void) { return 0; }\n')
@@ -405,7 +405,7 @@ def test_a_recommends_that_ships_another_library_does_not_help(tmp_path):
 
 
 def _runpath_case(tmp_path):
-    """qt6-declarative-examples' shape (ORDER 311 group 3b): a plugin needs a library of its own package; the previous
+    """qt6-declarative-examples' shape : a plugin needs a library of its own package; the previous
     build could not find it (its library is in a directory its run path does not reach), the new build ships it where
     the run path reaches. `built(version, libdir)`: the package with the library in /usr/LIBDIR (a directory the loader searches only when it is a system library directory)."""
     from lean.tests.archive_fixtures import signed_archive, deb
@@ -464,7 +464,7 @@ def test_a_file_the_new_build_no_longer_ships_is_said_so_not_found(tmp_path):
 
 
 def _plugin_case(tmp_path):
-    """QEMU's shape (ORDER 156b): ui-gtk.so, a module in a private directory, calls QEMU functions that the
+    """QEMU's shape: ui-gtk.so, a module in a private directory, calls QEMU functions that the
     qemu-system program loading it exports (--export-dynamic) and functions of ui-opengl.so, a module of another
     package in the same directory that QEMU loads first; the new build calls one more function of the program."""
     from lean.tests.archive_fixtures import signed_archive, deb
@@ -533,7 +533,7 @@ def test_a_system_library_new_import_still_blocks_with_a_program(tmp_path):
 
 
 def _octave_case(tmp_path):
-    """Octave's shape (row 50): its functions are shared objects named `*.oct` in Octave's own directory (which ends in
+    """Octave's shape: its functions are shared objects named `*.oct` in Octave's own directory (which ends in
     `-linux-gnu` without being a system library directory), built without Octave's libraries in NEEDED (Debian's octave
     11.3.0-1 too), so each leaves the program's symbols undefined; the program that loads them with dlopen() exports
     them. The control: a program under a name without `.so` that leaves a symbol undefined (linked against a library

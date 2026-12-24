@@ -1,11 +1,11 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/23
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS: the Oxygen fonts, part of the whole Oxygen suite (queue row 59; Daniel, 2026-10-14: "we need the
-# entire oxygen suite from kde"). Debian removed oxygen-fonts from unstable on 2025-02-28 ("ROM; Abandoned upstream",
-# #1099100); bookworm is the last release that has it. KDE keeps the tree as unmaintained/oxygen-fonts, whose master has
-# one font change after the last release, 5.4.3: Miro Hrončok's "Fix ď and ť in regular and bold fonts" (2e3c79fd, 2018),
-# carried as a patch. Debian's 01_add-metainfo.patch is already upstream's 4966db2c (Matthias Klumpp).
+# Sparky Stereo OS: the Oxygen fonts, part of the whole Oxygen suite. Debian removed oxygen-fonts from unstable on
+# 2025-02-28 ("ROM; Abandoned upstream", #1099100); bookworm is the last release that has it. KDE keeps the tree as
+# unmaintained/oxygen-fonts, whose master has one font change after the last release, 5.4.3: Miro Hrončok's "Fix ď and ť
+# in regular and bold fonts" (2e3c79fd, 2018), carried as a patch. Debian's 01_add-metainfo.patch is already upstream's
+# 4966db2c (Matthias Klumpp).
 # CMake 4 refuses the tree's cmake_minimum_required(VERSION 2.8.12) ("Compatibility with CMake < 3.5 has been removed"):
 # our cmake-minimum-3.16.patch raises it the way Nicolas Fella raised oxygen-gtk's (a8798db8, KDE).
 # The fonts are built from their .sfd sources with FontForge, as Debian builds them. Lean Code at +lc1.

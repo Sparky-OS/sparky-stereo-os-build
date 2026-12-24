@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# lag.py STDERR [JSON] -- row 863: reads the stderr of one stereo-widget-move run made with WAYLAND_DEBUG=client and says,
+# lag.py STDERR [JSON]: reads the stderr of one stereo-widget-move run made with WAYLAND_DEBUG=client and says,
 # for each commit of the stereo windows' parent surface, whether each stereo window stood where its widget is in the
 # picture that commit carries.
 #   A stereo window is a surface Mesa declares (kde_stereo_content_manager_v1.create(new id, wl_surface)); its

@@ -1,4 +1,4 @@
-"""Zig (ORDER 352): each rule of lang_zig, the consumer check catching broken adapters, the payload rule for
+"""Zig: each rule of lang_zig, the consumer check catching broken adapters, the payload rule for
 @embedFile, and dpkg-stereo's migration of Zig files installed before lean 0.1.24.
 Needs zig: LEAN_ZIG names it (or `zig` on PATH); LEAN_ZIG_CACHE keeps zig's cache between runs."""
 

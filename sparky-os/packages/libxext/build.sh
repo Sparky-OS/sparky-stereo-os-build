@@ -5,7 +5,7 @@
 # Copyright 2026 under the GNU GPL3 License
 # Source package once (Debian bug 1024924's noudeb profile and the Generic Event record kept for the life of the process,
 # both applied in Debian's format 1.0 source, and the changelog entry), then the Lean Code source, then the build with the
-# link and start gate against Debian's 2:1.3.4-1+b4 build (queue row 762c). The test of the fix (tests/xge-thread-stress/run.sh)
+# link and start gate against Debian's 2:1.3.4-1+b4 build. The test of the fix (tests/xge-thread-stress/run.sh)
 # runs apart from the package build; libXext 1.3.4 has no test suite of its own.
 # Usage: build.sh WORK PREVIOUS_DIR SOURCE_DIR   (PREVIOUS_DIR: a folder holding Debian's libxext6 and libxext-dev
 #   2:1.3.4-1+b4 amd64 and libxext-doc 2:1.3.4-1 for the link gate; SOURCE_DIR: the folder holding Debian's

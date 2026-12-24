@@ -2,7 +2,7 @@
 # Created by Daniel Ramos (Capitain Jack) 2026/11/18
 # Copyright 2026 under the GNU GPL3 License
 # +stereo3d26 from the one +25+lc1 source, preserving its history and Lean Code toolkit.
-# ORDER 17: a declared child window waits for the compositor to take it before its first present (patch 0043), and a flip
+# A declared child window waits for the compositor to take it before its first present (patch 0043), and a flip
 # Xwayland completes as SUBOPTIMAL_COPY is not counted as a copy (patch 0044).
 # Usage: next-source-stereo3d26.sh PREVIOUS.dsc OUT
 set -euo pipefail

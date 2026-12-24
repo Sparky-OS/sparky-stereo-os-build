@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/11
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, queue row 706: speed-dreams 2.4.2+git20261122.15454c9-0+stereo3d1+lc1, upstream's main at 15454c90c
+# speed-dreams 2.4.2+git20261122.15454c9-0+stereo3d1+lc1, upstream's main at 15454c90c
 # with its data and FreeSOLID (orig tarball from prepare-source.sh), the packaging of debian/ and the patches of
 # patches/ (the race in two eyes fitted to the person's depth limits, Enable 3D and 3D display settings, the first
 # start at the screen's mode, the saved display choices kept), through Lean Code, in a disposable container.

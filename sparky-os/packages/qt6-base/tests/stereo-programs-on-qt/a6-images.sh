@@ -1,5 +1,5 @@
 #!/bin/bash
-# a6-images.sh BASE TAG -- row 863 part A6: TAG from BASE (sc50i-rig:oct863-pkg-doc2, the Octave of step 5b's stage on
+# a6-images.sh BASE TAG -- Part A6: TAG from BASE (sc50i-rig:oct863-pkg-doc2, the Octave of step 5b's stage on
 # the published Qt, which stays as it is) with an X server for Octave's 2D-screen row: xvfb and python3-xlib (the rig's
 # xshot.py) from Debian testing at snapshot 20261119T023717Z, the instant the Octave kit's images were made against
 # (Debian's archive only, over https). apt's lines go to ${R863_WORK:-/var/tmp/qt-flush-863/parta}/images/TAG/.

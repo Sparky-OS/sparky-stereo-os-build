@@ -1,7 +1,7 @@
 /* SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
  * SPDX-License-Identifier: GPL-3.0-or-later
- * Adapted from the ORDER 631 fake ALSA device. */
-/* A fake ALSA sound device for the audio-defaults rig (ORDER 631): it takes exactly the rates, formats and channel
+ * Adapted from another fake ALSA device. */
+/* A fake ALSA sound device for the audio-defaults rig: it takes exactly the rates, formats and channel
  * counts it is told to, paces itself at the wall clock like hardware, and writes what it received to a file, so the
  * rate and the format PipeWire opened the "device" with, and the samples it sent, can be read back.
  *

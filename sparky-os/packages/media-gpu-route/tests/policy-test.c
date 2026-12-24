@@ -111,7 +111,7 @@ int main(void)
     setenv("MEDIA_GPU_ROUTE_COPY_BACK", "sometimes", 1);
     expect("an unreadable environment value leaves the files", 0);
 
-    /* OtherGpu, read the same way: on unless the person turns it off (Daniel, 2026-11-02) */
+    /* OtherGpu, read the same way: on unless the person turns it off */
     unsetenv("MEDIA_GPU_ROUTE_OTHER_GPU");
     write_file("other-yes", "[Decoding]\nOtherGpu=true\n");
     write_file("other-no", "[Decoding]\nOtherGpu=false\n");

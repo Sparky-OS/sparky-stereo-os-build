@@ -1,7 +1,7 @@
 /* SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
- * libsparky-stereo-problems: the engine that keeps what failed, why and what to do until it is repaired (ORDER 350).
+ * libsparky-stereo-problems: the engine that keeps what failed, why and what to do until it is repaired.
  * The same engine as the command sparky-stereo-problems (sparky-stereo-problems --help says what each verb does).
  *
  * A problem belongs to a PACKAGE (a Debian package name) and has a KEY, unique in that package. MESSAGE is one of the

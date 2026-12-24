@@ -121,7 +121,7 @@ index 7adc70e5..d85367a1 100644
      std::atomic_uint64_t encodedPackets = 0;
      std::atomic_uint64_t gfxAcknowledged = 0;
  
-+    // Row 1034, milestone 3, step 1: the steering inside a transmission resolution (RateSteering_p.h). For a headset's
++    // The steering inside a transmission resolution (RateSteering_p.h). For a headset's
 +    // panel it replaces the RDP bandwidth estimate (PanelBitrate::observe, kept for nothing else): the encoder's bit rate
 +    // follows the bytes the target acknowledged and how late, once a second, on both codecs; the encoder's quantiser is
 +    // held to the line of the numbers in force (TransmissionNumbers::lineQuantizer).

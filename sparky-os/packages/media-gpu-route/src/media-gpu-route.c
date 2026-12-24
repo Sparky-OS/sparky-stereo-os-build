@@ -169,9 +169,9 @@ int media_gpu_route_vulkan_import(const struct media_gpu_route *gpu)
  * because its renderer draws on the GPU the program was started on, and the page's launch environment puts it
  * there. Nothing is written. A GPU chosen at launch (DRI_PRIME, a Vulkan device selection, an NVIDIA offload)
  * is more specific than the page and wins, and a computer without the page has nothing to ask. A page that
- * fails, answers nothing or names a GPU this program cannot open is said, and no other GPU is put in its place
- * (Daniel, 2026-11-01: "either it works or not and the user must know"). The page is asked at each choice, so a
- * new choice on the page reaches a running program's next video. */
+ * fails, answers nothing or names a GPU this program cannot open is said, and no other GPU is put in its
+ * place. The page is asked at each choice, so a new choice on the page reaches a running program's next video.
+ * */
 static int page_installed(void)
 {
     const char *path = getenv("PATH");

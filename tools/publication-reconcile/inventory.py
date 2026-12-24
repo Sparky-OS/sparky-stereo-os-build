@@ -72,7 +72,7 @@ def inspect(path):
         fields = next(r for r in paragraphs(path.read_text()) if 'Source' in r and 'Version' in r)
         row = {'kind': 'source', 'source': fields['Source'], 'source_version': fields['Version'],
                'architecture': fields.get('Architecture', ''), 'components': fields.get('Checksums-Sha256', '')}
-    # Archive hashing belongs to qualification; controls suffice for the discovery milestone.
+    # Archive hashing belongs to qualification; controls suffice for the discovery.
     return dict(row, path=str(path), bytes=path.stat().st_size)
 
 

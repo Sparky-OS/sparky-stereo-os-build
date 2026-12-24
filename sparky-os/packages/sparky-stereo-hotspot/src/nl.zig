@@ -6,7 +6,7 @@
 // Read only: nothing here changes the card. Numbers are those of include/uapi/linux/nl80211.h of Linux 7.3 (userspace
 // ABI, stable); the station events are the "mlme" multicast group's NEW_STATION and DEL_STATION, which mac80211 sends
 // when a station is added at its first authentication request and when it is removed (measured on mac80211_hwsim and
-// NetworkManager's access point, row 1016).
+// NetworkManager's access point).
 
 const std = @import("std");
 const sys = @import("sys.zig");

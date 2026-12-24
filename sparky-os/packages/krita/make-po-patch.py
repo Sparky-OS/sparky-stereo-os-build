@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 # Created by Daniel Ramos (Capitain Jack) 2026/11/26
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS: the catalogue patch of the edition's Krita (queue row 148, Krita's milestone 1): every sentence the
+# Sparky Stereo OS: the catalogue patch of the edition's Krita: every sentence the
 # edition's patches add, in the nine languages besides English, appended to Krita's own catalogues (po/LANG/krita.po)
 # of the source the package builds. "Enable 3D" and "Display Settings…" are the stereo layer's words, in its own
 # translations (stereo-layer po/LANG/stereo-layer_qt.po); "canvas" is each catalogue's own word for Krita's canvas.
-# The two sentences of the 16-bit canvas surface carry the translations of ORDER 46c unchanged.
-# Milestone 2 (the depth layers) adds DEPTH_ENTRIES as a second patch, made against the catalogues as the first leaves
+# The two sentences of the 16-bit canvas surface carry their earlier translations unchanged. The depth layers' patch
+# adds DEPTH_ENTRIES as a second patch, made against the catalogues as the first leaves
 # them, so the first stays as it was; the words GIMP's depth layers share are GIMP's translations (sparky-os/packages/
 # gimp/patches/stereo3d-depth-layers-po.patch), the rest uses each Krita catalogue's own terms.
 #   make-po-patch.py PO_ROOT OUT [DEPTH_OUT]

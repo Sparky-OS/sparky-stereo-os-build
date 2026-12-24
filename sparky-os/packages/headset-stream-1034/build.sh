@@ -1,14 +1,14 @@
 #!/bin/bash
 # SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Row 1034: build KRdp 6.7.4-1+stereo3d16 or KPipeWire 6.7.4-1+stereo3d13 through Lean Code, on KWin build-71.sh's route.
+# build KRdp 6.7.4-1+stereo3d16 or KPipeWire 6.7.4-1+stereo3d13 through Lean Code, on KWin build-71.sh's route.
 # Usage: SOURCE=krdp|kpipewire [NEXT=N] build.sh WORK SOURCE_DIR PREVIOUS_DIR REPO_DIR ARCHIVE_DIR EXTRA_DIR SIBLINGS_FILE PREVIOUS_SIBLINGS_FILE
 #   SOURCE_DIR       what next-source.sh made (the .dsc, its debian.tar.xz and the orig tarball)
 #   PREVIOUS_DIR     the binaries this build replaces (Lean Code's previous cohort)
 #   EXTRA_DIR        edition packages installed before the build dependencies and offered to the link gate as siblings
 #                    (KRdp: KPipeWire +13); may be empty
 #   SIBLINGS_FILE, PREVIOUS_SIBLINGS_FILE   lists of container paths (/extra/..., /repo/pool/...) for the link gate; may be empty
-# Run with the lane's DOCKER_HOST, SPARKY_BUILD_IMAGE and BUILD_NAME_PREFIX; the source date is the recipe's last commit.
+# Run with the caller's DOCKER_HOST, SPARKY_BUILD_IMAGE and BUILD_NAME_PREFIX; the source date is the recipe's last commit.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/../../repo/build-provenance.sh"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Sparky Stereo OS, queue rows 679 and 680: the browser and torrent defaults of default/xdg/kde-mimeapps.list, from
+# Sparky Stereo OS: the browser and torrent defaults of default/xdg/kde-mimeapps.list, from
 # internet-defaults/programs.txt. /etc/xdg/kde-mimeapps.list comes before every list a program's package installs in
 # /usr/share/applications (plasma-desktop's kde-mimeapps.list names Falkon for http and https), before any desktop file's
 # InitialPreference (activity-aware-firefox gives itself text/html at 10), and after the person's own ~/.config lists, so

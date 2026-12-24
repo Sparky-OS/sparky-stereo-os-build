@@ -1,6 +1,6 @@
 #!/bin/bash
-# Row 1012: sparky-os/release/build-dh-lean.sh's build in the build guest instead of a container with seccomp, AppArmor
-# and the system paths unconfined (skill lean-code says the link gate's bubblewrap needs them in Docker; a lane's brief
+# sparky-os/release/build-dh-lean.sh's build in the build guest instead of a container with seccomp, AppArmor
+# and the system paths unconfined (skill lean-code says the link gate's bubblewrap needs them in Docker; a caller's brief
 # may forbid them). The same arguments, the same steps (sparky-os/release/build-dh-lean-inner.sh, unchanged), the same
 # provenance (build-provenance.sh) and the same results in WORK/out.
 # usage: dh-lean-in-guest.sh WORK SOURCE_DIR VERSION REPO

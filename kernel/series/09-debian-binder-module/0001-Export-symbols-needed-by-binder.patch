@@ -12,7 +12,7 @@ Export the currently un-exported symbols it depends on.
 Bug-Debian: https://bugs.debian.org/901492
 
 Debian-patch: debian/patches/debian/export-symbols-needed-by-binder.patch (Debian linux 7.3.7-1, salsa.debian.org/kernel-team/linux tag debian/7.3.7-1; build 13 to 18 had the form of Debian linux 7.2.9-1)
-[ORDER 606: Debian's own form of linux 7.3.7-1, on v7.3.7: the same changed lines; only the context of mm/mmap_lock.c moved, with stable 1a0b566008 ("mm/vma: avoid spurious write locks when mm->mm_lock_seq overflows", Lorenzo Stoakes, upstream 7135a05838e8, v7.3.6) and e909dc6296 ("fs/proc/task_mmu: fix missed VMAs when reading /proc/PID/maps and friends", Lorenzo Stoakes, upstream ee1afc5539b6, v7.3.6).]
+[Debian's own form of linux 7.3.7-1, on v7.3.7: the same changed lines; only the context of mm/mmap_lock.c moved, with stable 1a0b566008 ("mm/vma: avoid spurious write locks when mm->mm_lock_seq overflows", Lorenzo Stoakes, upstream 7135a05838e8, v7.3.6) and e909dc6296 ("fs/proc/task_mmu: fix missed VMAs when reading /proc/PID/maps and friends", Lorenzo Stoakes, upstream ee1afc5539b6, v7.3.6).]
 ---
  fs/file.c               | 1 +
  ipc/msgutil.c           | 1 +

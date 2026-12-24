@@ -1,8 +1,8 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/15
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS: the next +lc1 source of qt6-base, +stereo3d22 (ORDER 573 and 574): the +stereo3d21+lc1 source
-# (next-source-21.sh; staged by ORDER 556) unpacked, the patches of patches/o574-*.patch appended to its series, the
+# Sparky Stereo OS: the next +lc1 source of qt6-base, +stereo3d22: the +stereo3d21+lc1 source
+# (next-source-21.sh; staged) unpacked, the patches of patches/o574-*.patch appended to its series, the
 # Wayland client's problem messages in the ten languages (lang/, as debian/lang), control, rules and the client's
 # postrm from debian-stereo3d22.py, the symbols the new API exports (api-symbols/*.symbols.add, at this version with
 # "~"), the manifest of the patches that are ours made again with them, and the changelog entry of the plain version
@@ -32,7 +32,7 @@ for p in "$HERE"/patches/o574-*.patch; do
 	cp "$p" "$W/overlay/patches/"
 	echo "$name" >> "$W/overlay/patches/series"
 done
-# the Wayland client's problem messages (ORDER 574), made into its journal catalogs at package build time
+# the Wayland client's problem messages, made into its journal catalogs at package build time
 [ ! -e "$W/previous/debian/lang" ] || { echo "the previous source has debian/lang: merge it here" >&2; exit 2; }
 for l in en pl pt_BR fr de es ja ko zh_CN zh_TW; do cp "$HERE/lang/$l" "$W/overlay/lang/$l"; done
 python3 "$HERE/debian-stereo3d22.py" "$W/previous/debian" "$W/overlay"

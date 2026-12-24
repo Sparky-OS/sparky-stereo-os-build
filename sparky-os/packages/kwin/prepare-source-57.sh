@@ -1,8 +1,8 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/15
 # Copyright 2026 under the GNU GPL3 License
-# kwin 4:6.7.4-2+stereo3d57+lc1: the staged +56 source (ORDER 568, which holds +55) and overlay-stereo3d57, the
-# on-screen keyboard shown only in tablet mode (ORDER 567, KWin merge request 8592 by Luca Tramonti).
+# kwin 4:6.7.4-2+stereo3d57+lc1: the staged +56 source (which holds +55) and overlay-stereo3d57, the
+# on-screen keyboard shown only in tablet mode (KWin merge request 8592 by Luca Tramonti).
 # Usage: prepare-source-57.sh STAGED_SOURCE_DIR OUT TOOLKIT   (SOURCE_DATE_EPOCH: the recipe's date)
 set -euo pipefail
 export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com

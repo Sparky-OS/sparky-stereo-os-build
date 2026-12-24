@@ -1,6 +1,6 @@
 #!/bin/bash
-# Boot the row 671 guest for one scenario and keep its console. usage: guest-run.sh SCRATCH SCENARIO [MINUTES]
-# Container PREFIX-guest-SCENARIO: only /dev/kvm passed, no network, the lane's user, 4 threads. The root image is read
+# Boot the guest for one scenario and keep its console. usage: guest-run.sh SCRATCH SCENARIO [MINUTES]
+# Container PREFIX-guest-SCENARIO: only /dev/kvm passed, no network, the calling user, 4 threads. The root image is read
 # only (snapshot=on: the guest's writes go to an overlay that lives as long as this QEMU, so a reboot inside the guest
 # keeps them and the guest's poweroff ends the run). Five wired cards, each on its own QEMU user network (DHCP from
 # QEMU itself, IPv6 off; nothing leaves the container):

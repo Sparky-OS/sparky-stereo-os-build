@@ -4,7 +4,7 @@
 # Created by Daniel Ramos (Capitain Jack) 2026/12/07
 # Copyright 2026 under the GNU GPL3 License
 # Source package once (upstream's commit b5ed7c4e as the one patch, the changelog entry), then the Lean Code source, then the
-# build with the link and start gate against Debian's 26.04.0-1+b1 build (queue row 642). The test of the fix
+# build with the link and start gate against Debian's 26.04.0-1+b1 build. The test of the fix
 # (tests/cr3-embedded-preview/run.sh) runs apart from the package build; Debian's packaging stays as Debian has it.
 # Usage: build.sh WORK PREVIOUS_DIR SOURCE_DIR   (PREVIOUS_DIR: Debian's libkdcrawqt6-5 and libkdcrawqt6-dev 26.04.0-1+b1 for
 #   amd64, fetched with apt-get download, checked against previous.sha256; SOURCE_DIR: Debian's libkdcraw_26.04.0-1.dsc and

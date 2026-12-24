@@ -1,5 +1,5 @@
 #!/bin/bash
-# The variants test (ORDER 108). red: the published sparky-stereo-apt on an x86-64-v3 processor takes the baseline build (must FAIL the v3
+# The variants test. red: the published sparky-stereo-apt on an x86-64-v3 processor takes the baseline build (must FAIL the v3
 # expectation). green: the same plus this package's two files takes the amd64v3 build on v3, the baseline on v2 and on a baseline processor,
 # the baseline when the person opts out, and Debian's own repository is untouched. Control: an amd64v3 index that is not a full copy hides a
 # baseline-only package (why the repository must publish a complete copy).

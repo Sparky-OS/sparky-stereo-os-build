@@ -3,7 +3,7 @@
 # (fixture-grub.cfg); the messages are GRUB's own, read from the serial port, and compared with expected.txt.
 #   run-tests.sh IMAGE KERNEL ART.png [CASE...]
 # IMAGE: a container image with grub-efi-amd64-bin, qemu-system-x86, ovmf, mtools, fdisk, e2fsprogs and python3.
-# KERNEL: any x86 Linux kernel image (the host's /boot/vmlinuz-* does). ART.png: any PNG. Needs DOCKER_HOST set to the lane's socket.
+# KERNEL: any x86 Linux kernel image (the host's /boot/vmlinuz-* does). ART.png: any PNG. Needs DOCKER_HOST set to the container socket.
 # EXPECTATION_FROM=CASE compares each result with that case's expectation instead (the control: a wrong expectation is red).
 set -eu
 IMAGE=$1; KERNEL=$2; ART=$3; shift 3

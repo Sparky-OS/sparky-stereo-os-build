@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Sparky Stereo OS, queue row 642: on an image with sparky-stereo-look installed, every sound type opens in the program
+# Sparky Stereo OS: on an image with sparky-stereo-look installed, every sound type opens in the program
 # sound-defaults/ gives it: Elisa for the types it plays (elisa.txt), the program of others.txt, VLC Stereo for the rest.
 # Fails when such a type has another default or none, when the image's MIME database has a sound type types.txt lacks (a
 # new type arrived: run sound-defaults/make.py --types and the rows of skill kde-desktop-defaults, media-file-types.md),

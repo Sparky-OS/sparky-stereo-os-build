@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Created by Daniel Ramos (Capitain Jack) and Claude Fable 5.2 2026/11/25
 # Copyright 2026 under the GNU GPL3 License
-# Queue row 96: the video background reaches every image. Its package is in image.list and in make-lists.py (the list
+# The video background reaches every image. Its package is in image.list and in make-lists.py (the list
 # is generated: a name only in the list is lost at the next run), the list is sorted and its header counts it, no list
 # takes the package out again, and make-meta.py puts image.list into sparky-stereo-desktop.
 # Run: python3 -m unittest -v lists/tests/video-wallpaper-96-test.py

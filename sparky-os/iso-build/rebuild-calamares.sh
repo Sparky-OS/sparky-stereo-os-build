@@ -7,7 +7,7 @@
 # Runs in beta-iso-lutz-build:1 (Debian testing), 4 CPUs, the tree on the build disk.
 # Usage: rebuild-calamares.sh SOURCE.dsc OUTDIR [WORKDIR]
 set -eu
-# The changelog entry is dated by this recipe, never by the clock (ORDER 421b): SOURCE_DATE_EPOCH, else the last commit touching this script.
+# The changelog entry is dated by this recipe, never by the clock: SOURCE_DATE_EPOCH, else the last commit touching this script.
 REPRO=$(cd "$(dirname "$0")/.." && pwd)/repo/reproducible.py
 SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(python3 "$REPRO" epoch "$(readlink -f "$0")")}
 SOURCE_DATE_RFC2822=$(python3 "$REPRO" rfc2822 "$SOURCE_DATE_EPOCH")

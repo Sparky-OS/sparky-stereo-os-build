@@ -399,7 +399,7 @@ def set_scheme(kind, saved):
 
 
 def limits(base, kind):
-    """What step 3 of queue row 68 measured for this scheme's variant: the pairs that stay close for this kind."""
+    """What was measured for this scheme's variant: the pairs that stay close for this kind."""
     data = load_json(SHARE / 'limits.json', {})
     if base not in data.get('measured', []):
         return {'measured': False, 'close': []}
@@ -439,7 +439,7 @@ def parse_rgb(value):
 # A port of what KColorScheme does to a scheme's colours in a window without focus (KF6 kcolorscheme.cpp, StateEffects and
 # the Selection set's ChangeSelectionColor branch) with KColorUtils' arithmetic (kguiaddons kcolorutils.cpp and
 # kcolorspaces.cpp: HCY on gamma 2.2, Rec. 709 luma), QColor's 16-bit channels and 8-bit rounding included, so a variant
-# can keep its texts at 4.5:1 in unfocused windows too (queue row 68). Checked against KColorScheme itself in the lane.
+# can keep its texts at 4.5:1 in unfocused windows too. Checked against KColorScheme itself.
 
 def _q16(x):
     return round(min(1.0, max(0.0, x)) * 65535) / 65535.0

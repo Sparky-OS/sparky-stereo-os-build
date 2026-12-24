@@ -1,12 +1,12 @@
-# dreamchess (queue row 692)
+# dreamchess
 
 DreamChess 0.3.0-3+stereo3d1+lc1: Debian testing's own source, with the board drawn as a stereo pair on a screen in a 3D mode.
 
 Design followed:
 - /K3D/CLAUDE.md: every source hands Stereo KWin full side by side, declared once (here a quad buffer, which the edition's Mesa packs and declares); a program's 3D options are only Enable 3D, render resolution per eye and a shortcut to Display Settings; a program that renders its own 3D scene offers no swap.
-- One separation, one place (Daniel, 2026-11-19): the separation comes from the person's depth limits on the desktop, never scaled by the window's width in the program (libstereo-declare converts them to the window's pixels).
-- Scenes where we add the two cameras are fitted to the limits (Daniel, 2026-11-18): the separation is the largest for which every pixel stays inside them. DreamChess draws no pair of its own (upstream's tree has none).
-- No silent fallbacks (Daniel, 2026-11-01): a screen with no 3D mode is not a failure (one view, nothing said); limits that are not offered, not delivered or not readable are said once, in the person's language.
+- One separation, one place: the separation comes from the person's depth limits on the desktop, never scaled by the window's width in the program (libstereo-declare converts them to the window's pixels).
+- Scenes where we add the two cameras are fitted to the limits: the separation is the largest for which every pixel stays inside them. DreamChess draws no pair of its own (upstream's tree has none).
+- No silent fallbacks: a screen with no 3D mode is not a failure (one view, nothing said); limits that are not offered, not delivered or not readable are said once, in the person's language.
 
 ## Patches (`patches/`, in series order)
 1. Keep colourpicking FBO same size as window: upstream's c80bc87 by Walter van Niftrik (after 0.3.0), without its Unicode font calls; 0.3.0 kept the picking framebuffer at 1920x1080 whatever the window's size.

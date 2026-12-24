@@ -110,7 +110,7 @@ The compositor must read override-redirect transient hints to apply popup depth 
 `tests/popup-ui.c` exercises those hints with actual Win32 controls.
 Build it with either MinGW target, linking `comctl32` and `gdi32`, and run it with the installed Wine in a disposable headless prefix.
 It accepts newline-separated commands on standard input: `combo`, `menubar`, `right`, `select`, `close`, `context`, `tooltip`, `dialog`, `resize` and `exit`.
-Daniel can open `menubar`, then send `right` to open its submenu and `select` to deliver command 101 to the application's main window.
+A tester can open `menubar`, then send `right` to open its submenu and `select` to deliver command 101 to the application's main window.
 
 Check the X11 properties while each control is visible.
 The menu bar's popup is `DROPDOWN_MENU`; its child and a context menu are `POPUP_MENU`; the combo, tooltip and owned dialog use their corresponding EWMH types.
@@ -136,7 +136,7 @@ The parent must remain undeclared; a stereo viewport needs its own child surface
 Record X11 requests before launching the fixture to count exactly one declaration per created surface, including the destroyed first surface.
 Final property snapshots alone cannot establish that count.
 
-Daniel can inspect the offscreen Wine child path, which can instead create the drawable below a dummy window, manually redirect it and copy its pixels into the parent window with GDI.
+A tester can inspect the offscreen Wine child path, which can instead create the drawable below a dummy window, manually redirect it and copy its pixels into the parent window with GDI.
 A correct stereo format or one declaration does not prove that this copy preserves both eyes.
 Keep this failure and ordinary mono resize/show failures visible when comparing a driver correction; unchanged failure pixels establish non-regression only.
 Direct-child success does not qualify nested clipping, sibling overlap, scaled DPI, native Wayland, or another graphics driver.
@@ -273,14 +273,14 @@ Membership write and delete counts vary with the overlapping window operations a
 `tests/check-vulkan-surface-lifetime.py CAPTURE` checks those requests, snapshots and helper receipts, and requires measured overlap between surface-destruction intervals and window-operation intervals.
 This is a legal bounded concurrency control, not sanitizer coverage or proof of arbitrary races, swapchain concurrency or rendered pixels.
 
-## EV_BTN, event nodes and button 128 (ORDER 15, `10.0~repack-12+stereo3d8`)
+## EV_BTN, event nodes and button 128 (`10.0~repack-12+stereo3d8`)
 
 `prepare-ev-btn.py` adds three patches under `debian/patches/input/` to the published source: `wine-ev-btn-udev.patch` (the winebus udev backend reports a joystick's buttons from the kernel's EV_BTN event, the idea of Wine merge request 9853), `wine-udev-event-nodes.patch` (udev_add_device() takes only `eventN` nodes of the input subsystem) and `wine-dinput-button-128.patch` (dinput ignored HID usage 128 as "extraneous").
 `build-ev-btn.sh source` makes the one source package, `build-ev-btn.sh build` builds an architecture from it with the Lean Code gate.
 Check in a guest whose kernel has the EV_BTN series and joydev built in, with a writable `/run` holding a udev database that tags the fixture's `eventN`, `jsN` and `inputN` as joysticks: the stock package opens `/dev/input/js0` (`+hid` trace: `udev_add_device ... node "/dev/input/js0"`) and logs `err:hid:set_report_from_event TODO` with garbage values; the package with the patches does not open it and logs none, the 128-button fixture shows 128 buttons and all 128 presses through DirectInput.
 Upstream state on 2026-11-07: Wine master has none of the three (no node filter in `udev_add_device`, no EV_BTN, `usages->Usage >= 128` still in `joystick_hid.c`).
 
-## Wine 11.0 (row 609, `11.0~repack-1+stereo3d1+lc1`)
+## Wine 11.0 (`11.0~repack-1+stereo3d1+lc1`)
 
 The base is Debian's own `wine 11.0~repack-1` (testing and unstable since 25 November 2026), not the published edition source: Debian's 11.0 packaging already carries what `+stereo3d1` to `+stereo3d6` added to the 10.0 packaging.
 `patches/wine-11.0/` holds the series as it enters `debian/patches/`, with `series` giving its order; each header keeps the 10.0 description and says how the port differs.

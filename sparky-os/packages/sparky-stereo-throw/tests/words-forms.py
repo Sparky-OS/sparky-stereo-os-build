@@ -126,7 +126,7 @@ plant(CLI, "setenv() of a name put together", 'setenv((std::string("LC_") + "ALL
 plant(CLI, "putenv() of a text held in a variable", 'char v[] = "LANG=C"; putenv(v);', UNSEEN.format("putenv"))
 plant(CLI, "clearenv()", "clearenv();", "clearenv() takes every sentence from the person's language")
 plant(CLI, "qputenv() of another variable", 'qputenv("QT_SCALE_FACTOR", "1"); unsetenv("LANGUAGES"); qunsetenv("LANG_FILE");', None)
-# continuation 18: the catalogues' folders, all the variables at once, and a function of the family that is named and not called
+# The catalogues' folders, all the variables at once, and a function of the family that is named and not called
 FROM_FOLDERS = "{}() of XDG_DATA_DIRS takes every sentence from the person's language"
 for call, rest in (("qputenv", ', "/nowhere"'), ("setenv", ', "/nowhere", 1'), ("qunsetenv", ""), ("unsetenv", "")):
     plant(CLI, f"{call}() of XDG_DATA_DIRS", f'{call}("XDG_DATA_DIRS"{rest});', FROM_FOLDERS.format(call))

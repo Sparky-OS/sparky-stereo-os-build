@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sparky Stereo OS, libraw (queue row 642): the container side of run.sh. /old Debian's debs, /new the edition's, /files the
+# Sparky Stereo OS, libraw: the container side of run.sh. /old Debian's debs, /new the edition's, /files the
 # raw files, /out the results (rows.tsv and one log and TIFF per file and build).
 set -u
 grep -q '^Max core file size *1 ' /proc/self/limits || { echo "start the container with --ulimit core=1" >&2; exit 2; }

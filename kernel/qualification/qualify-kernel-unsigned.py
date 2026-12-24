@@ -5,9 +5,9 @@
 
 DEBS_DIR holds the flavour's linux-image and linux-headers packages (not the -lc-hr companion). The guest is the one
 qualify-kernel-boot.py uses; the bench signs the image with its own throw-away key (inner script, SPARKY_UNSIGNED=1).
-This does not replace the run with the edition-signed image: the coordinator repeats qualify-kernel-boot.py after signing.
+This does not replace the run with the edition-signed image: qualify-kernel-boot.py is run again after signing.
 SPARKY_QUALIFY_NAME names the container (default sparky-212-boot-FLAVOUR); SPARKY_DOCKER_DETACH=1 runs it detached, waits for it and
-writes its docker logs to driver.log (a lane's Docker socket proxy can cut attached output; ORDER 627).
+writes its docker logs to driver.log (a caller's Docker socket proxy can cut attached output).
 """
 from pathlib import Path
 import hashlib

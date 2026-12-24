@@ -1,14 +1,14 @@
 #!/bin/bash
-# Created by Daniel Ramos (Capitain Jack) 2026/11/16 (ORDER 614)
+# Created by Daniel Ramos (Capitain Jack) 2026/11/16
 # Copyright 2026 under the GNU GPL3 License
 # Last update 2026/11/24
 # Broadcom's wl Wi-Fi driver for a card no driver of our kernel drives (the 802.11ac chips: BCM4360, BCM4352).
-# Daniel, 2026-10-05: Debian's unmodified broadcom-sta-dkms goes on the ISO and is installed only for a matching card,
+# Debian's unmodified broadcom-sta-dkms goes on the ISO and is installed only for a matching card,
 # with its licence shown. Debian's package is never modified, repacked or rebuilt here: the very file whose copyright
 # file the person read is the file that is installed (from the driver pool on the disk when it is there, else from the
 # network), and each step is checked after it is done: a step that fails stops the rest, says what failed, why and what
-# to do, and is kept in the problems engine until the Wi-Fi works (Daniel, 2026-11-01: "either it works or not and the
-# user must know"). Sourced by sparky-stereo-hardware after actions.sh (log, run, err, apt_install, load_strings).
+# to do, and is kept in the problems engine until the Wi-Fi works. Sourced by sparky-stereo-hardware after actions.sh
+# (log, run, err, apt_install, load_strings).
 
 WL_PACKAGE=broadcom-sta-dkms
 WL_DKMS_NAME=broadcom-sta
@@ -22,7 +22,7 @@ WL_REPAIR='["sparky-stereo-hardware","--broadcom-wl","repair"]'
 # modprobe -r b44 b43 b43legacy ssb brcmsmac bcma; modprobe wl)
 WL_FREE_MODULES=(b44 b43 b43legacy ssb brcmsmac bcma)
 WL_WAIT=${WL_WAIT:-10}
-# A card a free driver of our kernel drives and wl drives too (row 728): the kernel's driver stays the default and nothing
+# A card a free driver of our kernel drives and wl drives too: the kernel's driver stays the default and nothing
 # is installed unasked; wl is the person's choice, with the way back. Its failures are kept under their own key, and the
 # repair is the swap again.
 WL_SWAP_KEY=broadcom-wl-swap
@@ -33,7 +33,7 @@ WL_BLACKLIST=etc/modprobe.d/broadcom-sta-dkms.conf
 # each saved Wi-Fi profile the tool freed from an interface name, with the value it had
 WL_PROFILES_KEPT=$WL_STATE/broadcom-wl-profiles
 WL_KNOWN_MACHINES=${WL_KNOWN_MACHINES:-/usr/bin/sparky-stereo-known-machines}
-# NetworkManager's settings for every card wl can drive, whichever driver has it (row 728b)
+# NetworkManager's settings for every card wl can drive, whichever driver has it
 WL_SETTINGS=${WL_SETTINGS:-/usr/lib/sparky-stereo-hardware/broadcom-wl-settings}
 
 # wl_fail ID ARG...: the ERROR line (and the run's list of errors) and the same message kept in the engine; always 1
@@ -300,7 +300,7 @@ setup_broadcom_wl() {
 }
 
 # wl_settings: NetworkManager's settings for the cards wl can drive (Wi-Fi power saving off, the card's own address), written
-# again with the permanent address the driver now in place reports, and read by NetworkManager (row 728b). udev does the
+# again with the permanent address the driver now in place reports, and read by NetworkManager. udev does the
 # same when the card's interface appears; here the run says it, and a failure is the writer's own kept problem.
 wl_settings() {
 	if ! run "$WL_SETTINGS" write --reload; then
@@ -350,7 +350,7 @@ wl_install_package() {
 			return 1
 		fi
 	fi
-	# no job cap, no nice: a DKMS build at install time uses every CPU (Daniel, 2026-11-02, "Never slow an update")
+	# no job cap, no nice: a DKMS build at install time uses every CPU
 	if run apt-get "${apt_options[@]}" -y --no-install-recommends --no-install-suggests install "$target"; then :; else
 		rc=$?
 	fi
@@ -455,12 +455,11 @@ wl_verify() {
 	log "$(render_message 71 "$id" "$iface")"
 }
 
-# A card that a free driver of our kernel and wl both drive (row 728; the BCM4331 of a MacBookPro9,2 runs on b43).
-# Daniel, 2026-10-14: "where two paths appear differ, make sure it's a user option then and do both". The kernel's driver
-# keeps the card and nothing is installed unasked, as before; wl is offered with Broadcom's licence, and the way back is
-# offered once wl has the card. Which of the two is the default is not a recorded design: today's is kept (Daniel's call).
+# A card that a free driver of our kernel and wl both drive (the BCM4331 of a MacBookPro9,2 runs on b43).
+# The two give a person different results, so both are offered: the kernel's driver keeps the card and nothing is
+# installed unasked; wl is offered with Broadcom's licence, and the way back is offered once wl has the card.
 # A swap that fails is undone (wl out, broadcom-sta-dkms purged, the kernel's driver back) and said; nothing is left half
-# done (Daniel, 2026-11-01: "either it works or not and the user must know").
+# done.
 
 # wl_swap_cards PLAN: "ID FREE_DRIVERS" for each card of the plan that a free driver and wl both drive
 wl_swap_cards() { awk -F '\t' '$1 == "fact" && $2 == "network-two-drivers" {print $3}' "$1"; }

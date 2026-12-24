@@ -37,7 +37,7 @@ SHARES=(
 )
 
 # The desktop session's display, not this shell's (which may point elsewhere).
-# (lane copy: no connection to the desktop session)
+# (this copy: no connection to the desktop session)
 
 
 create() {

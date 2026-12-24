@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""ORDER 346f-5 (audit 343 U39): kubabbar-glass-minimize and kubabbar-glass-style say what they could not save or apply.
+"""kubabbar-glass-minimize and kubabbar-glass-style say what they could not save or apply.
 
 Run as an ordinary user in a container with the real problems engine and its catalogs:
     test_apply.py TREE OUTPUT

@@ -561,8 +561,8 @@ def unpack(deb, root, check_space=None, diversions=None, package_name=None):
 
 
 def space(path, required=0, minimum=2 << 30, root_minimum=1 << 30):
-    """Refuse writes before either the scratch or root filesystem floor is crossed (the house floors by default, ORDER 638:
-    1 GiB on the root file system, 2 GiB on another disk)."""
+    """Refuse writes before either the scratch or root filesystem floor is crossed (the house floors by default, 1 GiB on the
+    root file system, 2 GiB on another disk)."""
     path = Path(path)
     root_free = shutil.disk_usage('/').free
     if root_free < root_minimum:
@@ -849,13 +849,13 @@ class Archive:
         return obj
 
     def freeze(self, paths):
-        """input() for each path not frozen yet, its archive read on every processor, admitted in order (ORDER 638)."""
+        """input() for each path not frozen yet, its archive read on every processor, admitted in order."""
         for obj in parallel.ordered(frozen, [p for p in dict.fromkeys(Path(p).resolve() for p in paths)
                                              if p not in self._inputs]):
             self._admit(obj)
 
     def private(self):
-        """This context for one worker that qualifies packages beside others (ORDER 638): the same frozen indexes,
+        """This context for one worker that qualifies packages beside others: the same frozen indexes,
         inputs and caches, its own APT state, locks, pins, logs and cases."""
         other = copy.copy(self)
         other.base = Path(tempfile.mkdtemp(prefix=f'link-{self.arch}-', dir=self.scratch))
@@ -967,7 +967,7 @@ class Archive:
         records = []
         for item in inputs:
             obj, sha = item['control'], item['sha256']
-            # An apt architecture variant's field (ORDER 108) stays out of this index: the gate asks about the supplied bytes in a native
+            # An apt architecture variant's field stays out of this index: the gate asks about the supplied bytes in a native
             # universe, where apt ignores a variant that no Release declares and the solver would take the archive's baseline build instead
             # ("archive attempted to substitute supplied NAME").
             records.append(''.join(f'{key}: {value}\n' for key, value in obj.items() if key != 'Architecture-Variant') +

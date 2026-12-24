@@ -16,7 +16,7 @@ Fixes: 73d1df2a7a10 ("Bluetooth: Add support for Read Unconfigured Index List co
 Assisted-by: OpenCode:claude-fable-5.2
 Signed-off-by: Luiz Augusto von Dentz
 Signed-off-by: Sasha Levin
-[ORDER 606: stable-rc linux-7.3.y 39dc2a1241 (v7.3.8-rc1, upstream cfdd650c5dab), in no 7.3.y release on 2026-12-04 (kernel.org: latest stable 7.3.7); carried because it its subject names memory corruption in code our amd64 configurations build. Stable's own diff and message; the header and trailers name people without their addresses (the house rule for carried headers); applies strictly on v7.3.7 + groups 01-50 in this order. Drop it when the release this kernel moves to has it.]
+[stable-rc linux-7.3.y 39dc2a1241 (v7.3.8-rc1, upstream cfdd650c5dab), in no 7.3.y release on 2026-12-04 (kernel.org: latest stable 7.3.7); carried because it its subject names memory corruption in code our amd64 configurations build. Stable's own diff and message; the header and trailers name people without their addresses (the house rule for carried headers); applies strictly on v7.3.7 + groups 01-50 in this order. Drop it when the release this kernel moves to has it.]
 ---
  net/bluetooth/mgmt.c | 6 ++----
  1 file changed, 2 insertions(+), 4 deletions(-)

@@ -3,8 +3,7 @@ Description: EDITION ONLY: say the switch to software decoding, and keep an expl
  Patch 0059 lets the automatic stereo filter ask for software decoding when a
  3D packing must be rearranged in system memory and copying hardware frames
  back is not allowed. The switch was told only in mpv's log at info level, so
- the person did not know the decoding path had changed (ORDER 343, row U33;
- Daniel, 2026-11-01: "either it works or not and the user must know").
+ the person did not know the decoding path had changed.
  .
  The switch is now told on the OSD, the player's own way of telling the
  person, for eight seconds, and as a warning in the log, which mpv also uses

@@ -12,7 +12,7 @@ Description: AP mode: the secondary channel below where the primary is the upper
  refused every ht40). 6 GHz keeps 1: wpa_supplicant does not read ht40 there. New test:
  /supplicant-config/wifi-ap-channel-width.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
-Origin: vendor, Sparky Stereo OS (row 1016)
+Origin: vendor, Sparky Stereo OS
 Bug: none found: NetworkManager main (GitHub mirror, 2026-12-01) still sets ht40 1; no GitLab issue or merge request (searched ht40, secondary channel, channel-width, hotspot 40, hotspot 20 MHz); no Debian bug among network-manager's 263
 Forwarded: no
 Last-Update: 2026-12-01

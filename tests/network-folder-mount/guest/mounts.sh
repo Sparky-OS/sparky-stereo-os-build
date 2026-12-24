@@ -1,5 +1,5 @@
 #!/bin/bash
-# Row 681: the run's shared folders over 9p: the kit and the stage read only, the results read-write, the run's secrets
+# The run's shared folders over 9p: the kit and the stage read only, the results read-write, the run's secrets
 # (the person's login password, the servers' passwords) read only and readable by root alone in the guest.
 modprobe 9pnet_virtio; modprobe 9p
 tags() { for f in /sys/bus/virtio/drivers/9pnet_virtio/virtio*/mount_tag; do [ -r "$f" ] && tr -d "\000" <"$f" && echo; done; }

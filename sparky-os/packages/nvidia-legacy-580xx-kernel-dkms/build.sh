@@ -1,8 +1,8 @@
 #!/bin/bash
 # NVIDIA's 580 kernel modules for Sparky Stereo OS: the cards the edition's open modules (Turing and newer) do not run.
 # NVIDIA's 580 branch is the last for Maxwell, Pascal and Volta (its 615 README lists them as "legacy_580.xx"), and the
-# edition builds it so those cards get NVIDIA's driver on the edition's kernels (Daniel, 2026-11-01: "why can't we have our
-# own, if nvidia's is not compatible?"; ORDER 354). Debian's own nvidia-kernel-dkms 550 does not build on Linux 7.3.
+# edition builds it so those cards get NVIDIA's driver on the edition's kernels. Debian's own nvidia-kernel-dkms 550 does
+# not build on Linux 7.3.
 # This builds a Debian source package, nvidia-kmod-legacy-580xx: the upstream tarball is the DKMS tree of NVIDIA's own
 # nvidia-kernel-dkms at the version in debian/changelog (580.196.07-1 for 580.196.07-1+sparky1), unmodified, taken from
 # NVIDIA's CUDA repository for Debian 12 (the only one where NVIDIA publishes 580 for Debian); debian/ is ours. The .deb's

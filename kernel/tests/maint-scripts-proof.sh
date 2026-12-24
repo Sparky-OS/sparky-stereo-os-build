@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-only
-# Proves the image and headers maintainer scripts of a kernel build against Debian's own (ORDER 222), in clean forky amd64 containers:
+# Proves the image and headers maintainer scripts of a kernel build against Debian's own, in clean forky amd64 containers:
 # fresh install, an upgrade over the previous build, a newer kernel next to it (/vmlinuz, /vmlinuz.old, /initrd.img, /initrd.img.old),
 # removal of the older one, a package reinstalled over itself, removal of everything, and the refusal to remove the running kernel.
 # The reference is Debian's linux-image-7.2.11+deb14-amd64 stack in the same steps; compare the printed states line by line.

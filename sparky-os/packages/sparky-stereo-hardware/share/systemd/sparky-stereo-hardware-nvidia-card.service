@@ -1,6 +1,6 @@
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/11/25
 # Copyright 2026 under the GNU GPL3 License
-# NVIDIA's driver only where an NVIDIA graphics card is (ORDER 675). Once per installed system: with no card, the
+# NVIDIA's driver only where an NVIDIA graphics card is. Once per installed system: with no card, the
 # driver the image carries is removed; afterwards a card the machine has not shown before gets the driver through
 # Hardware Setup. Started at every start, when the package is configured and by udev when such a card appears
 # (71-sparky-stereo-nvidia-card.rules). The start and the login do not wait for it (no default dependencies: a target

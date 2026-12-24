@@ -4,7 +4,7 @@
 # Copyright 2026 under the GNU GPL3 License
 # Source package once (patches/sparky-renamed-commands.patch and the table renamed-commands after Debian's series, the
 # changelog entry), then the Lean Code source, then the build with its own tests and the link and start gate against
-# Debian's 23.04.0-3 build (ORDER 252b, study row J15). The table is made by make-renamed.py; see README.md.
+# Debian's 23.04.0-3 build. The table is made by make-renamed.py; see README.md.
 # Usage: build.sh WORK PREVIOUS_DIR SOURCE_DIR   (PREVIOUS_DIR: a folder holding the predecessor .deb, Debian's
 #   command-not-found_23.04.0-3_all.deb for this first one; SOURCE_DIR: the folder holding Debian's
 #   command-not-found_23.04.0-3.dsc, its debian.tar.xz and the orig tarball, as apt-get source downloads them)

@@ -16,9 +16,11 @@ Description: avcodec/vvc: preserve the base picture of multilayer access units
  Signed-off-by: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
  Assisted-by: Claude Opus via Claude Code
  Assisted-by: GPT-6 via Codex
+ .
+ The same change stands on branch vvc-layer-au of code.ffmpeg.org/danielcamposramos/FFmpeg.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Origin: other, https://code.ffmpeg.org/danielcamposramos/FFmpeg/commit/07436e4f9988b202a9ca2773c8a17f83dd8a8262
-Forwarded: no, held by Daniel 2026-11-03 (fork branch vvc-layer-au on code.ffmpeg.org/danielcamposramos/FFmpeg)
+Forwarded: no
 Last-Update: 2026-11-03
 
 diff --git a/libavcodec/vvc/dec.c b/libavcodec/vvc/dec.c

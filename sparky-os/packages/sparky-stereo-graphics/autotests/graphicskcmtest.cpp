@@ -475,7 +475,7 @@ void GraphicsKcmTest::copyBackChoice()
 
 void GraphicsKcmTest::copyBackWithoutARecord()
 {
-    // on by default on a computer with no record (Daniel, 2026-12-06: "if a10 can do it, so do any latter hardware")
+    // on by default on a computer with no record
     auto kcm = page(u"host"_s);
     QVERIFY(kcm->copyBack());
     QVERIFY2(kcm->copyBackMachineText().contains(u"not been measured"_s), qPrintable(kcm->copyBackMachineText()));
@@ -517,7 +517,7 @@ void GraphicsKcmTest::copyBackSetInTheSessionIsReported()
 void GraphicsKcmTest::decodeOnAnotherGpuIsTheChoice()
 {
     // libmedia-gpu-route decodes on another GPU that can when the players' GPU cannot, unless the person turns it off
-    // ([Decoding] OtherGpu; Daniel, 2026-11-02: on by default)
+    // ([Decoding] OtherGpu, on by default)
     auto kcm = page(u"host"_s);
     QVERIFY(kcm->otherGpu());
     kcm->setOtherGpu(false);
@@ -537,7 +537,7 @@ void GraphicsKcmTest::decodeOnAnotherGpuIsTheChoice()
     qunsetenv("MEDIA_GPU_ROUTE_OTHER_GPU");
 }
 
-// ORDER 518 and 554, Paint windows: the three ways are the person's choice, by kind of program and by program; Automatic
+// Paint windows: the three ways are the person's choice, by kind of program and by program; Automatic
 // is each program's own, the way measured for it on this hardware, and the processor where it was not measured
 void GraphicsKcmTest::paintWindowsDefaultsToTheProcessor()
 {
@@ -678,7 +678,7 @@ void GraphicsKcmTest::paintWindowsSetInTheSessionIsReported()
 
 void GraphicsKcmTest::partnersRowRoundTrip()
 {
-    // ORDER 70: the card the partners compute on, a row of its own beside the kinds of programs, shown with one GPU too;
+    // The card the partners compute on, a row of its own beside the kinds of programs, shown with one GPU too;
     // Automatic is the card measured best (not measured here: the discrete GPU), Processor only a choice of this row
     auto kcm = page(u"host"_s);
     const QVariantMap partners = kcm->partners();
@@ -723,7 +723,7 @@ void GraphicsKcmTest::qmlLoads_data()
     QTest::newRow("A10 with its record") << u"a10"_s << 2 << true << false;
     QTest::newRow("host") << u"host"_s << 2 << false << false;
     QTest::newRow("three GPUs") << u"three"_s << 3 << false << false;
-    // ORDER 346a: the chosen GPUs are gone; each problem is shown with a button for each GPU that can draw
+    // The chosen GPUs are gone; each problem is shown with a button for each GPU that can draw
     QTest::newRow("host, chosen GPUs gone") << u"host"_s << 2 << false << true;
 }
 
@@ -760,7 +760,7 @@ void GraphicsKcmTest::qmlLoads()
     QTest::qWait(300);
     // one card per GPU
     QCOMPARE(countCards(view.rootObject()), cards);
-    // ORDER 518: Paint windows is there on every machine, one GPU included, with its four kinds
+    // Paint windows is there on every machine, one GPU included, with its four kinds
     QCOMPARE(countText(view.rootObject(), u"Paint windows"_s), 1);
     QCOMPARE(countText(view.rootObject(), u"Now: each program as it was measured on this hardware. A program not measured here is painted by the processor."_s), 4);
     if (gone) {

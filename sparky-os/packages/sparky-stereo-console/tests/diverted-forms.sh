@@ -1,5 +1,5 @@
 #!/bin/bash
-# sparky-stereo-console (row 813): which way can a file at a name the package diverts keep a person's edit?
+# sparky-stereo-console: which way can a file at a name the package diverts keep a person's edit?
 # Fixtures, built in the container from the console's own maintainer-script templates (TPL, read only):
 #   c11own 1.0   the owning package: conffile /etc/c11.conf
 #   c11div 1.0   the form up to 20261121.1: plain /etc/c11.conf (diverted, the safe form F2) and plain /etc/c11-plain

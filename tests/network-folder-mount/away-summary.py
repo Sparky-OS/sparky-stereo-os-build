@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""Row 681: one line per probe target and the file calls of a server-away row (FOLDER holds timeline.txt, probe-*.tsv)."""
+"""One line per probe target and the file calls of a server-away row (FOLDER holds timeline.txt, probe-*.tsv)."""
 import pathlib
 import re
 import sys

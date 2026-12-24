@@ -7,7 +7,7 @@ Add a settable callback to InputDeviceHandler that allows plugins
 to override how the hovered window is determined.
 
 Origin: other, https://invent.kde.org/plasma/kwin/-/merge_requests/8671 (commit 07306c0d2cff278e36c14a4e13b344f5ca51519c)
-Carried for Plasma Stereo VR Home (row 1092): the window the laser's ray meets is the hovered window.
+Carried for Plasma Stereo VR Home: the window the laser's ray meets is the hovered window.
 Applied to 6.7.4 with line offsets only.
 
 Author: Stanislav Aleksandrov <lightofmysoul@gmail.com>

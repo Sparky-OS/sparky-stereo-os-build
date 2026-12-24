@@ -21,7 +21,7 @@ pkg_check_modules(AV REQUIRED IMPORTED_TARGET libavformat libavcodec libavutil)
 pkg_check_modules(PIPEWIRE REQUIRED IMPORTED_TARGET libpipewire-0.3)
 pkg_check_modules(WAYLAND REQUIRED IMPORTED_TARGET wayland-client)
 pkg_check_modules(PROBLEMS REQUIRED IMPORTED_TARGET sparky-stereo-problems)
-# DLNA televisions (row 888): discovery, descriptions and control through Debian's GSSDP and GUPnP (LGPL-2.1-or-later,
+# DLNA televisions: discovery, descriptions and control through Debian's GSSDP and GUPnP (LGPL-2.1-or-later,
 # Jens Georg and the GNOME project), with libsoup and libxml2 under them
 pkg_check_modules(GUPNP REQUIRED IMPORTED_TARGET gupnp-1.6 gssdp-1.6 libsoup-3.0 libxml-2.0)
 

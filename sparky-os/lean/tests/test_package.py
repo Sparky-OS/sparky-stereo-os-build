@@ -65,7 +65,7 @@ class Packages(unittest.TestCase):
         self.work = tempfile.TemporaryDirectory(prefix='test-lc-')
         self.addCleanup(self.work.cleanup)
         self.base = Path(self.work.name)
-        # a source is dated by its recipe (ORDER 421b); the recipe date of these fixtures is this one
+        # a source is dated by its recipe; the recipe date of these fixtures is this one
         dated = patch.dict(os.environ, {'SOURCE_DATE_EPOCH': '1793974631'})
         dated.start()
         self.addCleanup(dated.stop)
@@ -142,7 +142,7 @@ class Packages(unittest.TestCase):
     def test_provenance_keeps_the_packaging_licence_of_ours(self):
         # DisplayXR's packaging is under BSL-1.0 (Sparky-OS/displayxr-packaging); the credit stays the
         # edition's, the licence stays the packaging's, and the stand-alone paragraphs before it stay. Its control
-        # says our maintainer (ORDER 451: a package with an Original-Maintainer is a rebuild and gets a narrowed paragraph).
+        # says our maintainer (a package with an Original-Maintainer is a rebuild and gets a narrowed paragraph).
         provenance = Path(__file__).resolve().parents[2] / 'repo/provenance.sh'
         cases = {'BSL-1.0': 'BSL-1.0', 'GPL-2+': 'GPL-2+', None: 'GPL-2+'}
         for i, (ours, expected) in enumerate(cases.items()):
@@ -493,7 +493,7 @@ class Packages(unittest.TestCase):
 
     def old_c_header(self, extra=None):
         """Install a real unmarked archive and emulate the record and file lean 0.1.15 made: the pointer
-        on a new first line and #line after it (the form ORDER 303 replaces)."""
+        on a new first line and #line after it (a form no longer written)."""
         original = self.stage('0')
         files = {self.C_PATH: self.C_AUTHORED, **(extra or {})}
         for path, data in files.items():
@@ -522,7 +522,7 @@ class Packages(unittest.TestCase):
         return r.lean
 
     def test_c_header_hr_companion_restores_the_authored_bytes_and_resolves(self):
-        """ORDER 334: an lc1 build of a C header in the 0.1.20 form; its HR companion holds the authored bytes,
+        """An lc1 build of a C header in the 0.1.20 form; its HR companion holds the authored bytes,
         and dpkg-stereo --resolve reads them to find a lean line's authored line by content."""
         import lzma
         tree = self.stage()
@@ -566,7 +566,7 @@ class Packages(unittest.TestCase):
             self.assertEqual(client.repair_consumers(P), 0)
 
     def older_restore(self, tamper):
-        """ORDER 397: restore takes back what an earlier renderer made (the 0.1.15 form), but only for a record the
+        """Restore takes back what an earlier renderer made (the 0.1.15 form), but only for a record the
         owner's md5sums identify, and never over bytes that are not the recorded projection."""
         root, P, raw, old = self.old_c_header()
         cache = root / 'var/cache/apt/archives'
@@ -627,7 +627,7 @@ class Packages(unittest.TestCase):
         self.assertEqual(sorted(client.read_table(P.state('renderer-migration-c-drop-lines-v2.pending'),
                                                   ('path', 'sha_lean'))), [self.C_PATH])
         tried.clear()
-        # a person's --repair-consumers tries the waiting file now (the hooks wait for a change: ORDER 315)
+        # a person's --repair-consumers tries the waiting file now (the hooks wait for a change)
         with patch.object(client, 'deb_members', return_value={self.C_PATH: self.C_AUTHORED}), \
                 patch.object(client, 'restore', spy), contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(client.repair_consumers(P, force=True), 0)
@@ -679,7 +679,7 @@ class Packages(unittest.TestCase):
             self.assertEqual(output.getvalue().split()[0], f'/usr/share/doc/lc-demo/hr{self.C_PATH}:3:1')
 
     def stuck_c_header(self):
-        """ORDER 315: the station's case: an old-form C header whose package version no cache or archive holds,
+        """The station's case: an old-form C header whose package version no cache or archive holds,
         after the migration's first try (pending and waiting written, packages.tsv current)."""
         root, P, raw, old = self.old_c_header()
         with patch.object(client, 'deb_members', return_value={}), contextlib.redirect_stdout(io.StringIO()):
@@ -859,7 +859,7 @@ class Packages(unittest.TestCase):
 
     def test_dpkg_database_includes_its_journal(self):
         """Inside a dpkg run the status file is out of date until dpkg's checkpoint; a maintainer script
-        sees the journal too (ORDER 315: the first install's projection missed packages configured earlier)."""
+        sees the journal too (the first install's projection missed packages configured earlier)."""
         root, P = self.system()
         probe = self.base / 'probe.py'
         probe.write_text('import importlib.machinery, importlib.util, sys\n'
@@ -900,7 +900,7 @@ class Packages(unittest.TestCase):
 
     def test_lc1_markers_are_read_with_dpkg_journal(self):
         """lean.package.installed reads dpkg's database as dpkg-stereo does: inside a dpkg run an lc1
-        package configured earlier is in the journal, not yet in the status file (ORDER 315)."""
+        package configured earlier is in the journal, not yet in the status file."""
         _, _, deb = self.build()
         root, P = self.system()
         self.dpkg(root, '-i', str(deb))
@@ -917,7 +917,7 @@ class Packages(unittest.TestCase):
 
     def test_lc1_markers_follow_the_installed_states(self):
         """A marked package whose files are its version's own keeps its mark however dpkg left it: with its trigger
-        pending or awaited, deconfigured, on hold (ORDER 367); unpacked, it has not settled its conffiles yet."""
+        pending or awaited, deconfigured, on hold; unpacked, it has not settled its conffiles yet."""
         _, _, deb = self.build()
         root, P = self.system()
         self.dpkg(root, '-i', str(deb))
@@ -996,7 +996,7 @@ class Packages(unittest.TestCase):
         self.assertEqual(rec['Conffiles'], {'/etc/default/nis': '898c015bd0f4c11c721e40021ceed095'})
 
     def test_a_moved_conffile_in_its_package_bytes_is_never_edited(self):
-        """ORDER 325: binutils owns /etc/gprofng.rc in Debian's bytes, binutils-common records it as
+        """Binutils owns /etc/gprofng.rc in Debian's bytes, binutils-common records it as
         "newconffile remove-on-upgrade", and dpkg-stereo 0.1.21 took that word for the file's hash and called
         the file changed by the person. Each path is judged by the package whose file list holds it, in
         whichever order the status file lists the two."""
@@ -1026,7 +1026,7 @@ class Packages(unittest.TestCase):
 
     def test_a_person_edit_of_a_moved_conffile_stays_edited(self):
         """The control: the person changes a setting in each conffile; dpkg-stereo leaves them as they made
-        them and verify says EDITED, as before ORDER 325."""
+        them and verify says EDITED, as in earlier versions."""
         root, P = self.moved_conffiles()
         edits = {'/etc/lc-tools.rc': TOOLS_RC.replace('scc all\n', 'scc all:src\n'),
                  '/etc/sysctl.d/90-lc-tools.conf': TOOLS_SYSCTL.replace('= 10', '= 60'),
@@ -1100,7 +1100,7 @@ class Packages(unittest.TestCase):
         person = '/etc/sysctl.d/90-lc-tools.conf'
         (root / person.lstrip('/')).write_text(TOOLS_SYSCTL.replace('= 10', '= 60'))
         left = client.Records(P, 'left')
-        for path in TOOLS_FILES:      # the rows 0.1.21 wrote (ORDER 325's probe of the published 0.1.21)
+        for path in TOOLS_FILES:      # the rows 0.1.21 wrote (the probe of the published 0.1.21)
             left[path] = {'path': path, 'package': 'lc-tools', 'handler': '', 'reason': client.PERSON_CHANGED}
         left.save()
         client.write_packages(P)
@@ -1136,8 +1136,8 @@ class Packages(unittest.TestCase):
             self.assertEqual(client.repair_conffile_owners(P), 0)
 
     def test_restore_names_scale_to_the_station(self):
-        """ORDER 310 measured 68.9 s for restore's filter on the station's 90,217 records with the 47,360
-        C and C++ names the migration passed as a list; a set makes it linear (ORDER 315)."""
+        """Measured: 68.9 s for restore's filter on the station's 90,217 records with the 47,360
+        C and C++ names the migration passed as a list; a set makes it linear."""
         root, P = self.system()
         names = synthetic_records(P, records=90217, c_files=47360)
         t0 = time.monotonic()
@@ -1309,7 +1309,7 @@ class Packages(unittest.TestCase):
 class Status(unittest.TestCase):
     def test_status_names_the_version_as_the_lean_toolkits(self):
         """--status prints the version of the lean toolkit dpkg-stereo carries (lean/__init__.py), so it says
-        "lean", not "dpkg-stereo" (ORDER 339); the renderer identity is not touched."""
+        "lean", not "dpkg-stereo"; the renderer identity is not touched."""
         import lean
         with tempfile.TemporaryDirectory(prefix='test-lc-status-') as d:
             root = Path(d)
@@ -1326,7 +1326,7 @@ class Status(unittest.TestCase):
 @unittest.skipUnless(shutil.which('git') and shutil.which('dpkg-source'), 'needs git and dpkg-source')
 class SourcePackage(unittest.TestCase):
     """build-source.sh puts dpkg-stereo's recipe folder in the source package as git tracks it, so the
-    __pycache__ and *.pyc that running bin/dpkg-stereo in a working checkout leaves never ship (ORDER 339)."""
+    __pycache__ and *.pyc that running bin/dpkg-stereo in a working checkout leaves never ship."""
 
     REPO = Path(__file__).resolve().parents[2]
 
@@ -1341,7 +1341,7 @@ class SourcePackage(unittest.TestCase):
             shutil.copy2(f, root / 'sparky-os/lean')
         (root / 'sparky-os/repo').mkdir(parents=True)
         shutil.copy2(self.REPO / 'repo/provenance.sh', root / 'sparky-os/repo')
-        shutil.copy2(self.REPO / 'repo/reproducible.py', root / 'sparky-os/repo')    # build-source.sh dates and normalizes by it (ORDER 421b)
+        shutil.copy2(self.REPO / 'repo/reproducible.py', root / 'sparky-os/repo')    # build-source.sh dates and normalizes by it
         (root / 'tools').mkdir()
         shutil.copy2(self.REPO.parent / 'tools/copy-recipe.py', root / 'tools')
         return root, recipe

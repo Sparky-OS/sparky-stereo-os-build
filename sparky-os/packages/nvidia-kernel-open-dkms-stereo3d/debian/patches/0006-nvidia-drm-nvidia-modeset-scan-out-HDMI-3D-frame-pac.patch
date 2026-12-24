@@ -29,13 +29,12 @@ Side by side (full) was not admitted at all.
    nv_drm_connector_new() no longer says frame packing is unsupported.
    (nvkms-kapi.h exists twice in the tree and both copies get the field.)
 
-Recovered from the NVIDIA module source that was installed on Daniel's
-machine on 2026-10-01 (a local overlay,
-never committed). Verified then: the module, built for
-7.3.0-rc1-stereo3d with the rest of this work, ran on the RTX 3060 and
-the KDL-46EX725 showed "1080p HD, 12bit, 3D" (sparky-stereo-os docs/first-runs/kwin-2026-10-01
-README, 2026-10-01 03:11, a top and bottom mode). The README records no
-separate NVIDIA run of frame packing or side by side (full) scanout.
+Recovered from the NVIDIA module source that was installed on a workstation
+on 2026-10-01 (a local overlay, never committed). Verified then: the module, built for
+7.3.0-rc1-stereo3d with the rest of this work, ran on the RTX 3060 and the KDL-46EX725 showed
+"1080p HD, 12bit, 3D" (sparky-stereo-os docs/first-runs/kwin-2026-10-01 README, 2026-10-01
+03:11, a top and bottom mode). The README records no separate NVIDIA run of frame packing or
+side by side (full) scanout.
 
 Assisted-by: claude-sonnet (Claude Code subagent)
 ---

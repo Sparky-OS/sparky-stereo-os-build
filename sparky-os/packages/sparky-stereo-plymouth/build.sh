@@ -11,7 +11,7 @@ HERE=$(dirname "$(readlink -f "$0")")
 OUT=$(readlink -f "${1:-.}")
 VERSION=20261119~sparky9~0+lc1
 PKG=sparky-stereo-plymouth
-# the host's facts for the build record, and the source date from the recipe's last commit (ORDER 394b, ORDER 421b)
+# the host's facts for the build record, and the source date from the recipe's last commit
 . "$HERE/../../repo/build-provenance.sh"
 sparky_provenance_init "${SPARKY_BUILD_IMAGE:-plymouth-481-base:1}" "$HERE"
 for ((i = 0; i < ${#SPARKY_PROV_ARGS[@]}; i++)); do
@@ -28,7 +28,7 @@ for f in background.png electron.png logo.png password_dot16.png password_dot.pn
 	password_field16.png password_field.png; do
 	install -m 644 "$HERE/upstream/sparky-lines/$f" "$T/sparky-stereo-lines/$f"
 done
-# the SparkyOS logo (Daniel's wordmark of 2026-10-07: SPARKYOS / POWERED BY DEBIAN / STEREO 3D EDITION), the same
+# the SparkyOS logo (the wordmark: SPARKYOS / POWERED BY DEBIAN / STEREO 3D EDITION), the same
 # picture as sparkyos-plymouth's wordmark.png
 install -m 644 "$HERE/art/wordmark.png" "$T/sparky-stereo-lines/wordmark.png"
 # the edition's default boot splash, at the distribution level: Plymouth reads /etc/plymouth/plymouthd.conf (a chosen
@@ -89,7 +89,7 @@ CONTROL
 chmod 644 "$D/DEBIAN/control" "$D/DEBIAN/md5sums" "$D/DEBIAN/triggers"
 # the gate runs in a container that is given the host's facts; the source package is built again with dpkg-buildpackage
 # (repo/rebuild-script-source.py: payload and controls equal, the genuine .buildinfo and .changes kept, as
-# sparky-stereo-look does), so check-debs writes the complete build record (ORDER 639)
+# sparky-stereo-look does), so check-debs writes the complete build record
 IMAGE=${SPARKY_BUILD_IMAGE:-plymouth-481-base:1}
 TREE=$(cd "$HERE/../../.." && pwd)
 docker run --rm --name "${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINER_PREFIX-}lean-standalone-sparky-stereo-plymouth" --ulimit core=1 --network none --platform linux/amd64 \

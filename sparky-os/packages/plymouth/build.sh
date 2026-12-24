@@ -8,7 +8,7 @@
 # stereo3d-0004: one eye on every screen a stereo boot does not convert, the eyes at the main screen's size,
 # stereo3d-0005: upstream's merge request !488, plymouth-set-default-theme stores a theme in a file that holds only its
 # Daemon header, stereo3d-0006: the same command stores the choice or fails with a sentence, for an empty file too).
-# tests/run.sh SCRIPT runs the real plymouth-set-default-theme on every shape of plymouthd.conf (ORDER 718).
+# tests/run.sh SCRIPT runs the real plymouth-set-default-theme on every shape of plymouthd.conf.
 # The authored source package is made once; the +lc1 source and the binaries come from it through
 # sparky-os/release/build-dh-lean.sh (the tree is left in OUTDIR/plymouth-src beside the orig tarball; REAL_DIR=plymouth-26.134.222).
 #   build.sh DEBIAN_DSC OUTDIR      (in a container with devscripts and quilt: dpkg-source, dch, quilt)

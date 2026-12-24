@@ -7,7 +7,7 @@ Debian's kvantum 1.1.8-1 (Tsu Jan's [Kvantum](https://github.com/tsujan/Kvantum)
 A theme can now set `scroll_arrows_together=true` in its `[%General]` section.
 Both scroll arrows then sit together at the end of the scrollbar: the bottom of a vertical one, the right of a horizontal one, the left in right-to-left layouts.
 The groove starts at the other end.
-This is how the classic Mac OS scroll bars could be set from Mac OS 8.5, and the Kubabbar Glass 9 look uses it (queue row 147).
+This is how the classic Mac OS scroll bars could be set from Mac OS 8.5, and the Kubabbar Glass 9 look uses it.
 
 Only `subControlRect()` changes, in the Qt 6 plugin (`style/Kvantum.cpp`) and the Qt 5 one (`style/qt5/Kvantum5.cpp`), with the key read by both theme parsers and described in `doc/Theme-Config`.
 Kvantum draws the scrollbar and Qt finds what a press hits through `subControlRect()`, so drawing, pressing and holding an arrow follow the new place.

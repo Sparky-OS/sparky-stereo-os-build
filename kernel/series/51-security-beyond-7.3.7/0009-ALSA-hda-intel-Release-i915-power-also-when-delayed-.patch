@@ -27,7 +27,7 @@ Signed-off-by: Kai Vehmanen
 Link: https://patch.msgid.link/20261120150937.2187228-1-kai.vehmanen@linux.intel.com
 Signed-off-by: Takashi Iwai
 Signed-off-by: Sasha Levin
-[ORDER 606: stable-rc linux-7.3.y 7dc950bb32 (v7.3.8-rc1, upstream 0a5550dd94e6), in no 7.3.y release on 2026-12-04 (kernel.org: latest stable 7.3.7); carried because it completes the fix of CVE-2026-139420 (its Fixes: names fbaccb1b19c7, that CVE's fix, which v7.3.7 has). Stable's own diff and message; the header and trailers name people without their addresses (the house rule for carried headers); applies strictly on v7.3.7 + groups 01-50 in this order. Drop it when the release this kernel moves to has it.]
+[stable-rc linux-7.3.y 7dc950bb32 (v7.3.8-rc1, upstream 0a5550dd94e6), in no 7.3.y release on 2026-12-04 (kernel.org: latest stable 7.3.7); carried because it completes the fix of CVE-2026-139420 (its Fixes: names fbaccb1b19c7, that CVE's fix, which v7.3.7 has). Stable's own diff and message; the header and trailers name people without their addresses (the house rule for carried headers); applies strictly on v7.3.7 + groups 01-50 in this order. Drop it when the release this kernel moves to has it.]
 ---
  sound/hda/controllers/intel.c | 5 +++--
  1 file changed, 3 insertions(+), 2 deletions(-)

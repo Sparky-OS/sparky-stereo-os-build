@@ -1,5 +1,5 @@
 #!/bin/bash
-# make-review-images.sh [all | NAME...]  -- the review images of lane 50f, from the base debian:testing image (7b0e755e), Debian
+# make-review-images.sh [all | NAME...]  -- the review images, from the base debian:testing image (7b0e755e), Debian
 # testing from snapshot.debian.org at 20261121T093758Z (rig/SNAPSHOT.md), the frozen deb-multimedia and the stage:
 #   1          Debian's paraview and vtk9 on the published tree r1118a (the red rows)
 #   green-vtk  Debian's paraview on the edition's vtk9 (the vtk9 folder in stage/)

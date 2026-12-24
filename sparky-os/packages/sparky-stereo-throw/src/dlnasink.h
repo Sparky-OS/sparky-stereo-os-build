@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
 // SPDX-License-Identifier: GPL-2.0-or-later
-// What a DLNA television says it plays (row 888, continuation 2): its Sink (ConnectionManager:1 GetProtocolInfo), matched
+// What a DLNA television says it plays: its Sink (ConnectionManager:1 GetProtocolInfo), matched
 // by ConnectionManager's own rule and read for the DLNA profile names, which tell the video codec, the raster, the frame
 // rate and the sound of an MPEG transport stream the set takes.
 #pragma once
@@ -32,11 +32,10 @@ bool matches(const QString &sinkEntry, const QString &protocol, const QString &n
 // the DLNA.ORG_PN of an entry's fourth field ("" when it names none)
 QString profileName(const QString &sinkEntry);
 
-// What the set takes, read from ONE entry of its Sink (row 888, continuation 3, settled 6: modes, sounds and spelling are
-// never a union of several entries, which no single profile of the set may list). The entry is the best of the H.264
-// entries by this order: the largest raster, then the highest rate, then the 188-byte packets, then the set's own order;
-// an entry whose only sounds a Throw cannot carry comes after every other. A mode or a sound the person chose steers the
-// pick to the best entry that lists it.
+// What the set takes, read from ONE entry of its Sink (modes, sounds and spelling are never a union of several entries, which
+// no single profile of the set may list). The entry is the best of the H.264 entries by this order: the largest raster, then
+// the highest rate, then the 188-byte packets, then the set's own order; an entry whose only sounds a Throw cannot carry
+// comes after every other. A mode or a sound the person chose steers the pick to the best entry that lists it.
 struct Reading {
     enum class Video {
         H264, // a profile name says H.264 in MPEG-TS
@@ -59,7 +58,7 @@ struct Reading {
     QList<Mode> allModes; // every mode any one H.264 entry lists, best first: what the person may choose from
     QStringList allSounds; // every sound any one H.264 entry lists that a Throw carries: what the person may choose from
     // every mode and sound that one H.264 entry holds together (an entry that names no sound holds stereo AAC, said), best
-    // mode first: a mode and a sound the person chooses must be one of these (row 888, continuation 4, settled 5)
+    // mode first: a mode and a sound the person chooses must be one of these
     struct Combination {
         Mode mode;
         QString sound;

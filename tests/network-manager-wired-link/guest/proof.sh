@@ -1,12 +1,12 @@
 #!/bin/bash
-# Row 671 inside the guest (wl671-proof.service, after NetworkManager). The scenario is wl671.scenario= on the kernel
+# Inside the guest (wl671-proof.service, after NetworkManager). The scenario is wl671.scenario= on the kernel
 # line; a scenario that reboots keeps its phase in /var/lib/wl671/phase (the root overlay lives as long as QEMU).
 #   red   the published set as it is: the automatic profiles, the link, a new card, a deleted profile and how it is
 #         made again (nmcli device connect)
 #   rows  the published set, the person's own profiles (one edited, one Manual), the upgrade to the successor from
 #         /stage/repo with apt's lines, then after a reboot: the automatic profile, a new card, a card that refuses
 #         negotiation, a deleted profile made again, Ignore chosen again and honoured
-# Every CHECK line is PASS or FAIL; every reading is printed with its UTC time. Sparky Stereo OS, row 671.
+# Every CHECK line is PASS or FAIL; every reading is printed with its UTC time. Sparky Stereo OS.
 set -u
 . /kit/guest/lib.sh
 scen=$(sed -n 's/.*wl671\.scenario=\([^ ]*\).*/\1/p' /proc/cmdline)

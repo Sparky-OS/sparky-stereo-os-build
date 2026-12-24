@@ -19,7 +19,6 @@ the card's conversion becoming ready start it again. An app that takes one size
 is not searched. The phone's channel reports its acknowledgements and aims its
 window at a rate held below the refresh.
 
-Row 1034, milestone 3.
 
 Assisted-by: Claude Opus 5.5
 ---
@@ -49,7 +48,7 @@ index fbf7b051..9d73a4fa 100644
  find_package(WinPR 3.1 REQUIRED)
  find_package(FreeRDP-Server 3.1 REQUIRED)
  find_package(KPipeWire 5.27.80 REQUIRED)
-+# Row 1034: the headset screen's settings (the person's transmission size) and a line on that screen
++# The headset screen's settings (the person's transmission size) and a line on that screen
 +find_package(KF6Screen REQUIRED)
 +find_package(LayerShellQt REQUIRED)
  include(CheckCXXSourceCompiles)
@@ -80,7 +79,7 @@ index 7368d6f2..32acdd58 100644
  )
 +target_compile_definitions(KRdp PRIVATE KRDP_LIBEXECDIR="${KDE_INSTALL_FULL_LIBEXECDIR}")
 +
-+# Row 1034: the line shown on the headset's screen, in a process of its own (see HeadsetOsd.h)
++# The line shown on the headset's screen, in a process of its own (see HeadsetOsd.h)
 +add_executable(krdp_headset_osd osd/main.cpp)
 +target_link_libraries(krdp_headset_osd PRIVATE Qt::Gui LayerShellQt::Interface)
 +install(TARGETS krdp_headset_osd DESTINATION ${KDE_INSTALL_LIBEXECDIR})
@@ -274,7 +273,7 @@ index 00000000..064a9031
 +
 +namespace KRdp
 +{
-+// Row 1034: a line of text shown by this computer on the headset's own screen, over its desktop, so every phone app shows
++// A line of text shown by this computer on the headset's own screen, over its desktop, so every phone app shows
 +// it with no change of its own, in both eyes at the same place. Shown by krdp_headset_osd, a process of its own: the
 +// compositor leaves a screencast client's own windows out of its screencast. Lives on the application's thread; the calls
 +// may come from any thread.
@@ -423,9 +422,9 @@ index 00000000..93ad136e
 +
 +namespace KRdp
 +{
-+// Row 1034: what the person set for the headset's screen in Display Settings, read through libkscreen as the page reads
-+// it: a transmission size of their own (the search never changes it; Daniel, 2026-12-04: "also a user choice overwrite
-+// the auto mode") or Automatic, and the screen's mode (the desktop's resolution; a new one starts the search again).
++// What the person set for the headset's screen in Display Settings, read through libkscreen as the page reads
++// it: a transmission size of their own (the search never changes it) or Automatic, and
++// the screen's mode (the desktop's resolution; a new one starts the search again).
 +class TransmissionChoice : public QObject
 +{
 +    Q_OBJECT
@@ -636,7 +635,7 @@ index e32aacf5..4de15115 100644
 +        return;
 +    }
 +    if (d->calibratingText.isEmpty()) {
-+        // "calibrating auto resolution" (Daniel, 2026-12-04), in the person's language from KRdp's catalogue
++        // "calibrating auto resolution", in the person's language from KRdp's catalogue
 +        QProcess say;
 +        say.start(QStringLiteral("/usr/bin/sparky-stereo-problems"), {QStringLiteral("say"), QStringLiteral("krdp"), QStringLiteral("LOCAL8")});
 +        say.waitForFinished(3000);
@@ -829,7 +828,7 @@ index 00000000..ccd83283
 @@ -0,0 +1,128 @@
 +// SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
 +// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
-+// krdp_headset_osd SCREEN TEXT: one line of text on the headset's screen, over its desktop, until it is ended (row 1034).
++// krdp_headset_osd SCREEN TEXT: one line of text on the headset's screen, over its desktop, until it is ended.
 +// A process of its own because the compositor leaves the windows of a screencast's own client out of that screencast
 +// (KWin's FilteredSceneView hides the requesting client's process), so a window of krdpserver never reaches the phone.
 +#include <LayerShellQt/Window>

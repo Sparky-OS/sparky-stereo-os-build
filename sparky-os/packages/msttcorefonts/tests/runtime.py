@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 # Copyright 2026 Daniel Ramos (Capitain Jack), GPL-3.0-or-later
-"""Run one case in a fresh container with dependencies and the real ORDER 399 hook.
+"""Run one case in a fresh container with dependencies and the real hook.
 
 runtime.py CASE PACKAGE.deb EVIDENCE_DIR
 CASE: accept, refuse, noninteractive, failed-download, retry-refusal, retry-download.

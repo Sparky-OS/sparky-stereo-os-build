@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/17
 # Copyright 2026 under the GNU GPL3 License
-# One owner per device, on recorded devices (ORDER 108, milestone 6). Inside a container as root (the test installs umockdev and udev).
+# One owner per device, on recorded devices. Inside a container as root (the test installs umockdev and udev).
 # Mounts: /pkg (the package folder), /orgb (OpenRGB's 60-openrgb.rules, from the published package), env OWNER_RULES (default /pkg/share/peripherals/62-...).
 # Red: with OpenLinkHub installed and only OpenRGB's rules, the recorded iCUE LINK hub is given to the person (uaccess): the measured clash.
 # Green: with the owner rule it is not; without OpenLinkHub it still is; an empty file in /etc/udev/rules.d gives it back; a device OpenRGB alone
@@ -63,7 +63,7 @@ echo yes >/fx/openlinkhub-upstream; : >/stub/engine.log; run check; [[ $(wc -l <
 echo no >/fx/openlinkhub-upstream; echo no >/fx/openlinkhub-package; run check
 n=$(python3 /pkg/tests/upstream-notice-lang.py 2>&1 | grep -c "^PASS"); [[ $n == 10 ]] && ok "the notice is in the catalogue in all ten languages" || bad "ten languages: $n"
 
-# LACT and HeadsetControl made by upstream's makefile (/usr/local) with the package beside them: one notice each (milestone 11)
+# LACT and HeadsetControl made by upstream's makefile (/usr/local) with the package beside them: one notice each
 for t in lact headsetcontrol; do
 	msg=LOCAL91; [[ $t == headsetcontrol ]] && msg=LOCAL93
 	echo no >/fx/openlinkhub-upstream; echo no >/fx/openlinkhub-package; echo no >/fx/$t-local; echo no >/fx/$t-package; : >/stub/engine.log

@@ -1,5 +1,5 @@
 sparky-stereo-housekeeping
-BleachBit's presets and cleaners that the edition adds: Daniel's safe presets, and the "System mail" cleaner.
+BleachBit's presets and cleaners that the edition adds: the safe presets, and the "System mail" cleaner.
 
 Copyright (C) 2026 Paweł Pijanowski, Daniel Ramos (Capitain Jack) and others, see copyright file.
 
@@ -12,12 +12,12 @@ You should have received a copy of the GNU General Public License along with thi
 Presets
 -------
 
-Daniel, 2026-10-14: "my default settings apply for root and for the user - safe non removing languages"; ORDER, 2026-10-23, item b: ship them as the edition default, "shipped ready".
+The default presets apply to root and to the person; they are safe and remove no languages.
 BleachBit reads one file, `~/.config/bleachbit/bleachbit.ini` (`bleachbit.options_file`, from `$HOME`); it has no system-wide default.
 So the user's preset is `/etc/skel/.config/bleachbit/bleachbit.ini` (a conffile: every account tool copies it for a new person), and root's is copied to `/root/.config/bleachbit/bleachbit.ini` by the first install, only when root has no file.
 A file that exists is never written, an upgrade writes nothing, and root's file is not written again after root deleted it.
 An existing person has no file made for them: copy `/etc/skel/.config/bleachbit/bleachbit.ini` yourself if you want it.
-Both presets are Daniel's A10 files without their `[list/shred_drives]` (BleachBit's free-space wipe targets, one personal path each; no free-space wipe is ticked) and `[hashpath]`.
+Both presets are a workstation's files without their `[list/shred_drives]` (BleachBit's free-space wipe targets, one personal path each; no free-space wipe is ticked) and `[hashpath]`.
 Root's: apt (clean, autoclean, package lists), deepscan (ds_store, thumbs_db, tmp, vim swap), journald, system (cache, memory, rotated logs, tmp), x11 debug logs.
 The user's: evolution cache, firefox (backup, cache, crash reports, vacuum), thunderbird (cache, vacuum), journald, system (cache, rotated logs, tmp).
 Never `system.localizations`, never `apt.autoremove`, and none of the `system_mail` options.
@@ -25,10 +25,10 @@ Never `system.localizations`, never `apt.autoremove`, and none of the `system_ma
 System mail
 -----------
 
-Daniel, 2026-11-05: "that cleaning was due long ago - we should include those as a bleech bit option...(clear internal mailing system)".
+The system's own mail is cleaned as a BleachBit option.
 Machine-generated mail (cron, anacron, netdata, sudo, chkrootkit, mail program bounces) is system logs.
 A person's own mail is not, so the options say plainly what they delete.
-Daniel's presets tick them (Daniel, 2026-11-06: "on the choice - ticked in presets"): the user preset the person's own dead.letter and local mailbox, root's preset the dead letters, every mailbox and the queues of removed mail programs. BleachBit's own defaults leave them unticked, and a person can untick any of them; each option's warning says what it deletes.
+The presets tick them: the user preset the person's own dead.letter and local mailbox, root's preset the dead letters, every mailbox and the queues of removed mail programs. BleachBit's own defaults leave them unticked, and a person can untick any of them; each option's warning says what it deletes.
 
 | Option | What it does | Who |
 | --- | --- | --- |

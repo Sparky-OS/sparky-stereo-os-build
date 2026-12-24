@@ -25,7 +25,7 @@ if [ -n "${EXTRA:-}" ]; then
 fi
 [ -z "${PREVIOUS:-}" ] || GATE+=(-v "$PREVIOUS":/prev:ro -e SPARKY_LC_PREVIOUS_DIR=/prev)
 sparky_provenance_init "$IMAGE" "$HERE"
-# NAME: an optional container name (a lane's own prefix)
+# NAME: an optional container name (a caller's own prefix)
 docker run --rm ${NAME:+--name "$NAME"} --ulimit core=1 --cpus 4 --user "$(id -u):$(id -g)" -e HOME="$SCRATCH/home" -e OUT="$OUT" -e JOBS=4 \
 	"${SPARKY_OPEN_ARGS[@]}" \
 	"${SPARKY_PROV_ARGS[@]}" "${GATE[@]}" -e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH="$SCRATCH/link" \

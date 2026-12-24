@@ -6,7 +6,7 @@ krita (1:6.0.4.1+dfsg-1+stereo3d1) unstable; urgency=medium
     8 bits per channel and has no surface of its own for a stereo pair.
     Debian's packaging moved to Qt 6 and KDE Frameworks 6 (KSeExpr has no
     Qt 6 build in Debian, so its fill layer is not built, as before).
-  * The canvas of a stereo document per eye (queue row 148): a document whose
+  * The canvas of a stereo document per eye: a document whose
     file the stereo layer reads as a pair packed side by side or top and
     bottom (its mark, the person's choice for that file, then its shape), or a
     document with the top-level layers "Left eye" and "Right eye", shows each

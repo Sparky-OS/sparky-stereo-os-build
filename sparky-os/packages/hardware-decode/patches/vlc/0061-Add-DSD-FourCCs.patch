@@ -5,9 +5,8 @@ Origin: upstream, https://code.videolan.org/videolan/vlc/-/commit/8b1217f8a95a76
 Applied-Upstream: master, 8b1217f8a95a76c99635f0a8b47c797f3ecb59a9
 Last-Update: 2026-12-07
 
-[Carried onto VLC 3.0.24 for VLC Stereo, queue row 642, unchanged but
-for the context lines. Without it VLC's avformat demuxer reads a DSF
-file and no decoder takes its stream ("could not identify codec");
+[Carried onto VLC 3.0.24 for VLC Stereo, unchanged but for the context lines. Without it VLC's avformat
+demuxer reads a DSF file and no decoder takes its stream ("could not identify codec");
 FFmpeg's DSD decoders now decode DSF and DFF through VLC's avcodec
 module.]
 ---

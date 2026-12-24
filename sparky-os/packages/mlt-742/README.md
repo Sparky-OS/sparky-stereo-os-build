@@ -1,4 +1,4 @@
-# MLT 7.42.0-1+stereo3d1+lc1 (queue row 1121)
+# MLT 7.42.0-1+stereo3d1+lc1
 
 Debian testing replaced `libsox-ng3` with `libsox-ng5` (sox-ng 14.9.0.1+ds1-1) and rebuilt its `mlt 7.42.0-1` as `7.42.0-1+b1`.
 The published `7.40.0-1+stereo3d13+lc1` then could not be installed fresh, and through `libmlt7` neither could Kdenlive and Krita.

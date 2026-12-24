@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/04
 # Copyright 2026 under the GNU GPL3 License
-# ORDER 346f-3 (U37, U38): an integration catalogue that cannot be read stops the install and is told through the problem engine
+# An integration catalogue that cannot be read stops the install and is told through the problem engine
 # (a program the catalogue does not list still installs alone), and a failed or empty command-not-found refresh in the postinst is
 # told and kept. Fake konsole (records what would be installed) and fake update-command-not-found; run as root in a container.
 # Usage: proof.sh BIN LANGDIR POSTINST [CATALOGDIR]      exit 0 only when every case matches

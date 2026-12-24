@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/04
 # Copyright 2026 under the GNU GPL3 License
-# ORDER 346f-3b: a fixture for stereo-display-info without a graphics card: a fake /sys/class/drm with two connected displays (an
+# A fixture for stereo-display-info without a graphics card: a fake /sys/class/drm with two connected displays (an
 # HDMI television that announces 3D and HDR, a DisplayPort monitor behind nothing) and fake edid-decode, kscreen-doctor, wayland-info,
 # uname, dpkg-query, eglinfo and vulkaninfo that print fixed text. Usage: fixture.sh DIR  (then run the script with SPARKY_STEREO_INFO_DRM=DIR/drm and
 # PATH=DIR/bin:...). The text is shaped like the real tools' output, as far as the script reads it.

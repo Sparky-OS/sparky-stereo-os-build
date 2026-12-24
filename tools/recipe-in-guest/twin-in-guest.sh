@@ -1,5 +1,5 @@
 #!/bin/bash
-# Row 1016: a recipe's i386 twin built in an i386 build guest, for the same reason as recipe-in-guest.sh (the Lean Code
+# A recipe's i386 twin built in an i386 build guest, for the same reason as recipe-in-guest.sh (the Lean Code
 # gate needs bubblewrap, which a confined container cannot give). The recipe folder brings the steps as
 # build-i386-in-container.sh (the ones its build-i386.sh runs in an i386 container) and the comparison of the twins as
 # check-twins.py; the guest's root is an i386 Debian (buildguest-build.sh with PLATFORM=linux/386), booted by the

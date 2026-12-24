@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exploration watcher for row 1016's guest: nl80211 station events on one interface, read only.
+"""Exploration watcher for the guest: nl80211 station events on one interface, read only.
 
   nlwatch.py IFACE SECONDS
 

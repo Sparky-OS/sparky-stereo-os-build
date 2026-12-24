@@ -1,6 +1,6 @@
 sparky-stereo-lights (0.2.1) unstable; urgency=medium
 
-  * Lights at login (queue row 602, continuation 3): OpenRGB's own "Load Profile on Open" is the person's. Reading it
+  * Lights at login: OpenRGB's own "Load Profile on Open" is the person's. Reading it
     changes nothing; with "As they were when the session ended" the entry writes it only to follow an act of a session:
     a profile loaded (on, that profile), the lights turned off by the entry's switch or by OpenRGB's own "Lights Off"
     (off); lights turned on without a profile are an act with nothing to write. The last act is kept under new keys
@@ -25,7 +25,7 @@ sparky-stereo-lights (0.2.1) unstable; urgency=medium
 
 sparky-stereo-lights (0.2.0) unstable; urgency=medium
 
-  * First package (queue row 602, milestone 2): the Lights entry for OpenRGB and the Graphics card entry for LACT in
+  * First package: the Lights entry for OpenRGB and the Graphics card entry for LACT in
     Plasma's system tray, one binary each, with their program as a dependency; the shared views, settings page and ten
     languages in sparky-stereo-lights-common, with the one Hardware entry a person can choose instead of one entry for
     each job.

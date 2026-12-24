@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds the two audio images of the lab: lab22-audio-stock:1 (Debian's PipeWire and WirePlumber, the rig's fake sound
 # devices) and lab22-audio-ours:1 (the same with the edition's sparky-stereo-audio installed by apt).
-#   build-audio.sh SKILLS_CLONE STAGE_DIR REPO_TREE      needs DOCKER_HOST (the lane's socket)
+#   build-audio.sh SKILLS_CLONE STAGE_DIR REPO_TREE      needs DOCKER_HOST (the container socket)
 # SKILLS_CLONE holds skills/audio/bench/rig, STAGE_DIR the sparky-stereo-audio .deb files (a flat apt repository with a
 # Packages file), REPO_TREE the published tree (read only; sparky-stereo-problems comes from it).
 # Containers are named lab22-build-*, started with --pull=never, apt over HTTPS only.

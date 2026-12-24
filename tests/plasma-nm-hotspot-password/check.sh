@@ -1,5 +1,5 @@
 #!/bin/bash
-# Row 1016, continuation 7: plasma-nm's hotspot password as the network applet and the settings dialog see it, through
+# plasma-nm's hotspot password as the network applet and the settings dialog see it, through
 # the real libplasmanm_editor of a plasma-nm package, on fresh accounts (two processes on one session bus, hashes only).
 # usage: check.sh PLASMA_NM_DEB [RUNS]   (DOCKER_HOST set; images: a Qt 6 build image and a KDE runtime image)
 # Red: plasma-nm 4:6.7.4-2+stereo3d4+lc1 (two passwords in A, B and C). Green: +stereo3d5 (one password everywhere).

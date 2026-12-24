@@ -116,7 +116,7 @@ static int decoding_choice(const char *variable, const char *key, int unchosen)
 int media_gpu_route_copy_back(void)
 {
     /* on unless the person turns it off, or the machine's record says it measured worse than software there
-     * (Daniel, 2026-12-06: "if a10 can do it, so do any latter hardware") */
+     * */
     return decoding_choice("MEDIA_GPU_ROUTE_COPY_BACK", "CopyBack", 1);
 }
 

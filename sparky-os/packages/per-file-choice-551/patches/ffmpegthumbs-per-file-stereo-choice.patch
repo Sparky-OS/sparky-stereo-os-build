@@ -1,4 +1,4 @@
-Description: Read the per-file stereo choice from the stereo layer's store; a hand-chosen anaglyph gives both views (ORDER 512 and 551)
+Description: Read the per-file stereo choice from the stereo layer's store; a hand-chosen anaglyph gives both views
  The video thumbnailer reads the person's per-file choice (the input packing, Not 3D, the swap) with
  Stereo::Picture::fileChoice() instead of the file attribute user.stereo-policy.swap-eyes. Needs libstereo-layer-dev
  (>= 1.18.0).

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/24
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS: the next +lc1 source of qt6-base, +stereo3d24 (queue row 863): the published +stereo3d23+lc1 source
+# Sparky Stereo OS: the next +lc1 source of qt6-base, +stereo3d24: the published +stereo3d23+lc1 source
 # (next-source-23.sh, published in r1123a) unpacked, the patches of patches/o863-*.patch appended to its series, the
 # Wayland client's problem messages (lang/, unchanged since +stereo3d23), the manifest of the patches that are ours made
 # again with them, and the changelog entry of the plain version then the Lean Code entry on top of that source's history
@@ -32,8 +32,8 @@ for p in "$HERE"/patches/o863-*.patch; do
 	cp "$p" "$W/overlay/patches/"
 	echo "$name" >> "$W/overlay/patches/series"
 done
-# the Wayland client's problem messages (ORDER 574, LOCAL5 since ORDER 583), made into its journal catalogs at
-# package build time; every key of the previous catalogs stays, byte for byte (row 863 adds none)
+# the Wayland client's problem messages (LOCAL5), made into its journal catalogs at
+# package build time; every key of the previous catalogs stays, byte for byte (this step adds none)
 [ -e "$W/previous/debian/lang/en" ] || { echo "the previous source has no debian/lang" >&2; exit 2; }
 for l in en pl pt_BR fr de es ja ko zh_CN zh_TW; do
 	grep -vxF -f "$HERE/lang/$l" "$W/previous/debian/lang/$l" && { echo "lang/$l lost a line of the previous catalog" >&2; exit 2; }

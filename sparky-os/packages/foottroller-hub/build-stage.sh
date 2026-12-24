@@ -1,6 +1,6 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The lane launcher supplies the clean recipe commit and the local build inventory.
+# The caller supplies the clean recipe commit and the local build inventory.
 set -euo pipefail
 recipe=$(cd "$(dirname "$0")" && pwd)
 toolkit=$(cd "$recipe/../.." && pwd)

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Boot the proof guest for one scenario and keep its console. usage: guest-run.sh SCRATCH SCENARIO [MINUTES]
-# Sparky Stereo OS, row 1016; modeled on row 1019's tools/guest-run.sh. Container PREFIX-guest-SCENARIO: only /dev/kvm passed (QEMU's KVM), no
-# network, the lane's user, 2 CPUs; the root image is read only (snapshot=on: the guest's writes go to a throwaway
+# Sparky Stereo OS; modeled on the guest run of the Wi-Fi frames work (not in this repository). Container PREFIX-guest-SCENARIO: only /dev/kvm passed (QEMU's KVM), no
+# network, the calling user, 2 CPUs; the root image is read only (snapshot=on: the guest's writes go to a throwaway
 # overlay); the kit and the stage shared read only, the results folder writable.
 set -euo pipefail
 S=${1:?scratch}; scen=${2:?scenario}; minutes=${3:-20}

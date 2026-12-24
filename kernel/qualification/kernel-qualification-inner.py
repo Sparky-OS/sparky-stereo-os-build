@@ -42,7 +42,7 @@ for required in [headers / '.config', headers / 'Module.symvers',
 assert os.access('/dev/kvm', os.R_OK | os.W_OK), 'KVM is required for this matrix'
 assert (inputs / 'guest/bin/scx_simple').is_file()
 assert (inputs / 'settings/usr/lib/sysctl.d/70-sparky-stereo.conf').is_file()
-# SPARKY_UNSIGNED=1: the image is still unsigned (before the release coordinator signs it). The bench then signs it with
+# SPARKY_UNSIGNED=1: the image is still unsigned (before it is signed at release). The bench then signs it with
 # its own throw-away key, exactly as it does for any kernel it is given, and the edition certificate is not involved.
 unsigned_mode = os.environ.get('SPARKY_UNSIGNED') == '1'
 if unsigned_mode:
@@ -71,7 +71,7 @@ run('features', bench + ['--load-modules', 'virtio_blk efivarfs binder_linux nts
     ['custom'], env)
 run('modules', bench + ['--load-modules', 'virtio_blk vkms rtw89_8852au rtw89_8852cu rtw89_8922au rtw89_8922de amdgpu nouveau',
     '--guest-script', '/inputs/modules.sh', '--guest-dir', '/inputs/guest', 'run', 'custom'], ['custom'], env)
-# build 17 on (ORDER 627): TCP over loopback, IPv4 and IPv6, without and with SYN cookies, through the paths series group 46 changed
+# build 17 on: TCP over loopback, IPv4 and IPv6, without and with SYN cookies, through the paths series group 46 changed
 run('tcp', bench + ['--guest-script', '/inputs/tcp.sh', '--guest-dir', '/inputs/guest', 'run', 'custom'], ['custom'], env)
 run('settings-kexec', bench + settings + ['run', 'kexec'], ['kexec'], env)
 run('legacy-bios', bench + ['--bios', 'run', 'policy'], ['policy'], env)

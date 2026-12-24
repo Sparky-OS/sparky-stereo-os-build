@@ -8,7 +8,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 out=$(realpath -m "$1")
 input=$(realpath "$2")
 toolkit=$(realpath "$3")
-# ORDER 421: the source's date is the recipe's, the date of its own changelog entry: no clock, zone, umask or checkout time
+# The source's date is the recipe's, the date of its own changelog entry: no clock, zone, umask or checkout time
 # reaches the bytes (SOURCE_DATE_EPOCH for dpkg-source's tar times, debian/ and its include-binaries normalized before each dpkg-source -b).
 entry_date=$(sed -n 's/^ -- [^>]*>  //p' "$HERE/changelog-stereo3d55.txt" | head -1)
 SOURCE_DATE_EPOCH=$(date -u -d "$entry_date" +%s)
@@ -24,7 +24,7 @@ cp "$input/kwin_6.7.4-2+stereo3d54+lc1.dsc" "$input/kwin_6.7.4-2+stereo3d54+lc1.
 dpkg-source -x kwin_6.7.4-2+stereo3d54+lc1.dsc source
 python3 "$toolkit/repo/plain-from-lc.py" --save-plan "$out/published-preserve.json" source
 cd source
-# +54 carries every earlier patch, including ORDER 487b's versioned depth events.
+# +54 carries every earlier patch, including the versioned depth events.
 grep -qx s54-0002-wayland-Respect-the-stereo-depth-limits-event-version.patch debian/patches/series
 for patch in "$HERE"/patches/s55-*.patch; do
     name=$(basename "$patch")

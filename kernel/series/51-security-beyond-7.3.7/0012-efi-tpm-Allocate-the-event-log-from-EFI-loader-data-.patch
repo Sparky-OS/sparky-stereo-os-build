@@ -41,7 +41,7 @@ Tested-by: Jasmeet (Jazz) Bhatia
 Fixes: 77d48d39e991 ("efistub/tpm: Use ACPI reclaim memory for event log to avoid corruption")
 Signed-off-by: Ard Biesheuvel
 Signed-off-by: Sasha Levin
-[ORDER 606: stable-rc linux-7.3.y ce2d15143d (v7.3.8-rc1, upstream cc919b0db7d3), in no 7.3.y release on 2026-12-04 (kernel.org: latest stable 7.3.7); carried because it completes the fix of CVE-2024-49858 (its Fixes: names 77d48d39e991, that CVE's fix, which v7.3.7 has). Stable's own diff and message; the header and trailers name people without their addresses (the house rule for carried headers); applies strictly on v7.3.7 + groups 01-50 in this order. Drop it when the release this kernel moves to has it.]
+[stable-rc linux-7.3.y ce2d15143d (v7.3.8-rc1, upstream cc919b0db7d3), in no 7.3.y release on 2026-12-04 (kernel.org: latest stable 7.3.7); carried because it completes the fix of CVE-2024-49858 (its Fixes: names 77d48d39e991, that CVE's fix, which v7.3.7 has). Stable's own diff and message; the header and trailers name people without their addresses (the house rule for carried headers); applies strictly on v7.3.7 + groups 01-50 in this order. Drop it when the release this kernel moves to has it.]
 ---
  arch/x86/platform/efi/efi.c        | 8 ++++++++
  drivers/firmware/efi/libstub/tpm.c | 2 +-

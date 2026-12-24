@@ -3,7 +3,7 @@
 """The version table: every renderer identity a release of this toolkit carried, each lean version with the code
 digest of the renderer that built under it (project.code_sha256: RENDERER_FILES and every lang_*.py).
 
-One label, one renderer (ORDER 352): a change to a renderer file moves the digest, so it needs the next VERSION
+One label, one renderer: a change to a renderer file moves the digest, so it needs the next VERSION
 and its row here, in the same change. tests/test_identities.py fails when this toolkit's own digest is not
 its VERSION's row, and release.check_debs refuses a package whose lc1 manifest pairs a label with a digest
 this table does not give it (every build-tree, check-debs, check-selection and check-repo run).
@@ -44,37 +44,37 @@ RELEASED = {
                'lean 0.1.22 (collapse-blank,pointer,c-drop-lines) code 469db99475b2e77c'},
     '0.1.23': {'26ccce6201a30ee14a50006856be96ec05bf46b12f8e053a9a1b926e8578334c':
                'lean 0.1.23 (collapse-blank,pointer,c-drop-lines) code 26ccce6201a30ee1'},
-    # ORDER 352: the Zig adapter and 346c's Perl rule, released under their own label
+    # The Zig adapter and 346c's Perl rule, released under their own label
     '0.1.24': {'d426fe3fd950a527223d5e1972b5525f6f499002b0abbfb1bb2f782dcd99c57a':
                'lean 0.1.24 (collapse-blank,pointer,c-drop-lines) code d426fe3fd950a527'},
-    # ORDER 372: Perl quotes, including /x pattern text, remain literal.
+    # Perl quotes, including /x pattern text, remain literal.
     '0.1.25': {'de4a718bfb6893b85c8054898082ad54b6cceb6c278fb22436930f3a987cd7c5':
                'lean 0.1.25 (collapse-blank,pointer,c-drop-lines) code de4a718bfb6893b8'},
-    # ORDER 390: alternative driver policies in archive qualification.
+    # Alternative driver policies in archive qualification.
     '0.1.26': {'9a83b16f4d70007e2aa7b82f6eef9a99119fb8953462ec4f8e0d516551fddef0':
                'lean 0.1.26 (collapse-blank,pointer,c-drop-lines) code 9a83b16f4d70007e'},
-    # ORDER 390: a selected alternative policy orders the names it pins as on an installed system; a case that uses a
+    # A selected alternative policy orders the names it pins as on an installed system; a case that uses a
     # pinned name must install under every coinstallable policy.
     '0.1.27': {'3ee1f0b77127a873731534113f4b41dfd53b55a2606bece7d684804693b79a72':
                'lean 0.1.27 (collapse-blank,pointer,c-drop-lines) code 3ee1f0b77127a873'},
-    # ORDER 394b: lean.debhelper and lean.release check-debs write the build record beside the .deb files.
+    # lean.debhelper and lean.release check-debs write the build record beside the .deb files.
     '0.1.28': {'a79f7be67b527027657a7cb1c3aff678bf5b7ecc042bc9316346468c7e59f046':
                'lean 0.1.28 (collapse-blank,pointer,c-drop-lines) code a79f7be67b527027'},
-    # ORDER 533: the Rust adapter (lang_rust.py), for build inputs under a language plan; installed Rust files stay authored.
+    # The Rust adapter (lang_rust.py), for build inputs under a language plan; installed Rust files stay authored.
     '0.1.29': {'1c8f4978a3646f2dfc2fae2eed4636e2da1a2dd5bbf44cffbfb60abdbbff30fb':
                'lean 0.1.29 (collapse-blank,pointer,c-drop-lines) code 1c8f4978a3646f2d'},
-    # ORDER 108 milestone 9: the Go adapter (lang_go.py), for build inputs under a language plan; installed Go files stay authored.
+    # The Go adapter (lang_go.py), for build inputs under a language plan; installed Go files stay authored.
     '0.1.30': {'44c285cbedd14ec1f253b092314360a0ee32e36142a0d4398d20739439ef9151':
                'lean 0.1.30 (collapse-blank,pointer,c-drop-lines) code 44c285cbedd14ec1'},
-    # Rows 629/802: the startup files bash reads (.bash_aliases, .bash_logout, .bash_profile, .bash_login, .profile) are
+    # The startup files bash reads (.bash_aliases, .bash_logout, .bash_profile, .bash_login, .profile) are
     # shell by their name, as /etc/skel/.bashrc was by its path.
     '0.1.31': {'7c590f9475843d26831db3753dd954d9a450b92d8a7f25c7fb4d7a4f16159f42':
                'lean 0.1.31 (collapse-blank,pointer,c-drop-lines) code 7c590f9475843d26'},
-    # Row 825 (found by row 77): a .qml file's check reads QML's '@' (T_AT, an annotation) as a token of its own; the
+    # A .qml file's check reads QML's '@' (T_AT, an annotation) as a token of its own; the
     # render is unchanged, and so is a JavaScript file's check.
     '0.1.32': {'ae496e74be2b97cc82e68fb1a1349dc4d0f4361f4396fe8f716d5b5fc017044f':
                'lean 0.1.32 (collapse-blank,pointer,c-drop-lines) code ae496e74be2b97cc'},
-    # Row 137 with row 148: GIMP's Goat Exercises show their own installed source, so it stays authored (consumers.py);
+    # GIMP's Goat Exercises show their own installed source, so it stays authored (consumers.py);
     # a Python script that opens its own path through os.path.realpath, os.path.abspath or pathlib is left, as one
     # that opens __file__ was.
     '0.1.33': {'30c77e49dc5a2cf14c0b1781643d5b6c897af7c5c2ba3833f0d383006767a8e1':

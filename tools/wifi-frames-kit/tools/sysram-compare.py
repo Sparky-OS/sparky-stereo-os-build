@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Compare the CONN_INFRA SYSRAM span of the Windows driver's runtime data file with a sysram-read.py output, by
-counts only: no byte of either side is printed (the Windows file holds the card's address and stays in the lane).
+counts only: no byte of either side is printed (the Windows file holds the card's address and is not published).
 
   sysram-compare.py WINDOWS_FILE SYSRAM_READ [--block N]
 

@@ -1,11 +1,11 @@
-# Sparky Stereo OS, ORDER 592: vlc-stereo +stereo3d21, the +stereo3d20+lc1 source (staged by ORDER 578, published by round r1116a) made plain again (repo/plain-from-lc.py), with 3d-0050 (a film with a picture and no audio track says so: the volume control's tooltip and, once the picture is there, a message of five seconds on it; the rule is the stereo layer's Stereo::NoSound::applies, ORDER 579) added as its own patch, and 3d-0051 and the PipeWire output's upstream fix 30fbe5f3f6 (VLC Stereo's own catalogues are read: its data directory is the one it was configured for, not Debian's /usr/share/vlc), built through Lean Code. Runs as root inside a container of the published set (Debian testing, deb-multimedia and the edition's repository pinned at 1001); mounts: /in the +stereo3d20+lc1 source package, /toolkit sparky-os, /prev the +stereo3d20+lc1 .deb files for the link and start gate, /out. Created by Daniel Ramos (Capitain Jack) 2026/11/16
+# vlc-stereo +stereo3d21, the +stereo3d20+lc1 source (staged, published by round r1116a) made plain again (repo/plain-from-lc.py), with 3d-0050 (a film with a picture and no audio track says so: the volume control's tooltip and, once the picture is there, a message of five seconds on it; the rule is the stereo layer's Stereo::NoSound::applies) added as its own patch, and 3d-0051 and the PipeWire output's upstream fix 30fbe5f3f6 (VLC Stereo's own catalogues are read: its data directory is the one it was configured for, not Debian's /usr/share/vlc), built through Lean Code. Runs as root inside a container of the published set (Debian testing, deb-multimedia and the edition's repository pinned at 1001); mounts: /in the +stereo3d20+lc1 source package, /toolkit sparky-os, /prev the +stereo3d20+lc1 .deb files for the link and start gate, /out. Created by Daniel Ramos (Capitain Jack) 2026/11/16
 # Copyright 2026 under the GNU GPL3 License
 set -euo pipefail
 REPRO=/toolkit/repo/reproducible.py
 : "${SOURCE_DATE_EPOCH:?a source is dated by its recipe, never by the clock: export SOURCE_DATE_EPOCH (python3 sparky-os/repo/reproducible.py epoch RECIPE_DIR) or run through build-provenance.sh}"
 SOURCE_DATE_RFC2822=$(python3 "$REPRO" rfc2822 "$SOURCE_DATE_EPOCH")
 export SOURCE_DATE_EPOCH SOURCE_DATE_RFC2822
-# apt over HTTPS only (ORDER 400b, CVE-2026-109518): the container mounts the host's CA bundle at /run/host-ca.crt and
+# apt over HTTPS only (CVE-2026-109518): the container mounts the host's CA bundle at /run/host-ca.crt and
 # tools/https-only-apt.sh at /run/https-only-apt.sh (read-only); a missing helper stops the script
 sh /run/https-only-apt.sh || exit 1
 export DEBIAN_FRONTEND=noninteractive DEB_BUILD_OPTIONS=parallel=4 DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com

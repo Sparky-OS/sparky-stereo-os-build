@@ -1,6 +1,6 @@
 anthropic-agent-skills
 Anthropic's public Agent Skills (https://github.com/anthropics/skills) as a package of the edition, unchanged from one commit,
-for every AI partner program on the computer that reads skill folders (queue row 808).
+for every AI partner program on the computer that reads skill folders.
 
 Packaging by Daniel Ramos (Capitain Jack); the skills are Anthropic's, see debian/copyright.
 

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-only
-"""Where a kernel build's scratch (SPARKY_MIGRATION_WORK) may go (ORDER 638): any local solid-state disk with room,
+"""Where a kernel build's scratch (SPARKY_MIGRATION_WORK) may go: any local solid-state disk with room,
 never a hard disk or a network mount, with the house floors only: 1 GiB on the root file system, 2 GiB on another disk.
 
     floor_gib(PATH)   the house floor of the disk that holds PATH

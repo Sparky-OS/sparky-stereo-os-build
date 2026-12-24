@@ -1,13 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// sparky-stereo-hotspot (row 1016): the edition's hotspot comes up where devices can join it, shares the internet,
+// sparky-stereo-hotspot: the edition's hotspot comes up where devices can join it, shares the internet,
 // and tells the person when it cannot.
 //
-// Daniel, 2026-11-29: "the idea here is that is shares the internet and also connect the pc to the android/iphone for
-// sharing the screen with flatheaset or the VR versions"; "see why it must be saved?" (a start must never wait for a
-// password window); 2026-11-30: "keep the channels as high as possible"; power saving off only while the hotspot is up
-// (in the kernel's driver, not here). The rule and its measurements: rule.zig; the card: nl.zig; NetworkManager: nm.zig.
+// It shares the internet and connects the computer to a phone that shows its screen (Flat Headset and the VR programs). A
+// start must never wait for a password window; the channel is as high as possible; power saving off only while the
+// hotspot is up (in the kernel's driver, not here). The rule and its measurements: rule.zig; the card: nl.zig;
+// NetworkManager: nm.zig.
 //
 //   start [--iface IF]      the name, password and the person's channel (0: automatic) come on standard input as
 //                           ssid=, psk=, channel= lines; each device that asked for the hotspot adds one line,
@@ -286,7 +286,7 @@ fn personsFirewall(a: Allocator, bus: *nm.Bus) ?[]const u8 {
             if (field(conf, "ENABLED")) |v| if (std.mem.eql(u8, std.mem.trim(u8, v, " \"'"), "yes")) return "ufw";
         }
     }
-    // iptables rules a person saved with iptables-persistent (decided in review, 2026-12-01: read and told the same way)
+    // iptables rules a person saved with iptables-persistent: read and told the same way, since the hotspot's traffic passes Docker's before them
     if (std.mem.eql(u8, bus.unitState("netfilter-persistent.service"), "active")) return "iptables, netfilter-persistent";
     if (std.mem.eql(u8, bus.unitState("nftables.service"), "active")) return "nftables";
     return null;
@@ -341,9 +341,9 @@ fn measure(a: Allocator, bus: *nm.Bus, dev: []const u8, ifindex: u32) MeasureErr
 
 // ---- start
 
-// A device that asked for the hotspot (Daniel, 2026-12-01: "the channel deppends on the phone as well, so, our programs
-// negotiate, not the link"): the channels it can use, or only its bands, as its own platform reads them; `said` false
-// when it could not tell (then nothing is started on a guess: "no compatible wifi, please connect usb cable")
+// A device that asked for the
+// hotspot: the channels it can use, or only its bands, as its own platform reads them; `said` false
+// when it could not tell (then nothing is started on a guess: the person is asked for the USB cable)
 const Device = struct { channels: ?[]const u32 = null, band24: bool = false, band5: bool = false, said: bool = false };
 
 const Request = struct {
@@ -509,7 +509,7 @@ const StartResult = struct { channel: u32, width: u32, kind: rule.Kind, active: 
 
 // Chooses and starts; `exclude` holds the channels this session already tried. Says why it stops, never silently.
 // Is the installed network-manager the edition's (its version carries +stereo3d), which asks for the secondary channel
-// below where the primary is the upper member of its 40 MHz pair? Debian's 1.58 asks above only (row 1016)
+// below where the primary is the upper member of its 40 MHz pair? Debian's 1.58 asks above only
 fn nmAsksSecondaryBelow(a: Allocator) bool {
     const st = readFile(a, "/var/lib/dpkg/status", 64 << 20) orelse return false;
     const at = std.mem.indexOf(u8, st, "\nPackage: network-manager\n") orelse return false;
@@ -664,8 +664,8 @@ fn standardsText(a: Allocator, s: u8, five: bool) []const u8 {
     return b.items;
 }
 
-// The PC's side of the negotiation (Daniel, 2026-12-01: "the pc also might have different harware - see why it must be
-// negotiated?"): what this card may serve here, read from the card; no list of channels is written into the program
+// The PC's side of the
+// negotiation: what this card may serve here, read from the card; no list of channels is written into the program
 fn cmdChannels(a: Allocator, wanted: []const u8) u8 {
     var bus = nm.Bus.open(a) catch {
         errOut(a, "sparky-stereo-hotspot: NetworkManager is not reachable\n", .{});
@@ -723,7 +723,7 @@ fn cmdStart(a: Allocator, wanted: []const u8) u8 {
     return rc;
 }
 
-// ---- the profile's life in NetworkManager (continuation 6). The profile is kept in NetworkManager's memory, so that a
+// ---- the profile's life in NetworkManager. The profile is kept in NetworkManager's memory, so that a
 // restart of NetworkManager keeps it and its password (nm.zig, startAp); whenever the hotspot ends otherwise (a stop by
 // the person, the network applet or the device that asked; a start that failed) it is deleted, as NetworkManager
 // deleted the volatile profile of 0.1.4 at its end.
@@ -1117,7 +1117,7 @@ fn unlinkPath(a: Allocator, path: []const u8) void {
     _ = sys.unlink(z.ptr);
 }
 
-// ---- the internet's path (continuation 6). A device on the hotspot reaches the internet only when the device that
+// ---- the internet's path. A device on the hotspot reaches the internet only when the device that
 // carries this computer's internet forwards too: the kernel checks forwarding on the device a packet comes in on, and
 // the answers come in on that one. NetworkManager 1.56 and newer set forwarding per device: on the shared one, and,
 // with ipv4.forwarding auto (its default), on every device it activates while a shared connection is up, never on one
@@ -1263,7 +1263,7 @@ fn pathRestore(a: Allocator, iface: []const u8) void {
     if (keep_lines.items.len == 0) unlinkPath(a, PATH_RECORD) else _ = writeFileAtomic(a, PATH_RECORD, keep_lines.items);
 }
 
-// ---- after a restart of NetworkManager (continuation 6). NetworkManager takes every Wi-Fi device down when it quits
+// ---- after a restart of NetworkManager. NetworkManager takes every Wi-Fi device down when it quits
 // ("Wi-Fi devices cannot be assumed and are always taken down", unmanaged_on_quit in nm-device-wifi.c) and tells its
 // dispatcher's "down" then; its upgrade restarts it (the package's postinst). Measured in the guest: during a restart the
 // dispatcher's "down" comes while NetworkManager.service is deactivating, inactive or already activating again; at a
@@ -1714,11 +1714,11 @@ fn cmdIsAp(a: Allocator, iface: []const u8) u8 {
     return if (info.iftype == nl.IFTYPE_AP) 0 else 1;
 }
 
-// ---- the cable (row 1016): when no Wi-Fi works for both, a device's USB network carries the link. Daniel, 2026-12-01:
-// "no compatible wifi, please connect usb cable"; continuation 3: the cable is a working path, the last one, and the
-// sentence names it only when it will work. Android's USB tethering is RNDIS or NCM (rndis_host, cdc_ncm; cdc_ether
-// and cdc_eem for older gadgets), an iPhone's Personal Hotspot over USB is ipheth. The device is the router there:
-// this computer takes an address from it, never its default route (it keeps its own internet) and marks it metered.
+// ---- the cable: when no Wi-Fi works for both, a device's USB network carries the link.
+// The cable is a working path, the last one, and the sentence names it only when it will work. Android's USB tethering
+// is RNDIS or NCM (rndis_host, cdc_ncm; cdc_ether and cdc_eem for older gadgets), an iPhone's Personal Hotspot over USB
+// is ipheth. The device is the router there: this computer takes an address from it, never its default route (it keeps
+// its own internet) and marks it metered.
 
 const TETHER_DRIVERS = [_][]const u8{ "rndis_host", "cdc_ncm", "cdc_ether", "cdc_eem", "ipheth" };
 const DEVICE_TYPE_ETHERNET: u32 = 1;

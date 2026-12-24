@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/01
 # Copyright 2026 under the GNU GPL3 License
-# payload-map-proof.sh DSC OUT: red and green for debian/sparky-lean-payload-sources.json (ORDER 311).
+# payload-map-proof.sh DSC OUT: red and green for debian/sparky-lean-payload-sources.json.
 # nvidia-kernel-open-dkms-stereo3d installs a copy of its source tree in /usr/src/nvidia-VERSION. Without a payload map,
 # lean.debhelper restores the authored text of those copies by content hash before the payload pass; when the native pass
 # has made comment-only files identical to files the source ships empty, the hash restore fills the empty ones (the

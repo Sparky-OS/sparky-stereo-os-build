@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 # SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The Overview presets' tests (queue row 182): for each fixture computer the preset chosen, every card on the "every
+"""The Overview presets' tests: for each fixture computer the preset chosen, every card on the "every
 GPU" presets, each card's reported sensors on the page and no sensor its driver does not report, the not-reported note
 in the ten languages; then the login flow on a person's folders: the first choice once, the fast path, a hardware
 change that composes again only the presets the person did not edit or remove, a person who had arranged their pages,

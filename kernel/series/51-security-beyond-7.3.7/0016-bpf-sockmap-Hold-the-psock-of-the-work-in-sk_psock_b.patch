@@ -16,7 +16,7 @@ Fixes: 8259eb0e06d8 ("bpf, sockmap: Avoid using sk_socket after free when sendin
 Signed-off-by: Alexei Starovoitov
 Link: https://patch.msgid.link/20261125032938.670542-46-alexei.starovoitov@gmail.com
 Signed-off-by: Sasha Levin
-[ORDER 606: stable-rc linux-7.3.y 9427d65a78 (v7.3.8-rc1, upstream 9abfa0ad4f76), in no 7.3.y release on 2026-12-04 (kernel.org: latest stable 7.3.7); carried because it completes the fix of CVE-2025-38154 (its Fixes: names 8259eb0e06d8, that CVE's fix, which v7.3.7 has). Stable's own diff and message; the header and trailers name people without their addresses (the house rule for carried headers); applies strictly on v7.3.7 + groups 01-50 in this order. Drop it when the release this kernel moves to has it.]
+[stable-rc linux-7.3.y 9427d65a78 (v7.3.8-rc1, upstream 9abfa0ad4f76), in no 7.3.y release on 2026-12-04 (kernel.org: latest stable 7.3.7); carried because it completes the fix of CVE-2025-38154 (its Fixes: names 8259eb0e06d8, that CVE's fix, which v7.3.7 has). Stable's own diff and message; the header and trailers name people without their addresses (the house rule for carried headers); applies strictly on v7.3.7 + groups 01-50 in this order. Drop it when the release this kernel moves to has it.]
 ---
  net/core/skmsg.c | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)

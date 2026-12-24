@@ -10,7 +10,7 @@ Description: policy: no fallback sound connection to a computer
  when the remote's class of device has major class Computer (0x01); headsets,
  speakers and phones keep it. A person connects sound between two computers.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
-Origin: vendor, https://github.com/Sparky-OS/sparky-stereo-os (queue row 990)
+Origin: vendor, https://github.com/Sparky-OS/sparky-stereo-os
 Bug-Upstream: none found: bluez master (commits on plugins/policy.c since 5.88: none) and the linux-bluetooth list (replies to f3f03d7's patch: the patchwork bot only) searched 2026-11-28
 Forwarded: no
 Assisted-by: Claude Opus 5.5

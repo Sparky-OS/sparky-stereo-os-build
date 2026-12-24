@@ -221,7 +221,7 @@ class InstallerFailures(unittest.TestCase):
         self.assertEqual(list(dst.iterdir()), [dst / 'bootx64.efi'])
         self.assertEqual((dst / 'bootx64.efi').read_text(), 'Windows loader')
 
-    # ORDER 252c, J8: the language packs step. The chroot and the problems engine are stand-ins that record their calls.
+    # The language packs step. The chroot and the problems engine are stand-ins that record their calls.
     def language_fixture(self, lang, tool=True):
         (self.target / 'etc/default').mkdir(parents=True, exist_ok=True)
         (self.target / 'etc/default/locale').write_text(f'LANG={lang}\n')

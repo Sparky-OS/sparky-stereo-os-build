@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright 2026 Daniel Campos Ramos
-"""Check the installed milestone 2 captures and their red controls."""
+"""Check the installed captures and their red controls."""
 import json
 import math
 from pathlib import Path

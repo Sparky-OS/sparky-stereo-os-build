@@ -3,8 +3,8 @@
 -------------------------------------------------------------------------------
   * The Brazilian Portuguese sentences about the USB cable say "conexão" for the link, as the phone apps do
     (flat-headset 014b449e, kdeconnect-ios ae618a7). They said "ligação", which in Brazil reads first as a phone
-    call ("O cabo USB leva a ligação"). Six sentences (LOCAL38 to LOCAL41, LOCAL44, LOCAL47); nothing else changes
-    (queue row 1061).
+    call ("O cabo USB leva a ligação"). Six sentences (LOCAL38 to LOCAL41, LOCAL44, LOCAL47); nothing else
+    changes.
 
 -------------------------------------------------------------------------------
   Version 0.1.6 (2026-12-01)
@@ -70,12 +70,12 @@
     one that worked (state=refused, with the refusal's own sentence, so the network settings' "Last start:" says it
     and not the start before), another program's hotspot (state=other) and none since boot (state=none)
   * iptables rules saved with netfilter-persistent are read and told like ufw's: with Docker's rules the hotspot's
-    traffic passes before them (decided in review, 2026-12-01)
+    traffic passes before them
   * The programs are built for an explicit target (x86_64-linux-gnu.2.36), so two builds of one source are the same
     whatever the build image holds: a native target took Debian's glibc startup files where libc6-dev was installed
-    (.init, .fini, another ABI tag: the 320 bytes between the stage and the main session's rebuild of 0.1.3)
+    (.init, .fini, another ABI tag: the 320 bytes between the stage and a rebuild of 0.1.3)
   * The channel rule's tests carry the A10's QCA9377 offer (1 to 11, 40, 44, 157, 165) beside the station's table
-  * The cable, a working path (continuation 3; Daniel, 2026-12-01: "no compatible wifi, please connect usb cable"):
+  * The cable, a working path (the person is asked for the USB cable):
     cable waits for a device's USB network (Android's USB tethering: rndis_host or cdc_ncm; an iPhone's: ipheth) and
     brings it up with an address from the device, never its default route (this computer keeps its own internet) and
     metered; the profile is volatile and goes with the cable; a USB network that carries this computer's internet is
@@ -96,14 +96,13 @@
 -------------------------------------------------------------------------------
   Version 0.1.2 (2026-12-01)
 -------------------------------------------------------------------------------
-  * The negotiation (Daniel, 2026-12-01: "the channel deppends on the phone as well, so, our programs negotiate, not
-    the link"; "the pc also might have different harware - see why it must be negotiated?"): a start takes, beside the
-    name and the password, one line per device that asked (device-channels= with the channels it can use, or
-    device-bands= with only its bands, as its own platform reads them) and takes the highest free channel that this
-    card may serve and every asking device named, never one a device did not name, moves included; with no device
-    asking, the order of 0.1.1 stands
+  * The
+    negotiation: a start takes, beside the name and the password, one line per device that asked (device-channels=
+    with the channels it can use, or device-bands= with only its bands, as its own platform reads them) and takes the
+    highest free channel that this card may serve and every asking device named, never one a device did not name,
+    moves included; with no device asking, the order of 0.1.1 stands
   * No Wi-Fi both sides can use, or a device that could not say what it can use: nothing is started on a guess; the
-    sentence says so and to connect the USB cable (Daniel: "no compatible wifi, please connect usb cable"), kept by the
+    sentence says so and to connect the USB cable (the person is asked for the USB cable), kept by the
     problems engine, and the start ends with exit status 3 so the program that asked can say it on the device too
   * channels: what this card may serve here, read from the card (its channels, the widths and the 802.11 generations
     it announces); the network settings list the channels from it
@@ -112,9 +111,8 @@
 -------------------------------------------------------------------------------
   Version 0.1.1 (2026-12-01)
 -------------------------------------------------------------------------------
-  * The channel rule (row 1016, decided in review after the station's MT7922 listed 169 to 177 as free and 0.1.0
-    chose 177, above where a phone of 2019 scans): 165 first, then 161 down to 149, then 48 down to 36; a channel
-    above 165 (169 to 177, the 5.9 GHz block many devices cannot use) only after every one of those failed this
+  * The channel rule (an MT7922 listed 169 to 177 as free on 2026-12-01 and 0.1.0 chose 177, above where a phone of 2019
+    scans): 165 first, then 161 down to 149, then 48 down to 36; a channel above 165 (169 to 177, the 5.9 GHz block many devices cannot use) only after every one of those failed this
     session's join check or start, or when the person chose it, and then said ("Channel N lies above 165 ..."), also
     kept while such a channel is in use; the rule's tests read the station's own dry run as a fixture
   * A channel the person chose that this card cannot serve here is said plainly before any start
@@ -124,7 +122,7 @@
 -------------------------------------------------------------------------------
   Version 0.1.0 (2026-11-30)
 -------------------------------------------------------------------------------
-  * First version (row 1016). The hotspot's start (sparky-stereo-hotspot start, from the network applet through pkexec
+  * First version. The hotspot's start (sparky-stereo-hotspot start, from the network applet through pkexec
     and the polkit action org.sparkylinux.sparkystereo.hotspot.start, allowed in an active local session without a
     window): Wi-Fi switched on when it is off (said), the card's own scan through NetworkManager, the highest channel
     no other network covers (165 first), as wide as its block stays free, the weakest overlap when every channel is

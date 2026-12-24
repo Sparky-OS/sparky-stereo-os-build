@@ -1,10 +1,10 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/21
 # Copyright 2026 under the GNU GPL3 License
-# ORDER 61e, 61f and 61g: the next sources of our MLT (7.40.0-1+stereo3d12) and Kdenlive (26.08.1-1+stereo3d13), from the published +lc1 sources
+# The next sources of our MLT (7.40.0-1+stereo3d12) and Kdenlive (26.08.1-1+stereo3d13), from the published +lc1 sources
 # of round r1118a (mlt +stereo3d6, kdenlive +stereo3d6), each with this folder's patches put after the published series
 # (repo/lc-successor.py --in-place --overlay --reapply-patches, which applies the whole new series), Kdenlive with the
-# edition's catalogue patches last (sparky-os/translations: ORDER 46c's, then 61e's, 61f's, 61g's and 61i's) and its libmlt7 dependency raised to
+# edition's catalogue patches last (sparky-os/translations: kdenlive-order46c, then 61e, 61f, 61g and 61i) and its libmlt7 dependency raised to
 # the MLT it needs (stereo3d_unpack as a producer's first filter).
 # Usage: make-sources.sh WORK PUBLISHED_POOL IMAGE
 #   WORK            an empty folder: published-*/ (the copied published sources), source-mlt/, source-kdenlive/ (the new .dsc)

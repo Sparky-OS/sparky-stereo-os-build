@@ -28,20 +28,16 @@ Uninstall:
 su
 bash ./install.sh uninstall
 
-Daniel's design
+The design
 -------------
-The Cushion Swap File is Daniel Ramos's "Dynamic Swap Parachute", which he
-asked for on 2026-08-01 and has run on his own workstation (96 GB of RAM, a
-100 GiB swap file) since then. His doctrine line: "swap is a rescue
-parachute, never a floor". On 2026-10-10 he made it the edition's swap:
-"swapp off on boot ... swapp is on in the sense is available, otherwise
-hibernation options won't even enable ... and the retraction is kept",
-and named it the Cushion Swap File. The same evening he decided the nine
-proposals of version 0.1.0 ("agreed on proposals"); version 0.2.0 carries
-them out. Version 0.3.0 follows his 22:47 answers: idle calibration,
-problems-only logging and enforced weekly rotation.
+The Cushion Swap File is Daniel Ramos's "Dynamic Swap Parachute", in use
+since August 2026 on a workstation with 96 GB of RAM and a 100 GiB swap
+file. Swap is a rescue parachute, never a floor. It is the edition's swap:
+off at boot, yet available, because the hibernation options are not offered
+without a swap area, and retracted again when that is safe. Version 0.3.0
+adds idle calibration, problems-only logging and enforced weekly rotation.
 
-His rules, kept as he wrote them (usr/sbin/cushion-swap, run_cycle):
+The rules of the original (Daniel Ramos, 2026), kept as written (usr/sbin/cushion-swap, run_cycle):
 - Deploy when MemAvailable is below 6 GiB, or below 12 GiB and falling at
   least 1 GiB per 10 seconds (the rate gives the lead time a fast allocation
   would otherwise take away).
@@ -51,14 +47,14 @@ His rules, kept as he wrote them (usr/sbin/cushion-swap, run_cycle):
   10 minutes.
 - Fail safe: an unreadable /proc/meminfo or /proc/swaps means no action.
 - Version 0.3.0 logs failures and DEPLOY/RETRACT arithmetic by default.
-  LOG_EVERY_CYCLE=yes enables his original cycle arithmetic.
+  LOG_EVERY_CYCLE=yes enables the original's cycle arithmetic.
 - OOMScoreAdjust=-1000, restarted if it dies, never sandboxed (swapon in a
   private mount namespace would do nothing to the real system).
-His test harness (tests/test_swap_parachute.sh, 12 scenarios, 39 assertions)
+The original's test harness (tests/test_swap_parachute.sh, 12 scenarios, 39 assertions)
 runs unchanged against this daemon; only its daemon path, scratch folder and
 the fixture area name differ.
 
-What the edition adds around his rules
+What the edition adds around these rules
 -------------
 - The area. Only one swap area is ever switched by the daemon: AREA= in
   /etc/default/cushion-swap, or the first swap line in /etc/fstab marked
@@ -69,28 +65,27 @@ What the edition adds around his rules
   for byte the installer's own is taken (--adopt upgrade), a line made by
   hand is left and said, and "sudo cushion-swap --adopt mine" is the
   person's own word. The file as it was: /etc/fstab.before-cushion-swap.
-  His host version ran "swapon -a && mount -a"; the edition runs
+  The original ran "swapon -a && mount -a"; the edition runs
   "swapon AREA" and "swapoff AREA" only, and no mount -a.
-- An area that holds nothing (Daniel, 2026-10-10: "switch it off after the
-  quiet window only if you make hibernation ignore this and keep enabled").
+- An area that holds nothing.
   An area that is on and was never used, or holds nothing any more, is
   switched off once no deploy condition has been true for the quiet window;
-  swapoff then reads nothing back, so his margin has nothing to protect.
+  swapoff then reads nothing back, so the margin has nothing to protect.
   Hibernate stays offered and working with the area off (below). While a
   hibernation can still use the area, nothing is retracted and no quiet
   countdown runs. The native sleep service owns this hold from ExecStartPre
   until ExecStopPost, including intermediate RTC wakes during
   suspend-then-hibernate. The hold has no timeout. Cleanup resets the quiet
   window so sleeping time never counts toward retraction.
-- Thresholds for every machine (decided 2026-10-10). At or above 90 GiB of
-  MemTotal, his values apply exactly as written (his machine reports
+- Thresholds for every machine. At or above 90 GiB of MemTotal, the
+  reference values apply exactly as written (a 96 GB machine reports
   93.42 GiB; every 96 GB machine reports 92 to 95 GiB). Below that, each
-  memory value is the same share of RAM as on his machine:
-  value = his value x MemTotal / 90 GiB, with a floor of 256 MiB (hard),
+  memory value is the same share of RAM as on the reference machine:
+  value = reference value x MemTotal / 90 GiB, with a floor of 256 MiB (hard),
   512 MiB (soft and margin) and 16 MiB per 10 s (rate). The time values (rate
   window 10 s, quiet window 10 min) do not change. Why scale: a 6 GiB floor
   on a 16 GB machine would switch the swap on while 40 % of RAM is still
-  available, which is the "floor" his doctrine rules out.
+  available, which is the floor the design rules out.
 
   | RAM | MemTotal (fixture) | deploy below | early warning below | falling faster than | retract margin |
   | --- | --- | --- | --- | --- | --- |
@@ -102,23 +97,23 @@ What the edition adds around his rules
   | 96 GB | 93.42 GiB | 6 GiB | 12 GiB | 1 GiB / 10 s | 20 GiB |
 
   Every value can be set in /etc/default/cushion-swap (DEPLOY_HARD_MIB,
-  DEPLOY_SOFT_MIB, RATE_MIB, RETRACT_MARGIN_MIB; his GiB names
+  DEPLOY_SOFT_MIB, RATE_MIB, RETRACT_MARGIN_MIB; the original GiB names
   DEPLOY_HARD_GIB and the others are accepted too), and
   "cushion-swap --thresholds" prints what this machine uses and why.
-- The wake-up, as Daniel settled it. Where the kernel has pressure stall
-  information (PSI), /usr/libexec/cushion-swap/psi-wake holds a trigger on
-  /proc/pressure/memory ("some 150000 1000000": 150 ms of stall in one
-  second, the example of the kernel's Documentation/accounting/psi.rst) and
-  the kernel wakes the daemon when memory stalls; his rules still make every
-  decision. A 10-second safety tick (his rate window) keeps the retract timer
-  and slow drifts covered. Without PSI (older kernels, psi=0, containers:
-  Docker's AppArmor profile refuses the trigger), his 3-second poller runs,
+- The wake-up. Where the kernel has pressure stall information (PSI),
+  /usr/libexec/cushion-swap/psi-wake holds a trigger on /proc/pressure/memory ("some
+  150000 1000000": 150 ms of stall in one second, the example of the kernel's
+  Documentation/accounting/psi.rst) and the kernel wakes the daemon when memory
+  stalls; the daemon's rules still make every decision. A 10-second safety tick (the
+  rate window) keeps the retract timer and slow drifts covered. Without PSI (older
+  kernels, psi=0, containers:
+  Docker's AppArmor profile refuses the trigger), the 3-second poller runs,
   and 0.5 seconds while a game is opening: sparky-stereo-game-performance
   touches $XDG_RUNTIME_DIR/cushion-swap-game-opening, and a new launcher
   process (Steam's reaper and launch wrapper, pressure-vessel, umu, Proton,
   Wine, Lutris, gamemoderun, Legendary, gogdl) counts too; only processes
   started since the last look are read. The fast rate ends when available
-  memory has moved less than his rate threshold for 10 seconds, or after
+  memory has moved less than the rate threshold for 10 seconds, or after
   3 minutes.
 - Pacing (PACING=headroom). At the first idle opportunity, the native
   alloc-rate helper measures fresh base-page faults: up to four workers,
@@ -146,10 +141,10 @@ What the edition adds around his rules
   The usual minimum of 0.25 s is shortened when half the hard-floor
   headroom would run out faster. PSI can still wake it earlier.
   PACING=fixed retains the original intervals.
-- CUSHION_SWAP=off in /etc/default/cushion-swap stops it; like his
-  uninstall.sh, stopping never switches the swap off ("removing the watcher
-  is not the same decision as forcing swap off").
-- Where his own /etc/systemd/system/cgm-swap-parachute.service exists, the
+- CUSHION_SWAP=off in /etc/default/cushion-swap stops it; as with the
+  original's uninstall.sh, stopping never switches the swap off: removing the
+  watcher is not the same decision as forcing swap off.
+- Where the original's /etc/systemd/system/cgm-swap-parachute.service exists, the
   packaged pressure daemon and the generator do nothing.
   The native sleep preparation still checks and deploys the configured resume area.
   The hold controls the packaged daemon; an independently installed watcher
@@ -187,8 +182,7 @@ No LogNamespace or mount namespace is introduced.
 Hibernate with the swap off
 -------------
 Where the image goes is set by the installer in
-/etc/initramfs-tools/conf.d/resume (Daniel, 2026-10-10: "pointing to the
-file"):
+/etc/initramfs-tools/conf.d/resume:
 - RESUME=UUID=... names the device: a swap partition (it does not need a line
   in /etc/fstab), or, for a swap file, the file system the file is on;
 - RESUME_OFFSET= the swap file's first page on that file system;
@@ -273,7 +267,7 @@ Prior art
 - macOS (Apple's dynamic_pager) also adds swap files on demand.
 - systemd-oomd (the systemd project) kills a cgroup when memory pressure
   stays high, instead of giving it swap.
-- Daniel's design differs: the area is allocated in advance and stays off at
+- This design differs: the area is allocated in advance and stays off at
   rest, so it needs no disk-space decisions under pressure and can hold a
   hibernation image; it deploys ahead of the floor from the rate of descent;
   and it retracts only after a quiet window and when the arithmetic shows
@@ -290,7 +284,7 @@ Measured (development VM, 16 GB, 4 vCPUs, 2026-10-10)
 - swapon of a 2 GiB swap file: 4 to 7 ms.
 - The packaged daemon (0.1.0) with a 2 GiB area, allocating 1 GiB beyond
   what is available at full speed, the start at a random moment (8 runs
-  each): his 3 s poller completed 3, PSI with the 10 s tick 6, headroom
+  each): the 3 s poller completed 3, PSI with the 10 s tick 6, headroom
   pacing 8. (With the start always 13 s after the daemon, all 6 runs of each
   completed: the sampling phase decides it.) That result made headroom the
   default.
@@ -316,7 +310,7 @@ shared host. The final faster calibration did not lower measured CPU.
 | 96 GiB container fixture | explicit assumed 5008 | 3 s after | 0.167% after | 108 |
 
 The 96 GiB case has 60 GiB MemAvailable and a recorded rate override; it
-measures the compatibility loop, not Daniel's machine or a 96 GiB VM.
+measures the compatibility loop, not a real workstation or a 96 GiB VM.
 Weekly bytes = bytes written / sample seconds x 604800. MB here means
 1,000,000 bytes. Retaining the previous uncompressed week can approximately
 double these file sizes. Low headroom can shorten intervals further and
@@ -361,18 +355,15 @@ is reported through Problems.
 
 Nothing fails silently
 -------------
-Daniel, 2026-11-01: "nothing we do should silently fail or have a fall
-back - either it works or not and the user must know". Whatever keeps
-the daemon from protecting memory, or from protecting it the way it was
-set, is a problem: a file in /run/sparky-stereo-problems (the edition's one engine, sparky-stereo-problems) with what, why
-and what to do, named in the status, said once in the journal and shown
-once per session as a notification (cushion-swap-problems.path in the
-person's session runs "cushion-swap --notify"). It clears when it is
-gone. "cushion-swap --problems" lists them in the system's language with
-the English line beside it. The messages are in /usr/share/sparky/
-sparky-stereo-cushion-swap, in the nine languages the edition requires.
+Nothing the edition ships fails silently or falls back in secret: it works, or the person is told.
+Whatever keeps the daemon from protecting memory, or from protecting it the way it was set, is a problem: a file in
+/run/sparky-stereo-problems (the edition's one engine, sparky-stereo-problems) with what, why and what to do, named in the
+status, said once in the journal and shown once per session as a notification (cushion-swap-problems.path in the person's
+session runs "cushion-swap --notify"). It clears when it is gone. "cushion-swap --problems" lists them in the system's
+language with the English line beside it. The messages are in /usr/share/sparky/ sparky-stereo-cushion-swap, in the nine
+languages the edition requires.
 - Memory not protected (EFFECT=no): no swap area configured, an area that
-  is not there, /proc/meminfo or /proc/swaps unreadable (his fail-safe
+  is not there, /proc/meminfo or /proc/swaps unreadable (the fail-safe
   stays: no action without the numbers), swapon failing while memory runs
   low, a daemon that stopped without being asked to.
 - Protected another way than set (degraded): a kernel with PSI whose
@@ -411,7 +402,7 @@ offset, too small, switched off), Hibernate still offered after a retraction,
 the hibernation units' switch-on and switch-off for a partition outside
 fstab and for a swap file, the initramfs hook read back the way init reads
 it, the compatibility loop's game-opening rate under both pacings, headroom
-pacing, the PSI fallback and Daniel's harness. Then planted faults (deploying
+pacing, the PSI fallback and the original harness. Then planted faults (deploying
 too late, no rate trigger, retracting under pressure, without the margin, or
 during a hibernation, every swap area, a stuck fast rate, fixed pacing by
 default, headroom ignored or blind to a game, an unused area kept, Hibernate
@@ -427,7 +418,7 @@ proves it in a VM: armed, quiet without pressure, firing under it.
 existed; corrected here.) tests/guest/ also holds the guest-only race
 measurements (README in the edition's power-idle notes).
 
-In Daniel's TV testing window (decided 2026-10-10): the launcher list and
+On a real computer with a television: the launcher list and
 the 0.5 s rate, measured on real game loads. Nothing here changes a game's
 settings or the TV's mode.
 1. Before: "cushion-swap --status" shows MODE. The game rate applies only

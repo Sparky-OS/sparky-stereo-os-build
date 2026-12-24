@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/22
 # Copyright 2026 under the GNU GPL3 License
-# KDE's speech-to-text library with the Vibe engine (ORDER 72): build the library, its engines, the Vibe engine's tests and
+# KDE's speech-to-text library with the Vibe engine: build the library, its engines, the Vibe engine's tests and
 # upstream's test program from a patched source tree, then run every speech-to-text test against the stand-in vibe-server:
 # the engine's job, the loader, the engine through the plugin interface (when its server runs), the manager (what is said
 # when the engine chosen cannot take a dictation) and the settings (said as soon as it is chosen).

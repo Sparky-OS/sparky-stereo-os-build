@@ -1,4 +1,4 @@
-# Sparky Stereo OS (row 1016): the hotspot on %i after it went down without anyone's stop: NetworkManager restarted (its
+# Sparky Stereo OS: the hotspot on %i after it went down without anyone's stop: NetworkManager restarted (its
 # upgrade), the computer slept, or NetworkManager crashed and systemd restarted it. Started by NetworkManager's
 # dispatcher (90-sparky-stereo-hotspot), by the systemd-sleep hook after the wake, or by NetworkManager's ExecStopPost
 # (nm-stopped); ordered after NetworkManager.service, so it runs once NetworkManager is there again, and after a sleep

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Sparky Stereo OS: builds kvantum 1.1.8-1+stereo3d1+lc1 from Debian's 1.1.8-1 source package: Debian's packaging as it is,
-# plus the scroll-arrows-together patch (a theme key that puts both scroll arrows at the end of the scrollbar, queue row
-# 147), with Lean Code; then the scroll-arrow test on the built packages.
+# plus the scroll-arrows-together patch (a theme key that puts both scroll arrows at the end of the
+# scrollbar), with Lean Code; then the scroll-arrow test on the built packages.
 # Created by Daniel Ramos (Capitain Jack) 2026/11/26
 # Copyright 2026 under the GNU GPL3 License
 # Usage: build.sh WORK PREVIOUS_DIR SOURCE_DIR

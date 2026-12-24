@@ -2,7 +2,7 @@
 # Created by Daniel Ramos (Capitain Jack) 2026/11/17
 # Copyright 2026 under the GNU GPL3 License
 # sparky-stereo-peripheral-owner [check | list] [--dry-run]
-# One owner per device (ORDER 108, milestone 6). OpenLinkHub and OpenRGB (or liquidctl) both open the Corsair devices of
+# One owner per device. OpenLinkHub and OpenRGB (or liquidctl) both open the Corsair devices of
 # share/peripherals/owners.tsv; read together they cross each other's replies (measured on an iCUE LINK System Hub: a power supply
 # shown at about 1,800 W). When OpenLinkHub is installed it owns them, and 62-sparky-stereo-peripheral-owner.rules takes the other
 # tools' access away. This tells the person once for each such device that is plugged in, through the engine, and forgets
@@ -12,7 +12,7 @@
 #   --dry-run         print the engine commands instead of running them
 # A copy of OpenLinkHub the person installed with upstream's own scripts (/opt/OpenLinkHub, its unit in /etc/systemd/system, its rules in
 # /etc/udev/rules.d: the fact openlinkhub-upstream) with the package openlinkhub installed beside it is told once, in the person's
-# language, as a notice (milestone 8): the package left their copy as it is, and the way over (README.Debian) is in the message.
+# language, as a notice: the package left their copy as it is, and the way over (README.Debian) is in the message.
 # Tests: SPARKY_PERIPHERAL_FIXTURE=DIR (DIR/lsusb, DIR/openlinkhub = yes|no, DIR/openlinkhub-upstream and DIR/openlinkhub-package = yes|no)
 # replaces the machine; SPARKY_STEREO_ROOT moves the state.
 import os
@@ -38,7 +38,7 @@ def olh_installed():
 
 
 # A copy the person made with upstream's own scripts or makefile, and the package of the same program installed beside it: one notice each
-# (OpenLinkHub in milestone 8; LACT and HeadsetControl in milestone 11). name: (fixture name, the paths of upstream's installs, the package,
+# (OpenLinkHub; LACT and HeadsetControl). name: (fixture name, the paths of upstream's installs, the package,
 # the message of the catalogue)
 NOTICES = {
     "openlinkhub": ("openlinkhub", ("/etc/systemd/system/OpenLinkHub.service", "/opt/OpenLinkHub", "/etc/udev/rules.d/99-openlinkhub.rules"), "openlinkhub", "LOCAL89"),
@@ -69,7 +69,7 @@ def package_installed(which="openlinkhub"):
     return out.returncode == 0 and out.stdout.strip().startswith("ii")
 
 
-NOTICE = "notice-openlinkhub-upstream"   # the first notice keeps the name of milestone 8; the others are notice-NAME-local
+NOTICE = "notice-openlinkhub-upstream"   # the first notice keeps the name; the others are notice-NAME-local
 
 
 def usb_ids():

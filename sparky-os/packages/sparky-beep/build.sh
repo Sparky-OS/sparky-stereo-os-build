@@ -2,7 +2,7 @@
 #
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/10/14
 # Copyright 2026 under the GNU GPL3 License
-# Builds sparky-beep, Daniel's and Paweł's PC speaker notifier for the Server Edition
+# Builds sparky-beep, the PC speaker notifier for the Server Edition
 # (github.com/Sparky-OS/sparky-beep), the way SparkyLinux packages its own tools: the
 # install.sh layout laid into a DEBIAN tree (control in deb-package-builder's field order,
 # md5sums, copyright only under /usr/share/doc), dpkg-deb -b, root owner, and beside it

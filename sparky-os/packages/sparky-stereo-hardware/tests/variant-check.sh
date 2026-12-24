@@ -1,5 +1,5 @@
 #!/bin/bash
-# The mismatch guard (ORDER 108), end to end in an amd64 debian:testing container: an amd64v3 build installed by apt on a v3 processor, the
+# The mismatch guard, end to end in an amd64 debian:testing container: an amd64v3 build installed by apt on a v3 processor, the
 # same disk "moved" to an older processor (the /proc/cpuinfo that apt reads and the loader's levels, GLIBC_TUNABLES=glibc.cpu.hwcaps=-AVX2,
 # are both faked), the engine told once with its Repair, the Repair installing the baseline build, the notice ended.
 # Usage: variant-check.sh PACKAGE_DIR WORK_FOLDER   (DOCKER_HOST set). PACKAGE_DIR is this package's folder: give an older checkout and

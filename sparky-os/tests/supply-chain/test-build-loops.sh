@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/23
 # Copyright 2026 under the GNU GPL3 License
-# Shell forms that go on after a failure without a word (row 1367). Starts no container and mounts nothing.
+# Shell forms that go on after a failure without a word. Starts no container and mounts nothing.
 #   1. mounts() of iso-build/rootfs.sh and pack.sh, run with a stand-in `mount` that fails once: the script must stop there. A
 #      failure inside `A || { B && C; }` does not stop a `set -e` script when B is what fails; inside `A || { B; C; }` it does.
 #   2. a wait whose condition is a question to Docker (`while [ "$(docker inspect ...)" = true ]`): one question without an answer

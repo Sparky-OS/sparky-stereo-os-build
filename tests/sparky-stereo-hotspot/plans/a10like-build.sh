@@ -1,5 +1,5 @@
 #!/bin/bash
-# Row 1016, continuation 5: a machine like the A10 as the review describes it: Debian testing before its ppp 2.5.5
+# A machine like the A10 as the review describes it: Debian testing before its ppp 2.5.5
 # transition (snapshot.debian.org, testing of 2026-11-01: network-manager, ppp 2.5.2 and Steam's 32-bit set, so
 # libnm0:i386), with network-manager-sstp built for ppp 2.5.2 from Debian 13 trixie (testing had dropped it; a machine
 # keeps what it installed before); then today's testing with "apt-get upgrade" (no removal), as a machine kept up to date. Prints what it has; the plan runs on the committed image (a10like-plan.sh).

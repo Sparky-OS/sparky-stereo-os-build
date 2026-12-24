@@ -3,7 +3,7 @@
 # Copyright 2026 under the GNU GPL3 License
 # Fetches FlightGear's own data release, checks its recorded SHA-256 and unpacks it where FlightGear looks for it.
 # Usage: flightgear-data-installer [install] [--file FILE]   |   --purge   |   --check   |   --check-timezones   |   --repair-timezones
-# ORDER 645: a Timezone folder that is a link into the system's time zone files (what Debian's flightgear-data-base
+# A Timezone folder that is a link into the system's time zone files (what Debian's flightgear-data-base
 # shipped up to 1:2020.3.19) is never followed: nothing here removes or writes through it, the person is told through the
 # edition's problems engine, and --repair-timezones puts the system's time zone files back.
 set -euo pipefail
@@ -138,7 +138,7 @@ cleanup() {
 
 # A path this program removes is inside FlightGear's folder as it stands: the folder that holds it, with every link on the
 # way followed, is still under the data folder. A path that goes out through a link (Timezone -> ../../zoneinfo) is left
-# alone and said (ORDER 645: dpkg removed Debian's data through such a link and took the system's time zone files with it).
+# alone and said (dpkg removed Debian's data through such a link and took the system's time zone files with it).
 inside() {
 	local real parent
 	real=$(realpath -m -- "$DATA_DIR") || return 1
@@ -235,7 +235,7 @@ tz_check() {
 }
 
 # Debian's own data packages, whole and at the recorded version, already hold FlightGear's data: nothing to download and
-# nothing to take away (ORDER 645: taking them away is what ran through the link)
+# nothing to take away (taking them away is what ran through the link)
 debian_data_ok() {
 	local p v
 	for p in flightgear-data-base flightgear-data-ai flightgear-data-models; do
@@ -315,7 +315,7 @@ forget_ours() {
 }
 
 # The download is split into PARALLEL byte ranges, each fetched by its own curl into its own part file; one connection to the
-# release page gives 150 to 200 kB/s, so the ranges are what make the 1.75 GiB a matter of minutes (ORDER 399b measured both).
+# release page gives 150 to 200 kB/s, so the ranges are what make the 1.75 GiB a matter of minutes (both measured).
 # A part that is cut is continued from the bytes it already has, so a stopped run continues where it was.
 fetch_part() {
 	local file=$1 start=$2 len=$3 have attempts=0 oversize=0 code rc now

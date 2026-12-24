@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/17
 # Copyright 2026 under the GNU GPL3 License
-# The battery and brightness defaults (ORDER 668) as KConfig reads them, below the person's own file.
+# The battery and brightness defaults as KConfig reads them, below the person's own file.
 # Needs kreadconfig6 (libkf6config-bin). usage: battery-defaults.sh PACKAGE_FOLDER|none
 set -u
 SRC=${1:?usage: battery-defaults.sh PACKAGE_FOLDER|none}

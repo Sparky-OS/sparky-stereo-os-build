@@ -1,4 +1,4 @@
-# libraw: a Nikon High Efficiency raw photo opens (queue row 642)
+# libraw: a Nikon High Efficiency raw photo opens
 
 libraw 0.23.0~git20261207.b94e53d-0+stereo3d1+lc1 is LibRaw's master at b94e53da2e (2026-12-07) on Debian's 0.22.3-2 packaging, built by the edition for amd64.
 Its library is `libraw27` (`libraw.so.27`, `libraw_r.so.27`), which stands beside Debian's `libraw25`: no file is shared, and the programs Debian built on libraw25 (ImageMagick's DNG coder, GEGL's raw loader) keep it.

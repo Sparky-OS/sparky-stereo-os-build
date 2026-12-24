@@ -1,5 +1,5 @@
 "Mount this folder…" on every network folder Dolphin shows, and "Unmount" on
-a mounted one (queue row 681): a KFileItemAction plugin with its dialog (the
+a mounted one: a KFileItemAction plugin with its dialog (the
 mount point proposed under ~/Network and created when missing, "Mount again at
 login"). Samba, SFTP, WebDAV and FTP are mounted by rclone at the chosen
 folder through the user unit kio-mount-folder@.service, which reaches the

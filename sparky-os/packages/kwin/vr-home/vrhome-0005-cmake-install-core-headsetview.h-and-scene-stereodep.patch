@@ -8,11 +8,11 @@ outside KWin's tree stops at "headsetview.h: No such file or directory" as soon 
 and libkwin exports StereoDepth (the person's depth limits per output) without its header, so such a plugin cannot
 read the limits a tracked 3D scene must keep (Plasma Stereo VR Home). Both go with the other core and scene headers.
 
-Found by row 1092 (queue row 1093). Checked by compiling a consumer of both headers against the installed tree.
+Checked by compiling a consumer of both headers against the installed tree.
 
 Assisted-by: Claude Opus 5.5
 
-Origin: vendor, Sparky Stereo OS (row 1092, Plasma Stereo VR Home)
+Origin: vendor, Sparky Stereo OS (Plasma Stereo VR Home)
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Forwarded: no
 Last-Update: 2026-12-05

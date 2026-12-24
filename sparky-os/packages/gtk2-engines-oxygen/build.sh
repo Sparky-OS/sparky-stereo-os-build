@@ -1,17 +1,17 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/23
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS: KDE's Oxygen engine for GTK 2 programs, part of the whole Oxygen suite (queue row 59; Daniel,
-# 2026-10-14: "we need the entire oxygen suite from kde"). Debian removed gtk2-engines-oxygen from unstable on 2024-11-11
-# ("ROM; Abandoned upstream", #1086060); bookworm is the last release that has it. KDE's plasma/oxygen-gtk master has 13
-# commits after v1.4.6 and no release since; the five that change the engine or its build are carried unchanged:
-# e14fbdc0 (Heiko Becker, FindPkgConfig), ef3c0cdf (Hugo Pereira Da Costa, Matt Whitlock's fix for a crash on invalid tree
-# view columns, KDE bug 338012), 7a5425d8 (Hugo Pereira Da Costa, compiler warning), a8798db8 (Nicolas Fella, CMake 3.16,
-# which CMake 4 needs: Debian's source stops at "Compatibility with CMake < 3.5 has been removed"), e5950db7 (Andreas
-# Sturmlechner, -Wuninitialized). Left out: d5e91221 (the demo switch; Debian's dont-build-demos.patch does the same),
-# b1ee5fb8 (the Mozilla program names moved to a header: no Mozilla program is a GTK 2 program any more) and the 2021
-# licence-header conversions. Debian's packaging stays as Debian has it but for debhelper compat 10 (below). Lean Code at +lc1.
-# +sparky2 (row 59, continuation 2) adds one patch of ours, sparky-06-plasma-folders-and-qt6-font-weight.patch: the engine
+# Sparky Stereo OS: KDE's Oxygen engine for GTK 2 programs, part of the whole Oxygen
+# suite. Debian removed gtk2-engines-oxygen from unstable on 2024-11-11 ("ROM; Abandoned upstream", #1086060); bookworm is
+# the last release that has it. KDE's plasma/oxygen-gtk master has 13 commits after v1.4.6 and no release since; the five
+# that change the engine or its build are carried unchanged: e14fbdc0 (Heiko Becker, FindPkgConfig), ef3c0cdf (Hugo Pereira
+# Da Costa, Matt Whitlock's fix for a crash on invalid tree view columns, KDE bug 338012), 7a5425d8 (Hugo Pereira Da Costa,
+# compiler warning), a8798db8 (Nicolas Fella, CMake 3.16, which CMake 4 needs: Debian's source stops at "Compatibility with
+# CMake < 3.5 has been removed"), e5950db7 (Andreas Sturmlechner, -Wuninitialized). Left out: d5e91221 (the demo switch;
+# Debian's dont-build-demos.patch does the same), b1ee5fb8 (the Mozilla program names moved to a header: no Mozilla program
+# is a GTK 2 program any more) and the 2021 licence-header conversions. Debian's packaging stays as Debian has it but for
+# debhelper compat 10 (below). Lean Code at +lc1.
+# +sparky2 adds one patch of ours, sparky-06-plasma-folders-and-qt6-font-weight.patch: the engine
 # reads kdeglobals and oxygenrc in the XDG configuration folders (the person's, then Plasma's kdedefaults, then /etc/xdg)
 # before its own, finds icon themes where GTK 2 looks, and reads Plasma 6's Qt 6 font strings on their own weight scale.
 # KDE bug 364693 is the lead; the technique is openSUSE's qt-config-path.patch (2015, carried by Gentoo since 2017), with

@@ -1,12 +1,12 @@
 #!/bin/bash
-# PID 1 of row 1016's build guest (tools/buildguest-build.sh installs it as /sbin/init). It gives the catalogue-rebuilds
+# PID 1 of the build guest (tools/buildguest-build.sh installs it as /sbin/init). It gives the catalogue-rebuilds
 # recipe's inner script (build-in-container.sh, unchanged) the same paths the recipe's container gives it, or runs the
 # run script of recipe-in-guest.sh (in/run.sh) for a per-package recipe:
 #   /src /prev /toolkit /tools /archive /repo /siblings   read-only shares, tags of the same names
 #   /entry /run/reproducible.py /run/https-only-apt.sh /run/host-ca.crt   copied from the "in" share
 #   the environment build.sh passes (-e), from in/env
 #   /run/as-build-user.sh   the guest's own: the recipes run their build and gate steps through it. In a container the launcher
-#     answers it with a second container (sparky-os/repo/as-build-user.sh, row 1358), because root there must not hold the
+#     answers it with a second container (sparky-os/repo/as-build-user.sh), because root there must not hold the
 #     open system paths of the build host. The guest has its own kernel: its /proc/sys is the guest's, root in it never sees the
 #     host's, so the step runs here with runuser, with the same environment and the same empty standard input.
 # /work is the guest's own disk (a build on a shared folder would be slow); at the end the job folder, without the two

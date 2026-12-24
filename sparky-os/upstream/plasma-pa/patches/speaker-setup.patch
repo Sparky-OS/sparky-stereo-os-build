@@ -3209,7 +3209,7 @@ index 00000000..83115079
 + * The person's own speaker setup, as a PipeWire drop-in.
 + *
 + * One file, 50-speaker-page.conf in pipewire/pipewire.conf.d under a base directory (~/.config for one account, /etc for
-+ * every account), beside ORDER 20's 50-sound-page.conf and the edition's 00-sparky-stereo-audio.conf. It holds one
++ * every account), beside the 50-sound-page.conf and the edition's 00-sparky-stereo-audio.conf. It holds one
 + * filter-chain sink per device the person set up. Nothing is written for a device whose speakers are all at their
 + * defaults (equal distances, every speaker large): the device then has no filter in its signal path.
 + * A speaker's level is the device's channel volume (the same value as "Show Channels"), set live and never written here.

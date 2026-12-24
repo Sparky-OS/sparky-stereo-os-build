@@ -6,7 +6,7 @@ Copyright (C) 2026 Daniel Ramos (Capitain Jack), see copyright file.
 This program is free software: you can redistribute it and/or modify it
 under the GNU General Public License, version 3 or any later version.
 
-The declaration (ORDER 399b):
+The declaration:
 -------------
 The control file says that installing this package downloads data, before anything is fetched:
   Sparky-Install-Download-Size: 1883333376 (bytes)
@@ -19,8 +19,8 @@ Why:
 -------------
 Debian removed flightgear-data from testing on 16 October 2026 (Debian bug #1146394: undocumented font licences).
 FlightGear 2024.1 compares the data's major and minor version with its own and refuses older data, so Debian's
-2020.3 data does not help. Daniel Ramos's decision of 2026-10-31: "we do not host it", "an older version does not
-help", "small downloader is better". The edition's repository never carries FlightGear's data; this package fetches
+2020.3 data does not help. The data is not hosted by the edition, an older version does not help the game, and a small downloader keeps the package
+small. The edition's repository never carries FlightGear's data; this package fetches
 it from FlightGear's own release page.
 
 What it does:
@@ -53,7 +53,7 @@ matched SourceForge's):
 
 Updating to another FlightGear data release means a new version of this package with new recorded values.
 
-Debian's own data and the time zone link (ORDER 645, 2024.1.5-2):
+Debian's own data and the time zone link (2024.1.5-2):
 -------------
 The package no longer Conflicts with Debian's flightgear-data packages. Debian's flightgear-data-base 1:2024.1.3 and later
 ship FlightGear's Timezone folder as a folder; up to 1:2020.3.19 it was a link, /usr/share/games/flightgear/Timezone ->

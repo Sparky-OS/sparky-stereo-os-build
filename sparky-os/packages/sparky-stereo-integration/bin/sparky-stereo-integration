@@ -3,8 +3,8 @@
 # Copyright 2026 under the GNU GPL3 License
 # Last update 2026/11/04
 # Runs the actions of the edition's integration packs (Dolphin right click menus) and keeps their one rule:
-# an action whose program is missing runs command-not-found and offers the package it names, with its own message
-# (Daniel, 2026-10-14, answer 6). Hiding such actions instead is the person's option, HideMissing.
+# an action whose program is missing runs command-not-found and offers the package it names, with its own message.
+# Hiding such actions instead is the person's option, HideMissing.
 #   sparky-stereo-integration run PACK [ARG...] -- FILE...
 #   sparky-stereo-integration hide-missing [on|off|status|sync]
 #   sparky-stereo-integration packs
@@ -127,7 +127,7 @@ renamed_order() { # command package: "first" or "after" when the package install
 	[ -r "$RENAMED" ] && awk -v c="$1" -v p="$2" '$1 !~ /^#/ && NF == 4 && $1 == c && $2 == p {print $4; exit}' "$RENAMED"
 }
 
-# command-not-found does the lookup and writes the message; we show its message as it is (Daniel, 2026-10-24).
+# command-not-found does the lookup and writes the message; we show its message as it is.
 # One package named, or a first package that installs the program under another name (`fd` is fd-find's `fdfind`; the
 # packages that have the name itself stay listed in the message), or one package beside those its table names after the
 # others (`ts`: moreutils, with task-spooler's `tsp` listed): "Install <package>" or "Cancel". Only after Cancel, or when
@@ -170,8 +170,7 @@ offer() { # program
 
 # The stereo packs listed for PACKAGE in the catalogue (integrations.map, shipped by sparky-stereo-integration-catalogue, which this package Depends on), in $packs.
 # A package the catalogue does not list has no packs: that is an answer. A catalogue that cannot be read is not: nothing is
-# installed then, and the person is told, with the engine keeping it (ORDER 346f-3, U37; Daniel, 2026-11-01: "either it works or
-# not and the user must know").
+# installed then, and the person is told, with the engine keeping it.
 packs_of() { # package
 	local out why err
 	packs=""

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sparky Stereo OS: command-not-found's renamed commands in bash, zsh, fish, KRunner and Dolphin's packs (ORDER 252b, J15).
+# Sparky Stereo OS: command-not-found's renamed commands in bash, zsh, fish, KRunner and Dolphin's packs.
 # Created by Daniel Ramos (Capitain Jack) 2026/11/02
 # Copyright 2026 under the GNU GPL3 License
 # Usage: test-callers.sh CANDIDATES OUT [IMAGE]

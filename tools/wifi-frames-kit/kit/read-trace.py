@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Lay out each Wi-Fi join attempt (client role) and each management reply (access-point role) as one line, from a
-trace recorded by trace-joins.sh (row 1019).
+trace recorded by trace-joins.sh.
 
 Input: trace.txt (tracefs text output; addresses already replaced by maskmap.py) and, with --kernel, the kernel's own
 lines of the same run (journalctl -k -o short-monotonic). The two are put on one clock with the markers
@@ -355,7 +355,7 @@ def attempt_ap(evs, a):
     return best
 
 
-# The records' own bytes (probe mt1019_mcusend, continuation 11): layouts from mt76_connac_mcu.h (struct sta_req_hdr
+# The records' own bytes (probe mt1019_mcusend): layouts from mt76_connac_mcu.h (struct sta_req_hdr
 # :304, struct sta_rec_basic :314, sta_rec_phy, sta_rec_ra_info, sta_rec_state; struct mt76_connac_bss_basic_tlv :1508)
 # and the RLM TLV of mt76_connac_mcu_uni_add_bss (mt76_connac_mcu.c:1543-1555). No address byte is ever returned.
 MCU_BSS_INFO_UPDATE, MCU_STA_REC_UPDATE = 0x20002, 0x20003
@@ -473,7 +473,7 @@ def mcu_records_text(evs, wcid, t_frame):
 
 def records_text(evs, a, first_frame):
     """what the driver had told the firmware about the peer, the device and the BSS when the attempt's first frame
-    left (probes mt1019_starec, mt1019_adddev, mt1019_addbss with their content; continuation 7)"""
+    left (probes mt1019_starec, mt1019_adddev, mt1019_addbss with their content)"""
     has = any(e["ev"] == "mt1019_starec" for e in evs)
     has_dev = any(e["ev"] == "mt1019_adddev" and "own=" in e["rest"] for e in evs)
     if not has and not has_dev:

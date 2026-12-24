@@ -16,7 +16,7 @@ Description: NVENC: the card's conversion is prepared in a process of its own
  Found in Spectacle, whose NVENC recordings died at their end while the recording itself was whole, with the
  published library too.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
-Origin: vendor, Sparky Stereo OS (row 888)
+Origin: vendor, Sparky Stereo OS
 Forwarded: no
 Last-Update: 2026-12-22
 Assisted-by: Claude Opus 5.6
@@ -277,7 +277,7 @@ index 1a9f686..5de1403 100644
 +// The card's conversion for this process: prepared once, in a process of its own (preparecardconversion.cpp), never in a
 +// stream's way. It used to be a thread here. The driver compiles for 8 to 14 seconds, and a program that ended meanwhile
 +// (a short recording, a server asked to stop) left that thread inside libnvidia-ptxjitcompiler while exit() took the
-+// library's data away: "free(): invalid size" on that thread and an abort (row 888). No thread can be stopped inside
++// library's data away: "free(): invalid size" on that thread and an abort. No thread can be stopped inside
 +// the driver, so none of this program's compiles any more. The driver's compile cache on disk is the person's, not a
 +// process's, so the shared device's graphs load from it afterwards.
 +class CardConversion

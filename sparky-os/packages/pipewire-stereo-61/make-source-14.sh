@@ -1,10 +1,10 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/17. Copyright 2026 under the GNU GPL3 License.
-# Sparky Stereo OS: pipewire 1.6.12-1+stereo3d14+lc1, the successor of the published +stereo3d13+lc1 (queue row 1258).
+# Sparky Stereo OS: pipewire 1.6.12-1+stereo3d14+lc1, the successor of the published +stereo3d13+lc1.
 # Debian testing replaced libcamera0.7 with libcamera0.8 (libcamera 0.8.0-4) and rebuilt its pipewire of the same source as
 # the binNMU 1.6.12-1+b1; the source is unchanged (pipewire_1.6.12-1, named by source.sha256), so this is the published
 # source with one changelog entry, made by repo/lc-successor.py --in-place, and built against today's libcamera, as
-# calligra's make-source-2.sh was for poppler (row 1121). The published libspa-0.2-libcamera names libcamera0.7, which no
+# calligra's make-source-2.sh was for poppler. The published libspa-0.2-libcamera names libcamera0.7, which no
 # archive carries any more: an installed one keeps working, a new installation (an image) cannot install it.
 # versions.sh stays the recipe's own generation (+stereo3d13); the recipe's next generation of its own is +stereo3d15.
 # Usage: make-source-14.sh PUBLISHED.dsc NEW_OUTPUT_DIR IMAGE

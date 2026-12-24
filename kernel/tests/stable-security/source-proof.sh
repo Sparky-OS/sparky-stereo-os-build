@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-only
-# source-proof.sh SOURCE_DIR: are the TCP security fixes of series group 46 (ORDER 627) in a kernel source tree?
+# source-proof.sh SOURCE_DIR: are the TCP security fixes of series group 46 in a kernel source tree?
 #
 # Reads the files only; builds nothing. SOURCE_DIR is an unpacked kernel tree (an export with the series applied,
 # a prepared Lean Code source, or an unpacked orig tarball). One line per check, then a summary.

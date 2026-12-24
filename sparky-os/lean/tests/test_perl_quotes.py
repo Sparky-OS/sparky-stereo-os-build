@@ -1,6 +1,6 @@
 """Quote boundaries are data boundaries, even for /x pattern comments.
 
-Fixtures are excerpts of the five dpkg 1.23.11 modules retained by ORDER 363;
+Fixtures are excerpts of the five dpkg 1.23.11 modules;
 see fixtures/perl-dpkg.LICENSE for provenance and licensing.
 """
 

@@ -8,7 +8,7 @@
 //                         [--print env|gpu|render-node|card-node|id|reason|memory|compute-env] [--shell]
 //                         [--ask]
 //
-// ORDER 70, the partners' card: --category partners is the card the edition's partners (local AI engines) compute on,
+// the partners' card: --category partners is the card the edition's partners (local AI engines) compute on,
 // [Render] Partners, one choice with the Partners page; Automatic is the card measured best, as for players, and "cpu"
 // (Processor only) is a choice of this kind alone (also --choice cpu with --print compute-env). --print compute-env gives
 // the variables that leave only that card visible to every runner (CUDA, ROCm, Vulkan; compute.h), or for the processor
@@ -22,20 +22,20 @@
 //                                       kept problems
 //   sparky-stereo-gpu-env --use KEY GPU "Use NAME" of a kept problem: saves GPU as the person's choice for KEY
 //   sparky-stereo-gpu-env --died UNIT   run by the session's systemd when an application's service fails (the drop-in
-//                                       app-.service.d/10-sparky-stereo-graphics.conf, ORDER 467): when a program this page
+//                                       app-.service.d/10-sparky-stereo-graphics.conf): when a program this page
 //                                       sent to a GPU stopped right after it started, say so and keep it
 //   sparky-stereo-gpu-env --survived UNIT  run when such a service ends cleanly: a program that ran past the window on
 //                                       its GPU ends the kept death of that program
 //   sparky-stereo-gpu-env --use-app ID GPU  "Use NAME" of a kept death: that program's own desktop entry key (the
 //                                       desktop's GPU, or the discrete one), nothing else changes
 //   sparky-stereo-gpu-env --paint-failed PROGRAM CODE [WORDS]  run by a program of the edition's Qt that was asked to
-//                                       paint its windows on the graphics card and could not (ORDER 518): say and keep it
+//                                       paint its windows on the graphics card and could not: say and keep it
 //   sparky-stereo-gpu-env --paint-ok PROGRAM   run by such a program when the painting did start: its kept failure is over
 //   sparky-stereo-gpu-env --use-paint TARGET WAY  "Paint on the processor" of a kept problem, or any way of painting for a
 //                                       program (ID.desktop) or a kind (players, games, browsers, other): saved as the
 //                                       person's choice; WAY is auto, cpu, batch or opengl
 //
-// Paint windows (ORDER 518): with the GPU's variables the answer carries QT_WIDGETS_GPU_PAINT=batch or =opengl when the
+// Paint windows: with the GPU's variables the answer carries QT_WIDGETS_GPU_PAINT=batch or =opengl when the
 // program, its kind or the machine's measurement asks for painting on the graphics card, and QT_WIDGETS_GPU_PAINT_TELL,
 // the command the program runs when that painting cannot start. Nothing is added for the processor, which is how every
 // Qt paints. --print paint names the way (cpu, batch, opengl), --print paint-reason why, --print paint-env only the
@@ -46,8 +46,8 @@
 // sparky-stereo-gpu-record), whatever the power profile, as it always is for players.
 //
 // A choice that cannot be used (the chosen GPU is not here, has no driver or render node, the account may not open it, no
-// GPU of the chosen kind, the power profile it follows could not be read) is never replaced by another GPU (Daniel,
-// 2026-11-01): what failed, why and what to do go to stderr in the person's language, with the GPUs that can draw now as
+// GPU of the chosen kind, the power profile it follows could not be read) is never replaced by another
+// GPU: what failed, why and what to do go to stderr in the person's language, with the GPUs that can draw now as
 // explicit choices, and the exit status is 4. A saved choice's problem is kept until the choice works again
 // ($XDG_STATE_HOME/sparky-stereo-graphics/problems) and shown at login. --ask, with a display: kdialog asks which of the
 // other GPUs the program starts on this time; the answer's variables are printed, nothing is saved.
@@ -55,7 +55,7 @@
 // Exit status: 0 done (no variables when the computer has no GPU and nothing was chosen), 1 no GPU to print (--print gpu,
 // render-node, card-node, id, reason on a computer without one), 2 wrong arguments, 4 the choice cannot be used, 5 Automatic
 // cannot place the program now (browsers while the power profile they follow cannot be read): said and kept as for 4, but
-// the person chose nothing, so Plasma's launcher starts the program as the session would (ORDER 346g), and
+// the person chose nothing, so Plasma's launcher starts the program as the session would, and
 // sparky-stereo-gpu-run asks or does not start it, as for 4.
 
 #include "appentries.h"
@@ -166,7 +166,7 @@ static QString ask(const Problem &problem)
 }
 
 
-// ORDER 467. A program this page sent to a GPU that stops right after it starts is told, never started again on another
+// A program this page sent to a GPU that stops right after it starts is told, never started again on another
 // GPU: systemd (the session's manager runs every application as app-NAME@ID.service) knows how it ended, and runs this
 // when the service fails. Not told: a program the page did not send anywhere, one that ended cleanly (a launcher, a
 // single-instance program handing over to the one already running, a person closing it), one the person or the system
@@ -288,7 +288,7 @@ static int useApp(const QString &id, const QString &gpuId, const QString &root)
     return 4;
 }
 
-// ORDER 518. A program asked to paint on the graphics card that could not start that painting says so itself (the
+// A program asked to paint on the graphics card that could not start that painting says so itself (the
 // edition's Qt runs this through QT_WIDGETS_GPU_PAINT_TELL), since only the program knows: it painted on the processor,
 // which is said and kept until the painting starts (--paint-ok) or the person chooses another way
 static int paintFailed(const QString &program, const QString &code, const QString &words)
@@ -449,7 +449,7 @@ int main(int argc, char **argv)
         return usePaint(usePaintArgs.at(0), usePaintArgs.at(1));
     }
     if (notify) {
-        // the edition's one engine and its session notifier show the kept problems (ORDER 350): this starts it
+        // the edition's one engine and its session notifier show the kept problems: this starts it
         return QProcess::execute(u"systemctl"_s, {u"--user"_s, u"start"_s, u"sparky-stereo-problems-notifier.service"_s});
     }
     if (!useKey.isEmpty()) {
@@ -597,8 +597,8 @@ int main(int argc, char **argv)
         asked = selected;
         saved = categoryKey(selected).toLower();
     }
-    // Paint windows (ORDER 518): the way this program's Qt Widgets windows are painted, with what names it for the program
-    // the partners' card computes; nothing of it paints windows (ORDER 70)
+    // Paint windows: the way this program's Qt Widgets windows are painted, with what names it for the program
+    // the partners' card computes; nothing of it paints windows
     const bool partners = asked == Category::Partners;
     if (partners && print.startsWith(u"paint"_s)) {
         return usage(i18nc("@info:shell %1 is what was given to --print", "Not something to print: %1", print));
@@ -606,7 +606,7 @@ int main(int argc, char **argv)
     PaintFacts paintFacts = PaintFacts::read(!resolver.usableIndices().isEmpty());
     const PaintSettings paintSettings;
     const PaintRecord paintRecord = PaintRecord::read();
-    // the card the program is drawn on: Automatic follows what was measured for the program on that card (ORDER 554)
+    // the card the program is drawn on: Automatic follows what was measured for the program on that card
     const QString paintGpu = resolution.gpuIndex >= 0 && resolution.gpuIndex < gpus.size()
         ? PaintRecord::gpuKey(gpus.at(resolution.gpuIndex).vendorId, gpus.at(resolution.gpuIndex).deviceId)
         : QString();
@@ -686,7 +686,7 @@ int main(int argc, char **argv)
         Problems::clear(saved, Problems::userDir());
     }
     if (print == u"compute-env"_s) {
-        // ORDER 70: only the chosen card is visible to every runner, or none for the processor; a computer with no GPU at
+        // Only the chosen card is visible to every runner, or none for the processor; a computer with no GPU at
         // all computes on the processor, which is the whole answer there
         ComputeAnswer answer = resolution.gpuIndex < 0 ? Compute::processor() : Compute::forGpu(gpus, resolution.gpuIndex, root);
         if (!answer.problem.isEmpty()) {
@@ -709,7 +709,7 @@ int main(int argc, char **argv)
     }
     if (resolution.reason == u"cpu"_s || resolution.reason == u"cpu-memory"_s) {
         // the partners' card set to the processor only, or Automatic on a computer where no card can hold the model the
-        // Partners page proposes (ORDER 70): no GPU to name
+        // Partners page proposes: no GPU to name
         if (print == u"id"_s) {
             out << "cpu\n";
             return 0;

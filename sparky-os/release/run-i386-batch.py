@@ -22,7 +22,7 @@ from lean.package import stanzas
 base = cfg.path('SPARKY_MIGRATION_WORK')
 repo = cfg.path('SPARKY_REPO_DIR')
 kit = (cfg.TREE / 'sparky-os')
-# the edition's one apt helper, mounted into every container as its first step (ORDER 400, CVE-2026-109518)
+# the edition's one apt helper, mounted into every container as its first step (CVE-2026-109518)
 HTTPS_ONLY_APT = cfg.TREE / 'tools' / 'https-only-apt.sh'
 architecture = os.environ.get('SECONDARY_ARCH', 'i386')
 if architecture not in ('i386', 'arm64'):

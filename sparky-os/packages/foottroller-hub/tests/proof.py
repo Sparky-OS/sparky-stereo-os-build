@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Run only in the lane container with an isolated network and no input devices."""
+"""Run only in the test container with an isolated network and no input devices."""
 from contextlib import ExitStack
 from dataclasses import astuple
 import os

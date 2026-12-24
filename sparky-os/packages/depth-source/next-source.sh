@@ -1,11 +1,11 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/05
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS: the next +lc1 source of qt6-multimedia or dragon with the depth-as-a-3D-source patches (ORDER 151,
-# step R part 2, group 2). The published +lc1 source unpacked; this folder's patches appended to its series; the
+# Sparky Stereo OS: the next +lc1 source of qt6-multimedia or dragon with the depth-as-a-3D-source patches (step R part 2, group
+# 2). The published +lc1 source unpacked; this folder's patches appended to its series; the
 # dependency texts the new version changes; and the changelog entry of the plain version, then the Lean Code entry,
 # on top of the published history (repo/lc-successor.py --in-place --overlay), so the old changelog stays a byte
-# identical suffix of the new one (the dch trap of ORDER 278 is never met: dch is not used).
+# identical suffix of the new one (dch, which can rewrite it, is not used).
 #   next-source.sh PACKAGE PUBLISHED.dsc OUT [SYMBOLS_ADD]
 #   PACKAGE: qt6-multimedia | dragon | plank-player
 #   PUBLISHED.dsc: the published +lc1 source (its orig tarball beside it)
@@ -15,7 +15,7 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../../repo" && pwd)
 PKG=$1 DSC=$(readlink -f "$2") OUT=$3 SYM=${4:-}
-# the date of this source is its recipe's: SOURCE_DATE_EPOCH, else the last commit touching this folder (ORDER 421b)
+# the date of this source is its recipe's: SOURCE_DATE_EPOCH, else the last commit touching this folder
 SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(python3 "$REPO/reproducible.py" epoch "$HERE")}
 export SOURCE_DATE_EPOCH
 export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com
@@ -23,30 +23,30 @@ PUBLISHED_VERSION=$(sed -n 's/^Version: //p' "$DSC")
 ITEMS=$HERE/changelog/$PKG.items
 case $PKG in
 qt6-multimedia)
-	# a successor of the published +stereo3d14+lc1 (ORDER 448): its series already holds the patches before 0046, its control and symbols are +14's
+	# a successor of the published +stereo3d14+lc1: its series already holds the patches before 0046, its control and symbols are +14's
 	if [ "$PUBLISHED_VERSION" = '6.11.2-3+stereo3d14+lc1' ]; then
 		NEXT=6.11.2-3+stereo3d15
 		depends=()
 		ITEMS=$HERE/changelog/qt6-multimedia-stereo3d15.items
 		[ -z "$SYM" ] || { echo "the +stereo3d14 symbols are in the published source: no SYMBOLS_ADD" >&2; exit 2; }
 	elif [ "$PUBLISHED_VERSION" = '6.11.2-3+stereo3d21+lc1' ]; then
-		# a successor of the staged +stereo3d21+lc1 (row 682, continuation 6; queue row 1155): patch 0056, upstream's
-		# 5d5bb219c3 (PipeWire's default-metadata parser no longer writes through a null pointer); jsonParseObjectName becomes
-		# an export of version Qt_6, as upstream has it: dpkg-gensymbols warns of it as a new symbol, as it does of patch 0049's
-		# parseDefaultSourceName, and the symbols file stays +21's; no library call changes, so the dependencies stay +21's
+		# a successor of the staged +stereo3d21+lc1: patch 0056, upstream's 5d5bb219c3 (PipeWire's default-metadata parser no
+		# longer writes through a null pointer); jsonParseObjectName becomes an export of version Qt_6, as upstream has it:
+		# dpkg-gensymbols warns of it as a new symbol, as it does of patch 0049's parseDefaultSourceName, and the symbols file
+		# stays +21's; no library call changes, so the dependencies stay +21's
 		NEXT=6.11.2-3+stereo3d22
 		depends=()
 		ITEMS=$HERE/changelog/qt6-multimedia-stereo3d22.items
 		[ -z "$SYM" ] || { echo "the +stereo3d21 symbols are +stereo3d16's: no SYMBOLS_ADD" >&2; exit 2; }
 	elif [ "$PUBLISHED_VERSION" = '6.11.2-3+stereo3d20+lc1' ]; then
-		# a successor of +stereo3d20+lc1 (row 682): patch 0055 (a program that asks for no format takes the mode the camera holds,
+		# a successor of +stereo3d20+lc1: patch 0055 (a program that asks for no format takes the mode the camera holds,
 		# at the rate it holds); no library call and no exported symbol changes, so the dependencies stay +20's
 		NEXT=6.11.2-3+stereo3d21
 		depends=()
 		ITEMS=$HERE/changelog/qt6-multimedia-stereo3d21.items
 		[ -z "$SYM" ] || { echo "the +stereo3d20 symbols are +stereo3d16's: no SYMBOLS_ADD" >&2; exit 2; }
 	elif [ "$PUBLISHED_VERSION" = '6.11.2-3+stereo3d19+lc1' ]; then
-		# a successor of +stereo3d19+lc1 (row 642, continuation 14): patch 0054 (a decoding notice beside the device's own
+		# a successor of +stereo3d19+lc1: patch 0054 (a decoding notice beside the device's own
 		# data, never read from it: a video Qt's own VA-API device could not take crashed the player); no library call and
 		# no exported symbol changes, so the dependencies stay +19's
 		NEXT=6.11.2-3+stereo3d20
@@ -54,7 +54,7 @@ qt6-multimedia)
 		ITEMS=$HERE/changelog/qt6-multimedia-stereo3d20.items
 		[ -z "$SYM" ] || { echo "the +stereo3d19 symbols are +stereo3d16's: no SYMBOLS_ADD" >&2; exit 2; }
 	elif [ "$PUBLISHED_VERSION" = '6.11.2-3+stereo3d18+lc1' ]; then
-		# a successor of +stereo3d18+lc1 (row 642, continuation 8): patch 0053 (a depth map kept in software and a GPU that
+		# a successor of +stereo3d18+lc1: patch 0053 (a depth map kept in software and a GPU that
 		# did not answer said), which needs libmedia-gpu-route 0.2.10; no new exported symbol
 		NEXT=6.11.2-3+stereo3d19
 		depends=(--depends 'libmedia-gpu-route-dev (>= 0.2.9+lc1),' 'libmedia-gpu-route-dev (>= 0.2.10+lc1),'
@@ -62,7 +62,7 @@ qt6-multimedia)
 		ITEMS=$HERE/changelog/qt6-multimedia-stereo3d19.items
 		[ -z "$SYM" ] || { echo "the +stereo3d18 symbols are +stereo3d16's: no SYMBOLS_ADD" >&2; exit 2; }
 	elif [ "$PUBLISHED_VERSION" = '6.11.2-3+stereo3d17+lc1' ]; then
-		# a successor of +stereo3d17+lc1 (row 642, continuation 7): patches 0051 (a 3D video's subtitle over the stereo layer) and
+		# a successor of +stereo3d17+lc1: patches 0051 (a 3D video's subtitle over the stereo layer) and
 		# 0052 (how a video is decoded said on the picture), which needs libmedia-gpu-route 0.2.9; no new exported symbol
 		NEXT=6.11.2-3+stereo3d18
 		depends=(--depends 'libmedia-gpu-route-dev (>= 0.2.7+lc1),' 'libmedia-gpu-route-dev (>= 0.2.9+lc1),'
@@ -70,14 +70,14 @@ qt6-multimedia)
 		ITEMS=$HERE/changelog/qt6-multimedia-stereo3d18.items
 		[ -z "$SYM" ] || { echo "the +stereo3d17 symbols are +stereo3d16's: no SYMBOLS_ADD" >&2; exit 2; }
 	elif [ "$PUBLISHED_VERSION" = '6.11.2-3+stereo3d16+lc1' ]; then
-		# a successor of the published +stereo3d16+lc1 (row 642): patch 0050 only, which needs libmedia-gpu-route 0.2.7; symbols are +16's (no new exported symbol)
+		# a successor of the published +stereo3d16+lc1: patch 0050 only, which needs libmedia-gpu-route 0.2.7; symbols are +16's (no new exported symbol)
 		NEXT=6.11.2-3+stereo3d17
 		depends=(--depends 'libmedia-gpu-route-dev (>= 0.2.0+lc1),' 'libmedia-gpu-route-dev (>= 0.2.7+lc1),'
 			--depends 'libmedia-gpu-route0 (>= 0.2.0+lc1),' 'libmedia-gpu-route0 (>= 0.2.7+lc1),')
 		ITEMS=$HERE/changelog/qt6-multimedia-stereo3d17.items
 		[ -z "$SYM" ] || { echo "the +stereo3d16 symbols are in the published source: no SYMBOLS_ADD" >&2; exit 2; }
 	elif [ "$PUBLISHED_VERSION" = '6.11.2-3+stereo3d15+lc1' ]; then
-		# a successor of the published +stereo3d15+lc1 (ORDER 582): patch 0049 only, control and symbols are +15's (the monitor is a private API symbol)
+		# a successor of the published +stereo3d15+lc1: patch 0049 only, control and symbols are +15's (the monitor is a private API symbol)
 		NEXT=6.11.2-3+stereo3d16
 		depends=()
 		ITEMS=$HERE/changelog/qt6-multimedia-stereo3d16.items
@@ -95,7 +95,7 @@ dragon)
 		ITEMS=$HERE/changelog/dragon-stereo3d11.items
 		depends=()
 	else
-	# a successor of the published +stereo3d9+lc1 (ORDER 453): its series holds 0001 to 0008 and the translations; it needs the Qt Multimedia that says a refused declaration (+stereo3d15, stereoLayerFailure)
+	# a successor of the published +stereo3d9+lc1: its series holds 0001 to 0008 and the translations; it needs the Qt Multimedia that says a refused declaration (+stereo3d15, stereoLayerFailure)
 	if [ "$PUBLISHED_VERSION" = '4:26.04.0-1+stereo3d9+lc1' ] || [ "$PUBLISHED_VERSION" = '26.04.0-1+stereo3d9+lc1' ]; then
 		NEXT=4:26.04.0-1+stereo3d11
 		ITEMS=$HERE/changelog/dragon-stereo3d11.items
@@ -120,7 +120,7 @@ plank-player)
 		depends=(--depends '         qml6-module-org-kde-bigscreen,' $'         qml6-module-org-kde-desktop,\n         qml6-module-org-kde-bigscreen,'
 			--depends $'Recommends: qml6-module-org-kde-desktop\n' '')
 	else
-	# a successor of the published 5.27.80+git20261005.f87e775-1+stereo3d2+lc1 (ORDER 453b): the orig tarball is the published one, patch 0003 shows a refused declaration (needs Qt Multimedia +stereo3d15)
+	# a successor of the published 5.27.80+git20261005.f87e775-1+stereo3d2+lc1: the orig tarball is the published one, patch 0003 shows a refused declaration (needs Qt Multimedia +stereo3d15)
 	[ "$PUBLISHED_VERSION" = '5.27.80+git20261005.f87e775-1+stereo3d2+lc1' ] || { echo "plank-player: the successor is made from +stereo3d2+lc1, not $PUBLISHED_VERSION" >&2; exit 2; }
 	NEXT=5.27.80+git20261005.f87e775-1+stereo3d4
 	ITEMS=$HERE/changelog/plank-player-stereo3d4.items
@@ -153,7 +153,7 @@ if [ -n "$SYM" ]; then
 	cp "$W/published/debian/libqt6multimedia6.symbols" "$W/overlay/libqt6multimedia6.symbols"
 	cat "$SYM" >> "$W/overlay/libqt6multimedia6.symbols"
 fi
-# The vendored ffnvcodec header of patch 0032 (Qt dev 2506a582c8, MIT) gets its entry in debian/copyright (Opus, ORDER 411 2h review).
+# The vendored ffnvcodec header of patch 0032 (Qt dev 2506a582c8, MIT) gets its entry in debian/copyright.
 if [ "$PKG" = qt6-multimedia ] && [ "$PUBLISHED_VERSION" != 6.11.2-3+stereo3d14+lc1 ] && [ "$PUBLISHED_VERSION" != 6.11.2-3+stereo3d15+lc1 ] && [ "$PUBLISHED_VERSION" != 6.11.2-3+stereo3d16+lc1 ] && [ -f "$HERE/patches/$PKG/0032-3rdparty-import-ffnvcodec-dynlink_cuda.h.patch" ]; then
 	cp "$W/published/debian/copyright" "$W/overlay/copyright"
 	grep -q '^Files: src/3rdparty/nv-codec-headers/' "$W/overlay/copyright" || cat >> "$W/overlay/copyright" <<'COPYRIGHT'

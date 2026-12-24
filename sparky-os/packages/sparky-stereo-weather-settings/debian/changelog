@@ -1,30 +1,30 @@
 sparky-stereo-weather-settings (0.1.3) unstable; urgency=medium
 
-  * Space weather (queue row 857, continuation 3): the switch "Show the Sun's
-    activity in the clear-day icon" ([SpaceWeather] Sun, following the look
-    as the aurora's switch does, the person's choice winning); the amount
-    downloaded said by switch and refresh: the aurora forecast at most about
-    10 MB a day hourly (measured at NOAA's shortest lead, 30 minutes), the
-    Sun's X-ray class every ten minutes, about 1 KB each time with its
-    headers (NOAA's answer in the study's copy: 677 bytes of headers and a
-    451-byte file), at most about 160 KB a day, plus the secure connection's
-    own few kilobytes each time. Ten languages (drafts). Depends on sparky-stereo-spaceweather 0.1.2 or later.
+  * Space weather: the switch "Show the Sun's activity in the clear-day icon"
+    ([SpaceWeather] Sun, following the look as the aurora's switch does, the
+    person's choice winning); the amount downloaded said by switch and refresh:
+    the aurora forecast at most about 10 MB a day hourly (measured at NOAA's
+    shortest lead, 30 minutes), the Sun's X-ray class every ten minutes, about 1
+    KB each time with its headers (NOAA's answer in the study's copy: 677 bytes
+    of headers and a 451-byte file), at most about 160 KB a day, plus the secure
+    connection's own few kilobytes each time. Ten languages (drafts). Depends on
+    sparky-stereo-spaceweather 0.1.2 or later.
 
  -- Daniel Campos Ramos <Capitain_Jack@yahoo.com>  Thu, 17 Dec 2026 08:56:46 +0000
 
 sparky-stereo-weather-settings (0.1.2) unstable; urgency=medium
 
-  * Space weather (queue row 857, continuation 2): the hourly refresh is
-    named "Every hour, or sooner when the forecast runs out", and its daily
-    amount is computed again from the shortest lead NOAA states (30
-    minutes): at most about 8 MB a day; ten languages. Depends on
-    sparky-stereo-spaceweather 0.1.1 or later, which downloads that way.
+  * Space weather: the hourly refresh is named "Every hour, or sooner when the
+    forecast runs out", and its daily amount is computed again from the shortest
+    lead NOAA states (30 minutes): at most about 8 MB a day; ten languages.
+    Depends on sparky-stereo-spaceweather 0.1.1 or later, which downloads that
+    way.
 
  -- Daniel Campos Ramos <Capitain_Jack@yahoo.com>  Thu, 17 Dec 2026 06:33:51 +0000
 
 sparky-stereo-weather-settings (0.1.1) unstable; urgency=medium
 
-  * Add the Space weather group (queue row 857): the aurora over the weather
+  * Add the Space weather group: the aurora over the weather
     widgets' place from NOAA's forecast (on for Sparky Stereo Real Weather,
     the person's switch wins), NOAA's three levels, the refresh, downloads on
     a metered connection, the status with its reason, Update now, what is

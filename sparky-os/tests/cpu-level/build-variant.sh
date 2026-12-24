@@ -1,5 +1,5 @@
 #!/bin/bash
-# The variant written at BUILD time (ORDER 108): inside a container (root, network for Debian and deb-multimedia), libstereo-av1 of the published
+# The variant written at BUILD time: inside a container (root, network for Debian and deb-multimedia), libstereo-av1 of the published
 # stereo-layer built for x86-64-v3 with debian/rules untouched. The recipe's one step on the source is XB-Architecture-Variant in each binary stanza of
 # debian/control, which dpkg-gencontrol copies into every binary control file; -march=x86-64-v3 goes in through DEB_CFLAGS_MAINT_APPEND and
 # DEB_CXXFLAGS_MAINT_APPEND. The link and start gate runs with the toolkit that leaves Architecture-Variant out of its local index (lean/archive.py);

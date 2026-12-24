@@ -80,7 +80,7 @@ def ours(path):
 
 def sleep_opt_out():
     """The person forbids hibernation in systemd's sleep settings: AllowHibernation=no, from a file that is not the
-    edition's (row 1024). A setting of the edition's own never counts as the person's."""
+    edition's. A setting of the edition's own never counts as the person's."""
     value, path = sleep_setting('AllowHibernation')
     return value is not None and value.lower() in NO and path is not None and not ours(path)
 
@@ -100,7 +100,7 @@ def failure(key, message, command, status, output, repair, machine=False):
 
 def boot_check():
     # the person's three opt-outs: noresume on the kernel line, Cushion Swap's settings, and their own systemd sleep
-    # settings (row 1024); each is theirs, read and never changed, and none is a fault to report
+    # settings; each is theirs, read and never changed, and none is a fault to report
     settings = Path('/etc/default/cushion-swap')
     opt_out = {'HIBERNATE=off', 'CUSHION_SWAP=off'}
     if ('noresume' in Path('/proc/cmdline').read_text().split() or

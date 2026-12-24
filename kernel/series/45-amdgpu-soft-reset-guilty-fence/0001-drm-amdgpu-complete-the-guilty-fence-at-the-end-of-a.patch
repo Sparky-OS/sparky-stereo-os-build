@@ -16,7 +16,7 @@ For the other rings, and when the backup didn't drop it, nothing changes.
 
 Signed-off-by: Jesse Zhang <Jesse.Zhang@amd.com>
 
-[ORDER 525: carried from amd-gfx, not merged upstream (v3 02/15 of 2026-10-28).
+[carried from amd-gfx, not merged upstream (v3 02/15 of 2026-10-28).
 Link: https://lore.kernel.org/amd-gfx/20261028085736.3808569-2-Jesse.Zhang@amd.com/
 Why this kernel needs it: on 7.3.1-stereo3d16 the A10's Radeon R5 M430 (Hainan, gfx_v6_0, no wave-kill soft recovery) wedged after a WebGPU compute job ran past the 2000 ms watchdog: the IP block soft reset reported success every 3.5 s for the same fence (signaled 90991, emitted 90992) and never completed it, so the browser, TTM's delayed-delete workers and every waiter on that fence slept in D state until a reboot. The devcoredump of the loop shows the restored ring: init, clear state, two ring tests, then only NOP padding (Rptr == Wptr), no EVENT_WRITE_EOP for 90992. On gfx6 no ring reset precedes the soft reset; the repeat comes from the same fence timing out again after a soft reset (or from a later fence allocated at the address ring->guilty_fence still holds), and the end helper got NULL for it every second cycle.
 Adapted to v7.3.1 only in its hunks: v3 01/15 ("pass the device to the multi ring reset helpers") is not carried, so the end helper keeps taking the device from guilty_ring; the changed lines are the same.

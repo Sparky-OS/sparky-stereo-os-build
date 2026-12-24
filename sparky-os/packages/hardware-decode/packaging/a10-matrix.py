@@ -148,7 +148,7 @@ def gpu_pci():
 # A dimmed output: KWin lowers the reference luminance of an output without a
 # backlight (PowerDevil's idle dimming to 30% gives 5 + 195 * 0.3 = 63 nits of
 # 200), mpv then sees headroom and renders SDR film as PQ for KWin to convert:
-# such a case does not compare with an undimmed one (ORDER 234).
+# such a case does not compare with an undimmed one.
 FEEDBACK = re.compile(r'transfer: min_luma=([0-9.]+), max_luma=([0-9.]+), ref_luma=([0-9.]+)')
 
 

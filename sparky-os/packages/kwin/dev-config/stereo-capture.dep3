@@ -6,11 +6,11 @@ Description: screencast: full side-by-side recording streams for the recorder
  kwin.screencast.stereo-layout "side-by-side-left-first". The screencast
  protocol's pointer mode gains force_mono (since version 8), and the build takes
  the in-tree stereo protocol file when the installed plasma-wayland-protocols
- lacks it. Rows 192 and 773 (Spectacle's full side-by-side recordings); carried
+ lacks it. Spectacle's full side-by-side recordings; carried
  since +stereo3d68+recording1 and in +stereo3d71. This header was added in
- +stereo3d72 (row 1097); the patch below it is unchanged.
+ +stereo3d72; the patch below it is unchanged.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
-Origin: vendor, Sparky Stereo OS (rows 192 and 773)
+Origin: vendor, Sparky Stereo OS
 Forwarded: no
 Last-Update: 2026-11-28
 Assisted-by: Codex (gpt-6.2-sol)

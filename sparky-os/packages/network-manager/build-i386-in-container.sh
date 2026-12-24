@@ -4,7 +4,7 @@
 # Created by Daniel Ramos (Capitain Jack) 2026/12/01
 # Copyright 2026 under the GNU GPL3 License
 # libnm0 is Multi-Arch: same and Steam's 32-bit set (steam-libs:i386) depends on libnm0:i386, so an amd64 build alone
-# would take libnm0:i386 out of a machine with Steam, or be kept back there (row 1016). The i386 packages are built from
+# would take libnm0:i386 out of a machine with Steam, or be kept back there. The i386 packages are built from
 # the amd64 build's own +lc1 source package with dpkg-buildpackage -B, so the changelog and every /usr/share file are the
 # same bytes; the build's options and profiles are the amd64 build's (its buildinfo: DEB_BUILD_OPTIONS "nocheck
 # parallel=4", DEB_BUILD_PROFILES nocheck) and its dependencies come from Debian testing, as the amd64 build's did.

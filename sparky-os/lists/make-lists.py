@@ -49,7 +49,7 @@ for l in open(os.path.join(DATA, 'sparkylinux-2026.09-x86_64-kde.txt'), errors='
     if l.startswith('ii'):
         base.add(l.split()[1].split(':')[0])
 
-# Dedup (Daniel, 2026-10-02): one tool per task, KDE's where it covers the task
+# Dedup: one tool per task, KDE's where it covers the task
 # (data/dedup.tsv says, for each package taken out, what does its task instead).
 dedup = {}
 for l in open(os.path.join(DATA, 'dedup.tsv')):
@@ -60,24 +60,21 @@ for l in open(os.path.join(DATA, 'dedup.tsv')):
 
 # Packages of the KDE edition replaced by the dedup.
 # systemd-timesyncd: the edition keeps time with chrony (sparky-stereo-time)
-# vlc, vlc-bin, vlc-plugin-qt, vlc-plugin-skins2: the regular player; VLC Stereo (Provides: vlc) is the edition's VLC
-#   (Daniel, 2026-10-16: "swap current vlc for the stereo version"); libvlc5, libvlccore9 and the plugins stay for
-#   the programs that use them (Phonon's VLC backends, kalarm, freetuxtv)
-# Out of the selections and still installable (queue rows 679 and 680): Konqueror (Daniel, 2026-11-18: "remove konqueror
-#   completely from our package selections - the user can install it, but we default to stereo browser") and KTorrent
-#   (Daniel, 2026-11-18: "another piece of software that I prefer is qbittorrent instead of the kde tool for it, so that's
-#   our default as well"). They leave the KDE edition's names here, and not-selected.list keeps them out of every install
-#   step of the image build (kde-baseapps recommends Konqueror; iso-build/rootfs.sh pins them away while the tree is built,
-#   pack.sh drops the pin); a system that has them keeps them, and apt installs them on a finished system.
+# vlc, vlc-bin, vlc-plugin-qt, vlc-plugin-skins2: the regular player; VLC Stereo (Provides: vlc) is the edition's VLC;
+#   libvlc5, libvlccore9 and the plugins stay for the programs that use them (Phonon's VLC backends, kalarm, freetuxtv)
+# Out of the selections and still installable: Konqueror (the edition's default browser is the Stereo Browser) and
+#   KTorrent (its default torrent program is qBittorrent). They leave the KDE edition's names here, and
+#   not-selected.list keeps them out of every install step of the image build (kde-baseapps recommends Konqueror;
+#   iso-build/rootfs.sh pins them away while the tree is built, pack.sh drops the pin); a system that has them keeps
+#   them, and apt installs them on a finished system.
 not_selected = ['konqueror', 'konqueror-data', 'ktorrent', 'ktorrent-data']
 base_remove = ['thunderbird', 'skanlite', 'blueman', 'systemd-timesyncd', 'vlc', 'vlc-bin', 'vlc-plugin-qt', 'vlc-plugin-skins2'] + sorted(p for p in base if p.startswith('thunderbird-l10n-')) + not_selected
 
-# 1. Applications beyond the KDE edition, chosen from Daniel's system: those from Debian or
-# Sparky (vendor and local ones go through APTus), deduplicated, plus the KDE tools the dedup
-# chose that neither has. The edition's selection is data/apps-selection.list. The system's own
-# application list (package<TAB>origin) stays private: when SPARKY_PERSONAL_APPS in the local
-# configuration names it, the selection is made from it again and data/apps-selection.list is
-# rewritten.
+# 1. Applications beyond the KDE edition, chosen from a workstation in daily use: those from Debian or Sparky (vendor and
+# local ones go through APTus), deduplicated, plus the KDE tools the dedup chose that neither has. The edition's selection
+# is data/apps-selection.list. The system's own application list (package<TAB>origin) stays private: when
+# SPARKY_PERSONAL_APPS in the local configuration names it, the selection is made from it again and
+# data/apps-selection.list is rewritten.
 SELECTION = os.path.join(DATA, 'apps-selection.list')
 personal = CONFIG.get('SPARKY_PERSONAL_APPS')
 if personal:
@@ -94,74 +91,66 @@ apps = [p for p in apps if p not in dedup]
 group('apps', "Applications beyond the KDE edition (Daniel's, deduplicated)", apps + [
     'dolphin', 'konsole', 'kdenlive', 'skanpage', 'subtitlecomposer', 'neochat', 'qpwgraph',
     'libreoffice-kf6', 'libreoffice-draw', 'kdenetwork-filesharing', 'kio-fuse',
-    # ORDER 252a: installed consumers for speech, privileged/cloud files, diffs and Markdown.
+    # Installed consumers for speech, privileged/cloud files, diffs and Markdown.
     'qt6-speech-speechd-plugin', 'speech-dispatcher', 'speech-dispatcher-espeak-ng',
     'kio-admin', 'kio-gdrive', 'kompare', 'markdownpart',
     'coolercontrol',   # fans and pumps (GPL-3; its repository is the vendor's: to package)
-    # stereo editing and 3D work (Daniel, 2026-10-02): ours to package first, then Debian's
+    # stereo editing and 3D work: ours to package first, then Debian's
     'stereophotoview', 'sview', 'blender', 'freecad', 'paraview', 'hugin-tools', 'libimage-exiftool-perl',
     'showfoto',   # digiKam's photo editor, stereo (2026-10-10); the digikam package does not pull it in
-    'handbrake',   # the video transcoder (Daniel, 2026-10-11: "it will be included, of course"); deb-multimedia's, stereo version planned
-    # torrents: qBittorrent in KTorrent's place (Daniel, 2026-11-18: "another piece of software that I prefer is qbittorrent
-    # instead of the kde tool for it, so that's our default as well"; queue row 680); KTorrent stays installable
+    'handbrake',   # the video transcoder; deb-multimedia's, stereo version planned
+    # torrents: qBittorrent in KTorrent's place; KTorrent stays installable
     'qbittorrent',
 ])
 
-# 1a. On the image from first boot, whatever their roles say: our stereo builds of the programs everyone uses
-# (Daniel, 2026-10-31: "are you kidding we're not shipping our stereo software?"; "if Lutz has to discover how to install
-# anything before looking and demoing, we lost him"; "this is human centric, not machine centric"). Seeing 3D (our browser,
-# PlasmaTube, Marble, the KDAB demonstrator, Haruna), making it (Krita, Showfoto, KolourPaint), everyone's
-# photo library (digiKam), serving one's own files (UMS), the hardware's lights (OpenRGB) and KDE's own 3D games (Kubrick;
+# 1a. On the image from first boot, whatever their roles say: our stereo builds of the programs everyone
+# uses. Seeing 3D (our browser, PlasmaTube, Marble, the KDAB demonstrator, Haruna), making it (Krita, Showfoto,
+# KolourPaint), everyone's photo library (digiKam), serving one's own files (UMS), the hardware's lights (OpenRGB) and
+# KDE's own 3D games (Kubrick;
 # KDE first: the light ones, on KDE's frameworks; other games stay optional on the shipped OpenGL, Wine and DXVK), and our
 # own System Settings pages.
-# Blender and Kdenlive left the image on 2026-11-17 (Daniel: "blender and kdenlive are specific tools, for the next iso, do
-# not include them ... as we advance we also refine the minimal iso packages that are meant to quickly demonstrate the
-# system and then the person can install it"): they stay in the creator, designer and maker tasks.
+# Blender and Kdenlive left the image on
+# 2026-11-17: they stay in the creator, designer and maker tasks.
 # make-meta.py puts this list in sparky-stereo-desktop; the role tasks keep their own entries.
 group('image', 'On the image from first boot (our stereo programs everyone uses)', [
     'sparky-stereo-browser', 'plasmatube', 'marble', 'stereo3ddemo', 'haruna',
     'krita', 'showfoto', 'kolourpaint',
     'digikam', 'ums', 'kcm-ums', 'openrgb',
-    # OpenRGB's Lights entry by the clock comes wherever OpenRGB is (queue row 602): it speaks only to OpenRGB's own SDK server and
+    # OpenRGB's Lights entry by the clock comes wherever OpenRGB is: it speaks only to OpenRGB's own SDK server and
     # says so when there are no lights; Hardware Setup plans it with OpenRGB for found lights as well (the Graphics card entry
     # comes only with LACT, which Hardware Setup plans for an AMD card)
     'sparky-stereo-lights',
-    'simple-scan',   # scanning, Daniel 2026-10-31: "simple-scan is a must in our distro"
+    'simple-scan',   # scanning: simple-scan is part of every image
     'kubrick',
     # ours, for everyone: the Graphics page in System Settings (which GPU each program uses) and the locale tool
     'sparky-stereo-graphics', 'sparky-stereo-locales',
-    # a model viewer is a default in a system that calls itself stereo and is for all screens (Daniel, 2026-11-17: "for sure a
-    # model viewer is a default in a OS that self declare itself "stereo" and "for all screens""): our F3D, with the file types of
-    # the formats it reads that shared-mime-info has not yet (ORDER 17)
+    # a model viewer is a default in a system that calls itself stereo and is for all
+    # screens: our F3D, with the file types of the formats it reads that shared-mime-info has not yet
     'f3d', 'sparky-stereo-mime-models',
     # the simple Kirigami viewer on the same libf3d sits beside F3D, never in its place: F3D's package holds the Dolphin model
-    # pictures and F3D's own window (do-not-remove-functionality; ORDER 17 milestone 7)
+    # pictures and F3D's own window (do-not-remove-functionality)
     'sparky-stereo-model-viewer',
     # the first run is KDE's own Welcome Center with every element of SparkyLinux's first-run window and pages that explain
-    # the edition's defaults (Daniel, 2026-11-18: "change sparky first run to our custom kde first run with all the elements
-    # sparkylinux one has, since our native DE is kde, I would rather follow this path"; ORDER 63 and 720)
+    # the edition's defaults
     'sparky-stereo-welcome',
-    # the video background for the desktop and the lock screen, where Wallpaper and Screen Locking list it (Daniel,
-    # 2026-11-24: "Also missing - our video wallpaper and screen lock plugin in the proper locatiosn as well"): org.kde.video
-    # by Jeromy Streets, his Plasma 6 port packaged unchanged under the name SparkyLinux gave it (queue row 96)
+    # the video background for the desktop and the lock screen, where Wallpaper and Screen Locking list it: org.kde.video by
+    # Jeromy Streets, his Plasma 6 port packaged unchanged under the name SparkyLinux gave it
     'qml-module-org-kde-video-wallpaper',
     # the first video wallpapers, Jeromy Streets's 3D loop clips and the scripts that make them, in the folder where KDE
-    # keeps the system's wallpapers (Daniel, 2026-11-16: "we want those formulas and/or videos to be the very first to ship
-    # with the distro, already baked into the default folders for devs (for now) and users (latter)"; queue row 635)
+    # keeps the system's wallpapers
     'sparky-stereo-video-wallpapers',
     # the desktop's own wallpaper type, Stereo Image (org.sparky.stereoimage): a flat picture as on Plasma's Image, a pair
     # in 3D on a 3D screen and as its left view on a 2D one. It was on no list until 2026-12-10, so no image had it and
-    # every pair on the desktop showed as two half pictures (queue rows 676 and 677); sparky-stereo-look Depends on it too,
+    # every pair on the desktop showed as two half pictures; sparky-stereo-look Depends on it too,
     # because its layout gives a new account this type and moves a desktop on Plasma's Image to it once
     'plasma-wallpaper-stereo-image',
     'kubik',  # Optional tiling style, off until the account enables it.
 ])
 
-# 1b. Film and visual effects: the studios' own open projects (Daniel, 2026-10-14: "follow those that have repos, orgs
-# and star the open initiatives - map and add to our to include in the distro"). Disney Animation (Ptex, Partio, SeExpr via
-# Krita's KSeExpr), Pixar (OpenUSD, OpenSubdiv) and the Academy Software Foundation (OpenEXR, OpenColorIO, OpenImageIO,
-# OpenVDB, OpenShadingLanguage, MaterialX, OpenTimelineIO, OpenRV, xSTUDIO). OpenRV first: RV, the industry's review
-# player, shows stereo (anaglyph, side by side, scanline, checker, quad-buffered).
+# 1b. Film and visual effects: the studios' own open projects. Disney Animation (Ptex, Partio, SeExpr via Krita's KSeExpr),
+# Pixar (OpenUSD, OpenSubdiv) and the Academy Software Foundation (OpenEXR, OpenColorIO, OpenImageIO, OpenVDB,
+# OpenShadingLanguage, MaterialX, OpenTimelineIO, OpenRV, xSTUDIO). OpenRV first: RV, the industry's review player, shows
+# stereo (anaglyph, side by side, scanline, checker, quad-buffered).
 group('film', 'Film and visual-effects open stack', [
     'openexr', 'openimageio-tools', 'opencolorio-tools', 'opensubdiv-tools', 'libopenvdb-tools',
     'openrv', 'xstudio', 'openusd', 'materialx', 'opentimelineio', 'openshadinglanguage', 'ptex', 'partio',
@@ -174,15 +163,15 @@ group('games', 'Games', [
     'lbreakouthd', 'liquidwar', 'netpanzer', 'freedroid',
     'supertuxkart', '0ad', 'openttd',
     'kdegames', 'knights', 'gnuchess',
-    # KMahjongg in stereo is the edition's own build (row 444); a game that is completely flat (2D) is not made stereo
+    # KMahjongg in stereo is the edition's own build; a game that is completely flat (2D) is not made stereo
     'kmahjongg',
-    # a real 3D chess in stereo (Daniel, 2026-11-18: "even if not kde - we MUST have one or more 3d stereo chess games";
-    # queue row 692): the edition's own build of DreamChess, the board as a declared pair
+    # a real 3D chess in
+    # stereo: the edition's own build of DreamChess, the board as a declared pair
     'dreamchess',
-    # Daniel's, from his applications (the dedup sent them here)
+    # from the workstation's applications (the dedup sent them here)
     'flightgear', 'torcs', 'ufoai', 'd1x-rebirth', 'd2x-rebirth', 'quake3',
     'game-data-packager-runtime',
-    # the edition's own build of Speed Dreams, the race as a declared pair (queue row 706; beside TORCS)
+    # the edition's own build of Speed Dreams, the race as a declared pair (beside TORCS)
     'speed-dreams',
 ])
 
@@ -210,7 +199,7 @@ group('runtimes', 'Runtimes', boost + [
     'libqt5widgets5t64', 'libqt6widgets6',
     'gstreamer1.0-plugins-good', 'gstreamer1.0-plugins-bad', 'gstreamer1.0-plugins-ugly',
     'gstreamer1.0-libav', 'ffmpeg',
-    'imagemagick',   # the convert/magick command that scripts and programs look for (ImageMagick 7; Daniel's 6.q16 is gone from forky)
+    'imagemagick',   # the convert/magick command that scripts and programs look for (ImageMagick 7; 6.q16 is gone from forky)
     'libc6:i386', 'libgl1:i386', 'libvulkan1:i386', 'mesa-vulkan-drivers:i386', 'libsdl2-2.0-0:i386',
 ])
 
@@ -248,16 +237,16 @@ group('languages', 'Languages (all of Steam\'s)', langs + [
 ])
 
 # 7. Hardware: firmware and the tools the hardware setup uses (DKMS drivers only when found).
-# thermald is not listed: it runs on Intel CPUs only, so sparky-stereo-hardware's detection installs it there (ORDER 43).
+# thermald is not listed: it runs on Intel CPUs only, so sparky-stereo-hardware's detection installs it there.
 group('hardware', 'Hardware support', [
     'laptop-detect', 'isenkram-cli', 'discover', 'lm-sensors',   # fans: CoolerControl
     'power-profiles-daemon', 'fwupd', 'inxi', 'hw-probe', 'bluetooth',
     'firmware-linux', 'firmware-linux-nonfree', 'firmware-misc-nonfree', 'firmware-amd-graphics',
     'firmware-nvidia-graphics',   # nouveau's firmware, GSP included: without it Turing and newer have no GR engine (VM test 2026-10-02); firmware-nvidia-gsp is NVIDIA's own driver firmware, not this
     'firmware-realtek', 'firmware-iwlwifi', 'firmware-atheros', 'firmware-brcm80211',
-    # The rest of Debian's live firmware task and forky's desktop and laptop firmware (Daniel,
-    # 2026-10-05: the ISO ships drivers and firmware as far as licences allow, since a machine
-    # without Wi-Fi cannot download its Wi-Fi driver). firmware-linux does not pull these.
+    # The rest of Debian's live firmware task and forky's desktop and laptop firmware (the ISO ships
+    # drivers and firmware as far as licences allow, since a machine without Wi-Fi cannot download
+    # its Wi-Fi driver). firmware-linux does not pull these.
     'firmware-mediatek',   # MT7921, MT7922, MT7902 and others, Wi-Fi and Bluetooth
     'bluez-firmware', 'firmware-ipw2x00',   # Debian's live task (non-free-firmware)
     'firmware-intel-graphics', 'firmware-intel-misc',   # Intel GuC/HuC and Intel Bluetooth and misc
@@ -265,11 +254,11 @@ group('hardware', 'Hardware support', [
     'firmware-intel-sound', 'firmware-sof-signed', 'amd64-microcode', 'intel-microcode',
     'mesa-vulkan-drivers', 'mesa-va-drivers', 'intel-media-va-driver', 'vainfo', 'vdpauinfo',
     'evdi-dkms', 'displaylink-driver',
-    'memtest86+',   # the ISO's Memory Test boot entry (Daniel and Paweł, 2020)
+    'memtest86+',   # the ISO's Memory Test boot entry (Daniel Ramos and Paweł "pavroo" Pijanowski, 2020)
     'debconf-kde-helper',   # apt and dpkg questions as KDE dialogs
     'libfdk-aac2', 'pipewire-bluez5-codec-aac',   # Bluetooth AAC (ours: sparky-os/packages)
     'xpadneo',   # Xbox controllers over Bluetooth (DKMS; ours to package)
-    # ACPI and DKMS, which most distributions leave out (Daniel, 2026-10-07; on his own lists since 2020).
+    # ACPI and DKMS, which most distributions leave out.
     # The kernel's headers come with the stereo stack (linux-headers-sparky-stereo, make-meta.py).
     'dkms',   # out-of-tree drivers rebuilt for every new kernel (NVIDIA open modules, xpadneo, evdi)
     'acpi', 'acpid', 'acpitool',   # battery, thermal and ACPI event tools (kacpimon comes with acpid)
@@ -284,23 +273,23 @@ group('hardware-found', 'Hardware support installed when the hardware is found',
     'nvidia-settings',   # with the NVIDIA driver, when an NVIDIA card is found
     # VA-API decode on NVIDIA through NVDEC, works with DRM, X11 and Wayland displays. Never
     # vdpau-va-driver (VDPAU bridge, X11 only): it segfaults any VA-API probe on a DRM display
-    # (Discord's encoder helper, `vainfo --display drm`; measured on Daniel's machine 2026-10-07).
+    # (Discord's encoder helper, `vainfo --display drm`; measured on a workstation, 2026-10-07).
     'nvidia-vaapi-driver',
     'libnvcuvid1',   # NVDEC and its matching libcuda1, not pulled in by the graphics driver
-    # the Cooling page of System Settings, with CoolerControl's service, where Hardware Setup gives a computer's cooling to CoolerControl
-    # (row 790; Daniel, 2026-12-13: "I have requested a kde config page, not a web interface"); upstream's own window stays in apps
+    # the Cooling page of System Settings, with CoolerControl's service, where Hardware Setup gives a computer's cooling to
+    # CoolerControl; upstream's own window stays in apps
     'sparky-stereo-cooling',
 ])
 
 # 7c. Debian's closed drivers carried unmodified as .deb files in the ISO's driver pool (pack.sh: /usr/share/sparky-stereo/driver-debs),
 # not installed on the image: sparky-stereo-hardware installs broadcom-sta-dkms from here for a Broadcom card no kernel
-# driver drives, after the licence is shown and the person says yes (ORDER 614; Daniel, 2026-10-05). dkms is carried
+# driver drives, after the licence is shown and the person says yes. dkms is carried
 # beside it so the build step has it with the network cut; the headers of the image's kernels are added by the packer.
 group('driver-pool', 'Debian packages carried in the ISO driver pool, installed only for matching hardware', [
     'broadcom-sta-dkms', 'dkms',
 ])
 
-# 8. System: apps from Flathub, containers, Android, snapshots. No zram (Daniel, 2026-10-10): the swap is an emergency swap
+# 8. System: apps from Flathub, containers, Android, snapshots. No zram: the swap is an emergency swap
 # file, on only under memory pressure.
 group('system', 'System', [
     'dosfstools', 'exfatprogs', 'ntfs-3g',
@@ -312,35 +301,33 @@ group('system', 'System', [
     'plasma-discover-backend-fwupd',
     'flatpak', 'plasma-discover-backend-flatpak', 'distrobox', 'waydroid', 'btrfs-progs',
     'timeshift', 'synaptic',   # snapshots: Timeshift (with grub-btrfs)
-    # A machine that does not start, repaired from the live session (queue row 890; Daniel, 2026-11-25: "sparkylinux
-    # already has a repair version - we only need to include the tooling"). SparkyLinux's Rescue edition (sparky-meta-rescue, its menu
-    # repository sparky-obmenu-rescue) names these four that the image lacked: Boot-Repair (the boot loader, BIOS and UEFI), Sparky
-    # Chrooter (enter the installed system), chntpw (a Windows account's password) and mdadm (RAID arrays). Everything else the Rescue
-    # edition lists is on the image already, or a KDE program does its job.
+    # A machine that does not start, repaired from the live session. SparkyLinux's Rescue edition (sparky-meta-rescue, its
+    # menu repository sparky-obmenu-rescue) names these four that the image lacked: Boot-Repair (the boot loader, BIOS and
+    # UEFI), Sparky Chrooter (enter the installed system), chntpw (a Windows account's password) and mdadm (RAID arrays).
+    # Everything else the Rescue edition lists is on the image already, or a KDE program does its job.
     'boot-repair', 'sparky-chrooter', 'chntpw', 'mdadm',
-    'sparky-stereo-boot',   # the boot follows the main screen's saved choice, splash and login in its 3D mode (ORDER 138)
-    'sparky-stereo-firewall-apps',   # KDE Connect's ufw profile allowed from the local network once ufw is on (ORDER 252c, J19)
-    'command-not-found', 'apt-file',   # a missing program names its package, in the terminal and on Dolphin's right-click (Daniel's design)
+    'sparky-stereo-boot',   # the boot follows the main screen's saved choice, splash and login in its 3D mode
+    'sparky-stereo-firewall-apps',   # KDE Connect's ufw profile allowed from the local network once ufw is on
+    'command-not-found', 'apt-file',   # a missing program names its package, in the terminal and on Dolphin's right-click
     'grub-btrfs', 'scx-scheds', 'ananicy-cpp', 'sunshine', 'protonup-qt', 'hhd', 'decky-loader',
 ])
 
-# 9. Look: Oxygen dark default (Daniel's QPlatinum and Sparky black come as packages of ours).
-# The whole Oxygen suite (Daniel, 2026-10-14: "we need the entire oxygen suite from kde", after a Debian update dropped
-# Oxygen's Qt5 style configuration on his laptop): the Plasma look, icons, cursors, window decoration, the Qt6 and Qt5
+# 9. Look: Oxygen dark default (QPlatinum and Sparky black come as packages of ours).
+# The whole Oxygen suite (after a Debian update can drop Oxygen's Qt5 style
+# configuration): the Plasma look, icons, cursors, window decoration, the Qt6 and Qt5
 # styles (Qt5 programs still exist), the GTK2 engine, the fonts, the sounds and the wallpapers; the Qt5 style, the GTK2
-# engine and the fonts are the edition's own builds since row 59. KDE's oxygen-gtk for GTK3 is not built: GTK 3.24 ignores
-# theming engines ("The 'engine' property is ignored", measured in row 59) and the theme alone draws no widgets; GTK 3
+# engine and the fonts are the edition's own builds. KDE's oxygen-gtk for GTK3 is not built: GTK 3.24 ignores
+# theming engines ("The 'engine' property is ignored") and the theme alone draws no widgets; GTK 3
 # and 4 programs wear the look's Sparky-Stereo-Oxygen themes (sparky-stereo-gtk).
 group('look', 'Look', [
     'plasma-theme-oxygen', 'oxygen-icon-theme', 'oxygencursors', 'kde-style-oxygen-qt6',
     'kwin-decoration-oxygen', 'qt6ct',
     'kde-style-oxygen-qt5', 'gtk2-engines-oxygen', 'fonts-oxygen', 'oxygen-sounds', 'oxygen-wallpapers',
-    'sparky-stereo-plymouth',   # the Stereo boot splash, the default (Daniel 2026-10-24: "default plymouth, approved to stereo")
+    'sparky-stereo-plymouth',   # the Stereo boot splash, the default
 ])
 
-# 10. Developer: code and game engines (Daniel, 2026-10-16: "we must start collecting two extra meta packages - dev, for
-# code and game engines, and Stereo OS dev - to ease pople that use it and want to migrate, just install the meta and start
-# developing"). The whole list goes into task-sparky-stereo-developer (make-meta.py), with our builds from roles.tsv.
+# 10. Developer: code and game engines. The whole list goes into task-sparky-stereo-developer (make-meta.py), with our
+# builds from roles.tsv.
 # KDE's own tools first; one tool per task where KDE's covers it (Kompare and KDiff3 instead of Meld, KInfoCenter instead
 # of GPU Viewer); Karton, KDE's virtual machine manager, is our build and still a pre-alpha, so virt-manager stays beside
 # it until Karton covers the task; both container engines, since Docker and Podman give different
@@ -398,11 +385,11 @@ group('developer', 'Developer: code and game engines', kf6_dev + qt6_dev + pysid
     'git', 'git-lfs', 'gitk', 'git-gui', 'tig', 'git-filter-repo', 'git-crypt', 'git-review', 'mercurial', 'subversion',
     'fossil', 'glab', 'tea', 'pre-commit',
     'gh',   # GitHub's CLI: in unstable only (2026-10-16)
-    # The terminal set (ORDER 252c, study item J25): command-not-found offers each by its Debian name, and names the
-    # program Debian installs under another name first (fd-find runs as fdfind, bat as batcat; no alias, ORDER 252b J15).
-    # debsums is the tool behind dpkg-stereo --debsums (J16)
+    # The terminal set: command-not-found offers each by its Debian name, and names the
+    # program Debian installs under another name first (fd-find runs as fdfind, bat as batcat; no alias).
+    # debsums is the tool behind dpkg-stereo --debsums
     'ripgrep', 'fd-find', 'bat', 'fzf', 'tealdeer', 'ncdu', 'btop', 'tmux', 'debsums',
-    # Containers and virtual machines (libguestfs-tools: Daniel, 2026-10-16, "you can include that package")
+    # Containers and virtual machines (libguestfs-tools included)
     'docker.io', 'docker-compose', 'docker-buildx', 'podman', 'podman-compose', 'buildah', 'skopeo', 'incus', 'lxc',
     'systemd-container', 'qemu-system', 'qemu-utils', 'libvirt-daemon-system', 'libvirt-clients', 'virt-manager', 'virt-viewer',
     'libguestfs-tools', 'guestfs-tools', 'debootstrap', 'mmdebstrap', 'cloud-image-utils', 'ovmf', 'swtpm',

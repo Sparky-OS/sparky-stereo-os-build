@@ -5,7 +5,7 @@ Maintainer: Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
 Standards-Version: 4.7.4
 # plasma-wayland-protocols: +stereo3d7 is the first generation whose kde-output-device-v2.xml carries stereo_swap_eyes
 # (version 26, depth-0001); src/outputformat.cpp reads the output's events by name and the mode flags by value, so nothing
-# newer is needed to build (row 888, continuation 3, finding 20)
+# newer is needed to build
 Build-Depends: debhelper-compat (= 13), cmake, extra-cmake-modules, gettext, ninja-build, pkgconf, qt6-base-dev, qt6-declarative-dev, libkf6config-dev, libkf6coreaddons-dev, libkf6i18n-dev, libkf6dnssd-dev, libkf6notifications-dev, libkf6kcmutils-dev, libkpipewire-dev (>= 6.7.4-1+stereo3d27~), libpipewire-0.3-dev, libavformat-dev, libavcodec-dev, libavutil-dev, libwayland-dev, libgupnp-1.6-dev, libgssdp-1.6-dev, libsoup-3.0-dev, libxml2-dev, plasma-wayland-protocols (>= 1.21.0-1+stereo3d7), sparky-stereo-problems (>= 0.2.4), python3, python3-pychromecast
 Rules-Requires-Root: no
 Homepage: https://sparkylinux.org
@@ -15,11 +15,11 @@ Package: sparky-stereo-throw
 Architecture: amd64
 # kwin-wayland: +stereo3d66 is the first generation whose network screens have the 3D formats and the eye swap of a
 # monitor (s66-0001 to s66-0004), which src/outputformat.cpp reads through kde_output_device_registry_v2 at version 21 or
-# later (upstream KWin 6.7.4 announces 21; the edition's patches raise it, to 33 in +stereo3d81, where row 888's proof ran).
+# later (upstream KWin 6.7.4 announces 21; the edition's patches raise it, to 33 in +stereo3d81, where the proof ran).
 # GUPnP, GSSDP and libsoup (the DLNA route's discovery and control) come in through ${shlibs:Depends}. An announcement's
 # sender is read from GSSDP's "message-received" signal, which gssdp-client.c marks "Stability: Private" (no public call
 # gives it): libgssdp is bounded to the 1.6 series it was read in, and the daemon checks the signal at start and says when
-# televisions cannot be searched (row 888, continuation 3, finding 11).
+# televisions cannot be searched.
 Depends: ${shlibs:Depends}, ${misc:Depends}, libgssdp-1.6-0 (>= 1.6.6), libgssdp-1.6-0 (<< 1.7~), kwin-wayland (>= 4:6.7.4-2+stereo3d66+lc1), avahi-daemon, sparky-stereo-problems (>= 0.2.4), systemsettings, qml6-module-org-kde-kcmutils, qml6-module-org-kde-kirigami, qml6-module-qtquick-controls, qml6-module-qtquick-layouts
 Description: Throw the desktop to televisions and Google Cast devices
  Throw finds the televisions that play from the network (DLNA media renderers),

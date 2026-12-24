@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
 # SPDX-License-Identifier: MIT
-"""The record a build leaves beside its .deb files (ORDER 394b): what make-provenance.py reads.
+"""The record a build leaves beside its .deb files: what make-provenance.py reads.
 
 Every Lean Code build passes two points of this toolkit: lean.debhelper (no .deb is made without it) and the
 release gate `lean.release check-debs` (no .deb is accepted without it). The first notes when dpkg-buildpackage
@@ -14,7 +14,7 @@ invocation id and the moment the script started. A fact that was not passed is n
 build instead.
 
 A build script that never called sparky_provenance_init passes none of them. That is not a fact that could not be
-read; it is a recipe that forgot the call, and the gate stops with a message naming it (ORDER 412, no silent
+read; it is a recipe that forgot the call, and the gate stops with a message naming it (no silent
 fallbacks). A recipe that cannot have host facts says so with SPARKY_PROVENANCE_OPTOUT=<reason>; the record carries
 the reason in "provenanceOptOut" and still lists the unrecorded facts.
 """

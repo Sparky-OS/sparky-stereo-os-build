@@ -1,6 +1,6 @@
 Description: LanDeviceLink: process packets that arrived together with the identity
  Packets the peer sent right after its identity are already buffered when the link takes the socket and trigger no
- readyRead, so they waited for the next packet (measured in row 1016: a paired device's request sent right after
+ readyRead, so they waited for the next packet (measured in a paired device's request sent right after
  its link came up was never answered).
 Author: Albert Vaca Cintora
 Origin: upstream, https://invent.kde.org/network/kdeconnect-kde/-/commit/580f7de266a664ccd69ea3280ca79e2028fa5739

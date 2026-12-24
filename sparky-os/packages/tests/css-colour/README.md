@@ -1,4 +1,4 @@
-# CSS colour test (ORDER 348)
+# CSS colour test
 
 Checks that Qt SVG and librsvg read every colour of CSS Color 4, CSS Color 5 and CSS Color HDR and store it at the precision CSS sets.
 

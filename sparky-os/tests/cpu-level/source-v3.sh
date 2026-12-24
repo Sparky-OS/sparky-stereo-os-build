@@ -1,5 +1,5 @@
 #!/bin/bash
-# One of the edition's own source packages at x86-64-v3, written as a variant at BUILD time (ORDER 108, milestone 5 part B). The same steps as mesa-v3.sh,
+# One of the edition's own source packages at x86-64-v3, written as a variant at BUILD time. The same steps as mesa-v3.sh,
 # for a source whose debian/rules is Debian's own shape (gl-stereo: dpkg's buildflags.mk). The source is unpacked as it is; debian/rules, the patches and the
 # Lean Code pipeline are untouched. The recipe's steps on the source are only these:
 #   - XB-Architecture-Variant: amd64v3 in every binary stanza of debian/control and of debian/control.in (debian/rules regenerates the first from the

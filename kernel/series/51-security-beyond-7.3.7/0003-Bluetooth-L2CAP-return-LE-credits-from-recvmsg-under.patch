@@ -43,7 +43,7 @@ Signed-off-by: Nguyen Ngoc Thang
 Signed-off-by: Luiz Augusto von Dentz
 Stable-dep-of: 06b6fbe05f5c ("Bluetooth: L2CAP: Use a reserved ident for L2CAP_LE_CREDITS")
 Signed-off-by: Sasha Levin
-[ORDER 606: stable-rc linux-7.3.y 0bbe3a724f (v7.3.8-rc1, upstream 5beb86f98c3d), in no 7.3.y release on 2026-12-04 (kernel.org: latest stable 7.3.7); carried because it completes the fix of CVE-2026-72333 (its Fixes: names 6e1930ece855, that CVE's fix, which v7.3.7 has). Stable's own diff and message; the header and trailers name people without their addresses (the house rule for carried headers); applies strictly on v7.3.7 + groups 01-50 in this order. Drop it when the release this kernel moves to has it.]
+[stable-rc linux-7.3.y 0bbe3a724f (v7.3.8-rc1, upstream 5beb86f98c3d), in no 7.3.y release on 2026-12-04 (kernel.org: latest stable 7.3.7); carried because it completes the fix of CVE-2026-72333 (its Fixes: names 6e1930ece855, that CVE's fix, which v7.3.7 has). Stable's own diff and message; the header and trailers name people without their addresses (the house rule for carried headers); applies strictly on v7.3.7 + groups 01-50 in this order. Drop it when the release this kernel moves to has it.]
 ---
  net/bluetooth/l2cap_core.c | 3 +++
  net/bluetooth/l2cap_sock.c | 8 ++++++--

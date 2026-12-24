@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sparky Stereo OS, libraw (queue row 642): red on Debian's LibRaw 0.22.3, green on the edition's libraw27, in one container.
+# Sparky Stereo OS, libraw: red on Debian's LibRaw 0.22.3, green on the edition's libraw27, in one container.
 # Created by Daniel Ramos (Capitain Jack) 2026/12/07
 # Copyright 2026 under the GNU GPL3 License
 # LibRaw's own tools name each file (raw-identify) and decode it at half size into a 16-bit TIFF (dcraw_emu -h -T -4): first

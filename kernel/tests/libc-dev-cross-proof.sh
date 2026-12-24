@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-only
-# Proves that the edition's linux-libc-dev and Debian's cross toolchains install together (ORDER 256), in fresh Debian testing
+# Proves that the edition's linux-libc-dev and Debian's cross toolchains install together, in fresh Debian testing
 # amd64 containers with the edition's signed repository and pins and their own APT state:
 #   control A, the edition's repository as published: Debian's linux-libc-dev-armhf-cross Depends linux-libc-dev (= Debian's
 #     version), so asking for the edition's linux-libc-dev and crossbuild-essential-armhf together fails, and on a system that

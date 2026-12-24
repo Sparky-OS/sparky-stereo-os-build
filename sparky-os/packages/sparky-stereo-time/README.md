@@ -15,7 +15,7 @@ ca-certificates, chrony, python3, iproute2, systemd, sparky-stereo-problems, ucf
 
 Notes:
 -------------
-Policy (Daniel, 2026-10-02): "drop the pool, keep the working letters in order starting with gps (my prefered server). Time authenticated, where no nts is present, is accepted since it's from the official server".
+Policy: no pool; the official servers that answer, in order, starting with gps; plain NTP from an official server is accepted where it offers no NTS.
 Official servers are used alone, with NTS where the service offers it and plain NTP otherwise.
 Brazil uses gps.ntp.br first, followed by the working NTP.br letters in order.
 No Debian pool is added beside a country's official servers, even when there is only one server.
@@ -33,7 +33,7 @@ A package trigger reapplies the policy after Debian updates its template.
 Removing this package restores the unedited Debian configuration through ucf; personal edits are kept.
 Two or more NTS servers retain authselectmode prefer; plain official services retain chrony's default authentication selection.
 
-Nothing fails silently (Daniel, 2026-11-01: "either it works or not and the user must know"). What fails is said in the system's language and kept in `/var/lib/sparky-stereo-problems` with its evidence until it works again, and the session shows each kept problem once as a notification:
+Nothing fails silently. What fails is said in the system's language and kept in `/var/lib/sparky-stereo-problems` with its evidence until it works again, and the session shows each kept problem once as a notification:
 - a catalogue (`ntp-countries.tsv`) or timezone tables that cannot be read, or a timezone that is not known: nothing is written, and the sources in use stay as they were (exit 3). Debian's pool is never put in place of a country's servers because something failed;
 - sources that cannot be written (exit 4);
 - a running chrony that refuses the reload or the restart, or a failed chrony (exit 4); a chrony that is not running reads the sources when it starts, and that is said;

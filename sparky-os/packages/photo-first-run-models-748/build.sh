@@ -1,8 +1,8 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/12
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, queue row 748, continuation 1: digikam 4:9.1.0-1+stereo3d7+lc1 (with showfoto) from the staged
-# +stereo3d6+lc1 of milestone 1: next-source.sh where dpkg-source and quilt are, then release/build-from-lc-dsc.sh in
+# Digikam 4:9.1.0-1+stereo3d7+lc1 (with showfoto) from the staged
+# +stereo3d6+lc1: next-source.sh where dpkg-source and quilt are, then release/build-from-lc-dsc.sh in
 # its container with the link and start gate against the +stereo3d6+lc1 packages. The gate's archive list is this
 # folder's archive-sources.json (Debian testing, deb-multimedia, the edition's tree) unless SPARKY_LC_ARCHIVE_DIR
 # names one.

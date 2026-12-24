@@ -1,7 +1,7 @@
 /* Copyright 2026 Daniel Campos Ramos. SPDX-License-Identifier: MIT */
 /* Through the original entry point only, so the same test runs against 0.1.0:
- * a caller that copies its pictures back gets the hardware choice by default since 0.2.4 (Daniel, 2026-12-06: "if a10
- * can do it, so do any latter hardware"), never software because nobody chose; turned off, it gets software. */
+ * a caller that copies its pictures back gets the hardware choice by default since
+ * 0.2.4, never software because nobody chose; turned off, it gets software. */
 #include "media-gpu-route.h"
 #include <stdio.h>
 #include <stdlib.h>

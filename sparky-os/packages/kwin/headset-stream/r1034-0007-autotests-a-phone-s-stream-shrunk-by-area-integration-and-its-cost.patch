@@ -1,12 +1,12 @@
 Description: autotests: a phone's stream shrunk by area integration, and its cost
- Row 1034, continuation 21. testPanelTransmissionShrink: a desktop whose every
+ testPanelTransmissionShrink: a desktop whose every
  3x3 block has one white pixel at its centre, sent at its own size, a third, a
  half, two thirds and enlarged; at a third every sent pixel is the block's
  mean, at a half and two thirds the desktop's mean is kept;
  KWIN_PHONE_SHRINK_PROOF keeps the pictures. testStereoDownscale
  streamShrinkCost: the area draw against the blit it replaced, per stereo frame.
 Author: Daniel Campos Ramos
-Origin: other, Sparky-OS row 1034
+Origin: other, Sparky Stereo OS
 Forwarded: not-needed
 Last-Update: 2026-12-07
 ---
@@ -31,7 +31,7 @@ index 00184d7..86a3ff8 100644
      QTRY_COMPARE(workspace()->outputs().size(), outputCount);
  }
  
-+// Row 1034: KWin integrates the area for any shrink (Daniel, 2026-10-22, "agreed"). A desktop whose every 3x3 block
++// KWin integrates the area for any shrink. A desktop whose every 3x3 block
 +// is black with one white pixel at its centre: sent at a third, each sent pixel is its block's mean (255 / 9, about 28),
 +// not the centre pixel one sample reads (255); sent at a half or two thirds, the picture keeps the desktop's mean
 +// (one sample at two thirds reads a quarter of a quarter of the dot, about 16); at its own size, the desktop itself.
@@ -227,7 +227,7 @@ index a7e08c6..ca14fca 100644
          QCOMPARE(glGetError(), GLenum(GL_NO_ERROR));
      }
 +
-+    // Row 1034: what the area shrink of a phone's stream costs against the single sample it replaced, a stereo frame
++    // What the area shrink of a phone's stream costs against the single sample it replaced, a stereo frame
 +    // (both eyes of a 960x1080 desktop drawn into the stream's canvas): the same draw as the screencast plugin's
 +    // drawShrunk (MapTexture with the area filter, one quad per eye) and its former blit with GL_LINEAR.
 +    void streamShrinkCost_data()

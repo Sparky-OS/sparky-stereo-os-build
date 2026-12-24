@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-# Tests of sparky-stereo-boot plymouth-shutdown (0.1.12, ORDER 639): the splash of a restart or a shutdown is given the
+# Tests of sparky-stereo-boot plymouth-shutdown (0.1.12): the splash of a restart or a shutdown is given the
 # main screen's choice as it was exported last, not the one the boot started with. Each case is a fake root (/proc/cmdline,
 # /var/lib/sparky-stereo-boot/main-output.json) and a plymouthd that writes the arguments it was started with.
 # Run in a container with python3:

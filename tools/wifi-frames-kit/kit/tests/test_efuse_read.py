@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""efuse-read.py on made maps in set c18's text form (row 1019, continuation 11): the named fields decoded, every
+"""efuse-read.py on made maps in set c18's text form: the named fields decoded, every
 address field left unprinted (also one the kernel did not blank), runs found by shape, and a comparison with a raw
 .bin reference."""
 import os

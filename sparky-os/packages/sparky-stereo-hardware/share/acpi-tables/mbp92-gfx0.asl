@@ -7,7 +7,7 @@
  * not have. Linux cannot resolve the name, aborts the method and logs two ACPI errors for every event (about 15 a
  * second). This table gives the name an object that is "not present", so the Notify resolves and goes nowhere.
  * Compiled at build time (iasl) into /usr/share/sparky/sparky-stereo-hardware/acpi-tables/mbp92-gfx0.aml and put
- * into the boot images of that model only (sparky-stereo-known-machines; ORDER 665).
+ * into the boot images of that model only (sparky-stereo-known-machines).
  */
 DefinitionBlock ("", "SSDT", 2, "SPARKY", "MBP92GFX", 0x00000001)
 {

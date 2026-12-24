@@ -1,5 +1,5 @@
 #!/bin/bash
-# Created by Daniel Ramos (Capitain Jack) 2026/10/25 (moved out of build-dh-lean.sh on 2026/12/01, row 1012)
+# Created by Daniel Ramos (Capitain Jack) 2026/10/25 (moved out of build-dh-lean.sh on 2026/12/01)
 # Copyright 2026 under the GNU GPL3 License
 # The build build-dh-lean.sh runs, in its container or in a build guest (tools/recipe-in-guest/dh-lean-in-guest.sh):
 # the authored source package first, then lean.debian_prepare to VERSION, the build dependencies from Debian testing

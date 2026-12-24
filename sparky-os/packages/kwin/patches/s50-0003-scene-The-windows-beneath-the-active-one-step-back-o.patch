@@ -10,7 +10,7 @@ depth of the wallpaper (measured identical on the packaged +39 and +46: two
 windows -10, three -10 and -5, twelve -10 to -1 at a limit of 10). They now
 step back one layer each, a layer being a fifth of the limit, the first right
 behind the screen; from the sixth on they share the limit with the bottom of
-the pile and never go behind the wallpaper (Daniel, 2026-11-08). Keep Below
+the pile and never go behind the wallpaper. Keep Below
 windows stay at the limit.
 
 Assisted-by: Claude Sonnet 5.5 via Claude Code
@@ -28,7 +28,7 @@ index 779a89de62..c27998300b 100644
  
 +// The windows beneath the active one step back one layer each; a layer is this fraction of the sunk limit, and the stack stops at
 +// the limit, the wallpaper's depth: the windows beyond this many share the deepest level and never go behind the wallpaper
-+// (Daniel, 2026-11-08)
++// in depth.
 +static constexpr int s_sunkLayers = 5;
 +
  // how long a change of level lasts at the default animation speed: towards the viewer quickly, so
@@ -41,7 +41,7 @@ index 779a89de62..c27998300b 100644
 -        // the sunk range is shared by the windows beneath the active one, the lowest at the limit
 +        // the windows beneath the active one step back from the screen in their stacking order, each a layer of the sunk range deeper
 +        // than the one above it, the first right behind the screen: a layer is a fifth of the limit whatever the number of windows,
-+        // so two windows are not at the bottom, and when they fill the range the rest share the limit, never behind the wallpaper (Daniel, 2026-11-08)
++        // so two windows are not at the bottom, and when they fill the range the rest share the limit, never behind the wallpaper
          const Window *main = mainWindow(window);
 -        int count = 0;
          int above = 0;

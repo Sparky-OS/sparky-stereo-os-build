@@ -7,13 +7,13 @@
 #   OUT=DIR SPARKY_BUILD_IMAGE=IMAGE build.sh
 # IMAGE: Debian testing with python3, python3-pil, gettext, dpkg-dev, debhelper, git and node-acorn. Optional:
 # SPARKY_BUILD_PULL (docker run --pull, default never), SPARKY_CONTAINER_PREFIX (the container's name), CONTAINER_IDS
-# (a file: the container's full ID is appended, a partner lane's record).
-# Last update 2026/12/10 (queue row 677: the build in a container that writes a source closure)
+# (a file: the container's full ID is appended, the caller's record).
+# Last update 2026/12/10 (the build in a container that writes a source closure)
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=$(mkdir -p "${OUT:-${SPARKY_REPO_DIR:?}}" && cd "${OUT:-${SPARKY_REPO_DIR:?}}" && pwd)
 IMAGE=${SPARKY_BUILD_IMAGE:?set SPARKY_BUILD_IMAGE to the build image (see the header)}
-# the host's facts for the build record, and the source date from the recipe's last commit (ORDER 394b, ORDER 421b)
+# the host's facts for the build record, and the source date from the recipe's last commit
 . "$HERE/../../repo/build-provenance.sh"
 sparky_provenance_init "$IMAGE" "$HERE"
 TREE=$(cd "$HERE/../../.." && pwd)

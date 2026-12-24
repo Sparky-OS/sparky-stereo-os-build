@@ -16,7 +16,7 @@ printf 'deb https://deb.debian.org/debian testing contrib non-free non-free-firm
 printf 'Package: *\nPin: release o=Sparky Stereo OS\nPin-Priority: 1001\n' > /etc/apt/preferences.d/edition
 cd /work
 mkdir s3 && cd s3
-# the plain +stereo3d2 source package, the one the +stereo3d2+lc1 build was made from (ORDER 291, source-plain); its .dsc
+# the plain +stereo3d2 source package, the one the +stereo3d2+lc1 build was made from (source-plain); its .dsc
 # pins the files
 echo '316a0d3ef5bb6c3a5477d4076dbf87fba2623ad348b4c1ec0e1685daf331f3d6  /src/plasma-desktop_6.7.4-1+stereo3d2.dsc' | sha256sum -c
 cp /src/plasma-desktop_6.7.4-1+stereo3d2.dsc /src/plasma-desktop_6.7.4-1+stereo3d2.debian.tar.xz /src/plasma-desktop_6.7.4.orig.tar.xz /src/plasma-desktop_6.7.4.orig.tar.xz.asc .

@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 # Created by Daniel Ramos (Capitain Jack) 2026/11/21
 # Copyright 2026 under the GNU GPL3 License
-"""A stand-in for ollama.com's account routes, over TLS, for the Partners page's sign-in rows (ORDER 70). Nothing of the
+"""A stand-in for ollama.com's account routes, over TLS, for the Partners page's sign-in rows. Nothing of the
 real service is contacted: the test maps ollama.com to this server's address in /etc/hosts and trusts its own certificate
 authority. It answers what Ollama 0.40.16's engine asks (api/client.go): POST /api/me (401 until the test links the key,
 then an account), DELETE /api/user/keys/KEY (unlinks); every request is logged with whether it carried Ollama's signature.

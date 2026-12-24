@@ -24,7 +24,7 @@
 #   own hook file in /etc/apt/apt.conf.d and its catalogs; for a package folder its hook file is installed with the
 #   folder's path and its catalogs are generated)
 # Last update 2026/11/02
-# apt over HTTPS only (ORDER 400b, CVE-2026-109518): the container mounts the host's CA bundle at /run/host-ca.crt and
+# apt over HTTPS only (CVE-2026-109518): the container mounts the host's CA bundle at /run/host-ca.crt and
 # tools/https-only-apt.sh at /run/https-only-apt.sh (read-only); a missing helper stops the script
 sh /run/https-only-apt.sh || exit 1
 export DEBIAN_FRONTEND=noninteractive

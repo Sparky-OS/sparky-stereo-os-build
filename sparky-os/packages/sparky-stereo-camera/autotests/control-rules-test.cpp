@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Which controls are settings (keepRule), the default a driver really holds (effectiveDefault) and the best mode (bestMode, ORDER 682).
+// Which controls are settings (keepRule), the default a driver really holds (effectiveDefault) and the best mode (bestMode).
 // Each keepRule row names the flag or control of the V4L2 specification it follows (VIDIOC_QUERYCTRL, "Control Flags").
 #include "v4l2camera.h"
 #include <QtTest>

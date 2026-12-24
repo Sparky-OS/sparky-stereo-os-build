@@ -7,6 +7,6 @@ xwayland (2:24.1.15-1+stereo3d4) unstable; urgency=medium
     and every other Mesa driver) kept the window's syncobj surface and
     attached the program's own flipped buffer with no acquire point; one way
     there is a window update queued while the surface moved off a child
-    window and back to it (queue row 865). Carried from upstream's merge
+    window and back to it. Carried from upstream's merge
     request !2399, "xwayland: drop surface sync on implicit sync fallback" by
     Thomas H.P. Andersen (0015).

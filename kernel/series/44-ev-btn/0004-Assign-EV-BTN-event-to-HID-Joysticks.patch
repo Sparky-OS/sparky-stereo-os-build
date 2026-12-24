@@ -10,7 +10,7 @@ the previous limitation.
 
 Signed-off-by: Tomasz Pakuła <tomasz.pakula.oficjalny@gmail.com>
 
-[ORDER 15: carried unchanged from Tomasz Pakuła's "[RFC PATCH n/6] Input: New EV_BTN event for generic buttons", linux-input and LKML, 2026-01-04 (the newest posted version; no v2 by 2026-11-06, not in torvalds/linux master of 2026-11-06).
+[carried unchanged from Tomasz Pakuła's "[RFC PATCH n/6] Input: New EV_BTN event for generic buttons", linux-input and LKML, 2026-01-04 (the newest posted version; no v2 by 2026-11-06, not in torvalds/linux master of 2026-11-06).
 Link: https://lore.kernel.org/all/20260104213132.163904-1-tomasz.pakula.oficjalny@gmail.com/
 Archive copy of this patch: https://lkml.iu.edu/2601.0/01921.html
 Review so far: Benjamin Tissoires 2026-01-08 asks for a different shape of patches 3 and 4 (map the HID Button usage page to EV_BTN directly, EV_BTN only for that page, keep the existing EV_KEY mapping without the upper bound); Peter Hutterer 2026-01-08 and Randy Dunlap 2026-01-04 (documentation wording of patch 1); Ivan Gorinov 2026-01-07 (EVIOCGKEY-like read of the initial state). The author has not posted a revision; this group is the text as posted and is replaced by the author's next version when it is posted.

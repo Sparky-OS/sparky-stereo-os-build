@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/03
 # Copyright 2026 under the GNU GPL2+ License
-# Last update 2026/12/04 (0.2.1, queue row 602, continuation 3)
+# Last update 2026/12/04 (0.2.1)
 # A conventional debhelper source, made the edition's way: the authored source (SOURCE_DSC, or the committed recipe copied),
 # lean.debian_prepare adds the Lean Code stages and the +lc1 entry, dpkg-buildpackage builds the source package, the three
 # binaries and their HR companions, lean.release check-debs runs the gate and writes the build record.

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/17
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, ORDER 17: sparky-stereo-mime-models 20261117.2+lc1, the MIME types of the 3D model, point cloud and splat formats
+# sparky-stereo-mime-models 20261117.2+lc1, the MIME types of the 3D model, point cloud and splat formats
 # that shared-mime-info has not got yet (src/models.xml), a native package of ours through Lean Code.
 #   build.sh WORK       (as a user, in a container with debhelper, python3, node-acorn, nodejs, python3-yaml; this tree mounted)
 set -euo pipefail

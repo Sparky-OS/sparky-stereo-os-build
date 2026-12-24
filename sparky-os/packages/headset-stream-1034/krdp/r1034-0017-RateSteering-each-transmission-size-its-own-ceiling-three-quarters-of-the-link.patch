@@ -4,7 +4,7 @@ Date: Mon, 7 Dec 2026 08:31:09 -0300
 Subject: [PATCH] RateSteering: each transmission size its own ceiling, three
  quarters of the link, a deadline the link can meet
 
-Row 1034, milestone 3 (continuation 18). On KRdp +stereo3d22 installed, a panning photograph over 6 Mbit/s and 15 ms read 8 to 13 pictures a second and never settled, and over 3 Mbit/s the stream fell to H.264 after 3 s (rows c18-s2, c18-s4; +20 read 48 and 52):
+On KRdp +stereo3d22 installed, a panning photograph over 6 Mbit/s and 15 ms read 8 to 13 pictures a second and never settled, and over 3 Mbit/s the stream fell to H.264 after 3 s (rows c18-s2, c18-s4; +20 read 48 and 52):
 - a new transmission size gets its own ceiling (the panel's formula on its own pixels and rate cap) and the link's last carried rate, and is judged afresh (RateSteering::resize); before, a smaller size kept the panel's ceiling, and a variable rate spent it, so the link stayed full at every size;
 - a lowering takes three quarters of what the link delivered (as PanelBitrate took 3/4), not nine tenths;
 - the headset channel's acknowledgement deadline after the first is twice the time the unacknowledged bytes need at the rate the phone acknowledges bytes, between 1 and 5 s (a photograph's key frame takes about a second at 3 Mbit/s);
@@ -28,7 +28,7 @@ index b9c262e6..22909201 100644
  
 +    void aNewSizeStartsAtItsOwnCeilingUnderTheLink()
 +    {
-+        // continuation 18 (row c18-s2): a smaller transmission size gets its own ceiling and what the link was found to
++        // A smaller transmission size gets its own ceiling and what the link was found to
 +        // carry, and is judged afresh, whatever was undone at the size before
 +        RateSteering steering;
 +        steering.start(14929920);
@@ -101,7 +101,7 @@ index f3f36666..bed606f6 100644
 +    {
 +        // the rate the phone acknowledged bytes at over this second (the link's, when the link is the limit); a second
 +        // without acknowledgements keeps the last one. Single acknowledgements come in bursts after the decoder, so a rate
-+        // from their spacing overstates the link (row c18-i-a4: a deadline of 1.2 s while frames needed 2.2 s).
++        // from their spacing overstates the link (a deadline of 1.2 s while frames needed 2.2 s).
 +        const quint64 total = m_acknowledgedBytesTotal.load(std::memory_order_relaxed);
 +        if (total > m_reportAckedBytesFrom) {
 +            m_ackBytesPerMs = double(total - m_reportAckedBytesFrom) / (double(now - m_reportAt) / 1e6);
@@ -141,7 +141,7 @@ index 2a1aed1b..3c27d2d3 100644
      static constexpr int QueuedSecondsToLower = 2;
      static constexpr int ClearSecondsToRaise = 3;
 -    static constexpr double LowerTo = 0.9; // of the delivered rate
-+    // Ours (continuation 18, row c18-s2): three quarters of the delivered rate, as KRdp's PanelBitrate took 3/4 of the
++    // Ours: three quarters of the delivered rate, as KRdp's PanelBitrate took 3/4 of the
 +    // measured delivery; at nine tenths a panning photograph kept the link's queue full and the stream at 8 to 13 pictures
 +    // a second, because a variable rate that bursts above the target never lets the queue drain.
 +    static constexpr double LowerTo = 0.75; // of the delivered rate

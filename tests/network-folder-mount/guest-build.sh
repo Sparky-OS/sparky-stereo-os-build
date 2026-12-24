@@ -1,11 +1,11 @@
 #!/bin/bash
-# Row 681: the QEMU guest for network-folder mount rows. A Debian testing root with the edition's published tree pinned
+# The QEMU guest for network-folder mount rows. A Debian testing root with the edition's published tree pinned
 # first (Pin: release o=Sparky Stereo OS, 1001), Debian testing and deb-multimedia beside it, so Plasma, KWin, Dolphin, KIO
 # and kio-extras are the edition's; Debian's kio-fuse, Smb4K, cifs-utils, sshfs, nfs-common, davfs2 and rclone as a person
 # would install them; the servers (Samba, OpenSSH, an NFS server, rclone's WebDAV, vsftpd) for the guest's own network
 # namespace "srv"; SDDM with a real password login (pam_kwallet opens KDE Wallet with it). No secret is in the image: the
 # person's password and the servers' are set at each boot from the run's secrets folder (guest/setup.sh).
-# Adapted from row 1016's tests/sparky-stereo-hotspot/plasma/plasmaguest-build.sh.
+# Adapted from tests/sparky-stereo-hotspot/plasma/plasmaguest-build.sh.
 # usage: guest-build.sh SCRATCH KERNEL_DEB EDITION_TREE   (writes SCRATCH/guest/{root.ext4,initrd.img,vmlinuz,BUILD-INFO})
 # Images: mf681-tools:forky (QEMU, e2fsprogs; built here when missing). Containers: mf681-gbroot, mf681-gbimg.
 set -euo pipefail

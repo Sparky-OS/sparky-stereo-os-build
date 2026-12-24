@@ -1,6 +1,4 @@
 Description: The desktop's controller table, a record per controller, a Bluetooth pad is real, and the clock limit
- Row 1301, continuation 2, after the review of +stereo3d32 and Daniel's
- VR tries of 19 December 2026 (an iPhone and an Android phone).
  Where Start, up and down are on a controller comes from the desktop's
  controller table, SDL's game controller database read through libSDL2
  by a helper of its own, krdp_controller_table in KRdp's libexec
@@ -49,7 +47,7 @@ index 9d73a4f..242613a 100644
      HAVE_KPIPEWIRE_H264_QUANTIZER_LIMIT)
  unset(CMAKE_REQUIRED_LIBRARIES)
  find_package(XKB REQUIRED)
-+# Row 1301: the desktop's controller table (SDL's game controller database) for the headset's menu keys, read by
++# The desktop's controller table (SDL's game controller database) for the headset's menu keys, read by
 +# krdp_controller_table; the same libSDL2 plasma-desktop depends on.
 +find_package(SDL2 2.24 CONFIG)
 +set_package_properties(SDL2 PROPERTIES
@@ -68,7 +66,7 @@ index b2c26c6..d6bb484 100644
  
  ecm_add_test(VideoPriorityTest.cpp TEST_NAME VideoPriorityTest LINK_LIBRARIES Qt::Test)
  
-+# Row 1301: the settings page's restart warning (src/kcm/restartrule.h) on the page's own generated settings class.
++# The settings page's restart warning (src/kcm/restartrule.h) on the page's own generated settings class.
 +ecm_add_test(KcmRestartRuleTest.cpp TEST_NAME KcmRestartRuleTest LINK_LIBRARIES Qt::Test KF6::ConfigCore KF6::ConfigGui)
 +kconfig_target_kcfg_file(KcmRestartRuleTest
 +    FILE ../src/kcm/krdpserversettings.kcfg
@@ -93,7 +91,7 @@ index 0000000..ab23809
 @@ -0,0 +1,52 @@
 +// SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
 +// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
-+// Row 1301, continuation 2, settled point 4: the settings page asks for the plain server's restart only for a change
++// the settings page asks for the plain server's restart only for a change
 +// that needs it, never for "Work the headset's menu from this computer's controller" alone. The page's own settings
 +// class (generated from its krdpserversettings.kcfg) and the rule save() applies (restartrule.h).
 +#include "krdpserversettings.h"
@@ -158,7 +156,7 @@ index 839d375..1d82d89 100644
  add_executable(ControllerReaderTest ControllerReaderTest.cpp ${controller_sources})
  target_include_directories(ControllerReaderTest PRIVATE ../../src/stereotracking)
  add_test(NAME ControllerReaderTest COMMAND ControllerReaderTest)
-+# Row 1301 c2: the desktop's controller table through its helper, and the records on the Problems page.
++# The desktop's controller table through its helper, and the records on the Problems page.
 +add_executable(ControllerTableTest ControllerTableTest.cpp ../../src/stereotracking/ControllerTable.cpp ../../src/stereotracking/DesktopTable.cpp
 +    ../../src/stereotracking/Spawn.cpp ../../src/stereotracking/MenuKeys.cpp ../../src/stereotracking/Protocol.cpp)
 +target_include_directories(ControllerTableTest PRIVATE ../../src/stereotracking)
@@ -508,7 +506,7 @@ index 5fdb9c1..6bb26fb 100644
 -            said = said && line;
 -            seen += std::to_string(lag) + " ms: " + text(all);
 +                lines += l.find("taken as its copy") != std::string::npos;
-+            // Continuation 2, settled point 7: the copy line once per controller for the session.
++            // the copy line once per controller for the session.
 +            said = said && lines == 1;
 +            seen += std::to_string(lag) + " ms: " + text(all) + "(" + std::to_string(lines) + " copy line(s) so far) ";
          }
@@ -568,7 +566,7 @@ index 5fdb9c1..6bb26fb 100644
      }
 +    // Continuation 2.
 +    {
-+        // Settled point 2: a Bluetooth pad (uhid) with a program's copy (uinput) 70 ms behind a 60 ms tap.
++        // a Bluetooth pad (uhid) with a program's copy (uinput) 70 ms behind a 60 ms tap.
 +        Rig r;
 +        r.reader.found(Rig::pad(Bluetooth), 0);
 +        r.reader.found(Rig::pad(ProgramCopy), 0);
@@ -600,7 +598,7 @@ index 5fdb9c1..6bb26fb 100644
 +                + text(all) + ")");
 +    }
 +    {
-+        // Settled point 2: a Bluetooth pad pressed within 1 s of a USB pad's press: both are real.
++        // a Bluetooth pad pressed within 1 s of a USB pad's press: both are real.
 +        Rig r;
 +        r.reader.found(Rig::pad(A), 0);
 +        r.reader.found(Rig::pad(Bluetooth), 0);
@@ -621,7 +619,7 @@ index 5fdb9c1..6bb26fb 100644
 +                + text(b) + text(c) + text(d) + ")");
 +    }
 +    {
-+        // Settled point 5: no session in front (sd_seat_get_active gives ENODATA).
++        // no session in front (sd_seat_get_active gives ENODATA).
 +        Rig r;
 +        r.reader.found(Rig::pad(A), 0);
 +        r.key(A, BTN_START, 1, 1000);
@@ -637,7 +635,7 @@ index 5fdb9c1..6bb26fb 100644
 +                + text(a) + text(b) + ")");
 +    }
 +    {
-+        // Settled point 3: a read failure after the controller is open is told like one that cannot be opened.
++        // a read failure after the controller is open is told like one that cannot be opened.
 +        Rig r;
 +        r.ioError.insert(A);
 +        r.reader.found(Rig::pad(A), 0);
@@ -677,7 +675,7 @@ index 5fdb9c1..6bb26fb 100644
 +                + ")");
 +    }
 +    {
-+        // Settled point 3: one record per controller; the named one leaving clears its own record only.
++        // one record per controller; the named one leaving clears its own record only.
 +        Rig r;
 +        r.denied.insert("/dev/input/event20");
 +        r.denied.insert("/dev/input/event21");
@@ -691,7 +689,7 @@ index 5fdb9c1..6bb26fb 100644
 +            "two pads that cannot be read: a record each, named; the one that leaves takes its own record away, the other stays");
 +    }
 +    {
-+        // Settled point 3: the session ends; the record of a pad that is gone goes, the one still there stays.
++        // the session ends; the record of a pad that is gone goes, the one still there stays.
 +        Rig r;
 +        r.denied.insert("/dev/input/event20");
 +        r.denied.insert("/dev/input/event21");
@@ -705,7 +703,7 @@ index 5fdb9c1..6bb26fb 100644
 +            "at the session's end the record of a pad no longer there is cleared; the record of a pad still there stays");
 +    }
 +    {
-+        // Settled point 1: a pad whose Start is not BTN_START in the desktop's table (Logitech Dual Action: start:b9).
++        // a pad whose Start is not BTN_START in the desktop's table (Logitech Dual Action: start:b9).
 +        Rig r;
 +        Controller c = Rig::pad(Logitech);
 +        c.name = "Logitech Logitech Dual Action";
@@ -747,7 +745,7 @@ index 5fdb9c1..6bb26fb 100644
 +            "a controller whose table lookup runs is opened at the turn after the answer came (" + text(b) + ")");
 +    }
 +    {
-+        // Settled point 1 with no-silent-fallbacks: a table that cannot be read is told, never replaced by the kernel's codes.
++        // a table that cannot be read is told, never replaced by the kernel's codes.
 +        Rig r;
 +        const std::string why = "/usr/libexec/krdp_controller_table exited with 1: SDL_InitSubSystem(SDL_INIT_JOYSTICK) failed: stand-in";
 +        r.table["Pad event20"] = {TableAnswer{TableAnswer::Kind::Failed, "", why}};
@@ -758,7 +756,7 @@ index 5fdb9c1..6bb26fb 100644
 +            "the desktop's table cannot be read: the pad is not read on the kernel's codes instead; the journal and the Problems page say why");
 +    }
 +    {
-+        // Settled point 6: a blip read 20 ms or more after it happened leaves as two writes in one turn.
++        // a blip read 20 ms or more after it happened leaves as two writes in one turn.
 +        Rig r;
 +        r.reader.found(Rig::pad(A), 0);
 +        r.key(A, BTN_START, 1, 1000);
@@ -780,8 +778,8 @@ index 0000000..4853f0d
 @@ -0,0 +1,119 @@
 +// SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
 +// SPDX-License-Identifier: BSD-2-Clause
-+// Row 1301, continuation 2, settled point 1: where Start and the pad's up and down are on a controller, from the
-+// desktop's controller table (SDL's game controller database), read by a helper process without acting on the device.
++// where Start and the pad's up and down are on a controller, from the desktop's controller table
++// (SDL's game controller database), read by a helper process without acting on the device.
 +#include "ControllerTable.h"
 +#include <chrono>
 +#include <cstdio>
@@ -971,7 +969,7 @@ index e0f1a2a..900a076 100644
      const auto locked = bed.add("23", "Fixture Locked Pad", padKeys, padAbs, true, false);
      chmod((bed.root + "/dev/input/event23").c_str(), 0);
  
-+    // Row 1301 c2, settled point 2: a Bluetooth pad (uhid) and a program's copy of it (uinput), listed at the start.
++    // A Bluetooth pad (uhid) and a program's copy of it (uinput), listed at the start.
 +    const auto bluetooth = bed.addBluetooth("40", "Xbox Wireless Controller", padKeys, padAbs);
 +    const auto copy = bed.add("41", "Microsoft X-Box 360 pad 0", padKeys, padAbs, true, false, "virtual/input", "0003", "045e", "028e");
 +    std::printf("syspaths: bluetooth %s, copy %s\n", bluetooth.c_str(), copy.c_str());
@@ -1089,7 +1087,7 @@ index e0f1a2a..900a076 100644
 +        reader.poll(now);
 +    }
 +    {
-+        // Settled point 2: the Bluetooth pad's 60 ms tap and the program's copy 70 ms behind it make one press.
++        // the Bluetooth pad's 60 ms tap and the program's copy 70 ms behind it make one press.
 +        std::vector<KeyChange> all;
 +        const uint64_t start = now + 1000000000;
 +        for (uint64_t ms = 0; ms <= 400; ms += 10) {
@@ -1123,7 +1121,7 @@ index e0f1a2a..900a076 100644
 +        now = start + 500000000;
 +    }
 +    {
-+        // Settled point 2: the USB pad pressed, then the Bluetooth pad 0.5 s later: both real, nothing called a copy.
++        // the USB pad pressed, then the Bluetooth pad 0.5 s later: both real, nothing called a copy.
 +        std::vector<KeyChange> all;
 +        const uint64_t start = now + 1000000000;
 +        for (uint64_t ms = 0; ms <= 800; ms += 10) {
@@ -1156,7 +1154,7 @@ index e0f1a2a..900a076 100644
 +        now = start + 900000000;
 +    }
 +    {
-+        // Settled point 5: no session in front on seat0 (sd_seat_get_active gives ENODATA): said as that, nothing read,
++        // no session in front on seat0 (sd_seat_get_active gives ENODATA): said as that, nothing read,
 +        // no record; this session in front again: read again.
 +        inFront = getuid();
 +        const auto opened = reader.opened();
@@ -1217,11 +1215,11 @@ index 936e7c5..d25d658 100644
      std::puts("PASS bound peer/lease/permission, capture freshness, freeze/lost release, three-sample recovery, source restart/recenter, replay and old epoch");
 +    return 0;
 +}
-+// Row 1301 c2: each group runs on its own, so every group says its verdict.
++// Each group runs on its own, so every group says its verdict.
 +static int wifiRoundTrip()
 +{
 +    {
-+        // Row 1301 c2, clock limit: a link whose round trip is 24 ms (time known within about 12 ms). Every pose is
++        // A link whose round trip is 24 ms (time known within about 12 ms). Every pose is
 +        // delivered with that uncertainty and the state stays Active: no invalidation, nothing told to the phone.
 +        ClockSync wifi;
 +        uint64_t t3 = 0;
@@ -1281,7 +1279,7 @@ index 0000000..e0da92f
 @@ -0,0 +1,160 @@
 +// SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
 +// SPDX-License-Identifier: BSD-2-Clause
-+// Row 1301, continuation 2, settled point 3: the records on the Problems page, one per controller that cannot be read,
++// the records on the Problems page, one per controller that cannot be read,
 +// through the edition's problems engine. With PROBLEMS_ENGINE set to the real sparky-stereo-problems, the same calls run
 +// against it in a private home; a stand-in engine shows how a failing call is told.
 +#include "ProblemRecords.h"
@@ -1476,7 +1474,7 @@ index 27ab452..84eb834 100644
              qWarning() << "Cannot own the panel session service";
              return 1;
          }
-+        // Row 1301: no head tracking runs before this service serves a phone, so a record of a controller that could not
++        // No head tracking runs before this service serves a phone, so a record of a controller that could not
 +        // be read for the headset's menu (left by an earlier run of the service) is about a session that is over.
 +        KRdp::clearMenuKeyRecords("the panel service started, and no head tracking runs yet");
          return application.exec();
@@ -1505,7 +1503,7 @@ index c97cc35..0158d0d 100644
  target_link_libraries(krdp_headset_osd PRIVATE Qt::Gui LayerShellQt::Interface)
  install(TARGETS krdp_headset_osd DESTINATION ${KDE_INSTALL_LIBEXECDIR})
  
-+# Row 1301: the desktop's controller table read in a process of its own (see stereotracking/DesktopTable.cpp)
++# The desktop's controller table read in a process of its own (see stereotracking/DesktopTable.cpp)
 +add_executable(krdp_controller_table controllertable/main.cpp)
 +target_link_libraries(krdp_controller_table PRIVATE SDL2::SDL2)
 +install(TARGETS krdp_controller_table DESTINATION ${KDE_INSTALL_LIBEXECDIR})
@@ -1575,13 +1573,13 @@ index 0000000..face7da
 @@ -0,0 +1,52 @@
 +// SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
 +// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
-+// Row 1301: the desktop's controller table read in a process of its own (see DesktopTable.cpp).
++// the desktop's controller table read in a process of its own (see DesktopTable.cpp).
 +// krdp_controller_table GUID
 +// prints SDL's mapping for the controller whose SDL GUID (32 hexadecimal digits) is given and exits 0; prints nothing and
 +// exits 0 when the table has no entry for it; exits 1 with the reason on stderr when the table cannot be read, 2 on a
 +// wrong use. Only the table is read: SDL's HIDAPI drivers (which open hidraw nodes and write to some pads) and libusb are
 +// off, SDL installs no signal handlers, and no events are pumped; its Linux joystick driver opens each joystick event node
-+// read-only to ask its identity, and closes it (measured, row 1301 continuation 2).
++// read-only to ask its identity, and closes it (measured).
 +#include <SDL.h>
 +#include <cctype>
 +#include <cerrno>
@@ -1662,7 +1660,7 @@ index 0000000..9b4e40b
 +#include <KCoreConfigSkeleton>
 +#include <QStringList>
 +
-+// Row 1301: which saved settings ask for the plain server's restart. The server reads its settings when it starts, so
++// Which saved settings ask for the plain server's restart. The server reads its settings when it starts, so
 +// a change asks for its restart; "Work the headset's menu from this computer's controller" (MenuKeysFromController) is
 +// read again at every phone's connection, so a change of it alone does not. A save with no settings item changed (the
 +// password, kept in the wallet) asks for it as before.

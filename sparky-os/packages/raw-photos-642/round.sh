@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/07
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, queue row 642: the two programs of the edition that link LibRaw, rebuilt against libraw27 (../libraw), so a
+# The two programs of the edition that link LibRaw, rebuilt against libraw27 (../libraw), so a
 # Nikon High Efficiency raw file opens in every Qt program and gets its preview, through Lean Code with the link and start gate
 # (../depth-source/build.sh), in the form of ../kio-extras-thumbnails-642/round.sh:
 #   1. libraw: the packages ../libraw/build.sh made (LIBRAW_DEBS), copied into the round's repository

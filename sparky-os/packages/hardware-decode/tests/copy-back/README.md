@@ -1,7 +1,7 @@
 # Copy-back hardware decoding, by choice only
 
 The edition's media engines take hardware decoding whose pictures the output uses where they are first, software decoding next, and hardware decoding that copies every picture back to system memory only when the person chooses it, or where the machine's measured record allows it (`CopyBack=true` in group `[Decoding]` of `sparky-stereo-graphicsrc`, read by libmedia-gpu-route).
-On the AMD A10-9600P, mpv's vaapi-copy dropped many more frames than software decoding (ORDER 234), because Mesa's RADV offers no `VK_EXT_image_drm_format_modifier` before GFX9 and libplacebo cannot import VA-API surfaces there.
+On the AMD A10-9600P, mpv's vaapi-copy dropped many more frames than software decoding, because Mesa's RADV offers no `VK_EXT_image_drm_format_modifier` before GFX9 and libplacebo cannot import VA-API surfaces there.
 
 These checks run in containers with a GPU's render node and never touch a desktop session or a screen.
 Each mpv case starts its own headless Weston.
@@ -13,7 +13,7 @@ Each mpv case starts its own headless Weston.
 - `check-matrix.py OUTDIR [--before DIR] [--none DIR]` checks the rule, the left-first side by side declaration without a copy, the software decoding that replaces a copy-back for packings the CPU rearranges, and that every way of decoding gives the same picture (identical pixels and display size), against the published packages too with `--before`.
 - `engines.sh OUTDIR FILM` checks MLT (`melt`) and VLC Stereo (`cvlc-stereo`), which copy every hardware picture back: software by default, hardware where copying back is allowed, hardware whenever the person names a decoder.
 - `qt-route.sh OUTDIR FILM WORK` checks that Qt Multimedia, whose texture converters import decoded surfaces, keeps hardware decoding by default.
-- `mpv-told.py --name NAME --film FILM --out DIR [--lang LANG] [MPV_ARG...]` (ORDER 346a, row U33) plays one film with mpv's terminal OSD forced on and records whether the switch to software decoding for a 3D conversion is told: the OSD's message on the terminal, the log's line and its level, and `hwdec-current` at the end; `--hwdec-software-fallback=no` keeps hardware decoding.
+- `mpv-told.py --name NAME --film FILM --out DIR [--lang LANG] [MPV_ARG...]` plays one film with mpv's terminal OSD forced on and records whether the switch to software decoding for a 3D conversion is told: the OSD's message on the terminal, the log's line and its level, and `hwdec-current` at the end; `--hwdec-software-fallback=no` keeps hardware decoding.
 - `compare-a10.py BEFORE AFTER [--tolerance R]` compares two phases of the A10 bench (`packaging/a10-matrix.py`): drops per minute on the monotonic clock, restarts of a looping film's counters added, and the decoder and the Vulkan device of each case.
 
-The published packages are expected to fail `check-matrix.py`, `engines.sh` and, with libmedia-gpu-route 0.2.0, `qt-route.sh`; the ORDER 234 cohort passes them.
+The published packages are expected to fail `check-matrix.py`, `engines.sh` and, with libmedia-gpu-route 0.2.0, `qt-route.sh`; the cohort passes them.
