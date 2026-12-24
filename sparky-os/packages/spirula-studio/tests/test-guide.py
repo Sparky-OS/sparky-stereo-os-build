@@ -1,12 +1,18 @@
 #!/usr/bin/python3
 # Copyright 2026 Daniel Ramos (Capitain Jack), GPL-3.0-or-later.
 """The guide's build step and its check, each failure proved: python3 tests/test-guide.py [Guide.h of the program]."""
+import io
+import json
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
+import zlib
 from pathlib import Path
+
+from PIL import Image
 
 HERE = Path(__file__).resolve().parent.parent
 TOOL = HERE / 'debian/guide.py'
@@ -35,6 +41,12 @@ def expect_fail(name, p, words):
         print('exit', p.returncode, p.stderr)
 
 
+def row(name, ok):
+    print(('PASS ' if ok else 'FAIL ') + name)
+    if not ok:
+        failures.append(name)
+
+
 def luminance(hexcolour):
     c = [int(hexcolour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
     c = [v / 12.92 if v <= .03928 else ((v + .055) / 1.055) ** 2.4 for v in c]
@@ -46,7 +58,7 @@ def ratio(a, b):
     return (x + .05) / (y + .05)
 
 
-with tempfile.TemporaryDirectory(prefix='sg907c-guide-') as tmp:
+with tempfile.TemporaryDirectory(prefix='spirula-guide-') as tmp:
     tmp = Path(tmp)
     good = tmp / 'good'
     expect_ok('render: ten pages from the ten sources', run('render', str(SOURCES), str(good)))
@@ -141,7 +153,7 @@ with tempfile.TemporaryDirectory(prefix='sg907c-guide-') as tmp:
         def edit_page(d):
             f = d / f'guide.{code}.html'
             text = f.read_text()
-            m = re.search(r'<figure><img src="[^"]*' + re.escape(name) + r'".*?</figure>', text, re.S)
+            m = re.search(r'<figure>(?:<a [^>]*>)?<img src="[^"]*' + re.escape(name) + r'".*?</figure>', text, re.S)
             assert m, (code, name)
             f.write_text(text.replace(m[0], change(m[0])))
         return edit_page
@@ -162,6 +174,36 @@ with tempfile.TemporaryDirectory(prefix='sg907c-guide-') as tmp:
     mutated('a figure from an address', edit('es', 'src="graphics/01-', 'src="https://example.org/01-'), 'example.org')
     mutated('a figure file the package lacks', lambda d: (d / 'graphics/05-parallax-and-overlap.svg').unlink(), 'graphics/05-parallax-and-overlap.svg: the figure is not beside the pages')
     mutated('a figure file changed', lambda d: (d / 'pictures/01-first-window.png').write_bytes(b'x'), 'pictures/01-first-window.png: the figure is not beside the pages, or differs')
+    # the stereo picture: one view, cut from the marked pair, inside a link to the pair
+    pair, view = 'pictures/07-result-in-3d.pns', 'pictures/07-result-in-3d-left-view.png'
+    both, one = Image.open(SOURCES / pair).convert('RGB'), Image.open(good / view).convert('RGB')
+    row('the page shows the left half of the pair, pixel for pixel', one.size == (both.width // 2, both.height) and one.tobytes() == both.crop((0, 0) + one.size).tobytes())
+    row('the pair is installed unchanged', (good / pair).read_bytes() == (SOURCES / pair).read_bytes())
+    row('each page shows the view as a link to the pair', all(p.read_text().count(f'<a href="{pair}"><img src="{view}"') == 1 for p in pages))
+    mutated('the stereo picture without its link', figure('en', '07-result-in-3d-left-view.png', lambda x: re.sub(r'</?a[^>]*>', '', x)), f'the figure {view} is no link to its stereo picture {pair}')
+    mutated('a flat picture inside a link to the pair', figure('ja', '01-first-window.png', lambda x: re.sub(r'(<img[^>]*>)', rf'<a href="{pair}">\1</a>', x)), f'the figure pictures/01-first-window.png is a link to "{pair}"')
+    mutated('both views in the page', figure('de', '07-result-in-3d-left-view.png', lambda x: x.replace(view, pair)), f'the figure {pair} shows both views side by side')
+    mutated('the shown view is the right one', lambda d: both.crop((both.width // 2, 0, both.width, both.height)).save(d / view), f'{view}: not the left view of {pair}')
+    mutated('the shown view is missing', lambda d: (d / view).unlink(), f'{view}: not the left view of {pair}')
+    def bad_pair(name, change, words):
+        src = tmp / ('pair-' + name.replace(' ', '-'))
+        shutil.copytree(SOURCES, src)
+        (src / pair).write_bytes(change((src / pair).read_bytes()))
+        expect_fail(name, run('render', str(src), str(tmp / 'never')), words)
+    def chunk(kind, data): return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data))
+    mark = chunk(b'sTER', b'\1')
+    def narrower(columns):
+        def change(data):
+            out = io.BytesIO()
+            Image.open(io.BytesIO(data)).crop((0, 0, both.width - columns, both.height)).save(out, 'PNG')
+            return out.getvalue()[:33] + mark + out.getvalue()[33:]
+        return change
+    assert (SOURCES / pair).read_bytes().count(mark) == 1
+    bad_pair('a pair without its mark', lambda b: b.replace(mark, b''), 'no sTER chunk before the picture data')
+    bad_pair('a pair marked after its picture data', lambda b: b.replace(mark, b'')[:-12] + mark + b[-12:], 'no sTER chunk before the picture data')
+    bad_pair('a pair marked right eye first', lambda b: b.replace(mark, chunk(b'sTER', b'\0')), 'the sTER chunk is 00, not 01')
+    bad_pair('a pair of an odd width', narrower(1), f'{both.width - 1} pixels wide')
+    bad_pair('a pair whose halves do not fit the mark', narrower(8), f'{both.width - 8} pixels wide')
     def unrendered(name, code, old, new, words):
         src = tmp / ('render-' + name.replace(' ', '-'))
         shutil.copytree(SOURCES, src)
@@ -197,6 +239,27 @@ with tempfile.TemporaryDirectory(prefix='sg907c-guide-') as tmp:
     with_source('a preset named otherwise', source_edit('ko', '(centered-object)**', '(centered-object)x**'), 'is not a name a session in its language shows')
     with_source('a phrase that is no control and is not listed', source_edit('es', '**Versión corta:**', '**Resumen breve:**'), '"Resumen breve:" is not a name')
     with_source('German page names another label', source_edit('de', 'Anzeigeeinstellungen', 'Bildschirmeinstellungen'), 'guide.de.md: the control "Anzeigeeinstellungen"')
+    # the program's names in the captions and alternative texts
+    def caption_edit(figure, kind, code, old, new):
+        def change(src):
+            f = src / 'pictures.json'
+            texts = json.loads(f.read_text())
+            assert old in texts[figure][kind][code], (figure, kind, code, old)
+            texts[figure][kind][code] = texts[figure][kind][code].replace(old, new)
+            f.write_text(json.dumps(texts, ensure_ascii=False))
+        return change
+    def unlisted(src):
+        f = src / 'figure-controls.json'
+        names = json.loads(f.read_text())
+        names['05-trainer-after-training-vram-bar.png']['caption'].append('Gui.h:no_such_message')
+        names['03-dataset-model-tab.png']['alt'].remove('Dataset.h:open_in_trainer')
+        f.write_text(json.dumps(names))
+    with_source('a German caption with another name for a control', caption_edit('07-result-in-3d.pns', 'caption', 'de', '3D aktivieren', '3D einschalten'), '07-result-in-3d.pns: the de caption does not say "3D aktivieren"')
+    with_source('a Polish caption with the English name of a control that is Polish', caption_edit('07-result-in-3d.pns', 'caption', 'pl', 'Włącz 3D', 'Enable 3D'), '07-result-in-3d.pns: the pl caption does not say "Włącz 3D"')
+    with_source('a Japanese alternative text with another name', caption_edit('04-trainer-sidebar-before-training.png', 'alt', 'ja', '基本設定', '基本オプション'), 'the ja alt does not say "基本設定"')
+    with_source('an English caption with a name the list does not hold', caption_edit('06-images-comparison.png', 'caption', 'en', 'The Images view', 'The Images view, opened from Batch Processing,'), 'says "Batch Processing", a name of the program that figure-controls.json does not list')
+    with_source('a list with a message the program lacks', unlisted, 'no message Gui.h:no_such_message')
+    with_source('a name taken off the list', unlisted, 'says "Open in Trainer", a name of the program that figure-controls.json does not list')
     if CATALOG:
         bad = tmp / 'Guide.h'
         bad.write_text(Path(CATALOG).read_text().replace('Eine Szene für Spirula Studio aufnehmen', 'Eine andere Überschrift'))

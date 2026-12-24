@@ -20,13 +20,23 @@ changed Content-Security-Policy, on a source that differs from SHA256SUMS and, g
 on a page whose title is not the label of the program's entry and on a source that does not name the program's
 controls as the session language the page is for shows them: every bolded name is looked up in the whole catalog
 (all headers, and the edition's Polish forms), and a bolded phrase that is no control stands in bold-phrases.json.
+Captions and alternative texts have no bold: figure-controls.json lists the program's names each figure's texts say,
+every language's text must say them as its session shows them, and a name of two words or more that the English
+text says and the list lacks is a fault.
+
+A stereo picture (.pns, a full side-by-side pair marked by PNG's sTER chunk) is shown as one clean view, the left
+one, which render cuts from the pair into <name>-left-view.png; the picture is a link to the marked pair, installed
+beside it unchanged. A pair without the mark, with another eye order than left first or of an odd width stops the build.
 """
 import argparse
+import functools
 import hashlib
 import html
+import io
 import json
 import re
 import shutil
+import struct
 import sys
 from html.parser import HTMLParser
 from pathlib import Path
@@ -59,6 +69,7 @@ code { font: .95em ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace;
 a { color: var(--link); }
 a:visited { color: var(--link); }
 figure { margin: 1.5rem 0; }
+figure a { display: block; }
 figure img { display: block; width: 100%; height: auto; }
 figcaption { margin: .5rem 0 0; font-size: .95rem; line-height: 1.5; color: var(--muted); }
 '''
@@ -79,15 +90,56 @@ def figure_texts(source):
     return texts
 
 
+def png_size(data):
+    return int.from_bytes(data[16:20], 'big'), int.from_bytes(data[20:24], 'big')
+
+
 def size_of(path):
     """Width and height the page reserves for a figure, read from the file (a PNG header, or an SVG's viewBox)."""
     data = path.read_bytes()
     if data[:8] == b'\x89PNG\r\n\x1a\n':
-        return int.from_bytes(data[16:20], 'big'), int.from_bytes(data[20:24], 'big')
+        return png_size(data)
     box = re.search(rb'viewBox="0 0 (\d+) (\d+)"', data)
     if not box:
         raise SystemExit(f'{path}: neither a PNG nor an SVG with a viewBox')
     return int(box[1]), int(box[2])
+
+
+def left_view(path):
+    """The left-eye view of a marked pair, as PNG bytes. PNG Extensions 1.4.0, 3.6: sTER stands before the first IDAT;
+    1 is "diverging-fuse layout", the left-eye image at the left; the right one starts on a column divisible by eight."""
+    return cut_left(path.name, path.read_bytes())
+
+
+@functools.lru_cache(maxsize=None)   # each of the ten pages asks for it
+def cut_left(name, data):
+    from PIL import Image
+    at, modes = 8, []
+    if data[:8] != b'\x89PNG\r\n\x1a\n':
+        raise SystemExit(f'{name}: not a PNG')
+    while at + 8 <= len(data):
+        size, kind = struct.unpack('>I4s', data[at:at + 8])
+        if kind == b'IDAT':
+            break
+        if kind == b'sTER':
+            modes.append(data[at + 8:at + 8 + size])
+        at += size + 12
+    if not modes:
+        raise SystemExit(f'{name}: no sTER chunk before the picture data: the pair is not marked, so no view is cut from it')
+    if modes != [b'\x01']:
+        raise SystemExit(f'{name}: the sTER chunk is {", ".join(m.hex() or "empty" for m in modes)}, not 01 (left eye at the left)')
+    width, height = png_size(data)
+    padding = 15 - (width - 1) % 16
+    if width % 2 or padding > 7:
+        raise SystemExit(f'{name}: {width} pixels wide: two views of one width with the second on a column divisible by eight do not fit')
+    out = io.BytesIO()
+    Image.open(io.BytesIO(data)).convert('RGB').crop((0, 0, (width - padding) // 2, height)).save(out, 'PNG', optimize=True)
+    return out.getvalue()
+
+
+def shown_path(path):
+    """The file a page shows for a figure: the figure itself, or the one view cut from a stereo picture."""
+    return path[:-4] + '-left-view.png' if path.endswith('.pns') else path
 
 
 def markdown(text):
@@ -101,9 +153,11 @@ def page(code, text, source):
         path = source / m[1]
         if not FIGURE_PATH.fullmatch(m[1]) or not path.is_file():
             raise SystemExit(f'guide.{code}.md: the figure {m[1]} is not in the sources')
-        width, height = size_of(path)
-        return (f'<figure><img src="{m[1]}" alt="{m[2]}" width="{width}" height="{height}">'
-                f'<figcaption>{m[3]}</figcaption></figure>')
+        width, height = png_size(left_view(path)) if m[1].endswith('.pns') else size_of(path)
+        image = f'<img src="{shown_path(m[1])}" alt="{m[2]}" width="{width}" height="{height}">'
+        if m[1].endswith('.pns'):
+            image = f'<a href="{m[1]}">{image}</a>'
+        return f'<figure>{image}<figcaption>{m[3]}</figcaption></figure>'
     body = FIGURE.sub(figure, markdown(text))
     if '<img src="' in FIGURE_DONE.sub('', body):
         raise SystemExit(f'guide.{code}.md: an image line without its caption line under it')
@@ -136,6 +190,9 @@ def render(source, out):
         (out / name).parent.mkdir(exist_ok=True)
         shutil.copyfile(source / name, out / name)
         (out / name).chmod(0o644)
+        if name.endswith('.pns'):
+            (out / shown_path(name)).write_bytes(left_view(source / name))
+            (out / shown_path(name)).chmod(0o644)
     print(f'rendered {len(LANGUAGES)} pages and {len(figure_paths(source))} figure files into {out}')
 
 
@@ -149,7 +206,8 @@ class Walk(HTMLParser):
         self._code = 0
         self.html_lang = None
         self.csp = None
-        self.figures = []      # [src, alt, caption] of every image, in the page's order
+        self.figures = []      # [src, alt, caption, link around it] of every image, in the page's order
+        self._link = ''
         self._caption = False
 
     def handle_starttag(self, tag, attrs):
@@ -161,8 +219,10 @@ class Walk(HTMLParser):
         if tag == 'code':
             self._code += 1
         values = dict(attrs)
+        if tag == 'a':
+            self._link = values.get('href') or ''
         if tag == 'img':
-            self.figures.append([values.get('src') or '', values.get('alt') or '', ''])
+            self.figures.append([values.get('src') or '', values.get('alt') or '', '', self._link])
         if tag == 'figcaption':
             self._caption = True
         if tag == 'html':
@@ -180,6 +240,8 @@ class Walk(HTMLParser):
                 self.bad.append(f'<{tag} {name}>')
 
     def handle_endtag(self, tag):
+        if tag == 'a':
+            self._link = ''
         if tag == 'h1':
             self.in_h1 = False
         if tag == 'figcaption':
@@ -214,6 +276,7 @@ def source_counts(markdown_text):
             counts['bold'] += t.type == 'strong_open'
             counts['code'] += t.type == 'code_inline'
             counts['figures'] += t.type == 'image'
+            counts['links'] += t.type == 'image' and t.attrs['src'].endswith('.pns')   # one view, linked to its pair
             if t.children:
                 walk(t.children)
     walk(MarkdownIt('commonmark', {'html': False}).parse(markdown_text))
@@ -263,6 +326,7 @@ def control_problems(source, catalog_dir):
 STRING = r'"(?:[^"\\]|\\.)*"'
 
 
+@functools.lru_cache(maxsize=None)
 def catalog(catalog_dir):
     """Every message of the program, from every header: {(header, name): {slot: text}}, 'PL' for the edition's Polish."""
     def text(literals):
@@ -342,6 +406,40 @@ def bold_problems(source, catalog_dir):
     return problems, seen
 
 
+def figure_name_problems(source, catalog_dir):
+    """The program's names in captions and alternative texts: figure-controls.json holds {figure: {'caption': [...],
+    'alt': [...]}}, each name as "Header.h:message"; a page's text must hold what its session shows for that message."""
+    messages, problems, seen = catalog(catalog_dir), [], 0
+    listed, texts = json.loads((source / 'figure-controls.json').read_text(encoding='utf-8')), figure_texts(source)
+    for figure in sorted(set(listed) - set(texts)):
+        problems.append(f'figure-controls.json: {figure} is no figure of the guide')
+    # English names of two words or more, capitalised as controls are: long ones first, so a name inside another is not taken twice
+    several = sorted({plain(t.get('EN', '')) for t in messages.values() if re.fullmatch(r'[A-Z][^{}\n]* [^{}\n]+', plain(t.get('EN', '')))}, key=len, reverse=True)
+    several.remove('Spirula Studio')   # the program itself
+    several = re.compile(r'(?<!\w)(?:' + '|'.join(map(re.escape, several)) + r')(?!\w)')
+    for figure, kinds in texts.items():
+        for kind in ('caption', 'alt'):
+            wanted = []
+            for name in listed.get(figure, {}).get(kind, []):
+                message = messages.get(tuple(name.split(':')))
+                if message is None:
+                    problems.append(f'figure-controls.json: {figure}: no message {name}')
+                else:
+                    wanted.append(message)
+            for code, slot in LANGUAGES.items():
+                for message in wanted:
+                    seen += 1
+                    shown = plain((message['PL'] if slot is None and 'PL' in message else message.get(slot or 'EN', '')).split('{')[0])
+                    if not shown or shown not in kinds[kind][code]:
+                        problems.append(f'{figure}: the {code} {kind} does not say "{shown}" ({plain(message["EN"])}) as its session shows it')
+            rest = kinds[kind]['en']
+            for shown in sorted((plain(m['EN']) for m in wanted), key=len, reverse=True):
+                rest = rest.replace(shown, '\0')
+            for name in dict.fromkeys(several.findall(rest)):
+                problems.append(f'{figure}: the English {kind} says "{name}", a name of the program that figure-controls.json does not list')
+    return problems, seen
+
+
 def catalog_titles(path):
     """The program's guide_title in each language, read from its catalog header."""
     text = Path(path).read_text(encoding='utf-8')
@@ -361,17 +459,21 @@ def check(source, out, catalog=None, labels_dir=None):
     for address in REQUIRED_LINKS:
         if address not in allowed:
             problems.append(f'allowed-links.txt does not hold the credit link {address}')
-    names = 0
+    names = more = 0
     if labels_dir:
         problems.extend(control_problems(source, labels_dir))
         bold, names = bold_problems(source, labels_dir)
         problems.extend(bold)
+        figure_names, more = figure_name_problems(source, labels_dir)
+        problems.extend(figure_names)
     texts, wanted = figure_texts(source), figure_paths(source)
     if sorted(Path(p).name for p in wanted) != sorted(texts):
         problems.append('the figures of the English page are not the ones captions.json and pictures.json describe')
     for path in wanted:
         if not (out / path).is_file() or (source / path).is_file() and (out / path).read_bytes() != (source / path).read_bytes():
             problems.append(f'{path}: the figure is not beside the pages, or differs from its source')
+        elif path.endswith('.pns') and (not (out / shown_path(path)).is_file() or (out / shown_path(path)).read_bytes() != left_view(out / path)):
+            problems.append(f'{shown_path(path)}: not the left view of {path}')
     sums = source / 'SHA256SUMS'
     if not sums.is_file():
         problems.append('SHA256SUMS of the sources is missing')
@@ -398,7 +500,16 @@ def check(source, out, catalog=None, labels_dir=None):
                 problems.append(f'{name.name}: a <{tag}> would load or run something')
         if walk.bad:
             problems.append(f'{name.name}: {", ".join(walk.bad)} would load or run something')
-        shown = [f[0] for f in walk.figures]
+        # a stereo picture is shown by its one view, inside a link to the pair, and counts as the pair's figure
+        views = {shown_path(p): p for p in wanted}
+        shown = [views.get(f[0], f[0]) for f in walk.figures]
+        for src, _, _, link in walk.figures:
+            pair = views.get(src, '')
+            if link != (pair if pair.endswith('.pns') else ''):
+                problems.append(f'{name.name}: the figure {src} is a link to "{link}"' if link else
+                                f'{name.name}: the figure {src} is no link to its stereo picture {pair}')
+            if src.endswith('.pns'):
+                problems.append(f'{name.name}: the figure {src} shows both views side by side')
         for path in wanted:
             if path not in shown:
                 problems.append(f'{name.name}: the figure {path} is not on the page')
@@ -407,7 +518,7 @@ def check(source, out, catalog=None, labels_dir=None):
                 problems.append(f'{name.name}: <img src="{path}"> is not a figure of the guide')
         if sorted(shown) == sorted(wanted) and shown != wanted:
             problems.append(f'{name.name}: the figures are not in the order of the English page')
-        for path, alt, caption in walk.figures:
+        for (_, alt, caption, _), path in zip(walk.figures, shown):
             for kind, text_shown in (('alternative text', alt), ('caption', caption)):
                 want = texts.get(Path(path).name, {}).get('alt' if kind[0] == 'a' else 'caption', {}).get(code)
                 if not text_shown.strip():
@@ -417,7 +528,7 @@ def check(source, out, catalog=None, labels_dir=None):
         if re.search(r'@import|url\s*\(|@font-face', text):
             problems.append(f'{name.name}: the style loads something')
         for link in walk.links:
-            if link not in allowed:
+            if link not in allowed and link not in [p for p in wanted if p.endswith('.pns')]:
                 problems.append(f'{name.name}: an address that is not a credit link: {link}')
         for address in re.findall(r'(?:https?://|//|www\.)[^\s"\'<>)]+', text):
             if address not in allowed:
@@ -456,7 +567,7 @@ def check(source, out, catalog=None, labels_dir=None):
         raise SystemExit(f'guide check: {len(problems)} problem(s); the build stops')
     print(f'guide check: {len(LANGUAGES)} pages with {len(wanted)} figures each, no address but the {len(allowed)} credit links' +
           (', every title is its entry label' if catalog else '') +
-          (f', every one of the {names} bolded names is one its session language shows' if labels_dir else ''))
+          (f', every one of the {names} bolded names and {more} names in captions and alternative texts is one its session language shows' if labels_dir else ''))
 
 
 def main():

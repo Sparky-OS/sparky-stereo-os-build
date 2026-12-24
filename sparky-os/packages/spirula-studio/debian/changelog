@@ -7,6 +7,16 @@ spirula-studio (2026.11.12-1+stereo3d12) UNRELEASED; urgency=medium
   * Copy the guide's path while the program's window has the keyboard focus,
     so that "(copied to the clipboard)" is true after KDE's "Choose
     Application" was cancelled.
+  * Show the guide's stereo picture as one clean view, cut from the left half
+    of the marked pair at build time, and link it to the pair; the build stops
+    on a pair without its sTER mark, of an odd width or of another layout.
+  * Say in every language what this build does: the preview plays no video,
+    only a .360 file has the choice under "Unwrap into (360 video)", and the
+    three model buttons open the app center's entry for the model, which shows
+    the size, then the licence, before anything is downloaded.
+  * Take the guide's six pictures of the program again on the installed
+    package, the finished dataset with its whole ring of cameras in view.
+  * Check the control names in captions and alternative texts as in the text.
   * No runtime dependency changes.
 
  -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Thu, 24 Dec 2026 02:09:58 +0000

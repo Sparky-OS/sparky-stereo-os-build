@@ -69,12 +69,12 @@ Spirula Studio potrafi automatycznie wybrać najostrzejszą klatkę z każdego k
 
 ## Wczytywanie zdjęć do Spirula Studio
 
-![Okno startowe Spirula Studio z sześcioma przyciskami rozpoczynania zadań po lewej stronie i kartami listy ostatnio używanych po prawej.](pictures/01-first-window.png)
-*Pierwsze okno Spirula Studio z sześcioma przyciskami rozpoczynającymi każde zadanie, w tym Open an example... (Otwórz przykład...) oraz Create Dataset from Photos or Video... (Utwórz zbiór danych ze zdjęć lub wideo...).*
+![Okno startowe Spirula Studio z siedmioma przyciskami rozpoczynania pracy po lewej stronie i kartami listy Recent (Ostatnie) po prawej.](pictures/01-first-window.png)
+*Pierwsze okno Spirula Studio z siedmioma przyciskami, od których zaczyna się praca, w tym Otwórz przykład... oraz Create Dataset from Photos or Video... (Utwórz zbiór danych ze zdjęć lub wideo...); przycisk Jak zarejestrować scenę dla Spirula Studio otwiera ten przewodnik.*
 
 1. Otwórz Spirula Studio i kliknij **Create Dataset from Photos or Video...** (Utwórz zbiór danych ze zdjęć lub wideo...) albo **File > New Dataset...** (Plik > Nowy zbiór danych...).
 2. Kliknij **Add photos...** (Dodaj zdjęcia...) dla folderu ze zdjęciami albo **Add video...** (Dodaj wideo...) dla nagrań.
-3. W przypadku wideo przytnij poruszone końcówki w podglądzie za pomocą **Play** (Odtwórz), **Pause** (Wstrzymaj), **Start here** (`I`, Zacznij tutaj), **End here** (`O`, Zakończ tutaj) i **Whole video** (Całe wideo), a potem ustaw tempo obok każdego klipu (domyślnie `2` klatki na sekundę, wyświetlane jako `2 fps`; niższe wartości zachowują mniej klatek).
+3. W przypadku wideo przytnij poruszone końcówki w podglądzie za pomocą **Start here** (`I`, Zacznij tutaj), **End here** (`O`, Zakończ tutaj) i **Whole video** (Całe wideo), a potem ustaw tempo obok każdego klipu (domyślnie `2` klatki na sekundę, wyświetlane jako `2 fps`; niższe wartości zachowują mniej klatek).
 4. W przypadku zdjęć sprawdź **Photos into the dataset** (Zdjęcia do zbioru danych; domyślnie **Copy, re-encoded as JPEG**, czyli kopiowanie z ponownym kodowaniem do JPEG); wybierz **Copy them** (Skopiuj) albo **Leave them where they are** (Zostaw w obecnym miejscu), aby pominąć ponowne kodowanie.
 5. Wybierz osobny, pusty folder docelowy na zbiór danych przyciskiem **Browse...** (Przeglądaj...).
 6. W sekcji **Settings** (Ustawienia) dla ujęcia jednym obiektywem zostaw **Quality** (Jakość) na **High (recommended)** (Wysoka, zalecana), **Camera / lens** (Kamera / obiektyw) na **OpenCV**, **Camera sharing** (Współdzielenie kamery) na **One camera per folder** (Jedna kamera na folder) oraz **Image matching** (Dopasowanie obrazów) na **Automatic** (Automatyczne).
@@ -83,10 +83,10 @@ Spirula Studio potrafi automatycznie wybrać najostrzejszą klatkę z każdego k
 9. Kliknij **Create Dataset** (Utwórz zbiór danych) i poczekaj na zakończenie rekonstrukcji.
 10. Sprawdź zakładki **Frames** (Klatki), **Sharpness** (Ostrość, tylko dla wideo), **Features** (Punkty cech), **Match map** (Mapa dopasowań) i **Model** pod kątem płynnej ścieżki kamer, a następnie kliknij **Open in Trainer** (Otwórz w module treningowym).
 
-![Ekran nowego zbioru danych z dodanym folderem zdjęć i klipem wideo po lewej, podglądem wideo z uchwytami przycinania po prawej oraz informacją o około 16 zachowanych klatkach poniżej.](pictures/02-new-dataset-photos-and-video.png)
+![Ekran New Dataset (Nowy zbiór danych) z dodanym folderem zdjęć i klipem wideo po lewej, podglądem wideo z uchwytami przycinania po prawej oraz napisem Frames kept: about 16 poniżej.](pictures/02-new-dataset-photos-and-video.png)
 *Ekran nowego zbioru danych (New Dataset) z dodanym folderem zdjęć i wideo, podglądem z uchwytami przycinania, polem tempa 2 fps oraz wskaźnikiem zachowanych klatek Frames kept: about 16.*
 
-![Gotowy zbiór danych w zakładce Model pokazujący 24 z 24 umieszczonych kamer ułożonych w pierścień wokół 8 517 punktów początkowych, z przyciskiem Open in Trainer w lewym dolnym rogu.](pictures/03-dataset-model-tab.png)
+![Gotowy zbiór danych w zakładce Model pokazujący 24 z 24 umieszczonych kamer ułożonych w pierścień wokół 12 606 punktów początkowych, z przyciskiem Open in Trainer w lewym dolnym rogu.](pictures/03-dataset-model-tab.png)
 *Gotowy zbiór danych w zakładce Model: 24 umieszczone kamery tworzą równy pierścień wokół punktów początkowych, gotowy do otwarcia przyciskiem Open in Trainer.*
 
 ## Trening sceny
@@ -116,8 +116,8 @@ Trzy ustawienia równoważą szczegółowość i pamięć wideo:
 Kliknij **Start Training** (Rozpocznij trening).
 Po zakończeniu treningu Spirula Studio automatycznie zapisuje pliki `<run>.ply` (gotowy model splatów) i `<run>.tar` w folderze nazwanym jak przebieg wewnątrz **Output folder**, bez osobnego kroku eksportu.
 
-![Ekran modułu treningowego po krótkim przebiegu: w oknie widać wytrenowaną kaczkę ze splatów 3D, a poniżej pasek pamięci wideo z komunikatem OOM risk: low przy 0.38 / 1.19 / 12.00 GiB.](pictures/05-trainer-after-training-vram-bar.png)
-*Moduł treningowy po krótkim przebiegu: wytrenowany obiekt ze splatów w 3D view oraz wskaźnik OOM risk: low i pasek pamięci wideo (0.38 / 1.19 / 12.00 GiB) poniżej.*
+![Ekran modułu treningowego po domyślnym treningu z 30 000 kroków: w oknie widać wytrenowaną kaczkę ze splatów 3D, a poniżej pasek pamięci wideo z wartościami 0.41 / 1.03 / 12.00 GiB.](pictures/05-trainer-after-training-vram-bar.png)
+*Moduł treningowy po domyślnym treningu z 30 000 kroków: wytrenowany obiekt ze splatów w 3D view, a poniżej pasek pamięci wideo (0.41 / 1.03 / 12.00 GiB). Podczas treningu obok paska widać OOM risk.*
 
 ## Ocena wyniku i poprawa słabej geometrii
 
@@ -137,7 +137,7 @@ Przełącz na **Images** (Obrazy), aby porównać **Photograph** (Zdjęcie) z **
 Jeśli powierzchnie wyglądają na puste, wygięte lub zaszumione:
 
 - Podnieś **Floater suppression** (Tłumienie unoszących się artefaktów; domyślnie `off`, wyłączone) na `mild` (lekko) lub `moderate` (umiarkowanie); poziom `strong` (silnie) zachowaj dla uporczywego szumu, ponieważ może zmiękczać drobne detale.
-- Na ekranie zbioru danych zaznacz **Estimate depth and normals** (Oszacuj głębię i normalne) dla **Normal maps** (Mapy normalnych, kierunek powierzchni) i opcjonalnie **Depth maps** (Mapy głębi, odległość powierzchni), wybierając **Geometry model** (Model geometrii) **MoGe-2 base** (kliknij raz **Get the geometry model**, Pobierz model geometrii), kliknij **Update Dataset** (Zaktualizuj zbiór danych), a potem trenuj ponownie z zaznaczoną opcją **Use dataset normal maps** (Użyj map normalnych zbioru danych; i opcjonalnie **Use dataset depth maps**, Użyj map głębi zbioru danych).
+- Na ekranie zbioru danych zaznacz **Estimate depth and normals** (Oszacuj głębię i normalne) dla **Normal maps** (Mapy normalnych, kierunek powierzchni) i opcjonalnie **Depth maps** (Mapy głębi, odległość powierzchni), z **MoGe-2 base** w polu **Geometry model** (Model geometrii). Za pierwszym razem **Get the geometry model** (Pobierz model geometrii) otwiera wpis tego modelu w centrum aplikacji, który pokazuje rozmiar, a potem licencję, zanim cokolwiek zostanie pobrane. Następnie kliknij **Update Dataset** (Zaktualizuj zbiór danych), a potem trenuj ponownie z zaznaczoną opcją **Use dataset normal maps** (Użyj map normalnych zbioru danych; i opcjonalnie **Use dataset depth maps**, Użyj map głębi zbioru danych).
 - Otwórz **Edit Reconstruction** (Edytuj rekonstrukcję) na ekranie zbioru danych, jeśli pojedyncze kamery zeszły ze ścieżki.
 
 ## Oglądanie w 3D
@@ -150,14 +150,14 @@ Spirula Studio wysyła pełne obrazy side-by-side dla obu oczu do pulpitu, więc
 
 Po zaznaczeniu opcji **Włącz 3D** pod **View** pojawia się **Szerokość renderowania na oko** (domyślnie `1024` piksele); otwórz **View > Ustawienia ekranu** (View: Widok), aby wybrać format ekranu 3D, kolejność oczu i granice głębi.
 
-![Pełna para stereo side-by-side przechwycona ze Spirula Studio przez Stereo KWin z zaznaczoną opcją View > Włącz 3D, z widokiem dla lewego oka po lewej i prawego po prawej.](pictures/07-result-in-3d.pns)
-*Wytrenowana scena przechwycona jako pełna para stereo side-by-side (PNG ze znacznikiem sTER) przez Stereo KWin z zaznaczoną opcją View > Włącz 3D (View: Widok): obszar 3D ma paralaksę stereoskopową, podczas gdy menu i panele pozostają płaskie w płaszczyźnie ekranu.*
+![Wytrenowana scena w Spirula Studio z zaznaczoną opcją View > Włącz 3D, pokazana tylko z widoku dla lewego oka. Obraz jest odnośnikiem do obrazu 3D, który zawiera widoki dla obu oczu.](pictures/07-result-in-3d.pns)
+*Wytrenowana scena z zaznaczoną opcją View (Widok) > Włącz 3D, pokazana tutaj jako jeden widok, dla lewego oka. Kliknij obraz, aby otworzyć obraz 3D z oboma widokami: pełną parę side-by-side (PNG ze znacznikiem sTER), w której scena ma głębię, a menu i panele pozostają płaskie w płaszczyźnie ekranu.*
 
 ## Kolejne możliwości
 
-- **Nagrania 360 stopni:** wybierz **360 camera (360-camera)** (Kamera 360) pod **Preset** na obu ekranach, wybierz **Perspective views** (Widoki perspektywiczne) lub **Equirectangular panorama** (Panorama równoprostokątna) pod **Unwrap into (360 video)** (Rozwiń do: wideo 360) i zamaskuj osobę nagrywającą.
-- **Maskowanie ruchomych obiektów lub stolików obrotowych:** zaznacz **Remove moving or unwanted objects** (Usuń ruchome lub niechciane obiekty; z zaznaczoną opcją **Hide masked areas from the reconstruction too**, Ukryj zamaskowane obszary także przed rekonstrukcją), kliknij **Get the model** (Pobierz model), sprawdź wynik przez **Try the mask...** (Wypróbuj maskę...), popraw błędy w **Correct Masks** (Popraw maski; narzędzia **Pen**, Pióro, i **Propagate**, Rozpropaguj) oraz wybierz **Ignore distractors** (Ignoruj zakłócenia) lub **Cut out background** (Wytnij tło) pod **Mask mode** (Tryb maski).
-- **Gęstsze punkty początkowe:** zaznacz **Enable dense reconstruction** (Włącz gęstą rekonstrukcję; najpierw **Get the dense matching model**, Pobierz model gęstego dopasowania), a potem wybierz **Dense cloud** (Gęsta chmura) pod **Starting points** (Punkty początkowe).
+- **Nagrania 360 stopni:** wybierz **360 camera (360-camera)** (Kamera 360) pod **Preset** na obu ekranach, dla pliku `.360` z kamery GoPro wybierz **Perspective views** (Widoki perspektywiczne) lub **Equirectangular panorama** (Panorama równoprostokątna) pod **Unwrap into (360 video)** (Rozwiń do: wideo 360) i zamaskuj osobę nagrywającą.
+- **Maskowanie ruchomych obiektów lub stolików obrotowych:** zaznacz **Remove moving or unwanted objects** (Usuń ruchome lub niechciane obiekty; z zaznaczoną opcją **Hide masked areas from the reconstruction too**, Ukryj zamaskowane obszary także przed rekonstrukcją), kliknij **Get the model** (Pobierz model; otwiera w centrum aplikacji wpis modelu maskującego, a po kliknięciu ponownie, gdy ten model jest już zainstalowany, wpis modelu, który znajduje to, co nazwiesz; każdy wpis pokazuje rozmiar, a potem licencję, zanim cokolwiek zostanie pobrane), sprawdź wynik przez **Try the mask...** (Wypróbuj maskę...), popraw błędy w **Correct Masks** (Popraw maski; narzędzia **Pen**, Pióro, i **Propagate**, Rozpropaguj) oraz wybierz **Ignore distractors** (Ignoruj zakłócenia) lub **Cut out background** (Wytnij tło) pod **Mask mode** (Tryb maski).
+- **Gęstsze punkty początkowe:** zaznacz **Enable dense reconstruction** (Włącz gęstą rekonstrukcję) i za pierwszym razem kliknij **Get the dense matching model** (Pobierz model gęstego dopasowania; otwiera wpis tego modelu w centrum aplikacji, który pokazuje rozmiar, a potem licencję, zanim cokolwiek zostanie pobrane); następnie kliknij **Create Dataset** (Utwórz zbiór danych) lub **Update Dataset** (Zaktualizuj zbiór danych), a w module treningowym pozostaw **Dense cloud** (Gęsta chmura) pod **Starting points** (Punkty początkowe).
 - **Wstrzymywanie i wznawianie:** użyj **Pause**, aby obejrzeć wynik, lub **Stop** (Zatrzymaj) i następnie **Stop and Save** (Zatrzymaj i zapisz), aby wznowić później przez **File > Resume Training...** (Plik > Wznów trening...).
 
 ## Podziękowania

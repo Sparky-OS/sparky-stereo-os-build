@@ -68,12 +68,12 @@ O Spirula Studio consegue escolher automaticamente o quadro mais nítido em cada
 
 ## Levando as imagens para o Spirula Studio
 
-![Janela inicial do Spirula Studio mostrando os seis botões de início à esquerda e as abas da lista Recentes à direita.](pictures/01-first-window.png)
-*A primeira janela do Spirula Studio, com os seis botões que iniciam cada trabalho, incluindo Abrir um exemplo... (Open an example...) e Criar um conjunto de dados a partir de fotos ou vídeo… (Create Dataset from Photos or Video...).*
+![Janela inicial do Spirula Studio mostrando os sete botões de início à esquerda e as abas da lista Recentes à direita.](pictures/01-first-window.png)
+*A primeira janela do Spirula Studio, com os sete botões de início, incluindo Abrir um exemplo... (Open an example...) e Criar um conjunto de dados a partir de fotos ou vídeo… (Create Dataset from Photos or Video...); Como capturar uma cena para o Spirula Studio (How to capture a scene for Spirula Studio) abre este guia.*
 
 1. Abra o Spirula Studio e clique em **Criar um conjunto de dados a partir de fotos ou vídeo…** (ou **Arquivo > Novo conjunto de dados…**).
 2. Clique em **Adicionar fotos…** para uma pasta de fotos, ou **Adicionar um vídeo…** para clipes.
-3. Para vídeo, corte as pontas tremidas na prévia com **Reproduzir**, **Pausar**, **Começar aqui** (`I`), **Terminar aqui** (`O`) e **Vídeo inteiro**, e defina a taxa ao lado de cada clipe (padrão `2` quadros por segundo, mostrado como `2 fps`; valores menores guardam menos quadros).
+3. Para vídeo, corte as pontas tremidas na prévia com **Começar aqui** (`I`), **Terminar aqui** (`O`) e **Vídeo inteiro**, e defina a taxa ao lado de cada clipe (padrão `2` quadros por segundo, mostrado como `2 fps`; valores menores guardam menos quadros).
 4. Para fotos, confira **Fotos para o conjunto de dados** (padrão **Copiar, recodificadas como JPEG**); escolha **Copiá-las** ou **Deixá-las onde estão** para pular a recodificação.
 5. Escolha uma pasta de saída separada e vazia para o conjunto de dados com **Procurar…**.
 6. Em **Configurações**, deixe **Qualidade** em **Alta (recomendada)**, **Câmera / lente** em **OpenCV**, **Compartilhamento de câmera** em **Uma câmera por pasta** e **Correspondência de imagens** em **Automático** para uma captura com lente única.
@@ -82,10 +82,10 @@ O Spirula Studio consegue escolher automaticamente o quadro mais nítido em cada
 9. Clique em **Criar o conjunto de dados** e aguarde a reconstrução terminar.
 10. Confira **Quadros**, **Nitidez** (apenas em vídeo), **Pontos**, **Mapa de pareamento** e **Modelo** para ver um caminho de câmera suave, depois clique em **Abrir no treinador**.
 
-![Tela de Novo conjunto de dados com uma pasta de fotos e um clipe de vídeo à esquerda, a pré-visualização com alças de corte à direita e cerca de 16 quadros mantidos abaixo.](pictures/02-new-dataset-photos-and-video.png)
-*A tela Novo conjunto de dados com uma pasta de fotos e um vídeo adicionados, a pré-visualização com alças de corte, o campo de taxa 2 fps e a contagem de cerca de 16 quadros mantidos (Frames kept: about 16).*
+![Tela de Novo conjunto de dados com uma pasta de fotos e um clipe de vídeo à esquerda, a pré-visualização com alças de corte à direita e Quadros mantidos: cerca de 16 abaixo.](pictures/02-new-dataset-photos-and-video.png)
+*A tela Novo conjunto de dados com uma pasta de fotos e um vídeo adicionados, a pré-visualização com alças de corte, o campo de taxa 2 fps e a contagem Quadros mantidos: cerca de 16 (Frames kept: about 16).*
 
-![Conjunto de dados concluído na aba Modelo mostrando 24 de 24 câmeras posicionadas em anel ao redor de 8.517 pontos esparsos, com Abrir no treinador no canto inferior esquerdo.](pictures/03-dataset-model-tab.png)
+![Conjunto de dados concluído na aba Modelo mostrando 24 de 24 câmeras posicionadas em anel ao redor de 12.606 pontos esparsos, com Abrir no treinador no canto inferior esquerdo.](pictures/03-dataset-model-tab.png)
 *Um conjunto de dados concluído na aba Modelo: as 24 câmeras posicionadas formam um anel limpo ao redor dos pontos esparsos, pronto para Abrir no treinador (Open in Trainer).*
 
 ## Treinando a cena
@@ -115,8 +115,8 @@ Três configurações equilibram detalhe e memória de vídeo:
 Clique em **Iniciar o treinamento**.
 Quando o treinamento termina, o Spirula Studio salva `<run>.ply` (o modelo de splats pronto) e `<run>.tar` automaticamente em uma pasta com o nome da execução dentro de **Pasta de saída**, sem etapa de exportação.
 
-![Tela do treinador após uma execução curta mostrando o pato em splats 3D na vista e, abaixo, a barra de memória de vídeo indicando Risco de falta de memória: baixo em 0.38 / 1.19 / 12.00 GiB.](pictures/05-trainer-after-training-vram-bar.png)
-*O treinador após uma execução curta, exibindo o splat treinado na Vista 3D com Risco de falta de memória: baixo (OOM risk: low) e a barra de memória de vídeo (0.38 / 1.19 / 12.00 GiB) abaixo.*
+![Tela do treinador após o treinamento padrão de 30.000 passos mostrando o pato em splats 3D na vista e, abaixo, a barra de memória de vídeo em 0.41 / 1.03 / 12.00 GiB.](pictures/05-trainer-after-training-vram-bar.png)
+*O treinador após o treinamento padrão de 30.000 passos, exibindo o splat treinado na Vista 3D e, abaixo, a barra de memória de vídeo (0.41 / 1.03 / 12.00 GiB). Durante o treinamento, o risco de falta de memória aparece ao lado da barra.*
 
 ## Lendo o resultado e corrigindo geometria fraca
 
@@ -136,7 +136,7 @@ Troque para **Imagens** para comparar **Foto** com **Renderização** usando **I
 Se superfícies parecerem ocas, tortas ou ruidosas:
 
 - Suba **Supressão de resíduos flutuantes** (padrão `desativado (off)`) para `suave (mild)` ou `moderada (moderate)`; guarde `forte (strong)` para ruído teimoso, pois pode suavizar detalhes finos.
-- Na tela do conjunto de dados, marque **Estimar profundidade e normais** para **Mapas de normais** (direção da superfície) e opcionalmente **Mapas de profundidade** (distância da superfície) usando **Modelo de geometria** **MoGe-2 médio** (**Obter o modelo de geometria** uma vez), clique em **Atualizar o conjunto de dados** e treine novamente com **Usar os mapas de normais do conjunto de dados** (e opcionalmente **Usar os mapas de profundidade do conjunto de dados**) marcado.
+- Na tela do conjunto de dados, marque **Estimar profundidade e normais** para **Mapas de normais** (direção da superfície) e opcionalmente **Mapas de profundidade** (distância da superfície), com **MoGe-2 médio** em **Modelo de geometria**. Na primeira vez, **Obter o modelo de geometria** abre a página desse modelo na central de aplicativos, que mostra o tamanho e depois a licença antes de baixar qualquer coisa. Em seguida, clique em **Atualizar o conjunto de dados** e treine novamente com **Usar os mapas de normais do conjunto de dados** (e opcionalmente **Usar os mapas de profundidade do conjunto de dados**) marcado.
 - Abra **Editar a reconstrução** na tela do conjunto de dados se câmeras desgarradas saíram do trajeto.
 
 ## Vendo em 3D
@@ -149,14 +149,14 @@ O Spirula Studio envia os dois olhos em lado a lado completo para a área de tra
 
 Com **Ativar 3D** marcado, **Largura de renderização por olho** (padrão `1024` pixels) aparece em **Exibir**; abra **Exibir > Configurações de tela** para escolher o formato da tela 3D, a ordem dos olhos e os limites de profundidade.
 
-![Par estéreo lado a lado completo capturado do Spirula Studio pelo Stereo KWin com Exibir > Ativar 3D marcado, mostrando a vista do olho esquerdo à esquerda e a do direito à direita.](pictures/07-result-in-3d.pns)
-*A cena treinada capturada como um par estéreo lado a lado completo (PNG com o bloco sTER) pelo Stereo KWin com Exibir > Ativar 3D marcado: a área 3D tem paralaxe estéreo enquanto menus e painéis ficam planos no plano da tela.*
+![A cena treinada no Spirula Studio com Exibir > Ativar 3D marcado, mostrada só com a vista do olho esquerdo. A imagem é um link para a imagem 3D, que contém as vistas dos dois olhos.](pictures/07-result-in-3d.pns)
+*A cena treinada com Exibir > Ativar 3D marcado, mostrada aqui em uma só vista, a do olho esquerdo. Clique na imagem para abrir a imagem 3D com as duas vistas: um par lado a lado completo (PNG com o bloco sTER), em que a cena tem profundidade e os menus e painéis ficam planos no plano da tela.*
 
 ## Indo além
 
-- **Gravações em 360 graus:** escolha **Câmara 360 (360-camera)** (no treinador, **Câmera 360 (360-camera)**) em **Predefinição** nas duas telas, selecione **Vistas em perspectiva** ou **Panorama equirretangular** em **Desdobrar em (vídeo 360)** e mascare quem opera a câmera.
-- **Mascarando objetos em movimento ou bases giratórias:** marque **Remover objetos em movimento ou indesejados** (com **Esconder as áreas mascaradas também da reconstrução** marcado), clique em **Obter o modelo**, teste com **Testar a máscara…**, corrija falhas em **Corrigir máscaras** (**Caneta** e **Propagar**) e escolha **Ignorar o que atrapalha** ou **Recortar o fundo** em **Modo de máscara**.
-- **Pontos iniciais mais densos:** marque **Ativar reconstrução densa** (**Obter o modelo de correspondência densa** antes), depois escolha **Nuvem densa** em **Pontos iniciais**.
+- **Gravações em 360 graus:** escolha **Câmara 360 (360-camera)** (no treinador, **Câmera 360 (360-camera)**) em **Predefinição** nas duas telas, para um arquivo `.360` de uma GoPro selecione **Vistas em perspectiva** ou **Panorama equirretangular** em **Desdobrar em (vídeo 360)** e mascare quem opera a câmera.
+- **Mascarando objetos em movimento ou bases giratórias:** marque **Remover objetos em movimento ou indesejados** (com **Esconder as áreas mascaradas também da reconstrução** marcado), clique em **Obter o modelo** (ele abre na central de aplicativos a página do modelo de mascaramento e, clicado de novo depois que esse modelo está instalado, a do modelo que encontra o que você nomeia; cada página mostra o tamanho e depois a licença antes de baixar qualquer coisa), teste com **Testar a máscara…**, corrija falhas em **Corrigir máscaras** (**Caneta** e **Propagar**) e escolha **Ignorar o que atrapalha** ou **Recortar o fundo** em **Modo de máscara**.
+- **Pontos iniciais mais densos:** marque **Ativar reconstrução densa** e, na primeira vez, clique em **Obter o modelo de correspondência densa** (ele abre a página desse modelo na central de aplicativos, que mostra o tamanho e depois a licença antes de baixar qualquer coisa); em seguida, clique em **Criar conjunto de dados** ou **Atualizar o conjunto de dados** e deixe **Nuvem densa** em **Pontos iniciais** no treinador.
 - **Pausando e retomando:** use **Pausar** para inspecionar, ou **Parar** e depois **Parar e salvar** para retomar mais tarde em **Arquivo > Retomar treinamento…**.
 
 ## Créditos
