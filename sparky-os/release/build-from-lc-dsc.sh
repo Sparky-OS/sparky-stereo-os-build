@@ -22,7 +22,7 @@
 # SPARKY_DEB_BUILD_OPTIONS (optional): more words for DEB_BUILD_OPTIONS after parallel=4 (nocheck for a source whose own
 # test suite the recipe runs elsewhere); SPARKY_DEB_BUILD_PROFILES (optional): DEB_BUILD_PROFILES (noudeb for a source
 # whose installer package cannot share a link-gate root with its own library). Both are the recipe's to name and to say why.
-# Last update 2026/12/23
+# Last update 2026/12/24
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 # the https-only apt helper must be a file: Docker makes a missing bind source an empty directory, and sh given a
@@ -65,6 +65,9 @@ sparky_build_serve docker run --ulimit core=1 --rm --name "${SPARKY_CONTAINER_PR
 	cp /repo/sparky-stereo-repo.asc /usr/share/keyrings/
 	printf "Types: deb\nURIs: file:/repo\nSuites: mashtabba\nComponents: main\nSigned-By: /usr/share/keyrings/sparky-stereo-repo.asc\n" > /etc/apt/sources.list.d/sparky.sources
 	printf "Package: *\nPin: release o=Sparky Stereo OS\nPin-Priority: 1001\n" > /etc/apt/preferences.d/sparky
+	# the pin at 1001 means the edition wins also over a newer build: an image made after Debian moved a package the edition
+	# also builds (dpkg) holds the newer one, and apt asks for this word before it puts the edition build in its place
+	echo "APT::Get::allow-downgrades \"true\";" > /etc/apt/apt.conf.d/99edition-pin
 	apt-get -y -qq update >/dev/null
 	apt-get -y -qq --no-install-recommends install build-essential debhelper devscripts dpkg-dev python3 deb-multimedia-keyring bubblewrap >/dev/null
 	printf "deb [signed-by=/usr/share/keyrings/deb-multimedia-keyring.pgp] https://www.deb-multimedia.org forky main non-free\n" > /etc/apt/sources.list.d/multimedia.list
