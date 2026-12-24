@@ -188,8 +188,8 @@ Last-Update: 2026-12-24
 +    def test_upstream_additions_come_after_the_edition_s(self):
 +        # upstream 1.22 and 1.23 took a capability bit and an event place the edition's published protocol uses; the
 +        # edition's stay, upstream's additions have numbers no compositor of the edition announces yet
-+        device = ET.parse(ROOT / 'src/protocols/kde-output-device-v2.xml')
-+        management = ET.parse(ROOT / 'src/protocols/kde-output-management-v2.xml')
++        device = ET.parse(ROOT / 'kde-output-device-v2.xml')
++        management = ET.parse(ROOT / 'kde-output-management-v2.xml')
 +        capabilities = {e.get('name'): (int(e.get('value'), 0), e.get('since')) for e in
 +                        device.find("interface[@name='kde_output_device_v2']/enum[@name='capability']")}
 +        self.assertEqual(capabilities['virtual_stereo'], (0x20000, '24'))
