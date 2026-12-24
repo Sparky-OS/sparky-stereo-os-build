@@ -22,6 +22,8 @@
 # SPARKY_DEB_BUILD_OPTIONS (optional): more words for DEB_BUILD_OPTIONS after parallel=4 (nocheck for a source whose own
 # test suite the recipe runs elsewhere); SPARKY_DEB_BUILD_PROFILES (optional): DEB_BUILD_PROFILES (noudeb for a source
 # whose installer package cannot share a link-gate root with its own library). Both are the recipe's to name and to say why.
+# REAL_DIR (optional, as in build-dh-lean.sh): the name of the folder the source is unpacked into, for a source that reads its
+# own version from it (plymouth-26.134.222); tree when not given.
 # Last update 2026/12/24
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -54,7 +56,7 @@ sparky_build_serve docker run --ulimit core=1 --rm --name "${SPARKY_CONTAINER_PR
 	"${SPARKY_PROV_ARGS[@]}" -e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch -v "$ARCHIVE":/archive:ro \
 	"${PREV_MOUNT[@]}" "${PREV_ENV[@]}" \
 	-e DSC="$(basename "$DSC")" -e FLAGS="$FLAGS" -e OWNER="$(id -u):$(id -g)" \
-	-e MORE_OPTIONS="${SPARKY_DEB_BUILD_OPTIONS:-}" -e PROFILES="${SPARKY_DEB_BUILD_PROFILES:-}" \
+	-e REAL_DIR="${REAL_DIR:-tree}" -e MORE_OPTIONS="${SPARKY_DEB_BUILD_OPTIONS:-}" -e PROFILES="${SPARKY_DEB_BUILD_PROFILES:-}" \
 	-v "$(dirname "$DSC")":/src:ro -v "$OUT":/work -v "$HERE/..":/toolkit:ro -v "$REPO":/repo:ro \
 	-v /etc/ssl/certs/ca-certificates.crt:/run/host-ca.crt:ro -v "$HERE/../../tools/https-only-apt.sh":/run/https-only-apt.sh:ro "$IMG" bash -c '
 	set -euo pipefail
@@ -75,7 +77,7 @@ sparky_build_serve docker run --ulimit core=1 --rm --name "${SPARKY_CONTAINER_PR
 	id builder >/dev/null 2>&1 || useradd --create-home --uid 1000 builder
 	mkdir -p /work/link-scratch /work/build && chown -R builder:builder /work
 	cd /work/build
-	runuser -u builder -- dpkg-source -x /src/$DSC tree >/dev/null
+	runuser -u builder -- dpkg-source -x /src/$DSC "$REAL_DIR" >/dev/null
 	if [ -n "${SIBLINGS:-}" ] && [ -n "${INSTALL_SIBLINGS:-}" ]; then
 		# the staged siblings first, each kept at its own version against the repository pin
 		mapfile -t staged < <(find /siblings -maxdepth 1 -name "*.deb" ! -name "*-dbgsym_*" ! -name "*-lc-hr_*" | sort)
@@ -84,11 +86,11 @@ sparky_build_serve docker run --ulimit core=1 --rm --name "${SPARKY_CONTAINER_PR
 		done > /etc/apt/preferences.d/staged-siblings
 		apt-get -y --no-install-recommends install "${staged[@]}" >/work/siblings-install.log 2>&1 || { tail -20 /work/siblings-install.log; exit 1; }
 	fi
-	apt-get -y --no-install-recommends build-dep ./tree >/work/build-dep.log 2>&1 || { tail -20 /work/build-dep.log; exit 1; }
+	apt-get -y --no-install-recommends build-dep "./$REAL_DIR" >/work/build-dep.log 2>&1 || { tail -20 /work/build-dep.log; exit 1; }
 	# the downloaded archives stay in the container layer, on the disk that holds Docker, for the whole build (row 1121: two
 	# builds took the root disk from 13 to 3 GB); the installed packages are all the build needs
 	apt-get clean
-	cd tree
+	cd "$REAL_DIR"
 	sib=()
 	if [ -n "${SIBLINGS:-}" ]; then
 		find /siblings -maxdepth 1 -name "*.deb" ! -name "*-dbgsym_*" ! -name "*-lc-hr_*" | sort > /work/siblings.txt
