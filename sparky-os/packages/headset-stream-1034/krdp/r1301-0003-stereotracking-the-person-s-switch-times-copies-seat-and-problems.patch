@@ -283,7 +283,7 @@ index 54145a6..5fdb9c1 100644
 +        row(r.problems == std::vector<std::string>{"clear"}, "a session that finds every controller readable clears what an earlier session kept, once");
 +    }
 +    {
-+        // The message's time is the key change's, where the kernel's event gives it.
++        // REVIEW.md point 9: the message's time is the key change's, where the kernel's event gives it.
 +        Rig r;
 +        r.reader.found(Rig::pad(A), 0);
 +        r.key(A, BTN_START, 1, 1000);
