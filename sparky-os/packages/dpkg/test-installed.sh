@@ -44,7 +44,7 @@ PYRED
     test "$status" = 0
     ;;
 candidate)
-    test "$(dpkg-query -W -f='${Version}' dpkg)" = 1.23.11+stereo3d3+lc1
+    test "$(dpkg-query -W -f='${Version}' dpkg)" = 1.23.12+stereo3d1+lc1
     test "$(dpkg-query -W -f='${Provides}' dpkg)" = 'dpkg-lean-code (= 2)'
     set +e
     runuser -u builder -- env -C "$SOURCE/tests" eatmydata make installtest >"$E/functional.log" 2>&1
