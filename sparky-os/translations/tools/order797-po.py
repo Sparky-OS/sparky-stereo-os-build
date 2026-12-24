@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-# order797-po.py KDECONNECT_SRC OUT_PATCH: the edition's catalogue entries for queue row 797 (the phone's location over KDE
+# order797-po.py KDECONNECT_SRC OUT_PATCH: the edition's catalogue entries (the phone's location over KDE
 # Connect: Daniels Šatcs's geolocation plugin, kdeconnect-kde merge request 1032, and the edition's sentences that say what
 # the sharing does), in the nine languages besides English, as one patch: entries appended to the catalogues of KDE Connect
 # 26.04.3 (kdeconnect-app for the settings page, kdeconnect-plugins for the plugin's page and its status sentences), and

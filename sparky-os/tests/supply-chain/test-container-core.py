@@ -44,7 +44,7 @@ class CoreLimits(unittest.TestCase):
         self.assertEqual(self.check('# docker run img\ngrep "docker run" file', 0), 0)
 
     def test_shell_ulimit_inside_the_container(self):
-        # Measured (ORDER 742): docker run --ulimit core=1 gives 1 byte; a recipe's own `ulimit -c 0` gives 0, which
+        # Measured: docker run --ulimit core=1 gives 1 byte; a recipe's own `ulimit -c 0` gives 0, which
         # runuser and bubblewrap keep, so a crash in the gate reached the host's crash list; `ulimit -c 1` asks for
         # 1024 bytes and fails (EPERM). Any core ulimit in a shell is a finding.
         # The cases are assembled so that this file is not a finding of the tree check itself.

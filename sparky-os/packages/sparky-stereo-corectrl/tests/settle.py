@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-# Fewest restarts of power-profiles-daemon (queue row 994): the running daemon's own arguments decide whether a restart is
+# Fewest restarts of power-profiles-daemon: the running daemon's own arguments decide whether a restart is
 # needed, changes of who holds the processor settle for SETTLE seconds into one restart, and this service's own restart
 # leaves the daemon's arguments alone. Each check runs the knob-owner's own functions with systemd and the clock replaced.
 import importlib.machinery

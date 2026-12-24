@@ -1,10 +1,10 @@
 #!/usr/bin/python3 -I
 # Created by Daniel Ramos (Capitain Jack) 2026/12/10
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, queue row 681: the nine translations of "Mount this folder..." (kio-extras' mountfolder, catalogue
+# The nine translations of "Mount this folder..." (kio-extras' mountfolder, catalogue
 # kio-extras_mountfolder), written as po files from the template xgettext makes of mountfolder/*.cpp.
 #   translations.py TEMPLATE.pot OUT_DIR      (writes OUT_DIR/<lang>/kio-extras_mountfolder.po)
-# A first draft with AI assistance (Claude), pending review by native speakers; pt_BR for Daniel's review.
+# A first draft with AI assistance (Claude), pending review by native speakers; pt_BR included.
 import os
 import re
 import sys
@@ -188,7 +188,7 @@ T = {
         '%1에 연결할 수 없습니다: 암호가 입력되지 않았습니다.', '无法访问 %1：没有提供密码。', '無法存取 %1：沒有提供密碼。'],
 }
 
-# continuation 1 of row 681: every kind, the sleeping NAS, the save that waits, the administrator's route
+# Every kind, the sleeping NAS, the save that waits, the administrator's route
 T.update({
     'Waiting for %1 to answer': ['Oczekiwanie na odpowiedź %1', 'Aguardando resposta de %1', 'En attente d’une réponse de %1', 'Warten auf eine Antwort von %1',
                                  'Esperando respuesta de %1', '%1 の応答を待っています', '%1의 응답을 기다리는 중', '正在等待 %1 响应', '正在等待 %1 回應'],

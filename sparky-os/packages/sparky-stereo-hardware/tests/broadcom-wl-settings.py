@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-# Created by Daniel Ramos (Capitain Jack) 2026/11/24 (row 728b)
+# Created by Daniel Ramos (Capitain Jack) 2026/11/24
 # Copyright 2026 under the GNU GPL3 License
 """The NetworkManager settings for the cards Broadcom's wl can drive (bin/sparky-stereo-broadcom-wl-settings), against a
 sysfs tree made here: a BCM4331 (14e4:4331, a BROADCOM-WL row) under b43 then wl then b43 again, a BCM4318 (14e4:4318, which

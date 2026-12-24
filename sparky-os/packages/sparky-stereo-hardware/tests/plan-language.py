@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 # Created by Daniel Ramos (Capitain Jack) 2026/11/26
 # Copyright 2026 under the GNU GPL3 License
-"""The plan window in the person's language (ORDER 675, continuation 3): lib/detect.py's sentences and line kinds have
+"""The plan window in the person's language: lib/detect.py's sentences and line kinds have
 their messages in every language file, and plan_for_person (lib/actions.sh) shows them. Run in a container:
     plan-language.py PATH/TO/sparky-stereo-hardware-recipe
 Checks: every sentence key of detect.py has a message number, and its English message is detect.py's English with %s

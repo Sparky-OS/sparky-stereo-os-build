@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""A new account's GTK theme comes from the selected look only (queue row 1221).
+"""A new account's GTK theme comes from the selected look only.
 
 KDE's one-time update gtk_theme (kde-config-gtk-style, gtkconfig.upd) writes Breeze to GTK 3's settings.ini, GSettings,
 xsettingsd and ~/.gtkrc-2.0 when an account has no GTK theme yet; at a first login it ran beside sparky-stereo-gtk-sync

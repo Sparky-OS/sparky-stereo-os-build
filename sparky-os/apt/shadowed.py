@@ -1,7 +1,7 @@
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/11/09
 # Copyright 2026 under the GNU GPL3 License
-# Last update 2026/11/10 (ORDER 458b)
-"""The deb-multimedia packages that ship files of one of our packages under another name (ORDER 458).
+# Last update 2026/11/10
+"""The deb-multimedia packages that ship files of one of our packages under another name.
 
 make-only-ours.py blocks every build of ours by NAME, so deb-multimedia's libmlt-data never installs. deb-multimedia ships MLT 7 under the
 names libmlt-7-7, libmlt7-data, libmlt7-dev and so on, and FFmpeg 6's development files as libavcodec-6-dev and the like: another name, the

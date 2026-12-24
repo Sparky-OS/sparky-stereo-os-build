@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1] / "share"
 DECO = ROOT / "aurorae/themes/kubabbar-glass"
 PLASMA = ROOT / "plasma/desktoptheme/kubabbar-glass"
 NS = 'xmlns="http://www.w3.org/2000/svg"'
-# The family's glass lives in one place, shared with Kubabbar Glass 9 (queue row 147): glass_levels.py.
+# The family's glass lives in one place, shared with Kubabbar Glass 9: glass_levels.py.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from glass_levels import BACKGROUND_ALPHA, SPARKY_BLACK_ALPHA, painter_opacity  # noqa: E402
 

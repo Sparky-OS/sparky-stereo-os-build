@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The check itself: each kind of finding is raised on a small repository, and the helper's forms pass. ORDER 400b."""
+"""The check itself: each kind of finding is raised on a small repository, and the helper's forms pass."""
 import os
 import subprocess
 import sys

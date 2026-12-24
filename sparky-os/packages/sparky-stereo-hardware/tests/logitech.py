@@ -47,7 +47,7 @@ class Offers(unittest.TestCase):
         # no red by construction: it only asserts an absence, which every source without OpenLogi in its plan also has
         self.assertNotIn('openlogi',self.plan({'solaar-present':'yes\n'}))
 class Words(unittest.TestCase):
-    """The sentences of the continuation (the review of the first hand-back), in the language files."""
+    """The later sentences, in the language files."""
     LANGS='en de es fr ja ko pl pt_BR zh_CN zh_TW'.split()
     def lang(self,name):
         import re

@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 # Created by Daniel Ramos (Capitain Jack) 2026/11/17
 # Copyright 2026 under the GNU GPL3 License
-"""Make share/peripherals/*.ids and the owner rule from each tool's own device list (ORDER 108, milestone 6).
+"""Make share/peripherals/*.ids and the owner rule from each tool's own device list.
 
 Usage: make-peripheral-ids.py ROOTS OLH_RULES OLH_DEVICES OUTDIR
   ROOTS        a folder with one extracted package root per name (dpkg-deb -x): openrgb, solaar, ratbagd, liquidctl, g810-led, openrazer-driver-dkms
@@ -9,9 +9,9 @@ Usage: make-peripheral-ids.py ROOTS OLH_RULES OLH_DEVICES OUTDIR
   OLH_DEVICES  OpenLinkHub's src/devices/devices.go from the same tag: its device registry names, for each product id, the folder
                (package) of src/devices that drives it, and that folder is the family
   OUTDIR       where the .ids files, owners.tsv and 62-sparky-stereo-peripheral-owner.rules are written
-OpenLinkHub's families are told by its own device folders (milestone 7). The edition carries OpenLinkHub for four of them: hubs,
-coolers, lighting nodes and power supplies (Daniel, 2026-11-17: "I agree with the corsair plan - the user can always change it inside
-openrgb"). Its keyboards, mice, headsets and the rest stay OpenRGB's: openlinkhub.ids and owners.tsv list only the four;
+OpenLinkHub's families are told by its own device folders. The edition carries OpenLinkHub for four of them: hubs,
+coolers, lighting nodes and power
+supplies. Its keyboards, mice, headsets and the rest stay OpenRGB's: openlinkhub.ids and owners.tsv list only the four;
 openlinkhub-families.tsv lists every id of the registry with its folder, family and whether the edition carries it.
 Every line of a .ids file is `vendor:product<TAB>name` (the name is the tool's own tag or file name). The first lines say which
 package and version the list was read from, so a regenerated file shows what changed.
@@ -54,7 +54,7 @@ def pairs_from_rules(path, subsystem_ok=lambda line: True):
     return rows
 
 
-# Game controllers are the controller flow's (steam-devices, xpadneo, the rig drivers: milestones 1 to 3), so OpenRGB's rules for them do not
+# Game controllers are the controller flow's (steam-devices, xpadneo, the rig drivers), so OpenRGB's rules for them do not
 # make the machine one that "has a device OpenRGB drives": Sony's DualSense (054c) is the one OpenRGB lists.
 GAMEPAD_VENDORS = {"054c": "Sony game controllers"}
 openrgb_rows = [row for row in pairs_from_rules(roots / "openrgb/usr/lib/udev/rules.d/60-openrgb.rules", lambda l: "idVendor" in l)
@@ -90,7 +90,7 @@ for f in sorted((roots / "ratbagd/usr/share/libratbag").glob("*.device")):
     for pair in re.findall(r"usb:([0-9a-fA-F]{4}:[0-9a-fA-F]{4})", re.search(r"^DeviceMatch=(.*)$", t, re.M).group(1) if re.search(r"^DeviceMatch=", t, re.M) else ""):
         ratbag_rows.append((pair.lower(), name.group(1) if name else f.stem))
 ratbag = write("ratbag", f"ratbagd {VERSIONS['ratbagd']} usr/share/libratbag/*.device (gaming mice libratbag drives, configured with piper)", ratbag_rows)
-# HeadsetControl (milestone 10): the udev rules it writes from its own device list at build time (`headsetcontrol -u`)
+# HeadsetControl: the udev rules it writes from its own device list at build time (`headsetcontrol -u`)
 hc_rules = roots / "headsetcontrol/usr/lib/udev/rules.d/70-headsets.rules"
 hc_rows = []
 for line in hc_rules.read_text().splitlines():

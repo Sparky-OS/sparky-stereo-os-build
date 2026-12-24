@@ -1,7 +1,7 @@
 #!/usr/bin/python3 -I
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/11/16
 # Copyright 2026 under the GNU GPL3 License
-"""Tests of sparky-stereo-audio's reading of the devices, its choices and its files (ORDER 631).
+"""Tests of sparky-stereo-audio's reading of the devices, its choices and its files.
 Run: python3 -I tests/test-detect.py [PATH-TO-sparky-stereo-audio]   (no root, no sound system needed)"""
 import importlib.machinery, importlib.util, os, re, shutil, subprocess, sys, tempfile, unittest
 
@@ -286,7 +286,7 @@ def copy_station(dest, no_display=False, no_eld=False, pcm_open=False):
 
 
 class GraphicsCardAudio(unittest.TestCase):
-    """ORDER 757: a graphics card's HDMI or DisplayPort sound is read whether or not a PCM is open."""
+    """A graphics card's HDMI or DisplayPort sound is read whether or not a PCM is open."""
 
     def setUp(self):
         self.root = tempfile.mkdtemp(prefix='ssa-hdmi.')
@@ -378,7 +378,7 @@ class GraphicsCardAudio(unittest.TestCase):
 
 
 class RememberedDisplays(unittest.TestCase):
-    """What was read from a display is kept for that display and used while it is away (Daniel, 2026-11-19)."""
+    """What was read from a display is kept for that display and used while it is away."""
 
     def setUp(self):
         self.root = tempfile.mkdtemp(prefix='ssa-mem.')
@@ -494,7 +494,7 @@ Node 0x05 [Audio Input] wcaps 0x10051b: Stereo Amp-In
 
 
 class Microphone(unittest.TestCase):
-    """Row 823: a device that only records is an input, not an unreadable output (sound/usb/proc.c prints a "Capture:" part
+    """A device that only records is an input, not an unreadable output (sound/usb/proc.c prints a "Capture:" part
     and no "Playback:" part for it; the fixtures are modelled on that file's format strings)."""
 
     MIC = os.path.join(HERE, 'fixtures', 'mic')
@@ -613,7 +613,7 @@ HDA_BROKEN_OUT = HDA_CAPTURE_ONLY.replace('Node 0x05', 'Node 0x02 [Audio Output]
 
 
 class Both(MicrophoneRun):
-    """A card with both directions, one unreadable: the input never clears the playback part (queue row 823, review)."""
+    """A card with both directions, one unreadable: the input never clears the playback part (review)."""
     BROKEN = os.path.join(HERE, 'fixtures', 'broken-playback')
 
     def test_usb_playback_part_without_an_altsetting_is_unreadable_and_its_input_is_listed(self):

@@ -333,8 +333,9 @@ def main():
 
 
 def reconnect(sh, iface, uuid):
-    """Leave IFACE disconnected after the anchor and say so (row 1019, 2026-11-30: the Wi-Fi baseline of the station and
-    the A10 is disconnected; the home network is not to be, or stay, connected on Wi-Fi, both machines use cable). No
+    """Leave IFACE disconnected after the anchor and say so (the Wi-Fi baseline of the station and the A10 is disconnected;
+    the home network is not to be, or stay, connected on Wi-Fi, both machines use
+    cable). No
     connection is brought back and the device's autoconnect flag is not touched; a connection found active when the
     anchor started is named as not brought back. Returns True: leaving it disconnected is the expected end."""
     if uuid:

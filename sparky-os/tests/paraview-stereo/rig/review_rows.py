@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""review_rows.py PREFIX [ROW-SUBSTRING...]  -- lane 50f's review rows, run and judged by one command.
+"""review_rows.py PREFIX [ROW-SUBSTRING...]  -- the review rows, run and judged by one command.
 
 Every row runs in its own fresh container and Stereo KWin session (rig/run-case.sh) on the review images of
 rig/make-review-images.sh, and writes under runs/PREFIX-ROW; the command refuses a PREFIX that already has runs, so an
-earlier run is never overwritten. A build container of the lane is paused while the rows run (four CPUs). At the end a
+earlier run is never overwritten. A build container of the caller is paused while the rows run (four CPUs). At the end a
 table of row, expected and found goes to runs/PREFIX-table.txt and the terminal, and the exit status is 1 when any row is
 not as expected (0 when all are). With ROW-SUBSTRINGs only the rows whose names contain one of them run.
 
-Rows: continuation 2's (rig/c2-rows.sh: KScreen's page from three programs in two languages, the next start after Enable 3D
+Rows: those of rig/c2-rows.sh (: KScreen's page from three programs in two languages, the next start after Enable 3D
 is switched off, an old screenshot stereo mode, the old-setting and old-state notices on both routes and both cards, two
 translated notices, a flat view on Wayland with and without the colour-size rule), the 23 edition rows (rig/g3-batch.sh),
 the red rows on Debian's packages, the two VTK reproducers, the mono views compared with Debian's, apt's upgrade plan on the
@@ -59,7 +59,7 @@ row('pv-oldstate-off-wl-amd', PV, 'pv-case.sh', 'flat-wl+notice-en', 'PV_NODATA=
 row('pv-oldstate-wl-amd-pt', PV, 'pv-case.sh', 'pair+notice-pt', 'PV_NODATA=1', STATE, PT)
 row('pv-noareas-en', PV, 'none', 'noareas-en', EN, session='pv-noareas-case.sh')
 row('pv-noareas-pt', PV, 'none', 'noareas-pt', PT, session='pv-noareas-case.sh')
-# continuation 2's rows (rig/c2-rows.sh)
+# the rows of rig/c2-rows.sh
 row('c2-display-pv-en', PV, 'pv-case.sh', 'display-en', 'MENU=1', 'MENU_KEYS=Up Return', XCB, EN)
 row('c2-display-pv-pt', PV, 'pv-case.sh', 'display-pt', 'MENU=1', 'MENU_KEYS=Up Return', XCB, PT)
 row('c2-display-jmol-en', I6, 'jmol-menu-case.sh', 'display-en', 'MENU_X=150', 'MENU_Y=11', 'MENU_KEY=alt+d', 'MENU_WAIT=4',

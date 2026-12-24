@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Every translated text of Kubabbar Glass 9 (row 147, milestones 1 to 3), from the recipe, for a reading by a second
+"""Every translated text of Kubabbar Glass 9, from the recipe, for a reading by a second
 lab's model: OUT/strings.json (one row per distinct text: its ids, sources and the ten languages) and three packets,
 OUT/packet-A.txt (pl, pt_BR, fr), packet-B.txt (de, es) and packet-C.txt (ja, ko, zh_CN, zh_TW), each the reading's
 instructions and every English source beside its translation. GPL-3.0-only.

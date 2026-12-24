@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# verdicts.py RESULTS [--lag-max N] -- the rows of row 863's stereo-widget-move test, one per case: expected against got.
+# verdicts.py RESULTS [--lag-max N] -- the rows of the stereo-widget-move test, one per case: expected against got.
 # memcheck-MODE: no error context that reads a freed QPlatformTextureList, the run ended by itself (rc 0, a result
 # line), every step placed. lag-MODE: the run ended by itself and every step placed; the top level's commits that
 # carried the stereo window elsewhere than its widget are reported (and judged only with --lag-max). Exit 1 when a row

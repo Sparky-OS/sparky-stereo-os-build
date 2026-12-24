@@ -1,4 +1,4 @@
-"""Menu bar and dock scenes for one disposable KWin session (run from probe.py inside the lane container only).
+"""Menu bar and dock scenes for one disposable KWin session (run from probe.py inside the test container only).
 
   (none)  the gallery: Konsole, Dolphin, Kate (active, so the Global Menu shows its menus) and System Settings, with the panels
   lamp    one window minimised with the Magic Lamp (or Squash) effect, captured frame by frame at a slowed animation

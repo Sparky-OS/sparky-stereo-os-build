@@ -1,4 +1,4 @@
-"""Rust (ORDER 533): each rule of lang_rust, the consumer check catching a broken adapter, a red case for every
+"""Rust: each rule of lang_rust, the consumer check catching a broken adapter, a red case for every
 kind of comment that is data, compiled programs whose output differs only where the rule predicts, and the
 content resolver finding a lean line in the authored text.
 The compiler cases need rustc: LEAN_RUSTC names it (or `rustc` on PATH); rustdoc and readelf for two of them."""

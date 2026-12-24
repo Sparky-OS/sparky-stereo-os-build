@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""ORDER 421b: no script that writes a source package is dated by the clock, or packs debian/ as the checkout left it.
+"""No script that writes a source package is dated by the clock, or packs debian/ as the checkout left it.
 
 For every tracked script under sparky-os, kernel and tools that writes a changelog entry or packs a source:
 - the clock is not read for a date (formatdate, datetime.now, `date -R`, a dch without --date);
 - a file that packs a source (dpkg-source -b, dpkg-buildpackage without -b/-B) normalizes its tree first (repo/reproducible.py).
-ORDER 435: every script that runs repo/plain-from-lc.py says what becomes of the source's Lean Code preserve plan: --drop-plan (the
+Every script that runs repo/plain-from-lc.py says what becomes of the source's Lean Code preserve plan: --drop-plan (the
 caller carries it itself, as repo/lc-successor.py does) or --save-plan FILE, and a script that saves a plan hands it back to
 lean.debian_prepare (--preserve-plan FILE, or carried_plan=).
 Files that the 421 inventory listed by pattern but that write no source are named below with the reason.
@@ -78,7 +78,7 @@ PLAIN_CALL = re.compile(r'plain-from-lc\.py')
 
 
 def plan_findings(rel, text):
-    """ORDER 435: a plain-from-lc.py call names --save-plan or --drop-plan; a saved plan reaches lean.debian_prepare."""
+    """A plain-from-lc.py call names --save-plan or --drop-plan; a saved plan reaches lean.debian_prepare."""
     found, calls, in_doc = [], [], False
     for n, l in enumerate(text.splitlines(), 1):
         was = in_doc

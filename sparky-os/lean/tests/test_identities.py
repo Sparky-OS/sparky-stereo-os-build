@@ -1,4 +1,4 @@
-"""One label, one renderer (ORDER 352): the toolkit's own code is its VERSION's row in the version table, a
+"""One label, one renderer: the toolkit's own code is its VERSION's row in the version table, a
 renderer change without the next VERSION fails here, and the release gate refuses a package whose lc1
 manifest pairs a label with a digest the table does not give it."""
 

@@ -32,7 +32,7 @@ def libc_dev_module():
 
 
 def main(root, recipe, counter, smoke, packaging_revision=None):
-    # the source is dated by its recipe, never by the clock: SOURCE_DATE_EPOCH, else the last commit touching kernel/lean (ORDER 421b)
+    # the source is dated by its recipe, never by the clock: SOURCE_DATE_EPOCH, else the last commit touching kernel/lean
     stamp = reproducible.recipe_epoch([HERE])
     root, recipe = root.resolve(), recipe.resolve()
     source = json.loads((root / 'SOURCE.edition.json').read_text())
@@ -64,8 +64,8 @@ def main(root, recipe, counter, smoke, packaging_revision=None):
         'libssl-dev, libelf-dev, libdw-dev, dwarves, cpio, kmod, rsync, python3, '
         'xz-utils, zstd, rustc, rust-src, bindgen, libclang-dev, sbsigntool\n'
         'Standards-Version: 4.7.4\nRules-Requires-Root: no\nHomepage: https://sparkylinux.org\n\n')
-    # The fields are Debian's, from linux-image-7.2.11+deb14-amd64 and linux-headers-7.2.11+deb14-amd64 (forky,
-    # ORDER 222; the audit is in the lane report of ORDER 212c), checked again for build 19 (ORDER 606) against
+    # The fields are Debian's, from linux-image-7.2.11+deb14-amd64 and linux-headers-7.2.11+deb14-amd64
+    # (forky), checked again for build 19 against
     # testing's linux-image-7.3.6+deb14-amd64 (7.3.6-1, index of 2026-12-03): equal, except that Debian also suggests
     # its documentation of the same release, linux-doc-7.3, which the 7.2 reference could not name for a 7.3 kernel
     # and which is now named for the kernel's own major.minor. Image: the maintainer scripts call linux-base's
@@ -101,7 +101,7 @@ def main(root, recipe, counter, smoke, packaging_revision=None):
                     ' patches (the HDMI 3D metadata of drm_mode.h). These files are going to be installed\n'
                     ' into /usr/include, and are used by the installed headers for GNU libc and other\n'
                     ' system libraries.\n\n')
-        # Debian's linux-libc-dev-ARCH-cross set (ORDER 256), as src:linux builds it (debian/templates/libc-dev-cross.*):
+        # Debian's linux-libc-dev-ARCH-cross set, as src:linux builds it (debian/templates/libc-dev-cross.*):
         # one package per Debian architecture, links into linux-libc-dev in the sysroot layout cross compilers search,
         # Depends linux-libc-dev (= ${binary:Version}), the documentation directory a link to linux-libc-dev's
         # (dh_installdocs --link-doc, Debian Policy 12.3: same source, Depends) and Debian's lintian override.

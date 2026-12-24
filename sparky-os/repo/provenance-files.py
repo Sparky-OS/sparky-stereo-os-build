@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # Created by Daniel Ramos (Capitain Jack) 2026/11/07
 # Copyright 2026 under the GNU GPL3 License
-# Writes debian/sparky-provenance-files for a rebuilt Debian source (ORDER 451): the patches of the series that are ours, so that
+# Writes debian/sparky-provenance-files for a rebuilt Debian source: the patches of the series that are ours, so that
 # provenance.sh names them in the copyright file after Debian's own debian/* paragraph. Credit goes to whoever wrote the work, so
 # a patch is ours only when its header says so:
-#   - it has a From: or Author: line with Daniel's address or exact project name, and
+#   - it has a From: or Author: line with the maintainer's address or exact project name, and
 #   - it has no DEP-3 Origin: of upstream or backport (a carried commit stays its author's, whoever carries it); "vendor" means a
 #     distribution made it, so it is ours only by the From:/Author: line, like a patch with no Origin:.
 # A patch with no From:, Author: or Origin: line stops the run and is named; nothing is guessed.

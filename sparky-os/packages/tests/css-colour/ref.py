@@ -1,4 +1,4 @@
-"""Reference CSS colour engine for ORDER 348's measurements.
+"""Reference CSS colour engine for the measurements.
 
 Every conversion is a port of the specifications' own sample code:
 CSS Color 4 (CRD 1 November 2026) section 19 and sections 7.1, 7.2, 8.1, 8.2, 20.3,

@@ -4,10 +4,10 @@
 # Every program the edition's repository publishes (a package with a desktop entry) must have a place:
 # the image (image.list, or apps.list outside the role tasks), a role task (roles.tsv), one of the other
 # lists, or an integration. On 2026-10-31 our browser, Marble and the KDAB demonstrator were in the
-# repository and in no list, so no image or task installed them (Daniel: "are you kidding we're not
-# shipping our stereo software?").
+# repository and in no list, so no image or task installed
+# them.
 # A Plasma wallpaper type counts as a program too: it has no desktop entry, so until 2026-12-10 this check never saw one,
-# and the edition's own Stereo Image (plasma-wallpaper-stereo-image) was on no list and on no image (queue rows 676, 677).
+# and the edition's own Stereo Image (plasma-wallpaper-stereo-image) was on no list and on no image.
 # Usage: check-programs-placed.py [--metas <make-meta.py output dir>] [--image <the image's dpkg -l>] <repository Contents files>...
 # Placed: what the image installs (its dpkg -l, dependencies included), the KDE edition's base names, what any meta or
 # task names, the lists, roles.tsv, integrations.tsv, and

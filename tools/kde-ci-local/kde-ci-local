@@ -661,7 +661,7 @@ def build_member(stack, members, m, ci, args, work):
     os.makedirs(ctx["trees"], exist_ok=True)
     lock = heavy_lock(f"stack {name}")
     try:
-        if kdecistack.is_built(work, stack, m):         # another lane built it while we waited
+        if kdecistack.is_built(work, stack, m):         # another run built it while we waited
             return ("cached", 0)
         print(f"[stack] {name} {m['commit'][:10]} key {m['key']}" + (f", over {', '.join(sorted(needs))}" if needs else ""))
         st, note, log, dur = run_job_locked(stack["job"], job, cfg, args, ctx)

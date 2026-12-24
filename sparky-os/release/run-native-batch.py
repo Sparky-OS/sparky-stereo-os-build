@@ -21,7 +21,7 @@ notes = cfg.path('SPARKY_RUN_RECORD')
 base = cfg.path('SPARKY_MIGRATION_WORK')
 repo = cfg.path('SPARKY_REPO_DIR')
 toolkit = (cfg.TREE / 'sparky-os')
-# the edition's one apt helper, mounted into every container as its first step (ORDER 400, CVE-2026-109518)
+# the edition's one apt helper, mounted into every container as its first step (CVE-2026-109518)
 HTTPS_ONLY_APT = cfg.TREE / 'tools' / 'https-only-apt.sh'
 inventory = json.loads((notes / "source-migration-inventory.json").read_text())["jobs"]
 requested = sys.argv[1:]

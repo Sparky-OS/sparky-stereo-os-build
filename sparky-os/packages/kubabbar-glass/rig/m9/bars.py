@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""bars.py 3|4 OUT.json [SECONDS]: a person's GTK 3 or GTK 4 program with a scrolled list (row 147, milestone 3). After it
+"""bars.py 3|4 OUT.json [SECONDS]: a person's GTK 3 or GTK 4 program with a scrolled list. After it
 has been left alone for SECONDS (default 5; the pointer elsewhere), it writes the overlay scrolling GTK resolved and the
 state of its vertical scroll bar: an overlay indicator carries the class overlay-indicator and fades to opacity 0 when
 idle (gtkscrolledwindow.c, indicator_set_fade), a permanent bar has neither; and, in GTK 4, the steppers' sizes."""

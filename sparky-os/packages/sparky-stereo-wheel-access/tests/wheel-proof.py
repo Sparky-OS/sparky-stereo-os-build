@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""ORDER 346f-1 (U27): a wheel control that is there and cannot be set is kept; one the model lacks is not.
+"""A wheel control that is there and cannot be set is kept; one the model lacks is not.
 
 Runs in a container as root with the engine installed. The three drivers' udev rules (the directory given) are read by
 the installed udev (udevadm test over umockdev's synthetic devices, as study/packages/rigs/check-wheel-udev.py does), the

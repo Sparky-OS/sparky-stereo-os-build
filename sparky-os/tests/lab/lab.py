@@ -3,7 +3,7 @@
 # Copyright 2026 under the GNU GPL3 License
 """lab.py [--matrix FILE] [--list] [--only ROW]... [--kind screens|audio|input|weak] [--evidence DIR] [--tree DIR]
 
-The system test lab (ORDER 22): one command runs the matrix and writes one report.
+The system test lab: one command runs the matrix and writes one report.
 
 Every row of the matrix proves one thing twice, in throwaway containers or guests:
   ours  the edition's components: the check must hold (exit 0), "green";

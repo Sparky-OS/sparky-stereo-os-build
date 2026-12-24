@@ -225,7 +225,7 @@ def run(args, env=None, cwd=None, check=True, timeout=900):
     return proc
 
 
-# An apt architecture variant's index (binary-amd64v3, ORDER 108) is a complete copy of binary-amd64 with the variant builds in place of
+# An apt architecture variant's index (binary-amd64v3) is a complete copy of binary-amd64 with the variant builds in place of
 # their baseline twins: the same packages with the same dependencies, so the baseline index is the one asked about here. Read as an
 # architecture of its own it would list every package twice and give apt an architecture it has no use for.
 VARIANT_INDEX = re.compile(r'binary-[a-z0-9]+v[2-4]')
@@ -499,7 +499,7 @@ def glib_native_test_reason(source, package, architecture, solver_log):
 def mesa_opencl_pair_reason(source, package, versions, solver_log):
     if (source == 'mesa' and package in ('mesa-opencl-icd', 'mesa-opencl-icd-dbgsym')
             and set(versions) == {'amd64', 'i386'} and len(set(versions.values())) == 1
-            # any LLVM: Mesa 26.1 linked libclang-cpp21, 26.2 libclang-cpp22 (row 607)
+            # any LLVM: Mesa 26.1 linked libclang-cpp21, 26.2 libclang-cpp22
             and re.search(r'libclang-cpp(\d+):amd64 Conflicts libclang-cpp\1:i386', solver_log)):
         return 'Both OpenCL ICDs install separately. The gaming routes do not require both LLVM OpenCL stacks together.'
     return ''
@@ -556,7 +556,7 @@ class Pins:
         # apt_preferences(5): "By default, only packages of the native architecture are matched"; ":any" matches
         # every architecture, ":ARCH" that one; "src:NAME" names the source package. apt files an Architecture: all
         # package under the native architecture, so "NAME:amd64" matches it on amd64 and not on arm64 (apt 3.3.3,
-        # measured for ORDER 318).
+        # measured).
         name, arch = entry['Package'], entry.get('Architecture', native)
         if arch == 'all':
             arch = native
@@ -744,8 +744,8 @@ def twins_of(want, arches):
     """The tree's Multi-Arch: same packages built for more than one architecture of the profile: {name: {arch: entry}},
     each architecture's newest version. Debian Policy 5.6.34.3: "This means that other packages with the exact same name
     and version, but different architectures, can be installed concurrently", so two architectures of such a package at
-    different versions can never be installed together, though each installs alone (libplacebo360 amd64 +stereo3d2 and
-    i386 +stereo3d1, ORDER 333)."""
+    different versions can never be installed together, though each installs alone (libplacebo360 amd64 +stereo3d2 and i386
+    +stereo3d1)."""
     out = {}
     for e in want:
         if e.get('Multi-Arch', 'no') != 'same' or e['Architecture'] not in arches:
@@ -760,8 +760,8 @@ def collateral_candidates(index, arches, only):
     """Debian's and deb-multimedia's packages, not blocked themselves, that depend at an exact version on an
     Architecture: all name whose candidate the edition's policy decides (one the tree ships, or one the policy blocks),
     at a version the tree does not have: [(entry, [relation, ...])]. apt files an Architecture: all package under the
-    native architecture and its solver takes only the candidate for an exact dependency (measured with apt 3.3.3 for
-    ORDER 318), so such a package installs only if the policy leaves the other archive's build the candidate."""
+    native architecture and its solver takes only the candidate for an exact dependency (measured with apt
+    3.3.3), so such a package installs only if the policy leaves the other archive's build the candidate."""
     ours = {}
     for e in index.entries:
         if e['_tree'] and e.get('Architecture') == 'all':
@@ -1064,7 +1064,7 @@ def main():
                     del derived[key]
                 else:
                     results[key] = results[parent]
-        # Each Multi-Arch: same package of the tree beside its other architectures (ORDER 333): apt is asked for all of them
+        # Each Multi-Arch: same package of the tree beside its other architectures: apt is asked for all of them
         # together, each at the tree's version, and the static engine compares the versions. A pair fails only where its
         # packages install alone; a package that cannot install even alone has its own row above.
         pairs = twins_of(want, arches)
@@ -1109,7 +1109,7 @@ def main():
                   profile, len(pairs), '+'.join(arches),
                   sum(t['profile'] == profile and not t['designed'] for t in twins)), flush=True)
         # Debian's and deb-multimedia's packages the policy can leave uninstallable with no package of ours depending on
-        # them: an exact dependency on an Architecture: all name whose candidate the policy decides (ORDER 321).
+        # them: an exact dependency on an Architecture: all name whose candidate the policy decides.
         coll, ours_all = collateral_candidates(index, arches, only)
         collateral_checked[profile] = len(coll)
         print('[%s] %d Debian and deb-multimedia packages depend at an exact version on an Architecture: all name the '

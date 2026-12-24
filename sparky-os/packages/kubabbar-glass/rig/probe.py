@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One disposable headless KWin session. Run inside the lane container only."""
+"""One disposable headless KWin session. Run inside the test container only."""
 import configparser
 import json
 import hashlib

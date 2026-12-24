@@ -69,7 +69,7 @@ def _build(tree, out, authoring, architecture, build_dependencies):
         raise ValueError("Invalid additional build dependency")
     extra_build_deps = "".join(", " + dep for dep in build_dependencies)
     tree, out, authoring = (Path(p).resolve() for p in (tree, out, authoring))
-    # The source is dated by its recipe, never by the clock (ORDER 421b): SOURCE_DATE_EPOCH, else the last commit touching the
+    # The source is dated by its recipe, never by the clock: SOURCE_DATE_EPOCH, else the last commit touching the
     # authoring folder, which must be committed.
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "repo"))
     import reproducible
@@ -111,7 +111,7 @@ def _build(tree, out, authoring, architecture, build_dependencies):
         (source / "tree-modes.json").write_text(
             json.dumps(tree_modes(tree), sort_keys=True, indent=2) + "\n"
         )
-        # exactly what the checkout tracks, never an untracked note or cache (ORDER 339's rule, lean/tracked.py)
+        # exactly what the checkout tracks, never an untracked note or cache (the rule, lean/tracked.py)
         tracked.copy(authoring, source / "authoring")
         kit = source / "release-toolkit"
         (kit / "lean").mkdir(parents=True)

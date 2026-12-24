@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 """A lean (MR) location -> its authored (HR) location, found by the line's content.
 
-Daniel's design, 2026-11-01: "simple - pick the line content and search it on the source". The lean line's
+The lean line's
 code (its comments and blanks aside) is looked up among the authored lines' code; where that content occurs
 more than once, the neighbouring lean lines pick the one whose neighbours match too. No render of the same
 engine is needed, so it reads every lean form the engines have written: comment-only lines dropped (0.1.20),

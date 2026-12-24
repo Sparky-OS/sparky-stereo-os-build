@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-# Sparky Stereo OS (ORDER 579): the sentence "This film has no sound." is the stereo layer's (po/LANG/stereo-layer_qt.po, context
-# Stereo::NoSound|). sView (string 2115 of StMoviePlayer/lang/*/StMoviePlayer.lng), VLC (the msgid in po/LANG.po) and Celluloid (the
-# msgid in po/LANG.po of its patch, row 137: a GTK program takes no Qt catalogue) keep a copy. This
+# Sparky Stereo OS: the sentence "This film has no sound." is the stereo layer's (po/LANG/stereo-layer_qt.po, context
+# Stereo::NoSound|). sView (string 2115 of StMoviePlayer/lang/*/StMoviePlayer.lng), VLC (the msgid in po/LANG.po) and Celluloid (the msgid in
+# po/LANG.po of its patch, a GTK program takes no Qt
+# catalogue) keep a copy. This
 # check fails when a copy differs from the layer's in a language it ships, or when a required language is missing.
 #   python3 tests/no-sound-wording/check.py            runs from a clone with no arguments: the layer's sentences are kept in
 #                                                      layer-sentences.json beside this file, the copies are read from the recipe's own
 #                                                      patches (sView's in sparky-os/upstream/no-sound/patches, VLC's 3d-0050 in
-#                                                      sparky-os/upstream/vlc since ORDER 592); when a stereo-layer clone sits beside
+#                                                      sparky-os/upstream/vlc); when a stereo-layer clone sits beside
 #                                                      the build tree (../stereo-layer/po) or STEREO_LAYER_PO names its po folder, the
 #                                                      layer's own catalogue is compared with the kept sentences too
 #   --update LAYER_PO                                  rewrite layer-sentences.json from the layer's catalogue

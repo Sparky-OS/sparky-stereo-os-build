@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Created by Daniel Ramos (Capitain Jack) 2026/11/15
 # Copyright 2026 under the GNU GPL3 License
-"""ORDER 574: the Wayland client tells the person through the problems engine (sparky-stereo-problems) when a window
+"""The Wayland client tells the person through the problems engine (sparky-stereo-problems) when a window
 that asked for two views was given one. From the +21 source's debian folder, write into the overlay: control with
 the engine as a build dependency and as a dependency of libqt6waylandclient6 (amd64, where the engine is built);
 libqt6gui6 breaking a Vulkan stereo layer older than Mesa +stereo3d24 (o574-0003); rules with the engine's library path for CMake and the package's catalogs made in the amd64 build; the package's
@@ -25,7 +25,7 @@ p = replace_once(p, 'Depends: ${misc:Depends},\n         ${shlibs:Depends},\n',
                  f'Depends: ${{misc:Depends}},\n         ${{shlibs:Depends}},\n         {engine},\n')
 s = before + p + after
 # Qt's own Vulkan swapchain no longer makes the surface again when a window drops to one view (o574-0003): the
-# Vulkan stereo layer withdraws its declaration with the pair from Mesa +stereo3d24 on (ORDER 573), and with an
+# Vulkan stereo layer withdraws its declaration with the pair from Mesa +stereo3d24 on, and with an
 # older layer such a window is shown as two halves
 a = s.index('Package: libqt6gui6\n')
 b = s.index('\n\n', a)

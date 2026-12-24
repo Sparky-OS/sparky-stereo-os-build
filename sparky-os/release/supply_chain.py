@@ -1,4 +1,4 @@
-"""Shared reader for the SPDX bill of materials and the SLSA provenance tools (ORDER 394).
+"""Shared reader for the SPDX bill of materials and the SLSA provenance tools.
 
 It reads what the edition already records and invents nothing:
   - a published repository tree (dists/<suite>/main Packages and Sources, and the pool),
@@ -51,7 +51,7 @@ DEP5_EXCEPTIONS = {
 class ReadError(Exception):
     pass
 
-# The build record lean/buildrecord.py writes beside the .deb files (ORDER 394b). This reader is separate from the
+# The build record lean/buildrecord.py writes beside the .deb files. This reader is separate from the
 # writer on purpose: the tools run outside the build container and check what the writer promised.
 RECORD_SUFFIX = '.sparky-build.json'
 RECORD_FORMAT = 'sparky-build-record/1'
@@ -545,7 +545,7 @@ class Cache:
 
 
 def verify_served(publish_dir, round_name, fetch, keyring):
-    """The round's served supply-chain files are the signed local ones (ORDER 394b). `fetch(relative)` returns the bytes the
+    """The round's served supply-chain files are the signed local ones. `fetch(relative)` returns the bytes the
     server gives for a path below the web root; `keyring` is a gpgv keyring with the repository key. Checks: every name in
     SHA256SUMS, its .asc and every file it lists served as sbom/ROUND/NAME with the local bytes, sbom/latest/SHA256SUMS the same,
     the signature valid, every file equal to the hash SHA256SUMS gives. Raises ReadError on the first difference."""

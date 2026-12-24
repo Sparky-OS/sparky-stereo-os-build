@@ -252,7 +252,7 @@ def problems():
 def migrate():
     """0.1.5's records move into the engine at the upgrade (postinst: problems.py migrate); one that cannot move stays
     in the old store, which nothing reads any more, so it is said once and kept as the problem old-store, naming the
-    store, until a repair has moved every record (0.1.6, milestone 2c of ORDER 350)."""
+    store, until a repair has moved every record (0.1.6)."""
     de, en = strings('de'), strings('en')
     # a language file without the message makes its checks fail, not the part
     de61, en61 = de.get('LOCAL61', '\0LOCAL61 missing %s'), en.get('LOCAL61', '\0LOCAL61 missing %s')
@@ -332,7 +332,7 @@ def boot_check():
 
 
 def splash_depth():
-    """ORDER 481: the limits the splash follows. A saved value that is no limit is kept (splash-depth) and the display's
+    """The limits the splash follows. A saved value that is no limit is kept (splash-depth) and the display's
     default stands; the next export with a good value clears it. A libstereo-policy that cannot answer is kept
     (splash-depth-display)."""
     def depth(source, reason=None, problem=None):

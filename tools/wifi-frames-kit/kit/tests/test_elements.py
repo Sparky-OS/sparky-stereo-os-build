@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """nl80211probe.py's element decoder on made beacon bodies: rates with basic ones and selectors, the ERP bits, the
-HT operation's protection field, the HE operation's TXOP duration RTS threshold (continuation 11)."""
+HT operation's protection field, the HE operation's TXOP duration RTS threshold."""
 import importlib.util
 import os
 import struct
@@ -47,7 +47,7 @@ check("selector named, not a rate", "selector HT PHY" in t5 and "63.5" not in t5
 check("HT protection 0", "HT protection 0 (none)" in t5)
 check("HE threshold 10", "TXOP duration RTS threshold 10 (x32 us)" in t5)
 check("truncated element ignored", probe.elements_list(bytes([42, 5, 1])) == [(42, bytes([1]))])
-# continuation 16: BSS load (clients), HE capabilities present, spatial reuse parameters
+# BSS load (clients), HE capabilities present, spatial reuse parameters
 ies16 = (el(11, list(struct.pack("<H", 7)) + [120, 0, 0]) + el(255, [35] + [0] * 21) +
          el(255, [39, 0x06, 0x14]) + el(255, [36] + list(struct.pack("<I", (1023 << 4) | (42 << 24))) + [0xfc, 0xff]))
 t16 = "\n".join(probe.element_lines(None, ies16))

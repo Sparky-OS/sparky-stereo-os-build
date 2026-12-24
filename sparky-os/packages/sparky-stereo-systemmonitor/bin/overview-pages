@@ -558,8 +558,8 @@ def split_list(value):
 
 
 def place_first(chosen):
-    """The computer's own preset stands first in System Monitor's list (Daniel, 2026-11-29: "place it on first
-    result"); the rest of the person's order stays as it was. True when the order was written."""
+    """The computer's own preset stands first in System Monitor's
+    list; the rest of the person's order stays as it was. True when the order was written."""
     order = split_list(kread("pageOrder")) or list(STOCK_PAGES)
     if order[:1] == [chosen]:
         return False

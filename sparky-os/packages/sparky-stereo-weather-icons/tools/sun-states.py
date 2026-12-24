@@ -137,7 +137,7 @@ def state(eye, which, size, where):
 
 
 def pilot_state(eye, which, size):
-    """The pilot as Daniel saw it (evidence/scripts-build/pilot.py of row 857): each eye's own disc(), hard edges, the
+    """The pilot (evidence/scripts-build/pilot.py): each eye's own disc(), hard edges, the
     flash's width max(0.22 r, 0.6 px) at gain 1. Kept for the measurement beside the new flash, never for the icons."""
     out = eye.copy()
     if which == 'quiet':

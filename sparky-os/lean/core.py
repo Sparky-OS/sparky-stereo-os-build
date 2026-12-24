@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 """The renderer every handler shares: authored text (HR) in, machine text (MR) and its line map out.
 
-Ported from CGM Forge's hr_mr_compiler (Daniel Ramos): the C-like handler's render with an origin per
+Ported from CGM Forge's hr_mr_compiler: the C-like handler's render with an origin per
 output character and its LineMap, generalised so every language handler renders through it. A handler
 only says where its comments, kept comments and literal regions are (a list of Spans) and how a removed
 comment is replaced; this module removes the comments and the lines they leave empty, never touches a
@@ -380,8 +380,8 @@ def insert_line(text: str, origin: list, at_line: int, line: str):
 
 
 def pointer_text(marker: str, package: str | None, path: str | None, closer: str = '') -> str:
-    """The one comment line each lean file keeps at its top (Daniel, 2026-10-14: "yes, keep the pointer
-    line"): where its full HR copy is (the file's own path under its package's hr folder) and the online
+    """The one comment line each lean file keeps at its
+    top: where its full HR copy is (the file's own path under its package's hr folder) and the online
     page with the resolver and its manual. Kept short: it is read at every start too."""
     where = f'/usr/share/doc/{package}/hr/, ' if package else ''
     return f'{marker} {POINTER_TAG} HR in {where}{POINTER_URL}{closer}'

@@ -1,4 +1,4 @@
-"""ORDER 451: the credit of the edition never overrides the packagers' own copyright for debian/*.
+"""The credit of the edition never overrides the packagers' own copyright for debian/*.
 
 DEP-5 (Debian copyright format 1.0, "Files" field): a file is covered by the last Files paragraph whose
 pattern matches it. The tests resolve files the way a reader of the copyright file does.
@@ -90,7 +90,7 @@ class Provenance(unittest.TestCase):
         self.run_prov(root, src)
         text = cf.read_text()
         # every paragraph of the file as it was is still there, unchanged and in its order; ours stands right after the
-        # last Files paragraph and before the stand-alone License paragraph (row 1316: lintian asks that those come last)
+        # last Files paragraph and before the stand-alone License paragraph (lintian asks that those come last)
         before, after = re.split(r'\n{2,}', original.strip('\n')), re.split(r'\n{2,}', text.strip('\n'))
         self.assertEqual([b for b in after if b in before], before, 'the file as it was, unchanged and in its order')
         added = [i for i, b in enumerate(after) if b not in before]
@@ -243,7 +243,8 @@ class PatchHeaders(unittest.TestCase):
         self.assertFalse((root / 'debian/sparky-provenance-files').exists())
 
     def test_a_vendor_patch_is_ours_only_when_daniel_wrote_it(self):
-        # DEP-3's "vendor" is a patch made by a distribution: ours when the header names Daniel, another vendor's otherwise
+        # DEP-3's "vendor" is a patch made by a distribution: ours when the header names the edition's maintainer, another
+        # vendor's otherwise
         ours = 'From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>\nOrigin: vendor\nForwarded: no\nSubject: ours\n\n---\n a | 1 +\n'
         theirs = 'Author: Another Vendor <vendor@example.org>\nOrigin: vendor, https://example.org/v/1\nSubject: theirs\n\n---\n a | 1 +\n'
         root = self.tree(**{'s47-0004-ours-vendor.patch': ours, 's47-0005-their-vendor.patch': theirs})

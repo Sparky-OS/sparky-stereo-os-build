@@ -1,4 +1,4 @@
-"""QML annotations (queue row 825, found by row 77): a .qml file is read as QML, not as plain ECMAScript.
+"""QML annotations: a .qml file is read as QML, not as plain ECMAScript.
 
 Qt's lexer reads `@` as a token of its own (qqmljslexer.cpp: `case u'@': return T_AT;`) and its grammar puts an
 annotation list before the root object (`UiRootMember: UiAnnotatedObject`, `UiAnnotatedObject: UiAnnotationList

@@ -756,7 +756,7 @@ def test_public_key_copy_obeys_space_guard(sources, tmp_path):
 
 
 def test_no_room_in_the_previous_check_stays_no_room(sources, tmp_path, monkeypatch):
-    # ORDER 647: wrapped as "previous edition dependency qualification failed", a disk floor reached while the gate
+    # Wrapped as "previous edition dependency qualification failed", a disk floor reached while the gate
     # checked packages side by side was not recognised, the one-at-a-time recheck never ran and the round stopped
     programs, libraries, common = edition(tmp_path / 'build')
     context = archive.Archive(sources, tmp_path / 'scratch', 'amd64')
@@ -774,7 +774,7 @@ def test_no_room_in_the_previous_check_stays_no_room(sources, tmp_path, monkeypa
 
 
 def test_a_loader_trace_that_times_out_once_on_a_busy_machine_is_tried_again(sources, tmp_path, monkeypatch):
-    # ORDER 648: round r1117a's gate, on every processor beside three lanes (load 25 on 12 processors), stopped on
+    # Round r1117a's gate, on every processor beside other work (load 25 on 12 processors), stopped on
     # "kio_trash.so: timeout": the 20 s limit passed before the trace started. One longer try decides.
     programs, libraries, common = edition(tmp_path / 'build')
     context = archive.Archive(sources, tmp_path / 'scratch', 'amd64')

@@ -6,8 +6,8 @@ The Go specification, "Comments": "A general comment containing no newlines acts
 comment acts like a newline." So a general comment without a newline becomes one space, and one with newlines
 keeps its newlines, so the automatic semicolons ("Semicolons": inserted after a line's final token) land where
 they did. A comment-only line becomes an empty line: no line goes, so every position stays and `go build`
-gives the same program (ORDER 108 milestone 9: the authored and the projected OpenLinkHub have byte-identical
-.text, .rodata and .gopclntab).
+gives the same program (the authored and the projected OpenLinkHub have byte-identical .text, .rodata and
+.gopclntab).
 
 Gone from the build input, the HR text keeps them: doc comments (the compiler never reads them; `go doc`, godoc
 and gopls are not part of a build), `//` and `/* */` of every other kind.

@@ -251,7 +251,7 @@ class EngineChecks(unittest.TestCase):
         self.assertFalse((self.state/'launched').exists())
 
     def test_failed_version_under_an_older_helper_is_retried_once(self):
-        # ORDER 462: a failure recorded by an older helper, or by one that recorded none (a migrated one), is tried again
+        # A failure recorded by an older helper, or by one that recorded none (a migrated one), is tried again
         for helper in ('H1', None):
             with self.subTest(helper=helper):
                 (self.state/'launched').unlink(missing_ok=True)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Created by Daniel Ramos (Capitain Jack) 2026/11/03
 # Copyright 2026 under the GNU GPL3 License
-# Last update 2026/11/14 (ORDER 558: a tear-down is told from a set-up by what the unit and its script do)
+# Last update 2026/11/14 (a tear-down is told from a set-up by what the unit and its script do)
 """The zram and zswap gate against fixture packages (built with dpkg-deb) and fixture image roots: every rule refuses
 what it is for and names the file and line, and what is allowed (the person's Stereo APTus opt-in, Suggests,
 zswap.enabled=0, comments, listing zram devices, documentation) passes. A unit that only retires zram (stops, resets,
@@ -55,7 +55,7 @@ class Fixtures(unittest.TestCase):
         return out
 
     def read(self, deb):
-        """(findings, notes) of one package; the gate before ORDER 558 had no notes."""
+        """(findings, notes) of one package; the gate in earlier versions had no notes."""
         result = gate.check_deb(deb)
         self.assertIsNone(result[-1])
         return result[0], (result[1] if len(result) == 3 else [])
@@ -188,7 +188,7 @@ class Packages(Fixtures):
         self.assertRefused(self.deb(fields='Provides: systemd-zram-generator\n'), 'Provides: systemd-zram-generator')
 
     def test_relations_that_cap_the_persons_choice(self):
-        # Daniel, 2026-11-03: "we don't cape user choice"; ORDER 358's kernel-settings 20261103.3 had this line
+        # The person's choice is never capped; kernel-settings 20261103.3 had this line
         found = self.assertRefused(self.deb(fields='Conflicts: systemd-zram-generator, zram-tools\n'),
                                    'DEBIAN/control:5: Conflicts: systemd-zram-generator', 'Conflicts: zram-tools',
                                    'keeps the person from opting in')
@@ -201,7 +201,7 @@ class Packages(Fixtures):
 
     def test_the_persons_opt_in_from_stereo_aptus_passes(self):
         # an aptus://sysoth_ entry and its install case, as sparky-aptus-stereo-appcenter's system-others.html and
-        # bin/aptus-app carry their entries (Daniel, 2026-11-03: "the user opt in inside stereo aptus")
+        # bin/aptus-app carry their entries
         lib = '/usr/lib/sparky-aptus-appcenter'
         self.assertPassed(self.deb(name='sparky-aptus-stereo-appcenter', files={
             lib + '/system-others.html': '<td><a href="aptus://sysoth_systemd-zram-generator" class="button1">'
@@ -414,7 +414,7 @@ class Images(Fixtures):
         self.assertEqual(gate.report(findings, errors, 'x'), 1)
 
 
-# ---- ORDER 558: what a zram unit does ------------------------------------------------------------------------------
+# ---- what a zram unit does ------------------------------------------------------------------------------
 
 SYSTEM = '/usr/lib/systemd/system/'
 SCRIPT = '/usr/libexec/sparky-stereo/zram-migration'
@@ -423,7 +423,7 @@ FAILED = SYSTEM + 'sparky-stereo-kernel-settings-zram-failed@.service'
 WANTS = SYSTEM + 'multi-user.target.wants/sparky-stereo-kernel-settings-zram-leftover.service'
 SETUP_D = SYSTEM + 'systemd-zram-setup@zram0.service.d/'
 SWAP_D = SYSTEM + 'dev-zram0.swap.d/'
-# The files of sparky-stereo-kernel-settings 20261108.1 (ORDER 463), as its build.sh writes them
+# The files of sparky-stereo-kernel-settings 20261108.1, as its build.sh writes them
 LEFTOVER_UNIT = """[Unit]
 Description=Remove the compressed swap generator an older edition left installed (once)
 Documentation=file:/usr/share/doc/sparky-stereo-kernel-settings/README.md
@@ -483,7 +483,7 @@ cleanup = (
 subprocess.run(['/bin/sh', '-c', cleanup], check=True)
 """
 
-# Every set-up form the gate knew before ORDER 558 (zramctl(8); zram.rst: disksize, comp_algorithm, max_comp_streams,
+# Every set-up form the gate knew in earlier versions (zramctl(8); zram.rst: disksize, comp_algorithm, max_comp_streams,
 # mem_limit, backing_dev, algorithm_params, hot_add; mkswap and swapon; the module; zswap.rst: the run-time switch and
 # the kernel command line), as one shell command each
 KNOWN_SETUPS = (
@@ -557,7 +557,7 @@ class TearDowns(Fixtures):
                          SCRIPT + ':3:', 'a zram device reset')
 
     def test_the_published_drop_ins_are_read_as_what_they_are(self):
-        # 20261106.1 ships these; the gate before ORDER 558 never read them, their names have no "zram"
+        # 20261106.1 ships these; the gate in earlier versions never read them, their names have no "zram"
         self.assertNoted(self.deb(files={SETUP_D + '50-sparky-migration.conf': GUARD.replace('StartLimitIntervalSec=0\n', ''),
                                          SWAP_D + '50-sparky-migration.conf': SWAP_GUARD, SCRIPT: MIGRATION.read_text()}),
                          SETUP_D + '50-sparky-migration.conf:', SWAP_D + '50-sparky-migration.conf:')

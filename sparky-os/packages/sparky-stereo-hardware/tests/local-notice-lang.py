@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 # Created by Daniel Ramos (Capitain Jack) 2026/11/18
 # Copyright 2026 under the GNU GPL3 License
-# The notices of a LACT or a HeadsetControl made by upstream's makefile beside the package (ORDER 108 milestone 11) in the ten languages: LOCAL90 and
+# The notices of a LACT or a HeadsetControl made by upstream's makefile beside the package in the ten languages: LOCAL90 and
 # LOCAL92 (the titles) and LOCAL91 and LOCAL93 (the texts, no placeholder) exist in every problems-lang file, say it in that language (not the
 # English text) and carry the commands of the way over unchanged.
 import pathlib, re

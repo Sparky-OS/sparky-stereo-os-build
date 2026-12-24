@@ -20,7 +20,7 @@ HANDLERS = {m.KEY: m for m in (lang_shell, lang_python, lang_js, lang_ini, lang_
                                lang_c, lang_perl, lang_java, lang_kotlin, lang_zig, lang_rust, lang_go)}
 
 # The startup files bash reads by name (bash(1), INVOCATION; Debian's skel .bashrc reads ~/.bash_aliases): shell
-# wherever they are installed, as /etc/skel/.bashrc was (rows 629/802: sparky-stereo-console's .bash_aliases).
+# wherever they are installed, as /etc/skel/.bashrc was (sparky-stereo-console's .bash_aliases).
 BASH_STARTUP_NAMES = ('.bashrc', '.bash_aliases', '.bash_logout', '.bash_profile', '.bash_login', '.profile')
 
 # never projected, with the reason recorded in the manifest

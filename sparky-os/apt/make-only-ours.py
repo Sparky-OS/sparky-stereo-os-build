@@ -3,13 +3,13 @@
 # Copyright 2026 under the GNU GPL3 License
 # Writes apt/sparky-stereo-only-ours: Debian's and deb-multimedia's builds of every package the
 # Sparky Stereo OS repository ships are blocked, so only ours are candidates and the others are
-# never listed (Daniel, 2026-10-07: "block the correspondent packages and tasks from debian as
-# well - they shall not be listed"), the rule Bino already followed. Debian's task-* and the
+# never
+# listed, the rule Bino already followed. Debian's task-* and the
 # multimedia blend's packages are blocked too: the role tasks are task-sparky-*.
 # Packages the repository carries that are not ours are listed in NOT_OURS below, each with its reason: their own
 # archive's builds are never blocked, and ours ranks under them (see NOT_OURS).
 # FFmpeg and mpv are in it since our builds on deb-multimedia's source packages replaced the
-# Debian-based ones (Daniel: "we should patch multimedia-deb ffmpeg, not debian's"), so
+# Debian-based ones, so
 # deb-multimedia's own ffmpeg and mpv never install on the edition: the stereo patches are in ours.
 # Each name carries the architectures the repository ships it for (krdc:amd64 krdc:arm64), so a name we
 # ship for some architectures leaves Debian's other architectures of it free: apt_preferences(5), apt 3.3.3,
@@ -17,7 +17,7 @@
 # architecture, add the :any suffix to the package name. You can also limit matching to a specific
 # architecture by appending the architecture name to the package name, separated by a colon character."
 # A plain name meant "the native architecture", so on arm64 it blocked Debian's arm64 kio6 while we ship kio6
-# for amd64 only, and on amd64 it never blocked Debian's i386 builds of what we ship for i386 (ORDER 318).
+# for amd64 only, and on amd64 it never blocked Debian's i386 builds of what we ship for i386.
 # apt files an Architecture: all package under the native architecture (measured with apt 3.3.3: on amd64
 # "libkscreen-data:amd64" matches it, on arm64 it does not), so a name of Architecture: all carries the
 # architectures we ship the rest of its source for: Debian's arm64 libkf6screen8 needs Debian's libkscreen-data
@@ -27,11 +27,11 @@
 # Debian's 500): apt 3.3.3 does not take a version other than the candidate to satisfy Debian's arm64
 # libkf6screen8, "Depends libkscreen-data (= 4:6.7.4-1) ... libkscreen-data:arm64=4:6.7.4-1 is not selected".
 # A program or library we ship for amd64 and not for i386 has its Debian and deb-multimedia i386 builds blocked too, so apt
-# never lists them (Daniel, 2026-11-01: "32 bit builds we need? why are you even asking if we have 64 bit versions?";
-# ORDER 321b). They could never be installed beside ours: a Multi-Arch: same library must be at the same version on every
+# never lists
+# them. They could never be installed beside ours: a Multi-Arch: same library must be at the same version on every
 # architecture, a program of the other architecture replaces ours, and 29 of them, of 17 sources (dolphin:i386, the KDE
-# libraries' i386 builds), need Debian's Architecture: all -data package at its exact version, which ours replaces
-# (ORDER 321's check). The i386 packages that stay are the libraries Steam, 32-bit Wine and 32-bit games need, and ours
+# libraries' i386 builds), need Debian's Architecture: all -data package at its exact version, which ours
+# replaces. The i386 packages that stay are the libraries Steam, 32-bit Wine and 32-bit games need, and ours
 # where we replace them (Mesa, FFmpeg, SDL 3, wine32, dxvk-wine32 and the rest we ship for i386): steam-installer, wine32,
 # dxvk-wine32 and lutris pull 320 i386 packages, none of them a name we ship for amd64 only (measured on 1 Nov 2026).
 # An Architecture: all name keeps the architectures of its source: apt files it under the native architecture, so an i386
@@ -54,10 +54,10 @@ PENDING_DMO = set()          # source packages still on their way to dmo's packa
 # Lean Code (its version is the other archive's plus +lc1), which that archive must keep updating. Their builds in Debian and
 # deb-multimedia are not blocked, and ours ranks at 400, under the 500 of an archive with no pin (apt_preferences(5): "100 <=
 # P < 500 causes a version to be installed unless there is a version available belonging to some other distribution or the
-# installed version is more recent"), so the other archive's newer version wins and ours is only the way in. Until
-# ORDER 321 the rule was the pool path carried/; the published tree has no carried/ folder any more, so deb-multimedia's own
-# keyring was blocked (ORDER 318's finding). Every other name the generator blocks is a build of ours (a +stereo3dN or
-# +sparkyN version, or a package of ours with no build in either archive): ORDER 321 checked each against Debian forky and
+# installed version is more recent"), so the other archive's newer version wins and ours is only the way in. Earlier,
+# the rule was the pool path carried/; the published tree has no carried/ folder any more, so deb-multimedia's own
+# keyring was blocked. Every other name the generator blocks is a build of ours (a +stereo3dN or
+# +sparkyN version, or a package of ours with no build in either archive): each was checked against Debian forky and
 # deb-multimedia forky.
 I386_FROM_UPSTREAM = {}       # none on 1 Nov 2026
 NOT_OURS = {
@@ -115,7 +115,7 @@ for name in sorted(arches):
         qualified.add('i386')
         i386_only_upstream += 1
     specs += [name + ':' + arch for arch in sorted(qualified)]
-# deb-multimedia's packages that ship files of one of ours under another name (apt/shadowed.py, ORDER 458): blocked by name, for the
+# deb-multimedia's packages that ship files of one of ours under another name (apt/shadowed.py): blocked by name, for the
 # architectures our package is shipped for (the same rule as above); deb-multimedia only, no Debian package has these names.
 shadowed, shadowed_pairs = [], []
 for theirs in sorted(SHADOWED_BY_DMO):

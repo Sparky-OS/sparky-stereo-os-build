@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Replay recorded memory races through Daniel's decision rules.
+"""Replay recorded memory races through the original decision rules.
 
 analyze-race.py HARD_KIB SOFT_KIB RATE_KIB SWAPON_MS RUN_DIR...
 
@@ -20,7 +20,7 @@ WINDOW = 10.0
 
 
 def decide(samples):
-    """First sample time at which Daniel's rules deploy, or None."""
+    """First sample time at which the original rules deploy, or None."""
     previous = None
     for t, avail in samples:
         if avail < hard:

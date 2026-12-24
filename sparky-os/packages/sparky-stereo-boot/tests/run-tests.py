@@ -237,7 +237,7 @@ refused('refuses what is not KWin settings', b'{"x": 1}')
 refused('refuses broken JSON', b'[{"name": "outputs", ')
 
 
-# the splash's depth limits (ORDER 481): the person's kwinrc [StereoDepth] limits, built on the main screen's display
+# the splash's depth limits: the person's kwinrc [StereoDepth] limits, built on the main screen's display
 FP = one(0x80)
 mm_q, mm_t = (487, 274), (1018, 573)
 def want(kind, mm, sunk=10.0, popped=4.0):

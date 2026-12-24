@@ -2,12 +2,12 @@
 # Created by Daniel Ramos (Capitain Jack) 2026/12/10
 # Copyright 2026 under the GNU GPL3 License
 """layout-panel-opacity.py LAYOUT_JS [OPACITY]: give each panel of a serialized Plasma layout that names no opacity the
-look's own (default translucent), as the edition's other layouts set it (queue row 685).
+look's own (default translucent), as the edition's other layouts set it.
 
 Plasma's serialized-layout loader (plasma-workspace shell/scripting/scriptengine_v1.cpp, loadSerializedLayout) calls
 setOpacity with the panel's "opacity" entry even when the entry is missing, and an undefined value becomes Adaptive,
-written into the panel's key, so the look's default for panels never applies. Sparky black's layout (Daniel Ramos,
-2019) names none. One line is added to each such panel ("opacity" after "offset", the keys' order); the file is otherwise
+written into the panel's key, so the look's default for panels never applies. Sparky black's layout
+names none. One line is added to each such panel ("opacity" after "offset", the keys' order); the file is otherwise
 left byte for byte, and the result is parsed back: every panel names the opacity and nothing else changed, or the
 script stops and says why."""
 import json

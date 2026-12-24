@@ -32,7 +32,7 @@ def main(root, version):
         raise ValueError('Expected the repacked release with its MANIFEST.sha256 and EXCLUDED.tsv')
     with manifest.open('rb') as stream:
         digest = hashlib.file_digest(stream, 'sha256').hexdigest()
-    # the lean entry is dated by this recipe, never by the clock (ORDER 421b)
+    # the lean entry is dated by this recipe, never by the clock
     os.environ['SOURCE_DATE_EPOCH'] = str(reproducible.recipe_epoch([HERE]))
     os.environ['DEBFULLNAME'] = 'Daniel Ramos (Capitain Jack)'
     os.environ['DEBEMAIL'] = 'Capitain_Jack@yahoo.com'

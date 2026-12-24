@@ -311,8 +311,8 @@ def coverage(freq, ies):
 
 
 def occupancy_lines(bsses, candidates, table, max_age_ms=60000):
-    """Per candidate channel, the networks whose transmissions can cover it, and the channel row 1016's rule
-    chooses (continuation 22, Daniel: "keep the channels as high as possible"): the highest channel no other network
+    """Per candidate channel, the networks whose transmissions can cover it, and the channel the rule
+    chooses: the highest channel no other network
     covers, 165 first; otherwise the one whose strongest overlapping network is weakest, then the fewest networks,
     then the highest. A channel the radio's table marks disabled, no-IR or radar is not a
     candidate. Lines name no network and no address."""
@@ -644,7 +644,7 @@ def listen_judge(bsses, ssid, freq, control, t0_ns):
 def listen(sock, fam, ifname, ssid, freq, control, busy_wait=15.0, timeout=12.0):
     """A flushed scan that only listens (no SSID, so no probe request is sent), on the test frequency and one control
     frequency, retried while the device is busy (another scan, NetworkManager's included); then the result read from
-    the kernel's list. Needs CAP_NET_ADMIN. Row 1019, continuation 20: the reference watcher."""
+    the kernel's list. Needs CAP_NET_ADMIN. The reference watcher."""
     idx = socket.if_nametoindex(ifname)
     gid = scan_group(sock)
     ev = socket.socket(socket.AF_NETLINK, socket.SOCK_RAW, NETLINK_GENERIC)

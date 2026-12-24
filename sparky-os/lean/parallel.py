@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
 # SPDX-License-Identifier: MIT
-"""Per-file work on every processor this process may use, results in the order given (ORDER 638).
+"""Per-file work on every processor this process may use, results in the order given.
 
 Workers are forks: they never import the caller's main module again (a recipe's build.py calls the toolkit at its top)
 and they keep what this process primed. Each starts its own checker processes, since the pipes of the ones it inherited

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# analyze-prog.py CASE [CONTROL_CASE] -- row 863 part A: one program case of run-prog.sh, measured, as one JSON object.
+# analyze-prog.py CASE [CONTROL_CASE] -- Part A: one program case of run-prog.sh, measured, as one JSON object.
 # For each captured step (step-K.png, both eyes side by side, left eye first, when KWin says the screen holds stereo
 # content, "stereo": true in step-K.json; one picture of the screen otherwise, which counts as no pair): the pixels where
 # the eyes differ and their bounding box (a pair shows only where the stereo area is); the probe's line for the step (each watched widget's

@@ -1,10 +1,10 @@
 #!/usr/bin/python3 -I
-# Sparky Stereo OS, queue row 769: the nine translations of the weather widget's place found from this computer's
+# Sparky Stereo OS: the nine translations of the weather widget's place found from this computer's
 # location (kdeplasma-addons, catalogue plasma_applet_org.kde.plasma.weather), appended to the release's catalogues.
 #   weather-location-translations.py SOURCE_TREE OUT.po.patch
 # The two choices are Night Light's own strings (plasma-workspace, kcm_nighttime): their translations are KDE's
 # translators', copied word for word. The rest is a first draft with AI assistance (Claude), pending review by native
-# speakers; pt_BR for Daniel's review. Each language's words for location, weather station and the widget's name are
+# speakers; pt_BR included. Each language's words for location, weather station and the widget's name are
 # the ones its catalogue already uses.
 import difflib
 import sys

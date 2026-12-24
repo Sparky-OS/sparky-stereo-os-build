@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Sparky Stereo OS, queue rows 679 and 680: on an image with sparky-stereo-look installed, as the person, every type of
+# Sparky Stereo OS: on an image with sparky-stereo-look installed, as the person, every type of
 # internet-defaults/programs.txt opens in its program for each reader of the default: KDE (KService, as KIO's OpenUrlJob and
 # Plasma's Default Applications page ask it), xdg-mime (GIO's reading of the same lists), xdg-settings (xdg-utils' "KDE's
 # browser setting") and kdeglobals' BrowserApplication (read by both when no program handles http). Fails when another program wins, so a list another package installs that beats ours turns it red, and

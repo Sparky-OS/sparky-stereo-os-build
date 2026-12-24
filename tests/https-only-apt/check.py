@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""ORDER 400b: no container runs apt without the one helper, and no plain-HTTP apt source is written.
+"""No container runs apt without the one helper, and no plain-HTTP apt source is written.
 
 Why (CVE-2026-109518, DSA-6607-1): with Acquire::Retries, an attacker on the network path can swap a verified .deb
 while apt retries a plain-HTTP download; the .deb then runs as root. Until apt 3.3.6 is in Debian testing every
-container we start that runs apt begins with tools/https-only-apt.sh (Daniel, 2026-11-04: "change them to https",
-"block http sources for now"). Remove this check's block when the helper goes; until then a new script that forgets
+container we start that runs apt begins with
+tools/https-only-apt.sh. Remove this check's block when the helper goes; until then a new script that forgets
 the helper fails here.
 
 Three kinds of finding, each printed as FILE:LINE: reason.

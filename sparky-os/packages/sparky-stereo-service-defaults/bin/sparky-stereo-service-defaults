@@ -4,7 +4,7 @@
 # Last update 2026/11/02
 """The services whose defaults sparky-stereo-service-defaults sets: what failed, why and what to do.
 
-Nothing fails silently (Daniel, 2026-11-01: "either it works or not and the user must know"). Each drop-in of this
+Nothing fails silently. Each drop-in of this
 package names sparky-stereo-service-problem@.service in OnFailure=, so a service that cannot start is said in the
 system's language and kept by the edition's one engine (sparky-stereo-problems, in /var/lib/sparky-stereo-problems)
 with its result, its exit status and its own last lines (journalctl); the session's notifier shows it. The drop-in's
@@ -45,7 +45,7 @@ GENERIC, SNMPTT_NET_IP, PKCS11, URFKILL_CK, PROBE, NO_IPV4, USAGE, ROOT_NEEDED =
     'LOCAL1', 'LOCAL2', 'LOCAL3', 'LOCAL4', 'LOCAL5', 'LOCAL6', 'LOCAL19', 'LOCAL20')
 PKCS11_DECIDED = 'LOCAL24'
 PKCS11_SOURCE = {'auto': '@LOCAL25', 'hand': '@LOCAL26', 'choice': '@LOCAL27'}
-# sparky-stereo-hardware (0.1.48, row 498) starts pkcs11-daemon with the library it decides from the hardware, and says
+# sparky-stereo-hardware (0.1.48) starts pkcs11-daemon with the library it decides from the hardware, and says
 # which one in its state file; without its drop-in, Debian's own start with PKCS11_LIB of /etc/default runs
 PKCS11_DROPIN = '/usr/lib/systemd/system/pkcs11-daemon.service.d/60-sparky-stereo-hardware.conf'
 PKCS11_STATE = '/run/sparky-stereo-hardware/pkcs11.json'

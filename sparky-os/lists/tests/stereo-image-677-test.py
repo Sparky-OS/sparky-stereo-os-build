@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Created by Daniel Ramos (Capitain Jack) 2026/12/10
 # Copyright 2026 under the GNU GPL3 License
-# Queue rows 676 and 677: the edition's wallpaper type, Stereo Image, reaches every image. Its package is in image.list
+# The edition's wallpaper type, Stereo Image, reaches every image. Its package is in image.list
 # and in make-lists.py (the list is generated: a name only in the list is lost at the next run), the list is sorted and
 # its header counts it, no list takes it out again, make-meta.py puts image.list into sparky-stereo-desktop, and
 # check-programs-placed.py counts a Plasma wallpaper type as a program, so a wallpaper type on no list fails it.

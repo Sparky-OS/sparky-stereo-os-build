@@ -219,7 +219,7 @@ with tempfile.TemporaryDirectory(prefix='gtk-sync-tests-') as temporary:
         results.append(result)
         print(json.dumps(result))
 
-    # Kubabbar Glass 9's bars always show: overlay scrolling off for its themes only, a person's own value kept (row 147)
+    # Kubabbar Glass 9's bars always show: overlay scrolling off for its themes only, a person's own value kept
     def text(path):
         """A file's text, or None when it is missing (the red run: a script that never wrote it)."""
         return path.read_text() if path.exists() else None

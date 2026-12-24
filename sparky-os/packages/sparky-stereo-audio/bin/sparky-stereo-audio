@@ -57,7 +57,7 @@ QUALITIES = (14, 13, 12, 10, 8, 6, 4)
 QUALITY_FLOOR = 4          # PipeWire's own default: the package never goes below it
 CPU_LIMIT = 20.0           # percent of one core the heaviest conversion may take: a fifth, so five at once would fill a core
 MAX_RATES = 32             # PipeWire's list of allowed rates holds 32
-MAX_DISPLAYS = 16          # displays whose values are kept; the one connected longest ago goes first (ours, no recorded design)
+MAX_DISPLAYS = 16          # displays whose values are kept; the one connected longest ago goes first
 SETTLE_STEP = 0.5          # seconds between two readings of a graphics card after a display came or went
 SETTLE_MAX = 4.0
 
@@ -449,7 +449,7 @@ def choose_quality(measure=True):
     cost = {}
     if env is not None:
         top = float(env)
-        scale = {14: 1.0, 13: 0.9, 12: 0.27, 10: 0.17, 8: 0.14, 6: 0.085, 4: 0.056}   # measured shape, ORDER 631 notes
+        scale = {14: 1.0, 13: 0.9, 12: 0.27, 10: 0.17, 8: 0.14, 6: 0.085, 4: 0.056}   # measured shape
         cost = {q: round(top * scale[q], 2) for q in QUALITIES}
         how = 'given'
     else:
@@ -587,7 +587,7 @@ def say(n, *args):
 
 
 def keep_problem(key, n, *args):
-    """A failure is kept by the edition's one engine and said (ORDER 350); the engine's absence is said on the terminal."""
+    """A failure is kept by the edition's one engine and said; the engine's absence is said on the terminal."""
     text = say(n, *args)
     print('%s: %s' % (TAG, text), file=sys.stderr)
     if ROOT:
@@ -740,7 +740,7 @@ def show(d=None):
 
 
 def person_sets(key):
-    """True when a file that is not ours sets `key` for PipeWire (the person's own setting wins, ORDER 631)."""
+    """True when a file that is not ours sets `key` for PipeWire (the person's own setting wins)."""
     home = os.environ.get('HOME', '')
     pats = [ROOT + '/etc/pipewire/pipewire.conf', ROOT + '/etc/pipewire/pipewire.conf.d/*.conf',
             home + '/.config/pipewire/pipewire.conf', home + '/.config/pipewire/pipewire.conf.d/*.conf']

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""tests/test-tmpdir.py for Wine 11.0 (row 609): the ownership fix is Debian's own since 10.0~repack-12.2
+"""tests/test-tmpdir.py for Wine 11.0: the ownership fix is Debian's own since 10.0~repack-12.2
 (Closes: #1110936), so the red is Debian 10.0~repack-12's include/wine/server_tmpdir.h and the green the header of
 wine 11.0~repack-1+stereo3d1+lc1 (Debian 11.0~repack-1's, unchanged by our series). Same probe (tests/tmpdir.c),
 same four cases, same expectations as the 10.0 test.

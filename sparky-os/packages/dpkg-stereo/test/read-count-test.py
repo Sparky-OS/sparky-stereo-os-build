@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 # SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
 # SPDX-License-Identifier: MIT
-"""Fixture test of bin/dpkg-stereo-read-count (ORDER 845): a fake root with three records and a trace whose totals
+"""Fixture test of bin/dpkg-stereo-read-count: a fake root with three records and a trace whose totals
 are known by hand; the red control puts a wrong record in and the same checks must then fail.
 Usage: read-count-test.py [WORKDIR]   (prints rows: expected and found; exit 0 only when all pass and the control fails)"""
 import importlib.machinery, importlib.util, json, os, shutil, sys, tempfile

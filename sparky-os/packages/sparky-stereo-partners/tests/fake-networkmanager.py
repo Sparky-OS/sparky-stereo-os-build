@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-# Copied from sparky-stereo-apt/tests (ORDER 70 uses it as it is; the metered state is read from /run/fake-nm-metered).
+# Copied from sparky-stereo-apt/tests (used as it is; the metered state is read from /run/fake-nm-metered).
 # A stand-in for NetworkManager on the system bus: it owns org.freedesktop.NetworkManager and answers the property Metered
 # (NMMetered: 0 unknown, 1 yes, 2 no, 3 guess-yes, 4 guess-no) with the number in /run/fake-nm-metered, read at every question.
 # The questioner is the real busctl on the real bus; only NetworkManager itself is not there.
