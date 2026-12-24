@@ -115,8 +115,8 @@ wanted=(
 #   abortroc, roctimer, rocwork, rocabortsync: the ROC's ends; hwscan, cancelscan, schedscan: scans in the firmware;
 #   addbss, adddev, staupdate: the BSS, device and station records; drvown, fwown: low-power hand-overs
 #   txdone  the firmware's TX_DONE event's own fields (pid, status, tx count, rate, power, reason, delay): for a
-#           frame that succeeded the record words passed to mt7921_mac_add_txs can be all zero (second
-# continuation), so the result is read here
+#           frame that succeeded the record words passed to mt7921_mac_add_txs can be all zero, so
+#           the result is read here
 #   rx      every received beacon and probe response: frequency, band, signal and the two chains' levels
 #   efuse   the firmware's answer to the driver's efuse read (MCU_EXT_QUERY(EFUSE_ACCESS), 0x101ed, at
 #           mt7921_mcu_parse_response()'s entry: the payload after the 36-byte struct mt76_connac2_mcu_rxd is

@@ -10,9 +10,8 @@
 //   - the same with both formats set, and after the inside port was given the follower's buffers of 12000000 bytes;
 //   - what reaches the outside port for a frame that fits its buffers (400000 bytes into buffers of 1000000) and for one
 //     that does not (2000000 bytes): the first must arrive whole; the second must not arrive cut;
-//   - what the converter put on its node's properties after the frame it dropped (sparky.video.frame-dropped, which the video
-//   adapter passes on to the camera's node for the Camera page to
-// say).
+//   - what the converter put on its node's properties after the frame it dropped (sparky.video.frame-dropped, which
+//     the video adapter passes on to the camera's node for the Camera page to say).
 // Build: cc -o converter-frame-size converter-frame-size.c $(pkg-config --cflags libspa-0.2) -ldl
 // Usage: converter-frame-size /path/to/libspa-videoconvert.so
 #include <dlfcn.h>

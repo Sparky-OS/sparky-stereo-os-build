@@ -4,8 +4,7 @@
 #   Maintainer: Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
 #   Homepage: https://sparkylinux.org
 #   Bugs: https://github.com/Sparky-OS/sparky-stereo-os/issues   (the edition's tracker: a problem in our build never
-#   goes to the maintainer of the package we
-# modified)
+#                        goes to the maintainer of the package we modified)
 #   Original-Maintainer: whoever maintained the package we modified (Debian Qt/KDE, NVIDIA),
 #                        the Debian-derivative convention
 # and signs the latest changelog entry with the same identity when a build container left

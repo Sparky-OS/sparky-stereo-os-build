@@ -61,13 +61,12 @@ for l in open(os.path.join(DATA, 'dedup.tsv')):
 # Packages of the KDE edition replaced by the dedup.
 # systemd-timesyncd: the edition keeps time with chrony (sparky-stereo-time)
 # vlc, vlc-bin, vlc-plugin-qt, vlc-plugin-skins2: the regular player; VLC Stereo (Provides: vlc) is the edition's VLC;
-# libvlc5, libvlccore9 and the plugins stay for
-#   the programs that use them (Phonon's VLC backends, kalarm, freetuxtv)
-# Out of the selections and still installable: Konqueror
-#  and KTorrent.
-# They leave the KDE edition's names here, and not-selected.list keeps them out of every install
-#   step of the image build (kde-baseapps recommends Konqueror; iso-build/rootfs.sh pins them away while the tree is built,
-#   pack.sh drops the pin); a system that has them keeps them, and apt installs them on a finished system.
+#   libvlc5, libvlccore9 and the plugins stay for the programs that use them (Phonon's VLC backends, kalarm, freetuxtv)
+# Out of the selections and still installable: Konqueror (the edition's default browser is the Stereo Browser) and
+#   KTorrent (its default torrent program is qBittorrent). They leave the KDE edition's names here, and
+#   not-selected.list keeps them out of every install step of the image build (kde-baseapps recommends Konqueror;
+#   iso-build/rootfs.sh pins them away while the tree is built, pack.sh drops the pin); a system that has them keeps
+#   them, and apt installs them on a finished system.
 not_selected = ['konqueror', 'konqueror-data', 'ktorrent', 'ktorrent-data']
 base_remove = ['thunderbird', 'skanlite', 'blueman', 'systemd-timesyncd', 'vlc', 'vlc-bin', 'vlc-plugin-qt', 'vlc-plugin-skins2'] + sorted(p for p in base if p.startswith('thunderbird-l10n-')) + not_selected
 

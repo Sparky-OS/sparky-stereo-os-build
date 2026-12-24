@@ -539,7 +539,7 @@
 
 # ==== 50-mt76-mt7921-no-power-saving-while-ap: the card's power saving off while it serves an access point, and only then
 #      status: prepared for the next build, all three flavours (common list); not built.
-#  mt7921 turns runtime PM and deep sleep off for a monitor interface only; this treats a beaconing access point the same
+#      mt7921 turns runtime PM and deep sleep off for a monitor interface only; this treats a beaconing access point the same
 #      way (start_ap and stop_ap recompute pm->enable and pm->ds_enable; the station-only beacon filter iterator leaves an AP alone). The set
 #      c23: on the station's MT7922 the A10 heard the card's beacons 52 of 52 times with it, and the phone and a second device joined at once on
 #      channel 165 with it loaded (2026-11-30, evening); that it fixes the joins by itself is NOT shown (a calm run on 149 still failed). Upstream

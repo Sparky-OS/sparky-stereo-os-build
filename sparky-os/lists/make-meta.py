@@ -279,8 +279,8 @@ META = {
     'sparky-stereo-desktop': (
         'Sparky Stereo desktop',
         'This meta package installs the desktop of Sparky Stereo OS: the look, console and system information of the edition, the Memory, Camera, Colour Vision, Storage Cleanup and Throw pages in System Settings (Throw: the desktop and its sound sent to a Google Cast device, which becomes one more screen), the Overview of System Monitor fitted to the graphics cards and processor threads of the computer, the notifications of what failed on the computer until it is repaired, time synchronisation, high fidelity sound defaults (the sound system follows the rate of what plays), the Dolphin menus (convert audio, and the stereo integration packs), VLC Stereo as the video player, and the applications beyond the KDE edition.',
-        # sparky-stereo-problems-plasma: the person is told what failed (a designed feature's dependency is a
-        # Depends)
+        # sparky-stereo-problems-plasma: the person is told what failed (a designed feature's dependency
+        # is a Depends)
         # sparky-stereo-corectrl: CoreCtrl without a password, in the tray, and one writer per power setting with LACT;
         # inert until CoreCtrl or LACT is installed
         # sparky-stereo-systemmonitor: System Monitor's Overview fitted to the computer's graphics cards and processor

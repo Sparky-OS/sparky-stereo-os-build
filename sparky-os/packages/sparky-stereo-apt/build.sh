@@ -19,8 +19,8 @@
 #                                                     driver lock raises it; the file is
 #                                                     ../../apt/sparky-stereo, its one source)
 #   /etc/apt/apt.conf.d/60sparky-stereo-appstream-icons (AppStream's DEP-11 icon downloads enabled)
-#   /etc/apt/apt.conf.d/61sparky-install-downloads   (apt's JSON hook that announces install-time downloads on a metered connection, and the setting
-# Sparky::Install-Downloads::Announce)
+#   /etc/apt/apt.conf.d/61sparky-install-downloads   (apt's JSON hook that announces install-time downloads on a metered connection, and the
+#                                                     setting Sparky::Install-Downloads::Announce)
 #   /usr/lib/sparky-stereo-apt/install-downloads, sparky_install_downloads.py and the ten languages in
 #                                                     /usr/share/sparky/sparky-stereo-apt/install-downloads/ (the one reader of the declaration:
 #                                                     apt's hook and Stereo APTus both use them)
@@ -28,16 +28,17 @@
 #                                                     make-only-ours.py), /etc/dpkg/dpkg.cfg.d/sparky-stereo-apt (its post-invoke hook) and
 #                                                     sparky-stereo-apt-shadowed.service: deb-multimedia's packages that ship files of ours under
 #                                                     another name are pinned out in sparky-stereo-only-ours and settled where apt put one
-#   /usr/lib/sparky-stereo-apt/debian-source        (the bootstrap's one-line /etc/apt/sources.list of an image built before 2026-11-17 becomes
-#   /etc/apt/sources.list.d/debian.sources, the deb822 file new images carry; run by the postinst; `print` gives the file, which iso-build/pack.sh checks the image
-#   against; LOCAL8 to LOCAL14) The plain-HTTP block of 20261104.2 to 20261104.3
-# (/etc/apt/apt.conf.d/00sparky-block-plain-http) is gone: apt 3.3.6, the fix for CVE-2026-109518, is in Debian testing, so
-# this version Depends on it and removes the file (dpkg-maintscript-helper rm_conffile in preinst, postinst and postrm). The
-# conversion of http:// sources to https:// stays (postinst).
-#   /etc/apt/apt.conf.d/62sparky-stereo-variants and /usr/share/sparky-stereo-apt/varianttable (apt's architecture variants: on a processor with every flag of the amd64v3
-#   row, apt takes the amd64v3 build of what the repository publishes in that variant; the table is ours, named by
-# Dir::dpkg::varianttable) All eight are conffiles (the original four since 20261031.1~sparky9~0, the dpkg hook since
-# 20261109.2; Debian Policy 10.7.3: "local changes must be preserved during a package upgrade"); the preinst lets the first
+#   /usr/lib/sparky-stereo-apt/debian-source        (the bootstrap's one-line /etc/apt/sources.list of an image
+#                                                     built before 2026-11-17 becomes /etc/apt/sources.list.d/debian.sources,
+#                                                     the deb822 file new images carry; run by the postinst; `print` gives the
+#                                                     file, which iso-build/pack.sh checks the image against; LOCAL8 to LOCAL14)
+# The plain-HTTP block of 20261104.2 to 20261104.3 (/etc/apt/apt.conf.d/00sparky-block-plain-http) is gone: apt 3.3.6, the
+# fix for CVE-2026-109518, is in Debian testing, so this version Depends on it and removes the file (dpkg-maintscript-helper
+# rm_conffile in preinst, postinst and postrm). The conversion of http:// sources to https:// stays (postinst).
+#   /etc/apt/apt.conf.d/62sparky-stereo-variants and /usr/share/sparky-stereo-apt/varianttable (apt's architecture variants: on a processor with every
+#                                                     flag of the amd64v3 row, apt takes the amd64v3 build of what the repository publishes in that variant;
+#                                                     the table is ours, named by Dir::dpkg::varianttable)
+# All eight are conffiles (the original four since 20261031.1~sparky9~0, the dpkg hook since 20261109.2; Debian Policy 10.7.3: "local changes must be preserved during a package upgrade"); the preinst lets the first
 # upgrade that makes them conffiles replace the files nobody changed without a question (debian-scripts/preinst). README.md,
 # shipped in /usr/share/doc, says how a person keeps pins of their own without editing these files.
 # It depends on sparky-stereo-keyring and on sparky-apt: the edition is built on SparkyLinux
