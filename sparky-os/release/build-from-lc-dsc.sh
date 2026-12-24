@@ -16,6 +16,9 @@
 # SPARKY_CONTAINER_PREFIX (optional) starts the container name (a lane's own prefix). SPARKY_LC_PREVIOUS_DIR (earlier +lc1 builds the gate compares with) is optional. CPUS (default 4).
 # SPARKY_LC_SIBLINGS_DIR (optional): a folder of .deb files built for this one and not published yet (a library whose new
 # version it depends on); the link gate takes them as edition siblings (lean/debhelper.py, SPARKY_LC_SIBLINGS_FILE).
+# SPARKY_LC_PREVIOUS_SIBLINGS_DIR (optional, with SPARKY_LC_PREVIOUS_DIR): the published .deb files the earlier build of this
+# one needs at a version the archive no longer prefers. Needed when it pins one exactly and Debian has a newer revision: apt
+# then takes Debian's, and the gate stops with "provide the matching previous sibling snapshot".
 # SPARKY_LC_INSTALL_SIBLINGS=1 (optional, with SPARKY_LC_SIBLINGS_DIR): the siblings are also installed, and kept at their
 # version, before the build dependencies, for a source whose Build-Depends names a version the repository has not published yet
 # (a staged library of the round, ORDER 61f).
@@ -39,6 +42,9 @@ case $ARCH in amd64) FLAGS=-b ;; i386) FLAGS=-B ;; *) echo "unknown architecture
 PREV_MOUNT=() PREV_ENV=()
 if [ -n "${SPARKY_LC_PREVIOUS_DIR:-}" ]; then
 	PREV_MOUNT=(-v "$(realpath "$SPARKY_LC_PREVIOUS_DIR")":/prev:ro) PREV_ENV=(-e SPARKY_LC_PREVIOUS_DIR=/prev)
+fi
+if [ -n "${SPARKY_LC_PREVIOUS_SIBLINGS_DIR:-}" ]; then
+	PREV_MOUNT+=(-v "$(realpath "$SPARKY_LC_PREVIOUS_SIBLINGS_DIR")":/previous-siblings:ro) PREV_ENV+=(-e PREVIOUS_SIBLINGS=1)
 fi
 if [ -n "${SPARKY_LC_SIBLINGS_DIR:-}" ]; then
 	PREV_MOUNT+=(-v "$(realpath "$SPARKY_LC_SIBLINGS_DIR")":/siblings:ro) PREV_ENV+=(-e SIBLINGS=1 -e INSTALL_SIBLINGS="${SPARKY_LC_INSTALL_SIBLINGS:-}")
@@ -95,6 +101,10 @@ sparky_build_serve docker run --ulimit core=1 --rm --name "${SPARKY_CONTAINER_PR
 	if [ -n "${SIBLINGS:-}" ]; then
 		find /siblings -maxdepth 1 -name "*.deb" ! -name "*-dbgsym_*" ! -name "*-lc-hr_*" | sort > /work/siblings.txt
 		sib=(SPARKY_LC_SIBLINGS_FILE=/work/siblings.txt)
+	fi
+	if [ -n "${PREVIOUS_SIBLINGS:-}" ]; then
+		find /previous-siblings -maxdepth 1 -name "*.deb" ! -name "*-dbgsym_*" ! -name "*-lc-hr_*" | sort > /work/previous-siblings.txt
+		sib+=(SPARKY_LC_PREVIOUS_SIBLINGS_FILE=/work/previous-siblings.txt)
 	fi
 	bash /run/as-build-user.sh builder env SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json SPARKY_LC_SCRATCH=/work/link-scratch "${sib[@]}" dpkg-buildpackage -us -uc $FLAGS -j4
 	cd /work/build
