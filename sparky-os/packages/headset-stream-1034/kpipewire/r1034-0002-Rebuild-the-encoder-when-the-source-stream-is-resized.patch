@@ -9,8 +9,8 @@ Description: Rebuild the encoder when the source stream is resized
  queued for the old encoder. Gate it behind supportsResize() so producers
  that write a fixed container (recording to a file) are left untouched.
  .
- Backported to the edition's KPipeWire 6.7.4 (row 1034): the edition's tree
- already has startThreads() and stopThreads() (row 192's recording work), so
+ Backported to the edition's KPipeWire 6.7.4: the edition's tree
+ already has startThreads() and stopThreads(), so
  only the resize handling, the encoder size, the guards and supportsResize()
  are added; the test uses the edition's H26xVAAPIEncoder. Without it a
  phone's virtual screen that changes mode during a session freezes the

@@ -11,7 +11,7 @@ Description: Produce: an encoder rebuilt for a new size that cannot be made is t
  the rebuild runs inside a PipeWire callback; a parameter change before the
  destroy runs is not taken for a first negotiation.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
-Origin: vendor, Sparky Stereo OS (row 888)
+Origin: vendor, Sparky Stereo OS
 Forwarded: no
 Last-Update: 2026-12-19
 Assisted-by: Claude Opus 5.5
@@ -39,7 +39,7 @@ index db84e05..78c5b26 100644
      m_encoder = makeEncoder();
      if (!m_encoder) {
 +        // Told and ended as remakeEncoder() ends: the error kept, said to the consumer once, and the stream destroyed, so
-+        // nothing waits for pictures from a null encoder with the threads stopped (row 888, continuation 8). The rebuild
++        // nothing waits for pictures from a null encoder with the threads stopped. The rebuild
 +        // runs inside a PipeWire callback (handleStreamParametersChanged), so destroy() is queued, and a parameter
 +        // change before it runs is not taken for a first negotiation (m_remakeFailed).
          qCWarning(PIPEWIRERECORD_LOGGING) << "Failed to recreate encoder after size change";

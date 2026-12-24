@@ -1,5 +1,5 @@
 Description: The edition's slideshow settings, start at a new account's first login, metered connection, notices once, metadata write
- Stereo Variety as the edition's wallpaper slideshow that comes enabled (rows 677, 676 and 980 of Sparky Stereo OS):
+ Stereo Variety as the edition's wallpaper slideshow that comes enabled:
   - the shipped settings (variety/data/config/variety.conf): change at start and every 180 s, the tray icon shows the
     current wallpaper, only pictures at least as large as the screen, internet on, every online source that needs no
     setting on, and folder sources for /usr/share/wallpapers, /usr/share/backgrounds, /usr/share/desktop-base and
@@ -25,15 +25,15 @@ Description: The edition's slideshow settings, start at a new account's first lo
     first by its name, so the edition's sTER mode 1 pairs were repacked with their eyes swapped by the effects);
     over and under with the right view first is read and processed too;
   - the notice of a desktop whose wallpaper type Variety cannot set names every type Variety can set that is installed
-    ("Stereo Image or Image" on the edition) and offers Stereo Image where it is installed (continuation 3);
+    ("Stereo Image or Image" on the edition) and offers Stereo Image where it is installed;
   - a picture of a source of flat pictures (Bing, NASA's picture of the day, Earth View, Unsplash, Wallhaven,
     ArtStation) is saved with the word "mono" (Xmp.variety.stereo, or its sidecar), so a viewer that reads the word
     shows it as one picture before guessing a pair from its shape; a file with a mark of its own and a stereo source's
-    layout are left, a source that does not know writes nothing (continuation 5); its earlier downloads from those
-    sources get the word once, at the first start after the upgrade, where each file's record is (continuation 6);
+    layout are left, a source that does not know writes nothing; its earlier downloads from those
+    sources get the word once, at the first start after the upgrade, where each file's record is;
   - a refresh never puts an earlier picture back or cancels a change: refreshes have their own throttle and re-apply
     the picture that is current when they run, and the start reads the desktop's picture after a set in progress; a
-    --set handled while Variety started was undone by the start's refresh one second later (continuation 7).
+    --set handled while Variety started was undone by the start's refresh one second later.
  The fork's tests come with it, as in stereo-wallpapers.patch: tests/TestWallpaperType.py (the rule by wallpaper
  type, the mark deciding the eye order, the left view, the notice's sentence in the nine languages), tests/TestFlatWord.py (the word of a flat source), tests/TestShippedDefaults.py (the shipped values, the
  notices kept, the metered hold, the folder rule, metadata in the picture) and test_mark_side_by_side following the
@@ -43,7 +43,7 @@ Description: The edition's slideshow settings, start at a new account's first lo
  open), #374 (offline mode, closed), #480 ("Filtering too strict?" popup, closed), #193 (the GExiv2 TypeError, open; upstream's
  14abab1 by Martin Gansser, in our base, loads GExiv2 0.16 but does not replace its removed override), pull request
  #611 (Plasma's wallpaper type, merged 2023-10-18, which this keeps). Flickr stays off: upstream's 8c78688 (James Lu)
- removed its downloader in 0.9.0. Nothing is offered upstream from this lane.
+ removed its downloader in 0.9.0. Nothing is offered upstream.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Origin: vendor, https://github.com/Sparky-OS/variety/commits/order677-settings-revert
 Forwarded: not-needed
@@ -75,12 +75,12 @@ index 0000000..101b09f
 +#!/usr/bin/python3
 +# Created by Daniel Ramos (Capitain Jack) 2026/12/10
 +# Copyright 2026 under the GNU GPL3 License
-+"""Variety's word for a picture of a flat source (rows 677 and 676, continuation 5): a source of flat pictures (Bing,
++"""Variety's word for a picture of a flat source: a source of flat pictures (Bing,
 +NASA's picture of the day, Earth View, Unsplash, Wallhaven, ArtStation) saves its downloads with the word "mono", in the
 +file's own metadata (Xmp.variety.stereo) or, where Variety cannot write into the file, its sidecar; a file with a mark of
 +its own and a stereo source's layout are left as they are, and a source that does not know (a feed) writes no word.
 +Each picture is saved by the source's own code (DefaultDownloader.save_locally) with Util.request answering from a
-+local picture: no network. Continuation 6: the word, once, for the pictures Variety downloaded from those sources before
++local picture: no network. the word, once, for the pictures Variety downloaded from those sources before
 +it wrote the word (Stereo.write_flat_words)."""
 +import io
 +import os
@@ -195,7 +195,7 @@ index 0000000..101b09f
 +
 +
 +class TestFlatWordForEarlierDownloads(unittest.TestCase):
-+    """Variety's earlier downloads from its flat sources get the word once (rows 677 and 676, continuation 6), by the
++    """Variety's earlier downloads from its flat sources get the word once, by the
 +    rule new downloads follow, where each file's record is: the sidecar Variety 0.9.2-1+stereo3d2 wrote (its XMP write
 +    failed), or the file's own metadata."""
 +
@@ -473,7 +473,7 @@ index 0000000..6e5a4a4
 +#!/usr/bin/python3
 +# Created by Daniel Ramos (Capitain Jack) 2026/12/10
 +# Copyright 2026 under the GNU GPL3 License
-+"""A refresh never puts an earlier picture back, and never cancels a change (rows 677 and 676, continuation 7).
++"""A refresh never puts an earlier picture back, and never cancels a change.
 +
 +At its start Variety refreshes the picture the desktop showed (reload_config's threading.Timer(0.1, refresh_wallpaper)).
 +Refreshes went through do_set_wp's throttle (one call a second, the last call trailing) with the picture captured when
@@ -667,7 +667,7 @@ index 0000000..87e8b37
 +# with this program.  If not, see <http://www.gnu.org/licenses/>.
 +### END LICENSE
 +
-+# The rule by wallpaper type (rows 677 and 676): a pair only to a type that shows pairs, one picture per package, the
++# The rule by wallpaper type: a pair only to a type that shows pairs, one picture per package, the
 +# left view of a pair with no flat copy; and the file's own mark deciding a pair's eye order.
 +
 +import json
@@ -944,7 +944,7 @@ index 0000000..87e8b37
 +
 +
 +class TestWallpaperTypeNotice(unittest.TestCase):
-+    """Row 676's notice says where Variety can change the wallpaper: every type it can set that is installed (Stereo
++    """The notice says where Variety can change the wallpaper: every type it can set that is installed (Stereo
 +    Image and Image on the edition), and the desktop's own type; its two buttons stay."""
 +
 +    def setUp(self):
@@ -2129,7 +2129,7 @@ index fbfd4df..9b2b784 100644
 +    # A refresh re-applies effects to the picture that is current when it runs, never to the one that was current when
 +    # it was asked: through do_set_wp's throttle a refresh asked before a newer picture was set (the start's refresh of
 +    # the picture the desktop showed, with a --set handled while Variety started) ran as the trailing call and put the
-+    # earlier picture back, and a refresh could cancel a change still pending (rows 677 and 676, continuation 7).
++    # earlier picture back, and a refresh could cancel a change still pending.
 +    # Refreshes have their own throttle, so they never replace or cancel a change.
      def refresh_wallpaper(self):
 -        self.set_wp_throttled(
@@ -2644,7 +2644,7 @@ index fbfd4df..9b2b784 100644
 -                    logger.exception(lambda: "Cannot read wallpaper.jpg.txt")
 +        # The picture the desktop shows is read under do_set_wp's lock: a set Variety handles while it starts (a --set
 +        # sent in that moment) is either finished, and read back here, or not begun; never read half-way and then
-+        # taken for the current picture after it was replaced (rows 677 and 676, continuation 7).
++        # taken for the current picture after it was replaced.
 +        with self.do_set_wp_lock:
 +            current = self.get_desktop_wallpaper()
 +            if current:
@@ -2889,7 +2889,7 @@ index 9b08321..c05c3c5 100644
 +        if self.flat_source and "stereo" not in metadata and not has_own_stereo_mark(local_filepath_partial, local_filepath):
 +            # Variety knows where the picture came from: a source of flat pictures. Its word says so, as it says a
 +            # stereo source's layout, so a viewer that reads the word shows it as one picture before guessing a pair
-+            # from its shape (rows 677 and 676). A file with a mark of its own keeps deciding for itself.
++            # from its shape. A file with a mark of its own keeps deciding for itself.
 +            metadata["stereo"] = MONO
          Util.write_metadata(local_filepath_partial, metadata)
  

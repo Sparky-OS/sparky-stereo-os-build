@@ -19,7 +19,7 @@ use of $(ARCH) needs to be moved after this.
 
 Forwarded: not-needed
 Debian-patch: debian/patches/debian/kernelvariables.patch (salsa.debian.org/kernel-team/linux branch debian/latest, last changed in 245a94c26ff9 by Salvatore Bonaccorso, 2025-01-09)
-[ORDER 311: carried as Debian has it; its hunks apply to v7.3.1's Makefile at offsets -1 and +31, regenerated here with that context.
+[carried as Debian has it; its hunks apply to v7.3.1's Makefile at offsets -1 and +31, regenerated here with that context.
  Debian's own headers package ships .kernelvariables with CC = $(CROSS_COMPILE)gcc-16; kernel/lean/stage.sh writes ours.]
 ---
 --- a/Makefile

@@ -14,7 +14,7 @@ Description: avcodec/hevc/ps: read layer inclusion flags in layer ID order
  Assisted-by: GPT-6 via Codex
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Origin: other, https://code.ffmpeg.org/danielcamposramos/FFmpeg/commit/0130f1f4e256b2e4424967b971012e7912957fab
-Forwarded: no, held by Daniel 2026-11-03 (fork branch hevc-ps-layer-id-mask on code.ffmpeg.org/danielcamposramos/FFmpeg)
+Forwarded: no
 Last-Update: 2026-11-03
 
 diff --git a/libavcodec/hevc/ps.c b/libavcodec/hevc/ps.c

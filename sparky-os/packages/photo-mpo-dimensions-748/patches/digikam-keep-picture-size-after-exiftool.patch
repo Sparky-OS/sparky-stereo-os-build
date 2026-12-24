@@ -1,4 +1,4 @@
-Description: keep the picture's size when ExifTool's metadata container is loaded (row 748)
+Description: keep the picture's size when ExifTool's metadata container is loaded
  With ExifTool installed, a picture that carries no Exif, IPTC, XMP or comment (the MPO files the edition's Align and
  stereo layer write, many JPEG files) is read by Exiv2, found empty, and handed to ExifTool as a second chance
  (DMetadata::loadUsingExifTool). ExifTool answers with an EXV container, which holds metadata only, and

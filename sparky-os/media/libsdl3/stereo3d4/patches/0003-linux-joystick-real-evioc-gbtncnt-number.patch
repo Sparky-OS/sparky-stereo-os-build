@@ -8,7 +8,7 @@ Description: linux joystick: use the real EVIOCGBTNCNT ioctl number when the hea
  one of the posted kernel series (_IOR('E', 0x1c, unsigned int)); if the kernel
  series changes it, this patch changes with it.
 Author: Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
-Origin: other, Sparky Stereo OS (ORDER 15), written with Claude Sonnet 5.5
+Origin: other, Sparky Stereo OS, written with Claude Sonnet 5.5
 Forwarded: no
 Last-Update: 2026-11-07
 ---

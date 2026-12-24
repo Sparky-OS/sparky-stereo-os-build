@@ -1,4 +1,4 @@
-Description: The flat stereo display as a WebXR device and the CSS depth property (ORDER 194, 195, 414)
+Description: The flat stereo display as a WebXR device and the CSS depth property
  Three modes the person picks (flat TV or output, flat headset, VR over the phone), the separation from
  libstereo-policy's display depth (the display's kind and physical size, the person's strength and screen
  plane on top), Escape and a visible Exit control, an entry hint and the mode's name, input per mode, the
@@ -1422,7 +1422,7 @@ index 8346696f37..5924dab22c 100644
 +    // one generation counter, which left geckoGenerationA and
 +    // geckoGenerationB apart for good, and the service discarded every later
 +    // copy as a dirty one, took no frame and the page's frames waited for it
-+    // (Sparky Stereo OS, ORDER 195). One writer at a time, and the second
++    // (Sparky Stereo OS). One writer at a time, and the second
 +    // counter takes the first's value, so a state apart heals at the next
 +    // push.
 +    static mozilla::StaticMutex sPushBrowserStateMutex;
@@ -1444,7 +1444,7 @@ index 8346696f37..5924dab22c 100644
 +  // every refresh, so a few seconds without it means it is gone or stuck, and
 +  // the thread polling for it (the VR submit thread, which holds the lock the
 +  // compositor thread needs) must not be held for ever: the browser could not
-+  // quit (Sparky Stereo OS, ORDER 195).
++  // quit (Sparky Stereo OS).
 +  const TimeStamp waitStart = TimeStamp::Now();
    while (true) {
 +    if (aWaitCondition &&
@@ -1675,7 +1675,7 @@ index d93bfcc9d5..7843d6baef 100644
      createdContainer = true;
    }
  
-+  // CSS depth (Sparky Stereo OS, ORDER 414): an element with a `depth` is
++  // CSS depth (Sparky Stereo OS): an element with a `depth` is
 +  // drawn once per eye, as a whole, shifted by its depth; a page without depth
 +  // is untouched.
 +  if (StaticPrefs::layout_css_depth_enabled() && !resultList.IsEmpty() &&
@@ -1780,11 +1780,11 @@ index 391320462a..09876cd5ce 100644
    if (!aFrame->HasAnyStateBits(NS_FRAME_FORCE_DISPLAY_LIST_DESCEND_INTO) &&
        visible.IsEmpty()) {
      return false;
-@@ -5267,6 +5289,342 @@ void nsDisplayOpacity::WriteDebugInfo(std::stringstream& aStream) {
+@@ -5267,6 +5289,343 @@ void nsDisplayOpacity::WriteDebugInfo(std::stringstream& aStream) {
    aStream << ")";
  }
  
-+// CSS depth (ORDER 414): the limits in pixels of a view 1920 wide are the
++// CSS depth: the limits in pixels of a view 1920 wide are the
 +// person's own (KWin's SunkLimit and PoppedLimit) built on the display of the
 +// output the window mainly sits on, which KWin tells the window live
 +// (kde_stereo_depth_v1 version 5, widget.wayland.stereo-depth.* in the
@@ -1811,8 +1811,9 @@ index 391320462a..09876cd5ce 100644
 +// (the parent's BrowserParent::UpdateStereoViewportEdges). The viewport's own
 +// clipping away from the output's edge is not part of the rule.
 +// The distance from an output's edge that the browser's own windows keep
-+// popped things from, in device pixels (Daniel, 2026-11-06: a 10 px invisible
-+// border that constrains popups on the borders; KWin keeps it for popups).
++// popped things from, in device pixels (a 10 px invisible border that constrains
++// popups on the borders; KWin keeps it for
++// popups).
 +static constexpr int32_t kStereoChromeEdgeMargin = 10;
 +
 +static bool StereoDepthTouchesOutputEdge(nsIFrame* aFrame,
@@ -2013,7 +2014,7 @@ index 391320462a..09876cd5ce 100644
 +  const double limit = aLevel > 0 ? popped : sunk;
 +  const int32_t disparity =
 +      int32_t(std::lround(double(aLevel) * limit * width / 1920.0));
-+  // The stereo window rule (memory stereo-plasma-depth-rules, 2026-10-05): a
++  // The stereo window rule : a
 +  // popped element cut by the edge of the output looks wrong, so what touches
 +  // the output's edge stays at the screen.
 +  if (disparity > 0 && StereoDepthTouchesOutputEdge(aFrame, disparity,

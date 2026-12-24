@@ -1,4 +1,4 @@
-Description: The camera hack's separation from the person's depth limits, a still canvas drawn with both cameras, the scene's plane (ORDER 473t, 473u)
+Description: The camera hack's separation from the person's depth limits, a still canvas drawn with both cameras, the scene's plane
  The camera hack drew a canvas that is drawn once out of view with one camera, put the page's camera between the two eyes (so a
  2D output showed a picture half a separation off the page's own), kept the zero-parallax plane at five times the near distance
  whatever the scene, and used a fixed 2 percent separation whatever the person's depth limits said. The host now draws two views

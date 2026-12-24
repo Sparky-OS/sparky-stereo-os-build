@@ -36,7 +36,7 @@ Reviewed-by: Simon Horman
 Link: https://patch.msgid.link/20261118105408.1076095-4-pavan.chebbi@broadcom.com
 Signed-off-by: Paolo Abeni
 Signed-off-by: Sasha Levin
-[ORDER 606: stable-rc linux-7.3.y 9d54334540 (v7.3.8-rc1, upstream 0323a4270524), in no 7.3.y release on 2026-12-04 (kernel.org: latest stable 7.3.7); carried because it its subject names memory corruption in code our amd64 configurations build. Stable's own diff and message; the header and trailers name people without their addresses (the house rule for carried headers); applies strictly on v7.3.7 + groups 01-50 in this order. Drop it when the release this kernel moves to has it.]
+[stable-rc linux-7.3.y 9d54334540 (v7.3.8-rc1, upstream 0323a4270524), in no 7.3.y release on 2026-12-04 (kernel.org: latest stable 7.3.7); carried because it its subject names memory corruption in code our amd64 configurations build. Stable's own diff and message; the header and trailers name people without their addresses (the house rule for carried headers); applies strictly on v7.3.7 + groups 01-50 in this order. Drop it when the release this kernel moves to has it.]
 ---
  drivers/net/ethernet/broadcom/tg3.c | 7 ++++++-
  1 file changed, 6 insertions(+), 1 deletion(-)

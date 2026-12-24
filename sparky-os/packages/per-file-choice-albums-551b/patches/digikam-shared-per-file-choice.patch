@@ -1,4 +1,4 @@
-Description: digiKam's per-file 3D entries are the stereo layer's menu and store (ORDER 551b)
+Description: digiKam's per-file 3D entries are the stereo layer's menu and store
  The 3D menu of the album preview, the light table, the editor (Showfoto too) and the slide show shows
  Stereo::FileChoiceMenu, and the choices (the input packing, Not 3D for the file, the swap) are kept in the layer's per-file
  store, which Dolphin, the thumbnailers and Gwenview read; the program keeps its own lasting view. The editor decodes

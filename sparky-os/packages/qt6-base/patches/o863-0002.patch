@@ -25,7 +25,7 @@ own because a successor of a published source only appends to the series.
 
 Measured against the other place, the move queued until the flush returned,
 both with o863-0001 (upstream's subsurface move without a synchronous expose)
-and without it, in the test's four shapes (row 863): every place leaves no
+and without it, in the test's four shapes: every place leaves no
 freed-list read; only this place with o863-0001 has every stereo window placed
 after every step in every shape, and no commit of the parent that showed a
 stereo window away from its widget in the scroll area and the item view (60

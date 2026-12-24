@@ -3,7 +3,7 @@ Date: Wed, 25 Nov 2026 13:54:44 -0300
 Subject: [PATCH] autotests: a keyboard that is not the input method hears
  a second touch and keeps the field in view
 
-Two tests of the edition's row 71, red on +stereo3d66: the virtual
+Two tests, red on +stereo3d66: the virtual
 keyboard's D-Bus object says each time a text field asks for the
 keyboard (a second touch on a field that already has the focus), and the
 layer-shell window of a program that says its keyboard is shown keeps the

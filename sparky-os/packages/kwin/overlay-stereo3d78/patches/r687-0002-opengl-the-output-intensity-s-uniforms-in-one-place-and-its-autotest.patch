@@ -13,7 +13,7 @@ Description: opengl: the output intensity's uniforms in one place, and its autot
  .
  Assisted-by: Claude Opus 5.5
 Author: Daniel Campos Ramos
-Origin: other, Sparky-OS row 687 (lane bundle kwin-order687.bundle, commit 4c0a3c9)
+Origin: other, Sparky Stereo OS (commit 4c0a3c9)
 Forwarded: not-needed
 Last-Update: 2026-12-10
 ---
@@ -597,7 +597,7 @@ index 842f429..932636d 100644
          if (!m_surface->shadowSwapchain || m_surface->shadowSwapchain->size() != shadowSize) {
              const auto formats = m_eglBackend->eglDisplayObject()->nonExternalOnlySupportedDrmFormats();
 -            const QList<FormatInfo> sortedFormats = OutputLayer::filterAndSortFormats(formats, requiredAlphaBits, tradeoff);
-+            // row 687: with a colour intensity the shadow buffer is the deepest format, also when efficiency is
++            // With a colour intensity the shadow buffer is the deepest format, also when efficiency is
 +            // preferred, so the intensity reads every bit the scene has
 +            const auto shadowTradeoff = m_colorIntensity != 1.0 ? BackendOutput::ColorPowerTradeoff::PreferAccuracy : tradeoff;
 +            const QList<FormatInfo> sortedFormats = OutputLayer::filterAndSortFormats(formats, requiredAlphaBits, shadowTradeoff);
@@ -771,7 +771,7 @@ index 0000000..26e563b
 +class GLShader;
 +
 +/**
-+ * An output's colour intensity (Sparky Stereo OS row 687), for applyOutputIntensity() in colormanagement.glsl: the
++ * An output's colour intensity, for applyOutputIntensity() in colormanagement.glsl: the
 + * chroma of the blending colour space's linear values scaled in Oklab (Bjorn Ottosson, 2020), lightness and hue kept,
 + * the blending space's own white (night light's too) taken as Oklab's neutral so greys stay; above 1 the largest scale
 + * that keeps a colour inside the screen's range. @p intensity 1 sets the step off. Set by the output pass only, on the

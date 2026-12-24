@@ -10,8 +10,9 @@ declaration of a pair for the surface's life, and a one-view swapchain on
 that surface was shown as two halves of a pair.
 
 The layer now withdraws its declaration when the surface's pair is no
-longer the swapchain presented there (Mesa 26.1.6-1+stereo3d24, ORDER
-573), as Mesa's own presentation always did, so the swapchain is built
+longer the swapchain presented there (Mesa
+26.1.6-1+stereo3d24), as Mesa's own presentation always did, so the swapchain is
+built
 again on the same surface, naming the old one as oldSwapchain, as for
 any other change. Measured on NVIDIA's driver with that layer: a window
 that goes from two views to one for good is shown flat (0 pixels differ

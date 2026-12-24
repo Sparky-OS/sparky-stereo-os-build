@@ -477,8 +477,8 @@ index d9fdd93..50cbe3a 100644
          ListElement { filters: "coloreffects preset=xray" }
      }
  
-+    // The edition's reading of Daniel's rules ("nothing we do should silently fail", 2026-11-01; "do not remove
-+    // functionality!", 2026-10-08), not upstream's behaviour: a preview that fails keeps its row and says so in its
++    // The edition's rules (nothing fails silently, no functionality is
++    // removed), not upstream's behaviour: a preview that fails keeps its row and says so in its
 +    // tile, in 2D and 3D alike, and its effect can still be chosen. The reason goes to the log once per effect.
 +    property var toldPreviewFailures: ({})
 +

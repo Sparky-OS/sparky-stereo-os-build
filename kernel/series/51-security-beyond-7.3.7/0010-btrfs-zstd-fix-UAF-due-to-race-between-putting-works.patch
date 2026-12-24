@@ -39,7 +39,7 @@ Signed-off-by: Filipe Manana
 Reviewed-by: David Sterba
 Signed-off-by: David Sterba
 Signed-off-by: Sasha Levin
-[ORDER 606: stable-rc linux-7.3.y 870dbc1e24 (v7.3.8-rc1, upstream 2d8b3d9b210a), in no 7.3.y release on 2026-12-04 (kernel.org: latest stable 7.3.7); carried because it its subject names memory corruption in code our amd64 configurations build. Stable's own diff and message; the header and trailers name people without their addresses (the house rule for carried headers); applies strictly on v7.3.7 + groups 01-50 in this order. Drop it when the release this kernel moves to has it.]
+[stable-rc linux-7.3.y 870dbc1e24 (v7.3.8-rc1, upstream 2d8b3d9b210a), in no 7.3.y release on 2026-12-04 (kernel.org: latest stable 7.3.7); carried because it its subject names memory corruption in code our amd64 configurations build. Stable's own diff and message; the header and trailers name people without their addresses (the house rule for carried headers); applies strictly on v7.3.7 + groups 01-50 in this order. Drop it when the release this kernel moves to has it.]
 ---
  fs/btrfs/zstd.c | 8 +++++++-
  1 file changed, 7 insertions(+), 1 deletion(-)

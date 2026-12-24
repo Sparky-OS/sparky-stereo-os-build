@@ -8,7 +8,7 @@ Last-Update: 2026-12-06
 Since the avcodec hw module used for AV1 won't fallback to software, you
 have to make sure vaapi can handle the AV1 profile.
 
-Backported to VLC 3.0.24 for VLC Stereo (queue row 642): CheckCodecConfig is
+Backported to VLC 3.0.24 for VLC Stereo: CheckCodecConfig is
 upstream's; 3.0 maps every codec's VA profile in GetVaProfile, so AV1's two
 profiles and their depths (the mapping CheckCodecConfig makes) are added
 there, where the module took no AV1 film before; VLC 4's VA_CALL is private to

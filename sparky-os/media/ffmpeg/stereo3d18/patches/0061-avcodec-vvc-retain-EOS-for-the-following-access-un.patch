@@ -19,7 +19,7 @@ Description: avcodec/vvc: retain EOS for the following access unit
  Assisted-by: GPT-6 via Codex
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Origin: other, https://code.ffmpeg.org/danielcamposramos/FFmpeg/commit/18e51353fbcff2aa8806f23ed41c55b0fe76472d
-Forwarded: no, held by Daniel 2026-11-03 (fork branch vvc-eos-recovery on code.ffmpeg.org/danielcamposramos/FFmpeg)
+Forwarded: no
 Last-Update: 2026-11-03
 
 diff --git a/libavcodec/vvc/dec.c b/libavcodec/vvc/dec.c

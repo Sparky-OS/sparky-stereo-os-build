@@ -1,4 +1,4 @@
-Description: With the browser's own compositor in software, the page's two views are still declared to the desktop (ORDER 616)
+Description: With the browser's own compositor in software, the page's two views are still declared to the desktop
  Under software WebRender (a machine or virtual machine without usable 3D, a blocklisted driver, gfx.webrender.software) the
  native Wayland compositor still gives a WebGL canvas a surface of its own (RenderCompositorNativeSWGL, shared memory buffers),
  but WebGL swaps through SurfaceFactory_Basic there (TexTypeForWebgl answers Unknown under software WebRender), and

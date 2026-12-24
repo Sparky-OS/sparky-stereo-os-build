@@ -6,8 +6,8 @@ Subject: [PATCH] EDITION ONLY: AV1 decoded by a GPU of the computer where one
 VLC 3.0.24 has upstream's hardware-only AV1 decoder (the avcodec submodule
 "ffmpeghw", priority 10001, above dav1d's 10000; Steve Lhomme, cd4d32f71b) but
 builds it for Windows only, so on Linux every AV1 film went to dav1d in
-software and nothing was said. Measured in the edition's rig (queue row 642,
-2026-12-06): a 1920x1080 AV1 film in VLC Stereo +stereo3d24 was decoded by
+software and nothing was said. Measured in the edition's
+rig: a 1920x1080 AV1 film in VLC Stereo +stereo3d24 was decoded by
 dav1d on a computer whose RTX 3060 decodes AV1 (NVDEC), at 13 % of a core.
 
 - The hardware-only decoder is built on Linux too, as VLC 4 builds it
@@ -24,13 +24,13 @@ dav1d on a computer whose RTX 3060 decodes AV1 (NVDEC), at 13 % of a core.
   picture allocation failed" for every frame, measured on the RTX 3060), so
   VDPAU is not tried for AV1 and the RTX 3060 decodes AV1 by NVDEC and copies
   the pictures back (patches 0044 to 0046).
-  Copying back is on by default (Daniel, 2026-12-06: "if a10 can do it, so
-  do any latter hardware").
+  Copying back is on by
+  default.
 - Where no GPU of the computer decodes the film (libmedia-gpu-route 0.2.6,
   media_gpu_route_decoder_told), the reason is logged for every film and
   shown on the picture once in a VLC session ("decoding-said-once"), as VLC
-  Stereo's notices are (Daniel, 2026-11-07: "once per session"; applying it to
-  this sentence is the main session's reading); the other reasons stay with
+  Stereo's notices
+  are; the other reasons stay with
   each film. The interface logs whether it showed a notice or had shown it
   already in this session. A film decoded in software for a choice of the person (copying
   back or Decode on another GPU turned off) says so with that film, as before.
@@ -128,7 +128,7 @@ index 16f8988..366422d 100644
   * written to the log and handed to the interface (the input's "decoding-said"), which shows it once on the picture.
 - * Nothing changes decoder or GPU without telling (Daniel, 2026-11-01: "either it works or not and the user must know"). */
 -static void SayDecoding(decoder_t *dec, const char *text)
-+ * Nothing changes decoder or GPU without telling (Daniel, 2026-11-01: "either it works or not and the user must know").
++ * Nothing changes decoder or GPU without telling.
 + * ONCE: no GPU of this computer decodes the film (libmedia-gpu-route 0.2.6), a fact of the computer and not a choice
 + * the person can change: logged for every film, and the interface shows it once in a VLC session (the input's
 + * "decoding-said-once"), as VLC Stereo's notices are shown. */

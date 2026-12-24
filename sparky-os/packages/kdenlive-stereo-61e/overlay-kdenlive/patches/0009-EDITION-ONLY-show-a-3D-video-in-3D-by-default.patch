@@ -1,6 +1,5 @@
-Description: EDITION-ONLY show a 3D video in 3D by default
- Daniel Ramos, 2026-10-14, answering the stereo integrations study: "Kdenlive
- 3D preview on by default on a stereo desktop: YES." Both monitors now start
+Description: EDITION-ONLY show a 3D video in 3D by default Both
+ monitors now start
  with Preview at 3D (stereo3d_preview and stereo3d_clip_preview, 2). The
  monitor offers 3D only where the compositor takes stereo content
  (StereoLayer::isSupported(): kde_stereo_content_manager_v1 beside

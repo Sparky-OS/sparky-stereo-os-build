@@ -1,5 +1,5 @@
 Description: screencast: a phone's stream shrunk by area integration
- Row 1034, continuation 21. Daniel, 2026-10-22, "agreed": KWin integrates the
+ KWin integrates the
  area for any shrink. The canvas fit of a split-eye panel's stream (r1034-0001)
  took one bilinear sample per output pixel (a GL_LINEAR blit): at a third the
  middle pixel of each 3x3, at two thirds a quarter of a quarter of a lone pixel.
@@ -9,7 +9,7 @@ Description: screencast: a phone's stream shrunk by area integration
  eye's own texels); 1:1 and an enlargement keep the blit. A replicated
  output's eye goes straight into a fitted stream, scaled once.
 Author: Daniel Campos Ramos
-Origin: other, Sparky-OS row 1034
+Origin: other, Sparky Stereo OS
 Forwarded: not-needed
 Last-Update: 2026-12-07
 ---
@@ -38,7 +38,7 @@ index 3131460..59d48db 100644
      return std::array<Rect, 2>{Rect((half - width) / 2, y, width, height), Rect(half + (half - width) / 2, y, width, height)};
  }
  
-+// Row 1034: KWin integrates the area for any shrink (Daniel, 2026-10-22, "agreed"). A picture drawn smaller than its
++// KWin integrates the area for any shrink. A picture drawn smaller than its
 +// source takes every source pixel under each of its pixels, with the area filter the scene draws a declared window's
 +// eyes with (base.frag's stereoAreaSample, in the eye's own texels, nothing from beyond its edges); a picture drawn at
 +// its own size or larger keeps the copy it had.
@@ -109,7 +109,7 @@ index 3131460..59d48db 100644
 -    glClearColor(0, 0, 0, 0);
 -    glClear(GL_COLOR_BUFFER_BIT);
 -    GLFramebuffer::popFramebuffer();
-+    // a stream fitted to another size (row 1034) takes each eye straight from the pair, scaled once into its place there;
++    // a stream fitted to another size takes each eye straight from the pair, scaled once into its place there;
 +    // a stream of the output's own size takes it through the eye buffer, copied 1:1
 +    const bool direct = m_eyePlace[0].size() != destination->size();
 +    if (!direct) {
@@ -134,7 +134,7 @@ index 3131460..59d48db 100644
 +            drawTarget = streamTarget;
 +            drawPlace = Rect(left, top, std::max(1, right - left), std::max(1, bottom - top));
 +        }
-+        // Daniel, 2026-10-22: KWin integrates the area for any shrink
++        // KWin integrates the area for any shrink
 +        const bool shrink = shrinks(eyes->size, drawPlace.size());
 +        GLFramebuffer::pushFramebuffer(drawTarget);
          QMatrix4x4 matrix;
@@ -205,7 +205,7 @@ index 258941f..6cdd581 100644
      std::unique_ptr<ItemTreeView> m_cursorView;
      std::unique_ptr<GLTexture> m_eyeTexture;
 -    // Where each eye goes in the stream's buffer, and the filter: the eye's own half at 1:1, or fitted (row 1034).
-+    // Where each eye goes in the stream's buffer, and the filter: the eye's own half at 1:1, or fitted (row 1034);
++    // Where each eye goes in the stream's buffer, and the filter: the eye's own half at 1:1, or fitted;
 +    // a fitted eye smaller than the eye is drawn through the area filter, a larger one with the blit's GL_LINEAR.
      std::array<Rect, 2> m_eyePlace;
      unsigned int m_eyeFilter = 0x2600; // GL_NEAREST; GL_LINEAR (0x2601) when fitted

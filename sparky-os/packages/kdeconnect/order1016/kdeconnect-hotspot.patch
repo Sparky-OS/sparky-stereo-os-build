@@ -1,12 +1,12 @@
 Description: A paired device asks for a link: the network both are on, or the edition's hotspot, negotiated
- Sparky Stereo OS (row 1016). The plugin kdeconnect_hotspot receives kdeconnect.hotspot.request from a paired
+ Sparky Stereo OS. The plugin kdeconnect_hotspot receives kdeconnect.hotspot.request from a paired
  device: the channels its Wi-Fi can use (or only its bands, or nothing when it cannot say), how it reaches this
  computer and its link there, and the path the person chose. It keeps the network both are on when the device's
  link there is not limited (under 100 Mbit/s or at or under -73 dBm is limited, the Flat Headset app's boundary),
  else starts sparky-stereo-hotspot through pkexec with KDE's own hotspot settings and the device's line, and
  answers that device only (kdeconnect.hotspot) with the name, the security, the password, the band, the channel,
  the width, the generations, this card's own offer and this computer's address on the hotspot. When no Wi-Fi
- both can use exists (Daniel, 2026-12-01: "no compatible wifi, please connect usb cable"), the answer is the USB
+ both can use exists (the person is asked for the USB cable), the answer is the USB
  cable only when sparky-stereo-hotspot says it can carry the link here, else no-path with both sentences; the
  engine's cable verb then brings the device's USB network up as the link and the device is told cable-up with
  this computer's address on it. A person's own choice of the cable goes the same way. A stop request stops the
@@ -16,7 +16,7 @@ Description: A paired device asks for a link: the network both are on, or the ed
  KDE Connect's core gives no plugin a packet of an unpaired device; the plugin never asks for a pairing. Test:
  tests/hotspotplugintest.cpp (KDE Connect's TestDevice, PluginLoader and the core's own receiving slot).
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
-Origin: vendor, https://github.com/Sparky-OS/sparky-stereo-os (queue row 1016)
+Origin: vendor, https://github.com/Sparky-OS/sparky-stereo-os
 Bug-Upstream: none found: invent.kde.org network/kdeconnect-kde and network/kdeconnect-android merge requests searched for "hotspot" and "wifi" on 2026-12-01 (related, not the same: kdeconnect-kde !604 "Implementing link priorities", kdeconnect-android !642 "Allow custom devices to connect across different subnets")
 Forwarded: no
 Assisted-by: Claude Opus 5.5
@@ -30,7 +30,7 @@ index 6e11350..80ca772 100644
      endif()
      add_subdirectory(shareinputdevices)
      add_subdirectory(shareinputdevicesremote)
-+    # Sparky Stereo OS (row 1016): a paired device asks for a link (the network both are on, or the hotspot)
++    # Sparky Stereo OS: a paired device asks for a link (the network both are on, or the hotspot)
 +    add_subdirectory(hotspot)
  endif()
  
@@ -150,8 +150,8 @@ index 0000000..d8b7050
 +#include <QString>
 +#include <QVariantMap>
 +
-+// Which way a paired device and this computer reach each other for a stream (Sparky Stereo OS, row 1016).
-+// Daniel, 2026-12-01: "deault is the best option for both, users don't like to be tied to cables"; the cable is
++// Which way a paired device and this computer reach each other for a stream (Sparky Stereo OS).
++// The default is the best path for both sides, wireless first; the cable is
 +// offered only when no wireless path works, and the person can choose any path.
 +namespace HotspotPath
 +{
@@ -457,9 +457,9 @@ index 0000000..b8ad1e9
 +            body.insert(QStringLiteral("security"), s.password.isEmpty() ? QStringLiteral("open") : QStringLiteral("wpa-psk"));
 +            body.insert(QStringLiteral("password"), s.password);
 +        } else if (status == QProcess::NormalExit && code == 3) {
-+            // no Wi-Fi both can use, or the device could not say: the cable (Daniel: "no compatible wifi, please
-+            // connect usb cable")
-+            // and the engine said whether the cable can carry the link here: it is named only then (continuation 3)
++            // no Wi-Fi both can use, or the device could not say: the cable (the person is asked for the USB
++            // cable)
++            // and the engine said whether the cable can carry the link here: it is named only then
 +            body.insert(QStringLiteral("path"), QStringLiteral("usb"));
 +            body.insert(QStringLiteral("state"), cable == QLatin1String("possible") ? QStringLiteral("usb") : QStringLiteral("no-path"));
 +        } else {
@@ -516,7 +516,7 @@ index 0000000..b8ad1e9
 +}
 +
 +// The end of the casting: the hotspot this plugin started for this device stops; the device goes back to its own
-+// network by itself (Daniel, 2026-11-29: "achivable by simply disabling the hotspot"); a cable still awaited is not
++// network by itself; a cable still awaited is not
 +void HotspotPlugin::stop()
 +{
 +    if (m_cable) {
@@ -574,9 +574,9 @@ index 0000000..64fe89b
 +#define PACKET_TYPE_HOTSPOT_REQUEST QStringLiteral("kdeconnect.hotspot.request")
 +#define PACKET_TYPE_HOTSPOT QStringLiteral("kdeconnect.hotspot")
 +
-+// Sparky Stereo OS (row 1016): a paired device asks for a link to this computer (the Flat Headset app or the VR one,
-+// before a stream). The way is negotiated, never assumed on either side (Daniel, 2026-12-01: "our programs negotiate,
-+// not the link"; "the pc also might have different harware"): the device says what its Wi-Fi can use and how it is
++// Sparky Stereo OS: a paired device asks for a link to this computer (the Flat Headset app or the VR one,
++// before a stream). The way is negotiated, never assumed on either
++// side: the device says what its Wi-Fi can use and how it is
 +// linked now; this computer keeps the network both are on when that link is good, else starts the edition's hotspot
 +// (sparky-stereo-hotspot, through pkexec, on the highest free channel the device named) and answers this device only
 +// with the name, the security, the password, the band, the channel, the width, the generations and this computer's
@@ -665,7 +665,7 @@ index 3e3cf8f..5dffc1e 100644
  target_sources(sendfiletest PRIVATE testdevice.cpp)
  ecm_add_test(smshelpertest.cpp LINK_LIBRARIES ${kdeconnect_libraries})
 +if(${CMAKE_SYSTEM_NAME} STREQUAL "Linux")
-+    # Sparky Stereo OS (row 1016): the hotspot plugin through the core, with a phone's link and a stand-in engine
++    # Sparky Stereo OS: the hotspot plugin through the core, with a phone's link and a stand-in engine
 +    ecm_add_test(hotspotplugintest.cpp LINK_LIBRARIES ${kdeconnect_libraries} KF6::ConfigCore)
 +    target_sources(hotspotplugintest PRIVATE testdevice.cpp)
 +endif()
@@ -684,7 +684,7 @@ index 0000000..932749b
 + * SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
 + */
 +
-+// Sparky Stereo OS (row 1016): the hotspot plugin with KDE Connect's own test devices. A paired phone (a TestDevice,
++// Sparky Stereo OS: the hotspot plugin with KDE Connect's own test devices. A paired phone (a TestDevice,
 +// which records what this computer sends it) gets the plugin from KDE Connect's PluginLoader and its requests; an
 +// unpaired one sends a request through the core's own receiving slot (Device::privateReceivedPacket), which gives it to
 +// no plugin. A stand-in engine reads the request on standard input and answers as sparky-stereo-hotspot does.

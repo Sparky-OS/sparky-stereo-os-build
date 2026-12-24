@@ -294,7 +294,7 @@ index 3ba1351..4c1485b 100644
      getWmClientLeader();
      getWmClientMachine();
 +    // A menu, tooltip or the like that the program mapped itself (override-redirect) keeps the invisible border of an
-+    // output that shows 3D (ORDER 418). The program placed it, so KWin moves it, once, as it is tracked.
++    // output that shows 3D. The program placed it, so KWin moves it, once, as it is tracked.
 +    if (m_output && (isDropdownMenu() || isPopupMenu() || isComboBox() || isTooltip() || isNotification()
 +                     || isCriticalNotification() || isOnScreenDisplay() || isAppletPopup())) {
 +        const RectF kept = StereoDepth::keepPopupInside(m_frameGeometry, m_output->geometryF(), m_output);
@@ -328,7 +328,7 @@ index d2de994..36932ff 100644
 -            place(shellSurface->position());
 +            QPointF position = shellSurface->position();
 +            // a popup of the panel's shell (notification, on-screen display, tooltip, applet popup) keeps the invisible
-+            // border of an output that shows 3D (ORDER 418)
++            // border of an output that shows 3D
 +            if (isNotification() || isCriticalNotification() || isOnScreenDisplay() || isTooltip() || isAppletPopup()) {
 +                LogicalOutput *const output = workspace()->outputAt(position);
 +                const RectF area = workspace()->clientArea(PlacementArea, this, output);
@@ -359,7 +359,7 @@ index d2de994..36932ff 100644
 +    const RectF area = workspace()->clientArea(transientFor()->isFullScreen() ? FullScreenArea : PlacementArea, transientFor());
 +    const RectF bounds = area.translated(-parentPosition);
      const XdgPositioner positioner = m_shellSurface->positioner();
-+    // the invisible border of an output that shows 3D (ORDER 418): the popup keeps this far from the output's edges
++    // the invisible border of an output that shows 3D: the popup keeps this far from the output's edges
 +    LogicalOutput *const output = transientFor()->output();
 +    const RectF inside = StereoDepth::popupArea(area, output).translated(-parentPosition);
  

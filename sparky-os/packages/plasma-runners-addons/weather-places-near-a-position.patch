@@ -2,7 +2,7 @@ Description: applets/weather: find the places nearest to a position in bbcukmet
  A search string that is a geo URI (RFC 5870), "geo:latitude,longitude", asks the BBC's
  locator for the places nearest to that position, nearest first, the position rounded to two
  decimals. No answer gives no result (an error for the caller); an answer with no place gives
- an empty list. Sparky Stereo OS queue row 769.
+ an empty list. Sparky Stereo OS.
 Author: Daniel Campos Ramos
 Forwarded: not-yet
 Last-Update: 2026-12-13

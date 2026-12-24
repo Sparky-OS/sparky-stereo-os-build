@@ -4,7 +4,7 @@ Description: The monitors' 3D options are the layer's Enable 3D and Display Sett
  Left Eye Only, 3D) becomes the stereo layer's own "Enable 3D"
  (Stereo::Enable3DAction, the switch and the words every program on the layer has),
  the view of the left eye below it (choosing it enables 3D again, as in the picture
- programs of ORDER 551c), and "Display Settings…", which opens Display Configuration
+ programs), and "Display Settings…", which opens Display Configuration
  (kcmshell6 kcm_kscreen), where each screen's 3D format and its swap of the eyes are.
  The setting keeps its values: 0 is Enable 3D off (the frames as they are, nothing
  declared), 1 the left eye, 2 3D; a choice saved before reads the same.

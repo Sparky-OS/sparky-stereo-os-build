@@ -21,7 +21,7 @@ Description: fate/hevc: cover deferred multilayer access unit boundaries
  Port to 9.0.2: tests/api/Makefile: the line is added before api-seek, 9.0.2 has no api-movenc and api-movtext entries.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Origin: other, https://code.ffmpeg.org/danielcamposramos/FFmpeg/commit/b9fdfdb4ac5416cdc41f2a95eb22854ee9f63864
-Forwarded: no, held by Daniel 2026-11-03 (fork branch hevc-parser-au-split on code.ffmpeg.org/danielcamposramos/FFmpeg)
+Forwarded: no
 Last-Update: 2026-11-03
 Refreshed for FFmpeg 9.1 (deb-multimedia 10:9.1-dmo1), 2026-11-26: the context moved in FFmpeg 9.1; the lines this patch adds and removes are unchanged
 

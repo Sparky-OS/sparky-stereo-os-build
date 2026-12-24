@@ -279,8 +279,8 @@ index 45003062..0ca702e8 100644
 -        tree.setElement(&button, &card, 0.5);
 -        QCOMPARE(tree.depth(&card), 0.5);
 +        // The strongest shadow on the surface is one whole step, at the element limit; weaker
-+        // ones are a fraction of it (Daniel, 2026-10-23: "more shadow, in or out, means more
-+        // separation").
++        // ones are a fraction of
++        // it.
 +        tree.setElement(&weak, &window, shadowed(0.2));
 +        tree.setElement(&medium, &window, shadowed(0.5));
 +        tree.setElement(&strong, &window, shadowed(1.0));
@@ -857,7 +857,7 @@ index 2de8dd88..80e9440e 100644
 +        const qreal popupShadow = int(0.2 * 255) / 255.0 * (2.0 + 20.0 / 2.0);
 +        const qreal dialogShadow = int(0.3 * 255) / 255.0 * (1.0 + 32.0 / 2.0);
 +
-+        // The theme decides (Daniel, 2026-10-23: "follow the theme"): Breeze's shadows raise its
++        // The theme decides: Breeze's shadows raise its
 +        // buttons, combo boxes and cards; what Breeze draws without a shadow (pressed, checked,
 +        // flat, disabled) lies flat; nothing declares a state's depth. Hovering moves nothing but a
 +        // flat tool button, which rises as Qt raises it (answer 4A). Tabs, rows and delegates
@@ -2123,8 +2123,8 @@ index e71d8bc4..5a6f04c3 100644
 - * The depth an outer shadow gives an element that declares none: one step,
 - * half of the popped limit.
 + * The element range's limit on each side when the user has not set one, in
-+ * pixels of a view 1920 pixels wide (Daniel, 2026-10-23: "items can be slightly
-+ * (+- 0,5 to 1px is what I think for internal elements) either poped or sunk").
++ * pixels of a view 1920 pixels
++ * wide.
   */
 -inline constexpr qreal OuterShadow = 0.5;
 +inline constexpr qreal DefaultElementLimit = 1.0;

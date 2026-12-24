@@ -25,7 +25,7 @@ Description: Xge: keep the extension record for the life of the process
  XextAddDisplay (extutil.c:167) ... 0 bytes inside a block of size 24 free'd
  ... by _xgeDpyClose (Xge.c:231) ... by XCloseDisplay".
 Author: Daniel Campos Ramos
-Origin: vendor, Sparky Stereo OS queue row 762c
+Origin: vendor, Sparky Stereo OS
 Bug-Upstream: none found. Searched 2026-11-21: X.Org libXext main at 4770cdff (src/Xge.c unchanged
  since ed8d50ba apart from casts, NULL checks and unused parameters), its merge requests and issues
  (issue 3, XGE close hooks left behind when libXext is unloaded, is a different fault), Salsa's

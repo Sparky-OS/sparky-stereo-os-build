@@ -18,7 +18,7 @@ Change-Id: If6eb3b12053eab49a4b9077c289bfcc74f331863
 Reviewed-by: David Redondo <qt@david-redondo.de>
 Origin: upstream, https://code.qt.io/cgit/qt/qtbase.git/commit/?id=d6d2a75cdbfe2a97ef211af09b71dd1a6bd00392
 Applied-Upstream: dev (committed 2026-07-09, Qt 6.13), not in 6.11.3 or 6.12.1
-Comment: Carried for queue row 863: a stereo window of its own moved during the backing store's flush made the parent
+Comment: Carried for a stereo window of its own moved during the backing store's flush made the parent
  repaint synchronously from inside that flush, which freed the texture list the flush was reading. The hunk of
  qwaylandwindow_p.h is adapted to 6.11.2 (its context differs); the change is upstream's.
 Forwarded: not-needed

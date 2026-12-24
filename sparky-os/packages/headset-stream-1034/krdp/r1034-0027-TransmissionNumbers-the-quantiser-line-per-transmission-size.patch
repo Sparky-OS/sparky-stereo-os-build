@@ -17,7 +17,7 @@ the size each step sends (applyTransmissionStep), and a size between two rows ta
 the stricter of the two (ours). VA-API HEVC at 3/4 counts 11 to 12 % at 20 with a
 quarter-pixel motion, so its line there is 19.
 
-Row 1034, continuations 21 and 22.
+Each
 
 Assisted-by: Claude Opus 5.5
 ---
@@ -192,7 +192,7 @@ index 6ca57661..b3b82eee 100644
      d->searchRequest = request;
      d->searchRateCapMilliHz = rateCapMilliHz;
 -    if (d->steeringOn && d->steeringNumbers.tier != numbers.tier) {
-+    // the line of the numbers in force at the size sent (continuation 21: a picture below the desktop's size takes its own)
++    // the line of the numbers in force at the size sent (a picture below the desktop's size takes its own)
 +    const QSize desktopPicture = d->search.desktop().isValid() ? d->search.desktop() : d->size;
 +    const double share = request.isValid() && desktopPicture.width() > 0 ? double(request.width()) / desktopPicture.width() : 1.0;
 +    const bool hevcLine = d->activeEncodingMode == EncodingMode::HEVC;

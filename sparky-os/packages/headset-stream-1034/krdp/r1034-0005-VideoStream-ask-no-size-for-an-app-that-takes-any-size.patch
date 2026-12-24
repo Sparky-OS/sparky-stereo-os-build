@@ -1,12 +1,12 @@
 Description: VideoStream: ask no size for an app that takes any size; the compositor sends its transmission size
- Row 1034, continuation 9. An app that takes one size keeps asking the panel's
+ An app that takes one size keeps asking the panel's
  capture size as the stream's canvas. An app that takes any size asks nothing:
  the compositor (KWin +stereo3d73) sends the transmission size Display
  Settings gives the phone's screen, never above the panel the screen was made
  with, which is the bound KRdp declared when it asked for the screen. A size
  it gives is logged with the bound; one above the bound is marked.
 Author: Daniel Campos Ramos
-Origin: other, Sparky-OS row 1034
+Origin: other, Sparky Stereo OS
 Forwarded: not-needed
 Last-Update: 2026-12-06
 ---

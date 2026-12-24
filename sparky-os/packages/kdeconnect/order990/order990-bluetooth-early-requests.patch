@@ -15,7 +15,7 @@ Description: Bluetooth: keep requests that come before the worker thread is read
  Upstream removed AsyncLinkProvider in 13f2600eb ("Run Bluetooth on the
  main thread"), so this is for the 26.04 series only.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
-Origin: vendor, https://github.com/Sparky-OS/sparky-stereo-os (queue row 990, fork branch order990)
+Origin: vendor, https://github.com/Sparky-OS/sparky-stereo-os (fork branch order990)
 Bug-Upstream: none found: invent.kde.org network/kdeconnect-kde master, merge requests and bugs.kde.org searched 2026-11-28 (see the recipe README)
 Forwarded: no
 Assisted-by: Claude Opus 5.5

@@ -4,9 +4,9 @@ Date: Mon, 7 Dec 2026 13:29:47 -0300
 Subject: [PATCH] PanelDescriptor: a link format the app only guessed is set
  aside, and the computer calibrates
 
-Row 1034, continuation 21. The Android app's own Automatic link format is a guess on the
+The Android app's own Automatic link format is a guess on the
 phone from the Wi-Fi link's rates; KRdp took it for a format the person chose, so the
-calibration Daniel asked for (2026-12-04: measured on the target) never ran. The app now
+calibration, measured on the target, never ran. The app now
 marks its guess ("linkFormatAutomatic": true). For an app that takes any size and sends the
 mark, the descriptor is taken as on the native link where the confirmed descriptor reaches
 the phone (this server's own discovery, ssdp and usb, and a descriptor file), and the
@@ -34,7 +34,7 @@ index c2ff9694..e91c4286 100644
      }
 +    void phonesOwnGuess()
 +    {
-+        // Row 1034, continuation 21: the app's own Automatic link format is marked; the computer then calibrates, as on
++        // The app's own Automatic link format is marked; the computer then calibrates, as on
 +        // the native link. A format without the mark is the person's, and an older app's (no "anySize") is kept too.
 +        KRdp::PanelDescriptor panel{.identity = QStringLiteral("phone"), .name = QStringLiteral("Phone"), .pixels = {2400, 1080}, .millimeters = {150, 68},
 +                                    .linkFormat = KRdp::PanelDescriptor::LinkFormat::HalfTopBottom720};
@@ -86,7 +86,7 @@ index b44d5677..fc1aafdd 100644
      }
 +    void phonesOwnGuess_data()
 +    {
-+        // Row 1034, continuation 21: what the phone reads back. Through this server's own discovery a guessed link format
++        // What the phone reads back. Through this server's own discovery a guessed link format
 +        // is set aside (the native link, the mark kept); through KDE Connect, whose plugin gives the phone its own
 +        // descriptor back, and for a format the person chose, the format stays.
 +        QTest::addColumn<QString>("transport");
@@ -158,7 +158,7 @@ index 24c21d60..edb1feec 100644
          sendErrorReply(QDBusError::AccessDenied, QStringLiteral("StereoDroidVR requires KDE Connect pairing"));
          return {};
      }
-+    // Row 1034: a link format the app only guessed (its own Automatic) is set aside and the computer calibrates, where the
++    // A link format the app only guessed (its own Automatic) is set aside and the computer calibrates, where the
 +    // descriptor confirmed here reaches the phone (this server's own discovery, "ssdp" and "usb", writes it into the phone's
 +    // connect message), so the app learns it and shows the stream as on the native link. KDE Connect's plugin answers the
 +    // phone with the phone's own descriptor ("The descriptor is confirmed unchanged in the connection reply"), so there
@@ -188,7 +188,7 @@ index 52bc4628..27ab452c 100644
              return 1;
          }
 -        controller.setVirtualMonitor({panel->identity, panel->pixels, panel->scale, panel});
-+        // Row 1034: a descriptor file is read as this server's own discovery reads a phone's: a link format the app only
++        // A descriptor file is read as this server's own discovery reads a phone's: a link format the app only
 +        // guessed is set aside and the computer calibrates (PanelSessionService for the transports).
 +        const auto calibrated = panel->calibratedByTheComputer();
 +        if (calibrated.linkFormat != panel->linkFormat) {
@@ -254,16 +254,16 @@ index aa07f83d..c4427f5e 100644
      // Row 1034: the phone's app takes a picture of any size up to its panel on every codec (descriptor key "anySize",
      // optional; an older app sends none and takes exactly the size it was offered).
      bool anySize = false;
-+    // Row 1034: the link format is the app's own guess (its "Automatic" link format, chosen on the phone from the Wi-Fi
++    // The link format is the app's own guess (its "Automatic" link format, chosen on the phone from the Wi-Fi
 +    // link's rates), not a format the person chose (descriptor key "linkFormatAutomatic", optional; an older app sends
 +    // none, and a format it names is the person's).
 +    bool linkFormatAutomatic = false;
      QSize capturePixels() const;
-+    // The descriptor a server that measures the link itself works with (Daniel, 2026-12-04: the transmission resolution is
-+    // calibrated on the target): an app that takes any size and only guessed its link format is taken as on the native
++    // The descriptor a server that measures the link itself works with (the transmission resolution is calibrated on the
++    // target): an app that takes any size and only guessed its link format is taken as on the native
 +    // link, so the computer calibrates; a format the person chose, and an older app's, stay as they are. The mark stays,
-+    // so the confirmed descriptor tells the app its guess was set aside (row 1034, continuation 21; the reading is the
-+    // main session's).
++    // so the confirmed descriptor tells the app its guess was set
++    // aside.
 +    PanelDescriptor calibratedByTheComputer() const;
      QSize encodedPixels() const;
  

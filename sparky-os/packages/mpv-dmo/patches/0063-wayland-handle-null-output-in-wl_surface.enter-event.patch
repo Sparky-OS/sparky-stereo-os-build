@@ -1,7 +1,7 @@
 Description: wayland: handle null output in wl_surface.enter event
  This is seemingly possible: https://wayland.freedesktop.org/docs/book/Message_XML.html#allow-nulltrue--false
  .
- Sparky Stereo OS: carried as it is (row 835). A surface's enter event names every wl_output resource the client holds for that output, also one that another library on the same connection bound (libstereo-declare 1.11.0 to 1.12.1 did), and mpv dereferenced the output it did not find: SIGSEGV in surface_handle_enter at the first frame. Pull request 18346.
+ Sparky Stereo OS: carried as it is. A surface's enter event names every wl_output resource the client holds for that output, also one that another library on the same connection bound (libstereo-declare 1.11.0 to 1.12.1 did), and mpv dereferenced the output it did not find: SIGSEGV in surface_handle_enter at the first frame. Pull request 18346.
 Origin: upstream, https://github.com/mpv-player/mpv/commit/f4d13e1c2c91f3a56e589aef9cb44cbc02e26e47
 Author: llyyr
 Applied-Upstream: v0.42.0

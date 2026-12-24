@@ -82,7 +82,7 @@ index 0000000..f9a633b
 --- /dev/null
 +++ b/stereo_werkkzeug/editor/tests/room-scenarios.inc
 @@ -0,0 +1,189 @@
-+// The preview's picture and its place (row 1012). Included by editor-proof.cpp, inside its own namespace.
++// The preview's picture and its place. Included by editor-proof.cpp, inside its own namespace.
 +//
 +// A picture belongs inside the room the preview's layout gives it; the line under it ("the texture on an object,
 +// each eye 768 × 768 pixels") is the window's own text and is never covered. Measured for the texture itself and

@@ -4,15 +4,15 @@ Date: Wed, 18 Nov 2026 06:24:51 -0300
 Subject: [PATCH 5/6] opengl: Filter stereo eyes in local texels with identical weights
 
 Two identical eyes handed to KWin came out differing by one 8-bit value at some
-pixels after the one resize at the output (55 pixels on AMD, 97 on NVIDIA, as
-lane 501 measured), because the eye's filter weights were computed in
+pixels after the one resize at the output (55 pixels on AMD, 97 on NVIDIA,
+measured), because the eye's filter weights were computed in
 whole-buffer coordinates, where the right eye's offset changes the rounding.
 The weights are now computed in each eye's own texels (the vertex shader hands
 the fragment shader the eye-local coordinate) and the four texels are fetched
 explicitly, so equal data gives equal weights. A flat picture stays flat:
 identical eyes in, identical eyes out.
 
-Found and written by lane 501 (Spirula Studio's stereo view), taken from its
+Found with Spirula Studio's stereo view; taken from
 commit e663fab1a on the +stereo3d54 tree; it applies unchanged to +stereo3d58,
 whose shader around the area filter is the same.
 

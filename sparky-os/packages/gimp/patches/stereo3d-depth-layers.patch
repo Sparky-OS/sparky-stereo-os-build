@@ -28,7 +28,7 @@ Description: depth layers: a layer group at one depth, each eye's picture, the p
  gimp-depth-layer-new, -get-depth, -set-depth and -new-from-eye, for the
  core only (pdb/groups/depth_layer.pdb exports nothing to libgimp).
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
-Origin: other, Sparky Stereo OS (queue row 137 with row 148, the stereo GIMP's milestone 2)
+Origin: other, Sparky Stereo OS
 Forwarded: no
 Last-Update: 2026-11-26
 ---
@@ -1652,7 +1652,7 @@ index 0000000..026bd5e
 + * along with this program.  If not, see <https://www.gnu.org/licenses/>.
 + */
 +
-+/*  The pop and sink keys of depth layers (queue row 148): while one of
++/*  The pop and sink keys of depth layers: while one of
 + *  the two is held over the canvas, the pointer's movement, with the
 + *  tool's drag or without it, moves the depth layer of the selected layer
 + *  forward (pop) or back (sink), and the tool does not see that movement.
@@ -1983,7 +1983,7 @@ index e756fa0..df2e4d4 100644
   *  zink, GTK 3 draws an X11 window that holds an OpenGL area black, so
   *  the canvas's window is never given one there.
 + *
-+ *  A third kind is an image with depth layers (queue row 148): each eye
++ *  A third kind is an image with depth layers: each eye
 + *  is the image's own picture with every depth layer moved by its half of
 + *  the depth (core/gimpeyeprojectable.c).  With eye layers too, each eye
 + *  shows its own eye layer under the depth layers; a packed picture in an

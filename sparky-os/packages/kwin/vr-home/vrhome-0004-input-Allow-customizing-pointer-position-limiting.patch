@@ -7,7 +7,7 @@ Add a settable callback to PointerInputRedirection that allows
 plugins to override pointer position constraints.
 
 Origin: other, https://invent.kde.org/plasma/kwin/-/merge_requests/8671 (commit d65d60abb519aa3d175edda0f7bd068b6699f27a)
-Carried for Plasma Stereo VR Home (row 1092): the laser's hit is the pointer's place.
+Carried for Plasma Stereo VR Home: the laser's hit is the pointer's place.
 Adapted to 6.7.4: the default limiter keeps 6.7.4's interactiveOutputAt() and its early return when no interactive
 output holds the position (the merge request's base used outputAt()).
 

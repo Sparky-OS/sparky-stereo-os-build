@@ -32,8 +32,8 @@ says so: a message in its log and the dialog "3D video shown at reduced
 width". Below 5, or when the declaration fails, the dialog is "3D video shown
 flat" and the log says why, instead of one view shown as if it worked. The
 Wayland path says the same when its declaration fails. Each dialog shows once
-per VLC session, each kind once (Daniel, 2026-11-07: "once per session (your
-choice was right)"); the log line is written for every video.
+per VLC session, each kind
+once; the log line is written for every video.
 
 A video window that the window manager manages itself (VLC without the Qt
 interface's embedded video) keeps stereo_declare_x11() and
@@ -159,8 +159,8 @@ Assisted-by: Claude Sonnet 5.5 via Claude Code
 +
 +/**
 + * Whether this is the first time in this VLC session that the notice of that
-+ * name is asked for: the dialogs show once per session (Daniel, 2026-11-07:
-+ * "once per session"), each kind once, while the log says it every time.
++ * name is asked for: the dialogs show once per
++ * session, each kind once, while the log says it every time.
 + */
 +static bool FirstNotice (vout_display_t *vd, const char *name)
 +{

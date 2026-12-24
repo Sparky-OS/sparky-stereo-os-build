@@ -15,7 +15,7 @@ Description: fate/vvc: test base pictures and SEI in multilayer access units
  Port to 9.0.2: tests/fate/vvc.mak: the hunk lists are placed by 9.0.2 context (fate-vvc-eos-cra sits beside them).
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Origin: other, https://code.ffmpeg.org/danielcamposramos/FFmpeg/commit/edfce157285004d8311c4c60cd2419910f3a4f84
-Forwarded: no, held by Daniel 2026-11-03 (fork branch vvc-layer-au on code.ffmpeg.org/danielcamposramos/FFmpeg)
+Forwarded: no
 Last-Update: 2026-11-03
 
 diff --git a/tests/fate/vvc.mak b/tests/fate/vvc.mak

@@ -6,7 +6,7 @@ Subject: [PATCH] PipeWireSourceStream: report buffers that carry no memory
 
 A buffer whose data type is neither MemFd, DmaBuf nor MemPtr (SPA_ID_INVALID when the producer
 never filled it) gave a warning for every frame and no picture, with nothing reported to the
-stream's owner (row 1034: 1193 lines in 20 s while the headset's picture stayed frozen). The
+stream's owner (1193 lines in 20 s while the headset's picture stayed frozen). The
 first is logged, and after about a second (60 buffers) the new signal unreadableBuffers is
 emitted once, forwarded by PipeWireProduce as encodingError (errorFound of the encoded stream).
 
@@ -67,7 +67,7 @@ index 6aa1bae..5c6cf3d 100644
 -            qCWarning(PIPEWIRE_LOGGING) << "unsupported buffer type" << spaBuffer->datas->type;
 +        // A buffer without readable memory gives no picture. Say so once when it starts rather than for every frame,
 +        // and report it when it lasts, so that the stream's owner can tell the person instead of showing a still
-+        // picture (row 1034: a renegotiated screencast whose producer never filled its buffers).
++        // picture (a renegotiated screencast whose producer never filled its buffers).
 +        if (d->m_unreadableBuffers++ == 0) {
 +            if (spaBuffer->datas->type == SPA_ID_INVALID) {
 +                qCWarning(PIPEWIRE_LOGGING) << "invalid buffer type: the stream's buffers carry no memory";

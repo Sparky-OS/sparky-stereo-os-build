@@ -19,7 +19,7 @@ Description: avcodec/ac3_parser: separate sync headers from full bitstream info
  Assisted-by: GPT-6 via Codex
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Origin: other, https://code.ffmpeg.org/danielcamposramos/FFmpeg/commit/9b26375024f52ba8a69701f142519facae666738
-Forwarded: no, held by Daniel 2026-11-03 (fork branch ac3-parser-short-header on code.ffmpeg.org/danielcamposramos/FFmpeg)
+Forwarded: no
 Last-Update: 2026-11-03
 
 diff --git a/libavcodec/ac3_parser.c b/libavcodec/ac3_parser.c

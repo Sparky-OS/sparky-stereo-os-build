@@ -19,7 +19,7 @@ Description: fate/vvc: cover multilayer parser access units and timestamps
  Port to 9.0.2: tests/api/Makefile and tests/fate/api.mak: placed by 9.0.2 context (no api-enc-parser entries).
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Origin: other, https://code.ffmpeg.org/danielcamposramos/FFmpeg/commit/5cdd521364ca0e585954411b451625892ca2996c
-Forwarded: no, held by Daniel 2026-11-03 (fork branch vvc-parser-layer1 on code.ffmpeg.org/danielcamposramos/FFmpeg)
+Forwarded: no
 Last-Update: 2026-11-03
 Refreshed for FFmpeg 9.1 (deb-multimedia 10:9.1-dmo1), 2026-11-26: the context moved in FFmpeg 9.1; the lines this patch adds and removes are unchanged
 

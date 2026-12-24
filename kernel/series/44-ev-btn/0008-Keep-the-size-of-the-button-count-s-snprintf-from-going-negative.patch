@@ -21,12 +21,12 @@ once per boot, at the first input device's uevent, and the kernel is tainted
 of key data that the second pass does for a small buffer works from a length
 that is too small. Use max(size - len, 0), as the lines around it do.
 
-[ORDER 664: not part of Tomasz Pakuła's posted series; found on two installed machines on 2026-11-17 and 18
+[not part of Tomasz Pakuła's posted series; found on two installed machines on 2026-11-17 and 18
 (kernel 7.3.4-stereo3d18). A follow-up of 0002-Add-info-about-EV-BTN.patch of this group, kept as a patch of its own
 so the group's first six stay the text as posted.
 Description: the modalias measuring pass no longer warns in vsnprintf() and counts the button count's characters
 Origin: vendor, Sparky Stereo OS
-Forwarded: no (the facts for a note to the series' author are prepared, row 664)
+Forwarded: no (the facts for a note to the series' author are prepared)
 Last-Update: 2026-11-25
 Proof: the function's own text from the patched tree, built against a shim with the kernel's size check: before, one
 warning and a measured length 2 short for a 1-digit count; after, no warning and the measured length equal to the

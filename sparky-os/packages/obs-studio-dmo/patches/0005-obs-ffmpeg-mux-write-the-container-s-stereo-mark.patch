@@ -3,7 +3,7 @@ Description: obs-ffmpeg-mux: write the container's stereo mark
  stream: Matroska writes StereoMode (RFC 9559 5.1.4.1.28.3) and MP4 the st3d box, which FFmpeg writes only at
  FF_COMPLIANCE_UNOFFICIAL, set for MP4 with a stereo layout only.
 Author: Daniel Campos Ramos
-Origin: other, Sparky Stereo OS (ORDER 61, milestone 2)
+Origin: other, Sparky Stereo OS
 Forwarded: no, OBS asks for human-written submissions only (CONTRIBUTING.md, AI/Machine Learning Policy)
 Last-Update: 2026-11-21
 ---

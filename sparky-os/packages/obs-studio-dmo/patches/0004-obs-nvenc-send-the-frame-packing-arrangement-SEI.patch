@@ -3,7 +3,7 @@ Description: obs-nvenc: send the frame packing arrangement SEI
  D.2.16, sent with every picture of H.264 and HEVC: both eye orders, quincunx, frames in turn with
  current_frame_is_frame0_flag alternating; HEVC only for types 3 to 5 (Table D.8), any other told in the log.
 Author: Daniel Campos Ramos
-Origin: other, Sparky Stereo OS (ORDER 61, milestone 2)
+Origin: other, Sparky Stereo OS
 Forwarded: no, OBS asks for human-written submissions only (CONTRIBUTING.md, AI/Machine Learning Policy)
 Last-Update: 2026-11-21
 ---

@@ -4,8 +4,9 @@ Date: Mon, 7 Dec 2026 00:47:09 -0300
 Subject: [PATCH] NVENC: convert the picture on the card with the BT.709 matrix
 
 The H.264 and HEVC NVENC encoders converted every picture from RGBA to 4:2:0 with
-swscale on the processor, about two thirds of the producer thread's time (row 1034:
-15.9 of krdpserver's 16.8 processor seconds in 20 s at 1080p60 with H.264). The
+swscale on the processor, about two thirds of the producer thread's time (15.9 of
+krdpserver's 16.8 processor seconds in 20 s at 1080p60 with
+H.264). The
 picture is now uploaded to the shared CUDA device once and converted there by
 scale_cuda with the BT.709 matrix in the stream's range (FFmpeg 9.0 and newer,
 9bbe8397e2c0 by Zhao Zhili), padded to even sizes by pad_cuda, and NVENC takes the
@@ -198,7 +199,7 @@ index 690d5c9..dbddbe4 100644
 +AVBufferRef *Encoder::sharedCudaDevice()
 +{
 +    // Without a device of its own an NVIDIA encoder makes a CUDA context at each open, and a rebuild at a new picture
-+    // size (the stream resized while streaming) then held the stream for about 240 ms on an RTX 3060 (row 1034). Kept
++    // size (the stream resized while streaming) then held the stream for about 240 ms on an RTX 3060. Kept
 +    // for the process's life; null when CUDA cannot start.
 +    static AVBufferRef *device = [] {
 +        AVBufferRef *made = nullptr;

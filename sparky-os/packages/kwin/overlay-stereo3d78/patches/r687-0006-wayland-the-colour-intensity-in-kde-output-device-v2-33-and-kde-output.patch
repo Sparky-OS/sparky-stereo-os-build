@@ -1,11 +1,11 @@
 Description: wayland: the colour intensity in kde_output_device_v2 33 and kde_output_configuration_v2 31
- The output's colour intensity (row 687) reaches clients: capability color_intensity, the color_intensity event
+ The output's colour intensity reaches clients: capability color_intensity, the color_intensity event
  (10000 as the colours are, sent rounded since the setting is kept as a float) and the set_color_intensity request
  (0 to 20000; above it, or on an output without the capability, the configuration fails). The output management
  global is advertised at version 31. The in-tree copies of the two protocols follow plasma-wayland-protocols
  +stereo3d16, and the top CMakeLists.txt takes them while the installed protocol has no color_intensity.
 Author: Daniel Campos Ramos
-Origin: other, Sparky-OS row 687 (lane bundle kwin-order687.bundle, commit 8f5e4ec)
+Origin: other, Sparky Stereo OS (commit 8f5e4ec)
 Forwarded: not-needed
 Last-Update: 2026-12-11
 ---
@@ -27,8 +27,8 @@ index e64d478..41f4d82 100644
  endif()
  # kde_stereo_depth_v1 came with version 3 of kde-stereo-content-v1; stereo_glasses with version 29 of kde-output-device-v2,
 -# stereo_sequential_displayport with version 30; transmission_size and automatic_mode with version 32 (row 1034)
-+# stereo_sequential_displayport with version 30; transmission_size and automatic_mode with version 32 (row 1034); color_intensity
-+# with version 33 (row 687)
++# stereo_sequential_displayport with version 30; transmission_size and automatic_mode with version 32; color_intensity
++# with version 33
  if(NOT _kwin_output_device_xml MATCHES "stereo_l_depth_graphics" OR NOT _kwin_output_device_xml MATCHES "stereo_glasses" OR NOT _kwin_output_device_xml MATCHES "transmission_size"
 +   OR NOT _kwin_output_device_xml MATCHES "color_intensity"
     OR NOT _kwin_output_device_xml MATCHES "name=\"interlaced\" value=\"0x2000000\"" OR NOT _kwin_output_device_xml MATCHES "stereo_sequential_displayport" OR NOT _kwin_stereo_content_xml MATCHES "kde_stereo_depth_v1"
@@ -42,7 +42,7 @@ index dcf65c7..273bc60 100644
          StereoGlasses = 1 << 24,
          TransmissionSize = 1 << 25,
          AutomaticMode = 1 << 26,
-+        // row 687: KWin applies the output's colour intensity (its OpenGL output pass)
++        // KWin applies the output's colour intensity (its OpenGL output pass)
 +        ColorIntensity = 1 << 27,
      };
      Q_DECLARE_FLAGS(Capabilities, Capability)
@@ -89,7 +89,7 @@ index 3883919..b7b7c29 100644
      scheduleDone();
  }
  
-+// row 687: 10000 the colours as they are; the stored value is a float, so it is sent rounded
++// 10000 the colours as they are; the stored value is a float, so it is sent rounded
 +void OutputDeviceV2InterfacePrivate::sendColorIntensity(Resource *resource)
 +{
 +    if (resource->version() >= KDE_OUTPUT_DEVICE_V2_COLOR_INTENSITY_SINCE_VERSION
@@ -147,7 +147,7 @@ index e751529..67de17a 100644
      config.changeSet(handle)->automaticMode = bool(enabled);
  }
  
-+// row 687: 0 grey, 10000 the colours as they are, 20000 twice their chroma; a stereo pair's partner follows in
++// 0 grey, 10000 the colours as they are, 20000 twice their chroma; a stereo pair's partner follows in
 +// Workspace::applyOutputConfiguration
 +void OutputConfigurationV2Interface::kde_output_configuration_v2_set_color_intensity(Resource *resource, wl_resource *outputdevice, uint32_t intensity)
 +{

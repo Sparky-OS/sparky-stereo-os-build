@@ -2,8 +2,9 @@ From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Date: Wed, 18 Nov 2026 13:00:00 -0300
 Subject: [PATCH] A flip Xwayland completes as SUBOPTIMAL_COPY is not a copy
 
-The pair rule (glx_stereo_pair.h, ORDER 561b: one copy tolerated, two take the
-declaration back, three flips return it) reads the mode of a Present
+The pair rule (glx_stereo_pair.h, one copy tolerated, two take the declaration back,
+three flips return
+it) reads the mode of a Present
 completion: flipped when it is FLIP, copied otherwise. Xwayland completes a
 flip as SUBOPTIMAL_COPY while a compositor's dmabuf feedback for the window's
 surface is still unread (xwl_present_maybe_set_reason), and the surface of a

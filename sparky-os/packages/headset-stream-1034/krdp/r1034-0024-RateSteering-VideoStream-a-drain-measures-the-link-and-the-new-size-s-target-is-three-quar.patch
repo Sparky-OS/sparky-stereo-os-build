@@ -8,9 +8,8 @@ While the stream drains the link before a new size the link is the limit, so
 the bytes acknowledged over a drain of half a second or more are what it
 carries; the new size's target is set from it before the encoder starts again
 (one key frame still). Before, a size started at its own ceiling (8.4 Mbit/s at
-1440x810 on a 3 Mbit/s link, row c19-t5-n3) until a lowering was judged.
+1440x810 on a 3 Mbit/s link) until a lowering was judged.
 
-Row 1034, continuation 19.
 
 Assisted-by: Claude Opus 5.5
 ---
@@ -53,7 +52,7 @@ index 3c27d2d3..a4fe65fc 100644
      }
 +    // What the link carried while the stream drained it before a new size (the acknowledged bytes over the drain, when it
 +    // lasted long enough to be the link's rate): kept as what the link was last found to carry, and the current size's
-+    // target is set again from it. Ours, continuation 19. Returns the new target.
++    // target is set again from it. Ours. Returns the new target.
 +    quint32 linkMeasured(double bitsPerSecond)
 +    {
 +        if (bitsPerSecond > 0) {

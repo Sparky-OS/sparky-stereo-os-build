@@ -49,7 +49,7 @@ index 24391b8a0c..6ddab3e9f2 100644
  void QuickStereoTest::testPointer()
  {
 -    options->setStereoSunkLimit(12);
-+    // the window beneath the active one is a layer of the limit, a fifth: 12 pixels of a view 1920 wide, 2 of this one (ORDER 464)
++    // the window beneath the active one is a layer of the limit, a fifth: 12 pixels of a view 1920 wide, 2 of this one
 +    options->setStereoSunkLimit(60);
      std::unique_ptr<KWayland::Client::Surface> surface(Test::createSurface());
      std::unique_ptr<Test::XdgToplevel> toplevel(Test::createXdgToplevelSurface(surface.get()));
@@ -63,7 +63,7 @@ index fa7a6e1c72..f629efeaf8 100644
  static constexpr qreal s_sunkLimit = 192;
  static constexpr qreal s_poppedLimit = 96;
 -static constexpr int s_sunk = -32;
-+// the window right beneath the active one: one layer of the sunk range, a fifth of the limit (ORDER 464; before it was the limit itself, 32)
++// the window right beneath the active one: one layer of the sunk range, a fifth of the limit (before it was the limit itself, 32)
 +static constexpr int s_sunk = -6;
  // the animations run this many times slower, so that captures land along the motions
  static constexpr qreal s_slow = 10;
@@ -77,7 +77,7 @@ index 9827b88e00..576b890228 100644
  void StereoDepthPinnedStackTest::testMenuAndSubMenu()
  {
 -    // two layers: the menu a half step out, the sub-menu a whole span out
-+    // the menu two limits out (one over the pinned window), the sub-menu three: one limit per level (Daniel, 2026-11-08)
++    // the menu two limits out (one over the pinned window), the sub-menu three: one limit per level
      auto pinned = createPinned();
      auto menu = createMenu(*pinned, Qt::green, QPoint(20, 20), QSize(60, 40));
      auto subMenu = createMenu(*menu, Qt::blue, QPoint(50, 10), QSize(60, 40));
@@ -95,7 +95,7 @@ index 9827b88e00..576b890228 100644
  {
 -    // three layers, each nearer than the one under it: 1 1/3, 1 2/3 and 2 limits. A critical
 -    // notification is stacked over the menus
-+    // the menu two limits out and the sub-menu three; a critical notification stacked over the menus keeps the share of ORDER 442 (the
++    // the menu two limits out and the sub-menu three; a critical notification stacked over the menus keeps the share (the
 +    // layers over the pinned window share one more limit), so it is at 2 limits
      auto pinned = createPinned();
      auto menu = createMenu(*pinned, Qt::green, QPoint(20, 20), QSize(60, 40));
@@ -153,7 +153,7 @@ index 9360b85637..6749ac8f57 100644
  static constexpr qreal s_sunkLimit = 96;
  static constexpr qreal s_poppedLimit = 48;
  static constexpr int s_sunk = -16;
-+// the window right beneath the active one: one layer of the sunk range, a fifth of the limit (ORDER 464; before it was the limit itself)
++// the window right beneath the active one: one layer of the sunk range, a fifth of the limit (before it was the limit itself)
 +static constexpr int s_beneath = -3;
  static constexpr int s_popped = 8;
  
@@ -216,7 +216,7 @@ index 352ba85f28..f143438193 100644
 -    QVERIFY(subMenuParallax <= s_popped);
 -    QCOMPARE(std::max({appletParallax, menuParallax, subMenuParallax}), s_popped);
 +    // one popped limit per level of the chain, from the screen (the panel's popup is the first level), whatever the order the windows were
-+    // raised in; never behind what a popup was opened from (Daniel, 2026-11-08)
++    // raised in; never behind what a popup was opened from
 +    QCOMPARE(appletParallax, s_popped);
 +    QCOMPARE(menuParallax, 2 * s_popped);
 +    QCOMPARE(subMenuParallax, (subMenuOfMenu ? 3 : 2) * s_popped);
@@ -229,7 +229,7 @@ index 352ba85f28..f143438193 100644
      qInfo() << "measured at Daniel's limit: popup" << appletParallax << "menu" << menuParallax << "sub-menu" << subMenuParallax;
 -    QCOMPARE(menuParallax, 5);
 -    QCOMPARE(subMenuParallax, 5);
-+    // one limit per level: the panel's popup 5, its menu and the sub-menu beside it 10 (ORDER 464; before, the share put both at 5)
++    // one limit per level: the panel's popup 5, its menu and the sub-menu beside it 10 (before, the share put both at 5)
 +    QCOMPARE(menuParallax, 10);
 +    QCOMPARE(subMenuParallax, 10);
  }
@@ -270,14 +270,14 @@ index 0000000000..c8257bcb31
 +{
 +
 +/**
-+ * The levels of the window stack and of a chain of menus on a stereo output (ORDER 464). The windows beneath the active one step back
++ * The levels of the window stack and of a chain of menus on a stereo output. The windows beneath the active one step back
 + * from the screen in their stacking order a layer each, a layer being a fifth of the sunk limit: the first right behind the
 + * screen, and when they fill the range the rest share the limit, never behind the wallpaper (+39 and +46 shared the range among them, so the one
-+ * window beneath the active one was at the limit, the wallpaper's depth: Daniel, 2026-11-08, "unselected window dropping to the
-+ * bottom when two windows are present"). A chain of n menus (and a sub-menu larger than the output room) puts level n at n popped
++ * window beneath the active one was at the limit, the wallpaper's depth: an unselected window dropped to the bottom when two windows were
++ * present). A chain of n menus (and a sub-menu larger than the output room) puts level n at n popped
 + * limits from its base, the screen for a plain window and the window's own level for one kept above the others, whatever the length
-+ * of the chain (+39 and +46 shared the limit among the chain, which moved a parent when a sub-menu opened: Daniel, 2026-11-08, "two
-+ * menu levels will yeld twice the separation from the screen, three levels the same"). The depth is read from a capture: the
++ * of the chain (+39 and +46 shared the limit among the chain, which moved a parent when a sub-menu
++ * opened). The depth is read from a capture: the
 + * parallax of a box is the horizontal distance of its colour in the left eye's half to the same colour in the right eye's half.
 + */
 +class StereoDepthStackTest : public QObject
@@ -486,7 +486,7 @@ index 0000000000..c8257bcb31
 +{
 +    QFETCH(int, levels);
 +    QFETCH(bool, pinned);
-+    // Daniel, 2026-11-08: "two menu levels will yeld twice the separation from the screen, three levels the same". Level n is n popped
++    // Level n is n popped
 +    // limits from its base, the screen for a plain window and the window's own level for one kept above the others, whatever the length
 +    // of the chain; a menu opened alone is at the limit; opening a sub-menu moves nothing above it; each level is above its parent.
 +    auto window = createWindow(Qt::gray, QPoint(10, 10), QSize(200, 200));
@@ -582,7 +582,7 @@ index 0000000000..c8257bcb31
 +void StereoDepthStackTest::testSubMenuLargerThanTheRoomKeepsItsLevel()
 +{
 +    // a sub-menu taller than the output room inside the 10 pixel border cannot fit; it is capped to the border and keeps its level, a
-+    // step nearer than its menu and above it (Daniel, 2026-11-08: "capped to the same 10px invisible fence ... keeps its depth level"),
++    // step nearer than its menu and above it,
 +    // where the edge rule dropped it to the screen's level, behind its parent
 +    auto window = createWindow(Qt::gray, QPoint(10, 10), QSize(200, 200));
 +    QVERIFY(window->window);

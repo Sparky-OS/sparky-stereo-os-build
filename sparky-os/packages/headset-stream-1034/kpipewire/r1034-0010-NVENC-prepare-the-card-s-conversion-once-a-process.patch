@@ -7,7 +7,7 @@ Subject: [PATCH] NVENC: prepare the card's conversion once a process, never in
 The first card graph of a process waited about 7 s while the NVIDIA driver
 compiled scale_cuda's kernels (their PTX) on an RTX 3060 with an empty compile
 cache; a headset stream then sent nothing, and on HEVC its sender fell back to
-H.264 after 5 s without an acknowledgement (row 1034). The driver keeps the
+H.264 after 5 s without an acknowledgement. The driver keeps the
 compiled kernels only in its disk cache, never within the process: with the cache
 switched off, two scale_cuda in one process took 14.4 s.
 

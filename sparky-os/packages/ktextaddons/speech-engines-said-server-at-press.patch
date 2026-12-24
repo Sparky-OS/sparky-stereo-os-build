@@ -29,12 +29,12 @@ Description: Every speech-to-text engine says why it cannot dictate; Vibe's serv
  engine through the plugin interface, the manager through its public interface, and
  the settings message.
  .
- Ported to 2.3.0 (row 1229): Whisper is a real engine since 2.3.0 (upstream runs
+ Ported to 2.3.0: Whisper is a real engine since 2.3.0 (upstream runs
  whisper_helper.py in a Python environment its settings offer to install), and
  2.3.0 does not build Google's stub (master neither), so no engine is listed without
  an implementation: the X-KTextAddons-NotAvailable mark of the 2.1.2 series, its
  sentence ("not available in this version") and its catalogue entries are gone
- (continuation 1, on review). A Google choice kept from 2.1.2 is said as not
+ (on review). A Google choice kept from 2.1.2 is said as not
  installed. An engine whose settings cannot be loaded (Whisper without
  its Python side) is said as not installed at the dictation, with nothing chosen
  it is passed over, and what Whisper's Python side reports (modules missing, the

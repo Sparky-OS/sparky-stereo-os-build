@@ -30,8 +30,8 @@ On HDMI and DP connectors attach, where the kernel has the helper
  - The hdmi.broadcast_rgb and color_format connector-state fields are
    used only where their conftests are present (kernel 7.3 has them).
 
-Recovered from the NVIDIA module source that was installed on Daniel's
-machine on 2026-10-01 (a local overlay,
+Recovered from the NVIDIA module source that was installed on a workstation
+on 2026-10-01 (a local overlay,
 never committed). Verified then: the module built for 7.3.0-rc1-stereo3d
 and ran on the RTX 3060, where the KDL-46EX725 reported 12 bit
 (sparky-stereo-os docs/first-runs/kwin-2026-10-01 README, 2026-10-01 03:11). The README records no

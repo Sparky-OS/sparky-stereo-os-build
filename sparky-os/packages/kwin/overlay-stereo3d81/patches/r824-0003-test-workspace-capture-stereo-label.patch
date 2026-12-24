@@ -23,8 +23,8 @@ index d531232..2782e30 100644
      QCOMPARE(metadata.value(QStringLiteral("height")).toInt(), expectedSize.height());
 -    const bool expectedStereo = method == QStringLiteral("CaptureWorkspace") && !stereoOutput ? false : pair;
 -    QCOMPARE(metadata.value(QStringLiteral("stereo")).toBool(), expectedStereo);
-+    // "stereo" says whether the picture holds two eyes, "stereoOutput" whether the screen is in 3D (Daniel, 2026-11-20: the mode
-+    // and the content are two facts), for the workspace as for every other capture
++    // "stereo" says whether the picture holds two eyes, "stereoOutput" whether the screen is in 3D (the mode and the content are two
++    // facts), for the workspace as for every other capture
 +    QCOMPARE(metadata.value(QStringLiteral("stereo")).toBool(), pair);
      QVERIFY(metadata.contains(QStringLiteral("stereoOutput")));
      QCOMPARE(metadata.value(QStringLiteral("stereoOutput")).toBool(), stereoOutput);

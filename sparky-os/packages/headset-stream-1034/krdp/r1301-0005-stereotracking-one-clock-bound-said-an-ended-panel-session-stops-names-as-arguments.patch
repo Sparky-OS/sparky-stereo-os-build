@@ -1,5 +1,4 @@
 Description: One clock bound of 50 ms, said; an ended panel session is Stopped; a controller's name as an argument
- Row 1301, continuation 3, after the second reading of +stereo3d33.
  The clock: a pose time uncertain by more than 50 ms is unavailable
  (TimingUnavailable), the one bound the protocol page writes and both
  pose readers apply (Plasma Stereo VR Home and the OpenXR runtime's RDP
@@ -7,7 +6,7 @@ Description: One clock bound of 50 ms, said; an ended panel session is Stopped; 
  100 ms KRdp said Active while both readers refused every pose. The
  journal says once why the time is unavailable, with the figure, and
  once when it is known within 50 ms again (STEREO_CLOCK, TimingLines.h).
- The figure is the main session's, from round trips of 16 to 27 ms and
+ The figure comes from round trips of 16 to 27 ms and
  39 to 50 ms measured on two phone links, not a limit of perception.
  The panel session's end (its grant no longer active) reaches the phone
  as STATUS Stopped with no reason, and the pose readers are stopped the
@@ -72,7 +71,7 @@ index 9ac5d62..0e66d57 100644
      }
      return 0;
  }
-+// Row 1301, continuation 3, settled point 2: one bound, 50 ms, the protocol page's; a time known only less well than that
++// One bound, 50 ms, the protocol page's; a time known only less well than that
 +// is unavailable, never delivered for a reader to refuse.
 +static ClockSync roundTrip(uint64_t rttNs, uint64_t &t3)
 +{
@@ -157,7 +156,7 @@ index 6bb26fb..3050b9f 100644
          row(same(a, {{Up, Pressed, 1100}, {Up, Released, 1103}}) && b.empty(),
              "a 3 ms blip read 27 ms after its press: the press and the release leave in the same turn, which the phone takes as a press (" + text(a) + ")");
      }
-+    // Continuation 3, the second reading's 2.4: a record is never cleared while its cause may stand, nor kept with a reason
++    // a record is never cleared while its cause may stand, nor kept with a reason
 +    // that no longer holds.
 +    {
 +        // The first listing comes while a pad's table lookup runs: that pad's earlier record is not cleared before the
@@ -233,7 +232,7 @@ index e0da92f..9b45782 100644
          const auto text = read(calls);
 -        const std::string expected = "keep --person --quiet --severity degraded --details {\"severity\":\"degraded\",\"reason\":\"Permission denied\"} krdp "
 -                                     "menu-keys-controller:a LOCAL18 Pad \"A\"\n"
-+        // Continuation 3 (the second reading's 2.2): the controller's name goes as the message's argument inside --details,
++        // the controller's name goes as the message's argument inside --details,
 +        // never as a word of the command line, where a name beginning with "--" would be read as an option.
 +        const std::string expected = "keep --person --quiet --severity degraded --details {\"severity\":\"degraded\",\"reason\":\"Permission denied\","
 +                                     "\"args\":[\"Pad \\\"A\\\"\"]} krdp menu-keys-controller:a LOCAL18\n"
@@ -244,7 +243,7 @@ index e0da92f..9b45782 100644
          std::set<std::string> last;
          ProblemRecords::keysIn(read(dir + "/list3.json"), last);
          row(listedLast == 0 && last.empty() && log.empty(), "clearing it leaves none; no call failed");
-+        // Continuation 3: a pad whose name begins with "--" (a Bluetooth pad names itself) is kept with that name.
++        // a pad whose name begins with "--" (a Bluetooth pad names itself) is kept with that name.
 +        const std::string dashKey = "menu-keys-controller:0005:045e:0b13:98:7a:14:00:00:02";
 +        records.keep(dashKey, "--json", "Permission denied");
 +        records.wait();
@@ -296,7 +295,7 @@ index 8702b61..55fbbe7 100644
      h.payload[48] = 6;
      return h;
  }
-+// Row 1301, continuation 3: rows that say their verdict and go on, so every one is seen.
++// Rows that say their verdict and go on, so every one is seen.
 +static int failures = 0;
 +static void row(bool ok, const std::string &what)
 +{
@@ -354,7 +353,7 @@ index 8702b61..55fbbe7 100644
      g.active->store(false);
      s.tick(now + 254000000);
      check(s.closed() && c.removed == 1, "revoked grant must close and remove source");
-+    // Continuation 3, settled point 3: the panel session ended (PanelSessionService's ~Entry stores false): an ordinary
++    // the panel session ended (PanelSessionService's ~Entry stores false): an ordinary
 +    // end, said to the phone as Stopped and to the pose readers with no reason, never as PermissionDenied.
 +    const auto endedStatus = statusOf(sent.back());
 +    row(endedStatus == "STATUS 5 reason 0" && s.state() == TrackingState::Stopped && s.reason() == TrackingReason::None,
@@ -502,8 +501,8 @@ index 7caeeef..7b1eb6e 100644
 +// estimate, the time is unavailable (Unavailable, TimingUnavailable) and the journal says so (TimingLines.h). It is the
 +// one bound of the protocol page (skill 3d-to-vr, references/tracked-view-of-desktop-windows.md: "an uncertainty of at
 +// most 50 ms"), which both pose readers apply to every record (Plasma Stereo VR Home's headpose.cpp, the OpenXR
-+// runtime's target_rdp_head.c); KRdp enforces it, so no reader is sent a pose it refuses. 50 ms is the main session's
-+// figure for row 1301 (continuation 3), not a measured limit of perception: the round trips of the two phone links
++// runtime's target_rdp_head.c); KRdp enforces it, so no reader is sent a pose it refuses. 50 ms is the edition's
++// figure, not a measured limit of perception: the round trips of the two phone links
 +// measured on 19 December 2026 were 16 to 27 ms and 39 to 50 ms, 8 to 25 ms of uncertainty.
 +constexpr uint64_t MaxUncertaintyNs = 50000000;
  // Not a gate: above this the journal says once per session that the link's timing is loose, and once when it is back.
@@ -726,7 +725,7 @@ index 2ad13ab..7208bc4 100644
 -        call({"keep", "--person", "--quiet", "--severity", "degraded", "--details", details, Package, key, "LOCAL18", name}, "keep the record " + key);
 +        // The controller's name (set by the device) is LOCAL18's argument inside --details ("args"), never a word of the
 +        // command line, where the engine reads any word beginning with "--" as an option (its main.zig, parse) and "--"
-+        // itself as the start of a command, so no separator can protect it there (row 1301 c3; the second reading's 2.2).
++        // itself as the start of a command, so no separator can protect it there.
 +        const std::string details = "{\"severity\":\"degraded\",\"reason\":" + quoted(why) + ",\"args\":[" + quoted(utf8(name)) + "]}";
 +        call({"keep", "--person", "--quiet", "--severity", "degraded", "--details", details, Package, key, "LOCAL18"}, "keep the record " + key);
      });
@@ -756,7 +755,7 @@ index 74b0a10..8dd2684 100644
 +void Session::end(uint64_t now)
 +{
 +    // PanelSessionService's ~Entry stores false when the panel session is released or its caller left: nothing was
-+    // refused, so the phone is told Stopped with no reason (row 1301, continuation 3, settled point 3), not
++    // refused, so the phone is told Stopped with no reason, not
 +    // Error with PermissionDenied, and the pose readers are told the same.
 +    m_state = TrackingState::Stopped;
 +    m_reason = TrackingReason::None;

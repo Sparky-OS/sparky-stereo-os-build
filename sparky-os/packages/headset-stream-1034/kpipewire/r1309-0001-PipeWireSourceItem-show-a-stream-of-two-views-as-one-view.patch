@@ -3,17 +3,17 @@ Description: PipeWireSourceItem: show a stream of two views as one view
  side, left first, and marks the stream so (SPA multiview: two views, side
  by side, no flags). The item drew the whole frame as one picture, so the
  task manager's window preview showed two small copies of the window side
- by side, alike in both eyes (row 1309).
+ by side, alike in both eyes.
  .
  The item now reads the stream's mark (PipeWireSourceStream's
  hasSideBySideViews) and shows such a stream as its left view, whole, at the
  shape of one view; the painted rect, the cursor and the damage follow the
  one view. A stream without the mark is drawn as before.
  .
- Alone, this is the run that takes the cause away (row 1309, step 3); the
+ Alone, this is the run that takes the cause away; the
  next patch shows the pair in a declared layer, each view to its eye.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
-Origin: vendor, Sparky Stereo OS (row 1309)
+Origin: vendor, Sparky Stereo OS
 Forwarded: no
 Last-Update: 2026-12-20
 ---

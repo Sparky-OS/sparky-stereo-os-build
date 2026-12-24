@@ -16,7 +16,7 @@ Description: video adapter: read the follower's formats again before a negotiati
  The whole list is read again only when the follower's first format
  changed (a camera's held mode, read without asking the device) or the
  follower announced new formats. Reading it before every enumeration
- from the start (continuation 9's form) stalled a link to a suspended
+ from the start stalled a link to a suspended
  camera node for seconds: a link's format search enumerates this port
  from the start once for every format of its peer until one matches
  (link_find_format), and each read opened the device nine times and

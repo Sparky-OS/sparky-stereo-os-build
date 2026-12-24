@@ -1,4 +1,4 @@
-Description: Hardware video decoding on NVIDIA: the green picture and Vulkan Video on by default (ORDER 471)
+Description: Hardware video decoding on NVIDIA: the green picture and Vulkan Video on by default
  A decoded YUV picture the compositor cannot import was still pushed as a compositor surface; on the Wayland native
  compositor WebRender then locked its planes with no GL context (texture 0), so Y, U and V read zero and the picture was
  solid green (0, 77, 0). It is now pushed as an ordinary image (DMABUFTextureHostOGL::PushDisplayItems).

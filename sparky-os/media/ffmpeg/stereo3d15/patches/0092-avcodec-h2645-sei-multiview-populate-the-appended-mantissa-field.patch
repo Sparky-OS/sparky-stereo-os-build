@@ -1,6 +1,6 @@
 Description: avcodec/h2645_sei_multiview: populate the appended mantissa fields
  .
- The edition already decodes reference displays through its common H.264/HEVC metadata path. Populate the ORDER 174 full-width fields there as well as in the original HEVC context path, preserving the existing AVMultiviewReal representation.
+ The edition already decodes reference displays through its common H.264/HEVC metadata path. Populate the full-width fields there as well as in the original HEVC context path, preserving the existing AVMultiviewReal representation.
  .
  Assisted-by: gpt-6-astra via Codex
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>

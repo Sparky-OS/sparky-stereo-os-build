@@ -16,13 +16,13 @@ Description: screencast: Timestamp frames at capture time
  The PTS now describes the current PipeWire recording operation rather than
  an unrelated physical output presentation.
  .
- Backported to the edition's KWin 6.7.4 (row 1098), as the commit that
+ Backported to the edition's KWin 6.7.4, as the commit that
  3fad2bbc ("plugins/screencast: make screencasts smoother") follows upstream:
  with 3fad2bbc's deadline alone, a frame recorded on damage before the output
  presented it carried the previous presentation's time, and KPipeWire dropped
- it as a duplicate (row 1034's rig, 1920x1080 at 60 Hz: 156 such frames in
- 30 s over HEVC, 376 over H.264, 46.4 pictures a second taken over H.264
- against 53.7 without the deadline). The edition's output source reads the
+ it as a duplicate (1920x1080 at 60 Hz: 156 such frames in 30 s over HEVC, 376 over
+ H.264, 46.4 pictures a second taken over H.264 against 53.7 without the
+ deadline). The edition's output source reads the
  render loop of the panel's own backend output (backendOutput()), so its
  clock() and the region source's m_last sample are removed by hand, with the
  two render-loop includes upstream removes from the output source; the rest

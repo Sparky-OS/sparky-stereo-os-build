@@ -25,7 +25,7 @@ new file mode 100644
 index 0000000000..7350347c72
 --- /dev/null
 +++ b/autotests/integration/output_order_test.cpp
-@@ -0,0 +1,207 @@
+@@ -0,0 +1,206 @@
 +/*
 +    SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 +
@@ -59,9 +59,8 @@ index 0000000000..7350347c72
 +
 +/**
 + * The output the active output comes back to, and where a window opens before the pointer has moved. The person's order of the
-+ * outputs (the priorities of Display Settings) decides, not the order the backend lists them in (Daniel, 2026-11-08: "upon restarting
-+ * the default monitor is actually the one connected to the nvidia card, all the passwords request and new windows end up on it, even
-+ * though my main monitor is the other sony"; "after started, it follows the mouse as expected"). Three outputs in a row, listed
++ * outputs (the priorities of Display Settings) decides, not the order the backend lists them
++ * in. Three outputs in a row, listed
 + * 0, 1, 2 by the backend with the order 2 first, then 1, then 0 (priorities 1, 2, 3 of Display Settings) in the saved configuration: KWin
 + * starts with the active output and the pointer on the third, a window mapped before the pointer moves is placed there, and after
 + * the pointer moves to another output the next window opens where the pointer is.

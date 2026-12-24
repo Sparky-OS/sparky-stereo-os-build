@@ -17,7 +17,6 @@ tried at them; when nothing holds, the size and rate cap whose window came
 nearest its number is sent and told (LOCAL14). A calibration store that cannot
 be written is told once (LOCAL15).
 
-Row 1034, continuation 19.
 
 Assisted-by: Claude Opus 5.5
 ---
@@ -106,7 +105,7 @@ index a935bba3..28641112 100644
      {
 -        // the main session's ruling (2026-12-07): never the smallest size at the lower rate; the picture's own size at
 -        // the panel's refresh, as before the search, and the person is told
-+        // The main session's review of continuation 18: when no size holds either set of numbers, the size and rate cap
++        // When no size holds either set of numbers, the size and rate cap
 +        // whose window came nearest its number, and the person is told.
          TransmissionSearch search;
          search.start(QSize(1920, 1080), 60);
@@ -593,7 +592,7 @@ index 51b9e025..566a9b7e 100644
      std::optional<ConnectionKind> connection;
      std::unique_ptr<QFileSystemWatcher> calibrationWatch;
      bool calibrationReused = false;
-+    // Row 1034, continuation 19 (ours): before a new transmission size the encoder waits until the frames of the size before
++    // Before a new transmission size the encoder waits until the frames of the size before
 +    // were acknowledged, so the new size starts with its key frame on a drained link (a picture after a long pause costs
 +    // about a key frame: the link would stay full); at most DrainWaitMs.
 +    bool drainHold = false;
@@ -794,7 +793,7 @@ index 51b9e025..566a9b7e 100644
      stored.windows = int(d->search.judged().size());
      const bool kept = d->calibrations.keep(d->panelIdentity, d->connection->kind, stored);
 +    if (!kept && !d->storeFailureTold) {
-+        // told once (the main session's review of continuation 18: nothing silent), through the problems engine
++        // told once, through the problems engine
 +        d->storeFailureTold = true;
 +        QProcess::startDetached(QStringLiteral("/usr/bin/sparky-stereo-problems"),
 +                                {QStringLiteral("keep"), QStringLiteral("--person"), QStringLiteral("--quiet"), QStringLiteral("--severity"), QStringLiteral("degraded"),

@@ -7,7 +7,7 @@ Subject: [PATCH] VideoOutput: the stereo layer is active only once the
 
 The layer attached and committed the two views even when stereo_declare_wayland failed (only a qCWarning), and stereoLayerActive (layerWanted &&
 presenterReady) never looked at the declaration: the person saw the packed frame, both views side by side in each eye, while the player said 3D
-(ORDER 49's October picture).
+(the October picture).
 
 The surface is now declared when the layer is made, before any buffer is attached to it (the same single declaration, no longer in the commit of the
 first frame), and a refusal is kept for the layer's life. A layer whose declaration failed attaches and commits nothing on any of its three routes
@@ -20,7 +20,7 @@ The other failures to make the layer on a compositor that announces the stereo g
 no presenter is made again for them while the same 3D video plays (they were silent and asked again at every timer tick): the window without a wl_surface, the
 declaration library that could not start (stereo_declare_wayland_init busy because the process already holds its state, say), the library that did not take the
 announced global (stereo_supported_wayland false), and the window without an alpha buffer. A compositor that announces no stereo global is a 2D desktop and no
-failure (ORDER 448b).
+failure.
 
 Assisted-by: Claude Sonnet 5.5 via Claude Code
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>

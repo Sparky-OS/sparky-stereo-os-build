@@ -13,7 +13,7 @@ Signed-off-by: Eric Naim <dnaim@cachyos.org>
  re-wrapping of the TCP_CONG_BBR (v1) help text in net/ipv4/Kconfig was dropped, so the
  Kconfig diff is additions only. The next commit renames the algorithm to "bbr3", so v1
  ("bbr") and v3 ("bbr3") can both be loaded. Built as a module; "cubic" stays the default.]
-[ORDER 606: ported to v7.3.7: stable b286ee1cfb ("tcp: rate limit receive queue collapsing", Eric Dumazet, upstream c2213d9b61c1, v7.3.7) added tp->rcv_collapse_credit = 0 to tcp_disconnect() where this patch adds tp->fast_ack_mode = 0; both lines stay, stable's first. Every changed line is the original one.]
+[ported to v7.3.7: stable b286ee1cfb ("tcp: rate limit receive queue collapsing", Eric Dumazet, upstream c2213d9b61c1, v7.3.7) added tp->rcv_collapse_credit = 0 to tcp_disconnect() where this patch adds tp->fast_ack_mode = 0; both lines stay, stable's first. Every changed line is the original one.]
 ---
  include/linux/tcp.h                           |    6 +-
  include/net/inet_connection_sock.h            |    4 +-

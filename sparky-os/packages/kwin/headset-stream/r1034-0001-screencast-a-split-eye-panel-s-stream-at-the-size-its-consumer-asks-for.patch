@@ -6,10 +6,10 @@ Description: screencast: a split-eye panel's stream at the size its consumer ask
  blit from its own eye texture. The output and the desktop are never resized,
  so a mode change does not change the stream's size. A renegotiation that brings
  back the same size fixates the modifier again (its format still carries it as a
- choice). Row 1034, continuation 7. The stream side follows upstream merge
+ choice). The stream side follows upstream merge
  request !7932 (David Edmundson); its output resize is not carried.
 Author: Daniel Campos Ramos
-Origin: other, Sparky-OS row 1034; stream side modelled on https://invent.kde.org/plasma/kwin/-/merge_requests/7932
+Origin: other, Sparky Stereo OS; stream side modelled on https://invent.kde.org/plasma/kwin/-/merge_requests/7932
 Forwarded: not-needed
 Last-Update: 2026-12-06
 ---
@@ -81,7 +81,7 @@ index b6a24e5..b433381 100644
 -    if (target->size() != textureSize()) {
 -        return Region{};
 +    // A stream of the output's own size gets each eye at 1:1 in its half; a stream of the size its consumer asked for
-+    // (row 1034) gets each eye fitted by itself into its half, black around it, and no eye reaches the other's half.
++    // gets each eye fitted by itself into its half, black around it, and no eye reaches the other's half.
 +    const bool fitted = target->size() != textureSize();
 +    if (fitted) {
 +        const auto places = fitEyes(eyeSize, target->size());
@@ -156,7 +156,7 @@ index de5d297..00581c2 100644
      virtual uint refreshRate() const = 0;
      virtual quint32 drmFormat() const = 0;
      virtual QSize textureSize() const = 0;
-+    // Row 1034: a source that draws its picture into a stream of the size the stream's consumer asked for (KPipeWire's
++    // A source that draws its picture into a stream of the size the stream's consumer asked for (KPipeWire's
 +    // size request): each eye by one uniform factor, centred in its half, black around it. The output is never resized.
 +    virtual bool fitsStreamSize() const
 +    {
@@ -174,7 +174,7 @@ index e9fda69..5147aa2 100644
  
      spa_format_video_raw_parse(format, &m_videoFormat);
 +    if (m_source->fitsStreamSize()) {
-+        // Row 1034: the size the consumer asked for (KPipeWire's size request) is the stream's size; the output's
++        // The size the consumer asked for (KPipeWire's size request) is the stream's size; the output's
 +        // picture is fitted into it (OutputScreenCastSource::renderStereo) and the output itself is never resized.
 +        const QSize negotiated(m_videoFormat.size.width, m_videoFormat.size.height);
 +        if (!negotiated.isEmpty()) {
@@ -192,7 +192,7 @@ index e9fda69..5147aa2 100644
          }
  
 -        if (!m_dmabufParams || m_dmabufParams->width != m_resolution.width() || m_dmabufParams->height != m_resolution.height() || !receivedModifiers.contains(m_dmabufParams->modifier)) {
-+        // Row 1034: a renegotiation can bring back the size the stream already has (a consumer that asked for its
++        // A renegotiation can bring back the size the stream already has (a consumer that asked for its
 +        // size, at a mode change of the output); its modifier is then still a choice and is fixated again.
 +        const bool modifierToFixate = modifierProperty->flags & SPA_POD_PROP_FLAG_DONT_FIXATE;
 +        if (!m_dmabufParams || modifierToFixate || m_dmabufParams->width != m_resolution.width() || m_dmabufParams->height != m_resolution.height() || !receivedModifiers.contains(m_dmabufParams->modifier)) {
@@ -216,7 +216,7 @@ index e9fda69..5147aa2 100644
      spa_pod_builder_add(b, SPA_FORMAT_mediaSubtype, SPA_POD_Id(SPA_MEDIA_SUBTYPE_raw), 0);
 -    spa_pod_builder_add(b, SPA_FORMAT_VIDEO_size, SPA_POD_Rectangle(resolution), 0);
 +    if (m_source->fitsStreamSize()) {
-+        // Row 1034: any size the consumer asks for; the output's own size is the default.
++        // Any size the consumer asks for; the output's own size is the default.
 +        const spa_rectangle smallest = SPA_RECTANGLE(2, 1);
 +        const spa_rectangle largest = SPA_RECTANGLE(16384, 16384);
 +        spa_pod_builder_add(b, SPA_FORMAT_VIDEO_size, SPA_POD_CHOICE_RANGE_Rectangle(resolution, &smallest, &largest), 0);

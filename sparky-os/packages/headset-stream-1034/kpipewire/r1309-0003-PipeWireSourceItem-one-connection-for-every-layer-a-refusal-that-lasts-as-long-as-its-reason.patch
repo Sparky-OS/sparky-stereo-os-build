@@ -41,7 +41,7 @@ Description: PipeWireSourceItem: one connection for every layer, a refusal that 
  says when they are missing. The second showing of an unchanged window is 3D
  at once.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
-Origin: vendor, Sparky Stereo OS (row 1309, continuation 2)
+Origin: vendor, Sparky Stereo OS
 Forwarded: no
 Last-Update: 2026-12-20
 ---
@@ -890,7 +890,7 @@ index c54b580..b6900e0 100644
 +#include <QWaitCondition>
 +// For the declaration of Qt's interface to its Wayland window only: nothing of it is linked. The
 +// window's surface comes from a virtual function and its signals are connected by their names,
-+// checked at run time, so libkpipewire6 takes no symbol of Qt's private ABI (row 1309)
++// checked at run time, so libkpipewire6 takes no symbol of Qt's private ABI
  #include <qpa/qplatformwindow_p.h>
  
  #include <algorithm>

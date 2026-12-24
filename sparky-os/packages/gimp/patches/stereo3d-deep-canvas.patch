@@ -23,15 +23,15 @@ Description: the deep and HDR canvas: every depth and colour state handed to the
  Where a depth or a description cannot reach the compositor (the area's error
  GDK_GL_ERROR_UNSUPPORTED_FORMAT: a transfer function the compositor does not
  list, a half float picture no buffer carries) the canvas steps down: a float
- picture to 16 bit integer, then a stereo image to 8 bit sRGB (milestone 1's
- canvas) and a 2D image to the canvas GIMP draws itself; the status bar says so
+ picture to 16 bit integer, then a stereo image to 8 bit sRGB (the canvas per
+ eye) and a 2D image to the canvas GIMP draws itself; the status bar says so
  once the step is shown, and the reason is in the log.  On X11 a 2D deep image
- gets no area.  8 bit sRGB images, stereo or not, are drawn as in milestones 1
- and 2.  Preferences > Color Management, "Show deep images in their own depth
+ gets no area.  8 bit sRGB images, stereo or not, are drawn as before this
+ patch.  Preferences > Color Management, "Show deep images in their own depth
  and colors" (gimprc deep-canvas, on by default): off, a deep image is drawn
  as before, in GIMP's 8 bit canvas converted to the monitor profile.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
-Origin: other, Sparky Stereo OS (queue row 137, the stereo GIMP's milestone 3)
+Origin: other, Sparky Stereo OS
 Forwarded: no
 Last-Update: 2026-11-26
 ---
@@ -480,7 +480,7 @@ index 0000000..82e2725
 +    }
 +
 +  /*  Preferences: "Show deep images in their own depth and colors" off:
-+   *  only a stereo image's 8 bit sRGB step, milestone 1's canvas
++   *  only a stereo image's 8 bit sRGB step, the canvas per eye
 +   */
 +  own = shell->display->config->deep_canvas;
 +
@@ -1241,8 +1241,8 @@ index df2e4d4..c1a11ee 100644
   *  editing mode is shown as above, with its depth layers at the screen,
   *  and the person is told.
 + *
-+ *  The same area carries the canvas's depth and colour state (queue row
-+ *  137, milestone 3; gimpdisplayshell-deep.c): a stereo image's two views,
++ *  The same area carries the canvas's depth and colour state
++ * (gimpdisplayshell-deep.c): a stereo image's two views,
 + *  and a 2D image deeper than 8 bits or in a wide gamut or HDR colour space
 + *  as one picture on a surface of its own (GTK 3 +stereo3d2), each in the
 + *  image's own depth and described to the compositor.  Such a canvas is

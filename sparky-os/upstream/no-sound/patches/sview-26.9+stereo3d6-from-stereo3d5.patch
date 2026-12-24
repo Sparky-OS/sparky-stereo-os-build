@@ -1,4 +1,4 @@
-Description: sView 26.9+stereo3d6: a film with a picture and no audio track says so (ORDER 579); the change of fork commits 7f45740 and 54469b1 on 41bddfc6 (ORDER 529, 26.9+stereo3d5), for reading; the source is built from the fork commit, not by applying this file
+Description: sView 26.9+stereo3d6: a film with a picture and no audio track says so; the change of fork commits 7f45740 and 54469b1 on 41bddfc6 (26.9+stereo3d5), for reading; the source is built from the fork commit, not by applying this file
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Assisted-by: Claude Sonnet 5.5 via Claude Code
 
@@ -38,7 +38,7 @@ index 68e82eb..ca35fda 100644
          myVolumeLab->setText(aBuff);
      }
 +    // A film with a picture and no audio track says so for a few seconds when it is loaded (the volume control stays usable
-+    // and says so under the cursor), ORDER 579
++    // and says so under the cursor)
 +    if(myNoSound != NULL) {
 +        const bool aNoSound = myPlugin->myVideo.get() != NULL
 +                           && myPlugin->myVideo->hasVideoStream()
@@ -226,12 +226,12 @@ index 59dfaa7..4852111 100644
 @@ -1,3 +1,15 @@
 +sview (26.9+stereo3d6) UNRELEASED; urgency=medium
 +
-+  * ORDER 579: a film with a picture and no audio track says so. The movie
++  * A film with a picture and no audio track says so. The movie
 +    player shows "This film has no sound." for six seconds when it has
 +    loaded the film, and as a line under the cursor on the volume button
 +    and bar (string 2115, in the ten languages of the edition and in Czech
 +    and Russian). The volume control stays usable.
-+  * This version carries ORDER 529's 26.9+stereo3d5 (the shared correction
++  * This version carries 26.9+stereo3d5 (the shared correction
 +    codec) and so supersedes it.
 +
 + -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sun, 15 Nov 2026 12:00:00 +0000

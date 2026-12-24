@@ -6,7 +6,7 @@ Subject: [PATCH 6/6] autotests: Identical stereo eyes stay identical after the d
 testStereoDownscale::identicalEyes: a side-by-side full picture whose eyes hold
 the same data (1920x921 each) is scaled to 1268x608 for each eye in turn and
 both outputs must be the same image. Red on +stereo3d58 and green with the
-filter in local texels. By lane 501 (Spirula Studio's stereo view), commit
+filter in local texels. From the work on Spirula Studio's stereo view, commit
 e663fab1a.
 
 Assisted-by: OpenAI GPT-6

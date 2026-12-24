@@ -1,4 +1,4 @@
-Description: "3D Input Format" on every unmarked picture in the shape of a pair, and the eye swap per file (rows 1316, 1318)
+Description: "3D Input Format" on every unmarked picture in the shape of a pair, and the eye swap per file
  Since stereo-layer 1.26.0 an unmarked picture in the shape of a side by side pair (2:1 to 3.6:1) is flat when its halves
  are certainly two pictures, and a pair otherwise; that verdict can be wrong either way, and a picture shown flat had no
  "3D Input Format" in Dolphin (offered only for a file shown as a pair or holding a choice), so a real pair shown flat
@@ -127,7 +127,7 @@ Last-Update: 2026-12-23
          }
 -        if (!hasStereoPreview({item}) && !Stereo::Picture::hasFileChoice(item.localPath())) {
 +        // With byShape, an unmarked picture in the shape of a pair is offered its packing whether its halves made it flat
-+        // or a pair (row 1316): the person corrects either mistake. A flat picture of another shape keeps the rule above.
++        // or a pair: the person corrects either mistake. A flat picture of another shape keeps the rule above.
 +        const bool shown = hasStereoPreview({item}) || Stereo::Picture::hasFileChoice(item.localPath());
 +        if (!shown && (!byShape || isVideo || !Stereo::Picture::unmarkedInPairShape(item.localPath()))) {
 +            choice.leftOut.append(item.localPath());
@@ -144,7 +144,7 @@ Last-Update: 2026-12-23
 +        if (isVideo != choice.videos) {
 +            choice.otherKind.append(item.localPath());
 +        }
-+        // the swap corrects a pair, per file (row 1316)
++        // the swap corrects a pair, per file
 +        if (shown && stereoShownAsPair(item)) {
 +            choice.pairs.append(item.localPath());
          }
@@ -165,7 +165,7 @@ Last-Update: 2026-12-23
          if (choice.swapEyes == swapped) {
              continue;
          }
-+        // the swap corrects a pair: it is written only into a file shown as a pair, and taken back from any (row 1316)
++        // the swap corrects a pair: it is written only into a file shown as a pair, and taken back from any
 +        if (swapped && !stereoShownAsPair(item)) {
 +            continue;
 +        }
@@ -255,13 +255,13 @@ Last-Update: 2026-12-23
      // The selected stereo files' eyes, as the first of them has them; the pictures among them get the per-file menu
 +    // At every change of the selection: the files shown as pairs or holding a choice, from the previews and the per-file
 +    // store, nothing read from the files; the unmarked pictures in the shape of a pair are added when the context menu
-+    // opens (offerStereoChoice(), row 1316)
++    // opens (offerStereoChoice())
      QAction *stereoSwapEyes = m_actionCollection->action(QStringLiteral("stereo_swap_eyes"));
 -    bool stereoChoiceVideos = false;
 -    const QStringList stereoChoiceFiles = m_currentView ? m_currentView->stereoChoiceFiles(selection, &stereoChoiceVideos) : QStringList();
 -    const bool stereo = m_currentView && (m_currentView->hasStereoPreview(selection) || !stereoChoiceFiles.isEmpty());
 +    const DolphinView::StereoChoice stereoChoice = m_currentView ? m_currentView->stereoChoiceFiles(selection) : DolphinView::StereoChoice();
-+    // the swap corrects a pair: offered where a selected file is shown as a pair, or keeps a swap to take back (row 1316)
++    // the swap corrects a pair: offered where a selected file is shown as a pair, or keeps a swap to take back
 +    const bool stereo = m_currentView
 +        && (m_currentView->hasStereoPreview(selection) || !stereoChoice.pairs.isEmpty() || std::any_of(stereoChoice.files.cbegin(), stereoChoice.files.cend(), [](const QString &path) {
 +#if HAVE_STEREO_LAYER
@@ -290,7 +290,7 @@ Last-Update: 2026-12-23
 +{
 +#if HAVE_STEREO_LAYER
 +    // Whether the entry is there ends at the first file that qualifies; which files it is for, a header read each, is
-+    // found when the entry's own menu opens (row 1316)
++    // found when the entry's own menu opens
 +    if (!m_currentView || !m_currentView->hasStereoChoiceFile(items)) {
 +        return false;
 +    }
@@ -317,7 +317,7 @@ Last-Update: 2026-12-23
 +#if HAVE_STEREO_LAYER
 +void DolphinViewActionHandler::setStereoChoice(const DolphinView::StereoChoice &choice)
 +{
-+    // the swap and the save go only into the files shown as pairs, never into a flat picture beside them (row 1316)
++    // the swap and the save go only into the files shown as pairs, never into a flat picture beside them
 +    m_stereoChoiceMenu->setFiles(choice.files,
 +                                 choice.videos ? Stereo::FileChoiceMenu::Content::Video : Stereo::FileChoiceMenu::Content::Picture,
 +                                 choice.pairs,

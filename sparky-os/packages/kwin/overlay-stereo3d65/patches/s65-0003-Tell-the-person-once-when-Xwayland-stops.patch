@@ -9,7 +9,7 @@ Description: Tell the person once when Xwayland stops and its X11 programs close
  do, in the ten languages. The notice stays until the person dismisses it; a
  later stop replaces it. The engine is not called at KWin's start: a call
  there moved which of Xwayland's death signals KWin read first, and
- testXwaylandServerRestart failed 4 runs in 5 (queue row 862).
+ testXwaylandServerRestart failed 4 runs in 5.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Forwarded: not-needed, edition integration with sparky-stereo-problems
 Last-Update: 2026-11-24

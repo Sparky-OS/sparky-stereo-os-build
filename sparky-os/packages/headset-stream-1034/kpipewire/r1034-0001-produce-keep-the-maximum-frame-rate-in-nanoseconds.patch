@@ -11,12 +11,12 @@ Description: produce: keep the maximum frame rate in nanoseconds with a frame of
  of one have built up. A source faster than the limit still gives at most the
  limit on average (144 Hz at a 60 Hz limit: 60 a second).
  .
- Measured in row 1034's rig (1920x1080 at 60 Hz, VA-API on AMD): HEVC 38.2
+ Measured in the rig (1920x1080 at 60 Hz, VA-API on AMD): HEVC 38.2
  to 53.9 frames taken a second, H.264 38.7 to 42.7; the rest of the gap was
- KWin's pacer (row 1098). KPipeWire master has the same comparison (searched
+ KWin's pacer. KPipeWire master has the same comparison (searched
  2026-12-05, commits on src/pipewireproduce.cpp and merge requests).
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
-Origin: vendor, Sparky Stereo OS (row 1034)
+Origin: vendor, Sparky Stereo OS
 Forwarded: no
 Last-Update: 2026-12-05
 Assisted-by: Claude Opus 5.5

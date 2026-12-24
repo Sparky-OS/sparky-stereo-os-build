@@ -22,7 +22,7 @@ Description: Bluetooth: discovery lists devices, only a person's pairing connect
  told to that person (bluetoothPairingFailed and a notification); one
  nobody asked for is not tried again until a person pairs.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
-Origin: vendor, https://github.com/Sparky-OS/sparky-stereo-os (queue row 990, fork branch order990)
+Origin: vendor, https://github.com/Sparky-OS/sparky-stereo-os (fork branch order990)
 Bug-Upstream: none found: invent.kde.org network/kdeconnect-kde master, merge requests and bugs.kde.org searched 2026-11-28 (see the recipe README)
 Forwarded: no
 Assisted-by: Claude Opus 5.5
@@ -37,7 +37,7 @@ index 3d60ea846..e9f30eaa3 100644
              }
  
 +            // Bluetooth devices that offer KDE Connect: discovery lists them, only the person's Pair opens a connection
-+            // (Sparky Stereo OS, row 990: no pairing request appears on another computer unless a person chose to pair)
++            // (Sparky Stereo OS, no pairing request appears on another computer unless a person chose to pair)
 +            DBusProperty {
 +                id: bluetoothCandidates
 +                object: DaemonDbusInterface
@@ -552,7 +552,7 @@ index e881b1e9b..43c0b2860 100644
  
      QMap<QBluetoothAddress, ConnectionMultiplexer *> mSockets;
 +
-+    // Discovery lists, it never connects by itself to a device nobody paired (Sparky Stereo OS, row 990):
++    // Discovery lists, it never connects by itself to a device nobody paired (Sparky Stereo OS):
 +    // a connection to a device without a Bluetooth bond makes BlueZ put a pairing request on its screen.
 +    mutable QMutex mCandidatesMutex;
 +    QMap<QBluetoothAddress, QBluetoothServiceInfo> mCandidates;
@@ -654,7 +654,7 @@ index 3d160118e..e7f048401 100644
 +}
 +
 +// The Bluetooth addresses of the devices a person paired in KDE Connect: the only ones the Bluetooth link connects to
-+// without a person (row 990: discovery is automatic, pairing is a person's act).
++// without a person (discovery is automatic, pairing is a person's act).
 +void Daemon::updateKnownBluetoothPeers()
 +{
 +#ifdef KDECONNECT_BLUETOOTH

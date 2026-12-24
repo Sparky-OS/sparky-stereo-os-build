@@ -1,6 +1,6 @@
 Description: LAN links: write our identity only after connecting to readyRead
  flush() can read the peer's identity and emit readyRead before the handler is connected; the peer's identity then
- waits for its next packet, and the link with it (measured in row 1016: a paired device's first request after its
+ waits for its next packet, and the link with it (measured in a paired device's first request after its
  link came up waited for ever). Upstream's commit moved the write after the connect; 26.04.3 has no handshake
  timer, so only the write moves.
 Author: Albert Vaca Cintora
