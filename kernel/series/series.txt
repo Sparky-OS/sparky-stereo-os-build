@@ -1,19 +1,19 @@
 # series.txt: order in which the patches are applied on top of the vanilla tag (v7.3.7 since build 19, commit c75c928bb4af01748aa107d9fb254e7ac79c49a9;
 # tag object e1447e1265ee, signed by Greg Kroah-Hartman, key 647F28654894E3BD457199BE38DBBDC86092693E). Build 18 used v7.3.4 (tag object 8310b43a724c), builds 14 to 17
 # v7.3.1 (tag object dfc1145bbaa1).
-# Build 13 (ORDER 263) rebased every group from v7.3-rc6 onto v7.3: 194 files of this list and the v3 one apply unchanged, two were adapted (12/0001 by hand,
+# Build 13 rebased every group from v7.3-rc6 onto v7.3: 194 files of this list and the v3 one apply unchanged, two were adapted (12/0001 by hand,
 # 14/0002 by its context only) and 12/0014 left because v7.3 has it; each group's note says which. 34/0017 is new: the virtio-gpu stereo command in its buffer.
-# Build 14 (ORDER 295) moved the series onto the stable release v7.3.1: all 227 files of this list and the v3 one apply unchanged, none is in 7.3.1, and the
+# Build 14 moved the series onto the stable release v7.3.1: all 227 files of this list and the v3 one apply unchanged, none is in 7.3.1, and the
 # series gives the same change on v7.3.1 as on v7.3 (equal patch-id of the two series diffs); groups 36 to 39 are new in this build.
-# Build 15 (ORDER 364) stays on v7.3.1 (no later 7.3.y release on 2026-11-03): groups 01-39 unchanged (base tree 6526bdb7d8da, build 14's), plus group 40
+# Build 15 stays on v7.3.1 (no later 7.3.y release on 2026-11-03): groups 01-39 unchanged (base tree 6526bdb7d8da, build 14's), plus group 40
 # (Debian's .kernelvariables), 41 (security fixes queued for 7.3.2) and 42 (the bugfixes Debian carries on 7.3.1).
-# Build 16 (ORDER 417) adds group 43 (amdgpu: free the VM update job when amdgpu_vm_ptes_update fails); groups 01-42 unchanged.
-# Build 18 (ORDER 636) moves the series onto the stable release v7.3.4 (tag object 8310b43a724c, commit 7595a62d45ee, signed by Greg Kroah-Hartman, key
+# Build 16 adds group 43 (amdgpu: free the VM update job when amdgpu_vm_ptes_update fails); groups 01-42 unchanged.
+# Build 18 moves the series onto the stable release v7.3.4 (tag object 8310b43a724c, commit 7595a62d45ee, signed by Greg Kroah-Hartman, key
 # 647F28654894E3BD457199BE38DBBDC86092693E, verified 2026-11-16): 47 files are left out because v7.3.4 has them (groups 18-ogc-lenovo, 23-ogc-usb-hid, 41 and 46,
 # 17-ogc-asus/0018, 42/0001; each section says which stable commit), five are ported to its code (17/0024, 17/0026, 29/0001, 43/0001, 43/0002; each patch's
-# ORDER 636 note says what changed and why, the changed lines are the original ones apart from the names upstream changed), group 47 holds the security
+# note says what changed and why, the changed lines are the original ones apart from the names upstream changed), group 47 holds the security
 # fixes no 7.3.y release has; every other file applies unchanged.
-# Build 19 (ORDER 606) moves the series onto the stable release v7.3.7 (tag object e1447e1265ee, commit c75c928bb4af, signed by Greg Kroah-Hartman, key
+# Build 19 moves the series onto the stable release v7.3.7 (tag object e1447e1265ee, commit c75c928bb4af, signed by Greg Kroah-Hartman, key
 # 647F28654894E3BD457199BE38DBBDC86092693E, verified 2026-12-04): 13 files are left out because the tree has them (12/0013, 17/0021, 42/0002, all of 47 and 49
 # are in 7.3.5 to 7.3.7, each the same patch-id as a stable commit named in its section; 12/0004 and 12/0005 add USB ids mainline has had since before v7.3-rc6,
 # so they had added a second, identical table entry since build 13), 07/0001 and 09/0001 take Debian's own forms of linux 7.3.7-1, 16/0010 and 28/0001 are ported
@@ -59,7 +59,7 @@
 02-carry-stereo-ramos/0007-drm-i915-drm-nouveau-drm-amdgpu-side-by-side-full-li.patch
 02-carry-stereo-ramos/0008-drm-nouveau-dispnv50-16-bpc-HDMI-deep-colour-on-Turi.patch
 02-carry-stereo-ramos/0009-HID-betop-keep-the-input-device-when-the-pad-has-no-.patch
-# ORDER 569: independent UVC regression fix and hardware-free KUnit controls (first in build 17, all three flavours: 7.3.1-17+lc1).
+# independent UVC regression fix and hardware-free KUnit controls (first in build 17, all three flavours: 7.3.1-17+lc1).
 02-carry-stereo-ramos/0010-media-uvcvideo-decode-unaligned-bulk-payloads.patch
 02-carry-stereo-ramos/0011-media-uvcvideo-test-bulk-payload-boundaries.patch
 
@@ -74,7 +74,7 @@
 04-debian-perf-restrict/0001-security-perf-Allow-further-restriction-of-perf_even.patch
 
 # ==== 05-debian-platform-keyring: Debian parity: module signatures also checked against the platform keyring (db and MOK keys)
-#      status: this build (Daniel 2026-10-08: keep Debian's Secure Boot set except the lockdown patch).
+#      status: this build (keep Debian's Secure Boot set except the lockdown patch).
 #      Debian features/all/db-mok-keyring/KEYS-Make-use-of-platform-keyring-for-module-signature.patch; one whitespace fix.
 05-debian-platform-keyring/0001-KEYS-Make-use-of-platform-keyring-for-module-signatu.patch
 
@@ -85,7 +85,7 @@
 
 # ==== 07-debian-x32-parameter: Debian parity: x32 syscalls off unless syscall.x32=y (X86_X32_DISABLED)
 #      status: this build. Debian features/x86/x86-make-x32-syscall-support-conditional.patch, rebased by hand (two hunks moved).
-#      Build 19 (ORDER 606): Debian's own form of linux 7.3.7-1, which follows stable's e7b992081b ("x86/entry: Fix ptrace regression", v7.3.5) in do_syscall_x32().
+#      Build 19: Debian's own form of linux 7.3.7-1, which follows stable's e7b992081b ("x86/entry: Fix ptrace regression", v7.3.5) in do_syscall_x32().
 07-debian-x32-parameter/0001-x86-Make-x32-syscall-support-conditional-on-a-kernel.patch
 
 # ==== 08-debian-userns-sysctl: Debian parity: sysctl kernel.unprivileged_userns_clone (default 1)
@@ -95,7 +95,7 @@
 # ==== 09-debian-binder-module: Android Binder as a module with binderfs, as Debian ships it (binder_linux.ko)
 #      status: this build. Debian debian/export-symbols-needed-by-binder.patch + debian/android-enable-building-binder-as-module.patch (Ben Hutchings, Debian bug 901492).
 #      Config: ANDROID_BINDER_IPC=m, ANDROID_BINDERFS=y, ANDROID_BINDER_DEVICES="binder,hwbinder,vndbinder". Needs both files.
-#      Build 19 (ORDER 606): 0001 is Debian's own form of linux 7.3.7-1 (same changed lines, context of mm/mmap_lock.c moved).
+#      Build 19: 0001 is Debian's own form of linux 7.3.7-1 (same changed lines, context of mm/mmap_lock.c moved).
 09-debian-binder-module/0001-Export-symbols-needed-by-binder.patch
 09-debian-binder-module/0002-android-Enable-building-binder-as-module.patch
 
@@ -118,7 +118,7 @@
 #      Build 13 on v7.3: 0001 adapted by hand, because v7.3-rc7 added the AMD TLBI erratum check (87db7795cb, "x86/CPU/AMD: Fix AMD TLBI Erratum #1718")
 #      after the RDSEED block of init_amd_zen5(); the patch still only stops clearing the CPUID bit and keeps upstream's new check. 0014 (wireguard
 #      tstamp_type) dropped: it is upstream as 65ab9de4bdd4 ("wireguard: queueing: preserve tstamp_type when encapsulating packet", v7.3-rc7), the same change.
-#      Build 19 (ORDER 606): 0004 and 0005 left out: their ids are in mainline since before v7.3-rc6, at their own place in the table, as e07094a51ad8
+#      Build 19: 0004 and 0005 left out: their ids are in mainline since before v7.3-rc6, at their own place in the table, as e07094a51ad8
 #      ("Bluetooth: btusb: Add USB ID 0489:e112 for Realtek 8851BE", Techie Ernie) and 849a3bf14890 ("Bluetooth: btusb: Add USB ID 13d3:3625 for MediaTek MT7922",
 #      Gustavo Evgucci), so from build 13 to 18 they added a second, identical entry (harmless, the first match wins); 7.3.6 renamed btusb.c to btusb_main.c
 #      (stable 10ed5a995f, upstream be58267a34ae, Zijun Hu), which is how the survey found them. 0013 is in v7.3.7 as 65b64795bb (upstream 1b87ea06a34b, Hao Li).
@@ -161,9 +161,9 @@
 15-ogc-ayaneo-ayn-ec-hid/0006-HID-ayaneo-sync-to-the-v4-submission.patch
 
 # ==== 16-ogc-ayaneo-aw87xxx-audio: OGC features/ayaneo, part 2: aw87xxx amplifier codec and the Ayaneo Air 1S audio quirk (NOT-FOR-UPSTREAM)
-#      status: this build (tier 1, the coordinator listed ayaneo whole), but this part is tagged [NOT-FOR-UPSTREAM] by OGC: drop the whole directory if unwanted.
+#      status: this build (tier 1, ayaneo listed whole), but this part is tagged [NOT-FOR-UPSTREAM] by OGC: drop the whole directory if unwanted.
 #      10 commits: aw87xxx codec (CVMagic and others) and ALSA hda/realtek Air 1S quirk.
-#      Build 19 (ORDER 606): 0010 ported to v7.3.7's alc269.c (one context line, stable a7f0b47d4e, v7.3.5; its note says how).
+#      Build 19: 0010 ported to v7.3.7's alc269.c (one context line, stable a7f0b47d4e, v7.3.5; its note says how).
 16-ogc-ayaneo-aw87xxx-audio/0001-Codec-Add-aw87xxx-codec-with-partial-acpi-implementa.patch
 16-ogc-ayaneo-aw87xxx-audio/0002-Updated-AW87xxx-driver-to-be-more-verbose-for-debugg.patch
 16-ogc-ayaneo-aw87xxx-audio/0003-Updated-AW87xxx-driver-to-automatically-enumerate-a-.patch
@@ -178,7 +178,7 @@
 # ==== 17-ogc-asus: OGC features/asus: hid-asus-ally (ROG Ally / Ally X), asus-wmi/asus-armoury fixes (26 commits; 1 already in the tree)
 #      status: this build (tier 1). Mostly [FOR-UPSTREAM] by Luke D. Jones; later part [FROM-ML]/[MAINTAINED-EXTERNALLY]. Apply in this order.
 #      needs group 15 (found by dropping each group in turn): its first file shares context with group 15 in drivers/hid/Kconfig, Makefile and hid-ids.h.
-#      Build 18 (ORDER 636): 0018 is in v7.3.4 (left out); 0024 and 0026 are ported to v7.3.4's asus-wmi.c, where upstream b5b3ac5af named bit 23 of the TUF
+#      Build 18: 0018 is in v7.3.4 (left out); 0024 and 0026 are ported to v7.3.4's asus-wmi.c, where upstream b5b3ac5af named bit 23 of the TUF
 #      RGB state "shutdown" (their notes say how); the rest apply unchanged.
 17-ogc-asus/0001-hid-asus-ally-Add-joystick-LED-ring-support.patch
 17-ogc-asus/0002-hid-asus-ally-do-MCY-FW-validation-in-hid-asus-ally.patch
@@ -197,8 +197,8 @@
 17-ogc-asus/0015-debug-by-default.patch
 17-ogc-asus/0016-hid-asus-ally-grab-short-press-QAM-on-ROG-Xbox-Ally-.patch
 17-ogc-asus/0017-hid-asus-ally-disable-wakeup-attribute-on-N-Key-devi.patch
-# 17-ogc-asus/0018 (HID: asus: do not send keyboard init reports to touchpad) is in v7.3.4 as 6b510a8a0 (ORDER 636): left out.
-# 17-ogc-asus/0021 (platform/x86: asus-wmi: validate custom fan curves on enable) is in v7.3.6 as db61b85a89 (upstream bcbdfe03566a, Ahmed Yaseen; ORDER 606): left out.
+# 17-ogc-asus/0018 (HID: asus: do not send keyboard init reports to touchpad) is in v7.3.4 as 6b510a8a0: left out.
+# 17-ogc-asus/0021 (platform/x86: asus-wmi: validate custom fan curves on enable) is in v7.3.6 as db61b85a89 (upstream bcbdfe03566a, Ahmed Yaseen): left out.
 17-ogc-asus/0019-hid-asus-ally-Separate-trigger-rumble-from-main-rumb.patch
 17-ogc-asus/0020-hid-asus-ally-add-sleep_animation-attr-for-ring-LEDs.patch
 17-ogc-asus/0022-platform-x86-asus-armoury-fix-sysfs_notify-of-groupe.patch
@@ -207,7 +207,7 @@
 17-ogc-asus/0025-platform-x86-asus-wmi-enable-TUF-RGB-state-for-FA401.patch
 17-ogc-asus/0026-platform-x86-asus-wmi-re-assert-FA401-keyboard-state.patch
 
-# ==== 18-ogc-lenovo: OGC features/lenovo: hid-lenovo-go-s fixes (10 commits), all in v7.3.4 since build 18 (ORDER 636), so the group is gone:
+# ==== 18-ogc-lenovo: OGC features/lenovo: hid-lenovo-go-s fixes (10 commits), all in v7.3.4 since build 18, so the group is gone:
 #      0001-0010 are stable's 0c66569ee, 542a74e19, df2b31428, 5ae8f5f45, d69db0135, cd4a95557, 313199a99, f8a0d1a1f, fba8d8f83, 72b1e2fc0 (Derek J. Clark).
 
 # ==== 19-ogc-bmi270: OGC features/bmi270: BMI270 IMU PNP IDs of gaming handhelds (4 commits)
@@ -251,10 +251,10 @@
 22-ogc-mmc-fixes/0003-mmc-rtsx_pci_sdmmc-increase-delay-after-power-on-for.patch
 
 # ==== 23-ogc-usb-hid: OGC features/usb-hid: usbhid skips interrupt IN polling for devices with no input reports (1 commit): in v7.3.4 as 5226d1942
-#      since build 18 (ORDER 636), so the group is gone.
+#      since build 18, so the group is gone.
 
 # ==== 24-acs-override: PCIe ACS override (boot parameter pcie_acs_override=; inactive without it)
-#      status: this build (easy win, Daniel 2026-10-08). CachyOS 7.3/cachy 16acc33ed0 (origin: gitlab.com/Queuecumber/linux-acs-override).
+#      status: this build (easy win). CachyOS 7.3/cachy 16acc33ed0 (origin: gitlab.com/Queuecumber/linux-acs-override).
 #      Weakens IOMMU isolation only when the boot parameter is given; the kernel logs a warning then.
 24-acs-override/0001-drivers-pci-Add-ACS-override-support.patch
 
@@ -268,7 +268,7 @@
 26-poc-idle-cpu-selector/0001-sched-fair-add-the-Piece-Of-Cake-POC-fast-idle-CPU-s.patch
 
 # ==== 27-cachyos-vesa-dsc-bpp: CachyOS 7.3/vesa-dsc-bpp: DisplayID Type VII fixed DSC bits per pixel (8 commits, last one hand-merged with our amdgpu stereo block)
-#      status: this build (easy win, Daniel 2026-10-08: "the vesa-dsc-bpp hand merge with our amdgpu commit").
+#      status: this build (easy win).
 #      Serves DSC panels and the Bigscreen Beyond. Touches drm_edid.c and amdgpu_dm_connector.c like the stereo carry.
 #      needs group 02 (found by dropping each group in turn): its last file is merged by hand with the stereo block in amdgpu_dm_connector.c.
 27-cachyos-vesa-dsc-bpp/0001-drm-edid-rename-VESA-block-parsing-functions-to-more.patch
@@ -283,13 +283,13 @@
 # ==== 28-bbr3-module: TCP BBRv3 as a module "bbr3" (cubic stays the default)
 #      status: this build (easy win). CachyOS 7.2/bbr3 (Oleksandr Natalenko, Peter Jung); CachyOS has no 7.3/bbr3 branch yet.
 #      Dual BSD/GPL (net/ipv4/tcp_bbr3.c header).
-#      Build 19 (ORDER 606): 0001 ported to v7.3.7's tcp_disconnect() (one conflict with stable b286ee1cfb, v7.3.7; its note says how); 0002 unchanged.
+#      Build 19: 0001 ported to v7.3.7's tcp_disconnect() (one conflict with stable b286ee1cfb, v7.3.7; its note says how); 0002 unchanged.
 28-bbr3-module/0001-tcp-bbr3-add-BBRv3-congestion-control.patch
 28-bbr3-module/0002-bbr-Fix-bbr-name-to-bbr3.patch
 
 # ==== 29-ogc-onexplayer-oxpec: OGC features/onexplayer, FROM-ML part: oxpec board IDs and tablet mode (2 commits; the third is already in the tree)
-#      status: this build (added beyond the accepted list: small, applies clean). The [NOT-FOR-UPSTREAM] hid-oxp RGB rename is not taken.
-#      Build 18 (ORDER 636): 0001 is ported to v7.3.4's oxpec.c, where upstream 8b6c2c832 added oxp_apex next to every oxp_g1_a (its note says how).
+#      status: this build (added: small, applies clean). The [NOT-FOR-UPSTREAM] hid-oxp RGB rename is not taken.
+#      Build 18: 0001 is ported to v7.3.4's oxpec.c, where upstream 8b6c2c832 added oxp_apex next to every oxp_g1_a (its note says how).
 29-ogc-onexplayer-oxpec/0001-platform-x86-oxpec-Distinguish-OneXPlayer-Super-X-bo.patch
 29-ogc-onexplayer-oxpec/0002-platform-x86-oxpec-Report-tablet-mode-on-OneXPlayer-.patch
 
@@ -314,19 +314,19 @@
 32-ogc-fixes-group-cpus/0001-lib-group_cpus-Snapshot-cluster-masks-to-keep-groupi.patch
 
 # ==== 33-virtio-gpu-stereo: guest-side virtio-gpu stereo: list and set HDMI 3D modes on the edition's QEMU (VIRTIO_GPU_F_STEREO, 2 commits)
-#      status: this build (build 8, base and v3 flavours; the rt flavour of build 8 was compiled before this group was added). Source: stereo-vm lane, branch vm/virtio-gpu-stereo (1b47d00a36 header, 7517001d02 driver). Additive: a feature bit the device must offer; needs only DRM_VIRTIO_GPU (module in Debian's config).
+#      status: this build (build 8, base and v3 flavours; the rt flavour of build 8 was compiled before this group was added). Source: branch vm/virtio-gpu-stereo (1b47d00a36 header, 7517001d02 driver). Additive: a feature bit the device must offer; needs only DRM_VIRTIO_GPU (module in Debian's config).
 33-virtio-gpu-stereo/0001-virtio_gpu-Add-VIRTIO_GPU_F_STEREO-and-VIRTIO_GPU_CM.patch
 33-virtio-gpu-stereo/0002-drm-virtio-Allow-stereo-modes-and-tell-the-host-thei.patch
 
-# ==== 34-hdmi-3d-whole-spec: every HDMI 1.4a 3D structure listed and timed, the 3D metadata of the vendor InfoFrame, the side by side (full) timing as a connector option, a virtual depth camera, the TMDS rate of a stereo mode, vc4 timing its stereo rasters, the virtio-gpu stereo command in its buffer (ORDER 151 steps K and K2, ORDER 155, ORDER 263; 17 commits)
-#      status: this build (build 10, all three flavours: 7.3.0~rc6-10+lc1). Source: lane depth-as-3d-source, branch k-work of its build tree (on v7.3-rc6 + groups 01-33, with 02/0006's citation corrected and its subject renamed).
+# ==== 34-hdmi-3d-whole-spec: every HDMI 1.4a 3D structure listed and timed, the 3D metadata of the vendor InfoFrame, the side by side (full) timing as a connector option, a virtual depth camera, the TMDS rate of a stereo mode, vc4 timing its stereo rasters, the virtio-gpu stereo command in its buffer (17 commits)
+#      status: this build (build 10, all three flavours: 7.3.0~rc6-10+lc1). Source: branch k-work of its build tree (on v7.3-rc6 + groups 01-33, with 02/0006's citation corrected and its subject renamed).
 #      needs 02 (0005 and 0006: side by side (full) in the core, the top-and-bottom InfoFrame byte) and 33 (the virtio-gpu stereo command 0013 extends).
 #      0004 changes how side by side (full) is timed by default: the whole line doubled (HDMI 1.4a Figure H-4, 297 MHz at 1080p60) instead of NVIDIA's kept blanking (278.1 MHz), which stays as the connector property's other value.
-#      0005 is new uAPI (two connector properties, struct drm_hdmi_3d_metadata): RFC, Stereo KWin is its userspace (step W).
+#      0005 is new uAPI (two connector properties, struct drm_hdmi_3d_metadata): RFC, Stereo KWin is its userspace.
 #      0012 was replaced in step K2: its 3D metadata test now uses 640x480, because 0015 rightly refuses L + depth 1080p60 (297 MHz) on the test's 200 MHz sink.
-#      0015 (step K2) computes the HDMI state helper's TMDS character rate from the doubled stereo timing (HDMI 1.4a Appendix H); it changes behaviour only for vc4, the one HDMI state helper driver that allows stereo.
-#      0016 (ORDER 155, 2026-10-22) makes vc4 time the doubled stereo raster in its pixel valve, HDMI registers and HVS, uses the negotiated stereo TMDS rate for scrambling and audio CTS, keeps the logical mode for AVI/VSIF, and rejects field alternative and interlaced frame packing until their sync sequences exist; 77 vc4 KUnit cases pass on ARM64 QEMU (44 new; the original 22 failed 18 before), no Pi hardware run yet.
-#      0017 (ORDER 263, build 13) fixes 0013: struct virtio_gpu_set_scanout_stereo grew to 104 bytes with the graphics rectangles, above the 96 bytes
+#      0015 computes the HDMI state helper's TMDS character rate from the doubled stereo timing (HDMI 1.4a Appendix H); it changes behaviour only for vc4, the one HDMI state helper driver that allows stereo.
+#      0016 makes vc4 time the doubled stereo raster in its pixel valve, HDMI registers and HVS, uses the negotiated stereo TMDS rate for scrambling and audio CTS, keeps the logical mode for AVI/VSIF, and rejects field alternative and interlaced frame packing until their sync sequences exist; 77 vc4 KUnit cases pass on ARM64 QEMU (44 new; the original 22 failed 18 before), no Pi hardware run yet.
+#      0017 (build 13) fixes 0013: struct virtio_gpu_set_scanout_stereo grew to 104 bytes with the graphics rectangles, above the 96 bytes
 #      virtio_gpu_get_vbuf() accepts inline, so builds 10 to 12 hit its BUG_ON (virtgpu_vq.c:126) at the first modeset on a device with VIRTIO_GPU_F_STEREO
 #      (QEMU virtio-gpu-pci,stereo=on); MAX_INLINE_CMD_SIZE becomes 104 and an oversized stereo command a build error. Fold into 0013 before the series goes upstream.
 34-hdmi-3d-whole-spec/0001-video-hdmi-carry-the-3D-metadata-of-the-vendor-InfoF.patch
@@ -347,21 +347,21 @@
 34-hdmi-3d-whole-spec/0016-drm-vc4-time-HDMI-stereo-rasters-throughout-the-disp.patch
 34-hdmi-3d-whole-spec/0017-drm-virtio-make-room-for-the-stereo-scanout-command-.patch
 
-# ==== 35-efi-mixed-kaslr-4g: EFI mixed mode with KASLR: the decompressor keeps the kernel below 4 GiB when the firmware is 32-bit (ORDER 246, queue item 171; 1 commit)
-#      status: this build (build 12, all three flavours: 7.3.0~rc6-12+lc1). Source: lane efi-mixed-kaslr-246, written on upstream master 5b0764a53235; kaslr.c is the same file in v7.3-rc6 + groups 01-34, so it applies unchanged. Upstream: drafted for the x86 and EFI maintainers, not sent.
+# ==== 35-efi-mixed-kaslr-4g: EFI mixed mode with KASLR: the decompressor keeps the kernel below 4 GiB when the firmware is 32-bit (queue item 171; 1 commit)
+#      status: this build (build 12, all three flavours: 7.3.0~rc6-12+lc1). Source: written on upstream master 5b0764a53235; kaslr.c is the same file in v7.3-rc6 + groups 01-34, so it applies unchanged. Upstream: drafted for the x86 and EFI maintainers, not sent.
 #      32-bit firmware returns from every runtime call through __efi64_thunk_ret_tramp at a 32-bit address. GRUB's i386-efi linux command enters through the boot protocol, so the decompressor's physical KASLR chose the address, anywhere in EFI conventional memory: above 4 GiB the address was truncated and SetVirtualAddressMap() returned into RAM mapped non-executable (24 of 50 boots of build 11 in the 32-bit OVMF rig, every one with the trampoline above 4 GiB). The EFI stub already limits itself to 4 GiB there (EFI_ALLOC_LIMIT). Independent of the other groups.
 35-efi-mixed-kaslr-4g/0001-x86-kaslr-Keep-the-kernel-below-4-GiB-for-32-bit-EFI.patch
 
-# ==== 36-dp-stereo-core: DisplayPort stereo in the DRM core: the frame-sequential mode flag and its frame, the connector opt-in, the stereo modes EDID detailed timings and DisplayID declare, the VSC SDP stereo byte, InfoFrame SDPs, the converters' frame sequential to frame packing bit (ORDER 257 milestone 1; 11 commits)
-#      status: this build (build 14, all three flavours: 7.3.1-14+lc1). Source: lane dp-stereo-257-m1, written on v7.3 plus groups 01-35 (build 13's tree). Plan: queue/dp-stereo-257/PLAN.md section 7, with its three decisions (one side by side frame, the right eye's address derived by the driver; TEST_ONLY as the capability check; flips at the pair boundary, one vblank event per refresh).
+# ==== 36-dp-stereo-core: DisplayPort stereo in the DRM core: the frame-sequential mode flag and its frame, the connector opt-in, the stereo modes EDID detailed timings and DisplayID declare, the VSC SDP stereo byte, InfoFrame SDPs, the converters' frame sequential to frame packing bit (11 commits)
+#      status: this build (build 14, all three flavours: 7.3.1-14+lc1). Source: written on v7.3 plus groups 01-35 (build 13's tree). Plan: queue/dp-stereo-257/PLAN.md section 7, with its three decisions (one side by side frame, the right eye's address derived by the driver; TEST_ONLY as the capability check; flips at the pair boundary, one vblank event per refresh).
 #      needs 34 and 02 for context: drm_mode_get_hv_timing()'s and drm_mode_set_crtcinfo()'s stereo text and cases come from 02/0005, 34/0003 and 34/0004, and 0010 extends 34/0010's drm_edid_3d_test.c.
-#      0001 is new uAPI: DRM_MODE_FLAG_3D_FRAME_SEQUENTIAL (9<<14), the frame both eyes side by side, left eye first, the link at the 2D timing, one eye per frame (DisplayPort MSA MISC1 bits 2:1 name it). RFC, Stereo KWin's "frame sequential, DisplayPort" output is its userspace (milestone 4).
-#      0002 adds drm_connector.stereo_frame_sequential_allowed: the probe helper prunes and the atomic check and SETCRTC refuse the flag unless the driver opted in; no driver does yet (amdgpu milestone 5, i915 7, nouveau 8, VKMS 3), so nothing changes on any connector.
+#      0001 is new uAPI: DRM_MODE_FLAG_3D_FRAME_SEQUENTIAL (9<<14), the frame both eyes side by side, left eye first, the link at the 2D timing, one eye per frame (DisplayPort MSA MISC1 bits 2:1 name it). RFC, Stereo KWin's "frame sequential, DisplayPort" output is its userspace.
+#      0002 adds drm_connector.stereo_frame_sequential_allowed: the probe helper prunes and the atomic check and SETCRTC refuse the flag unless the driver opted in; no driver does yet (amdgpu, i915, nouveau and VKMS follow in their own groups), so nothing changes on any connector.
 #      0003 fixes build 13's drop of detailed timings with bit 5 of the stereo flags (E-EDID 1.4 Table 3.22): 0x20, 0x21, 0x60 and 0x61 lost their mode while 0x40 and 0x41 kept theirs; every value now keeps its 2D mode. A sink whose first DTD has bit 5 set gets its real preferred mode back.
-#      0004 lists field sequential DTDs (0x20, 0x40) also as frame-sequential modes; 0005 parses DisplayID's Stereo Display Interface block (0x10, 0x27) as edid-decode does, and lists its field sequential method over the timings and codes it names. Side by side and stacked frame are decoded but listed in milestone 9, with their VSC signal.
+#      0004 lists field sequential DTDs (0x20, 0x40) also as frame-sequential modes; 0005 parses DisplayID's Stereo Display Interface block (0x10, 0x27) as edid-decode does, and lists its field sequential method over the timings and codes it names. Side by side and stacked frame are decoded but listed, with their VSC signal.
 #      0006: the VSC SDP stereo interface byte for revisions 0x1 to 0x5; refused with Panel Replay (0x6, 0x7) until DP 2.0 Table 2-223 settles DB0 there (drm_dp_vsc_sdp_pack() writes DB0 = 1 for revision 0x6, where AMD and NVIDIA read DB0 as stereo); the Panel Replay packet is unchanged.
 #      0007: drm_dp_infoframe_sdp_pack(), any non-audio InfoFrame as an INFOFRAME SDP 1.3 (HB1 0x81 for the HDMI vendor InfoFrame), the layout i915, amdgpu and NVIDIA use for the HDR InfoFrame; 0008: drm_dp_downstream_frame_seq_to_frame_pack().
-#      0009 to 0011: KUnit, 5 new suites (drm_frame_sequential, drm_edid_stereo, drm_dp_vsc_sdp_stereo, drm_dp_infoframe_sdp, drm_dp_downstream_frame_seq) and a case in drm_modes_stereo; the fixture EDIDs pass edid-decode --check. Upstream: the core RFC to dri-devel after ORDER 166's HDMI 3D core, never cold.
+#      0009 to 0011: KUnit, 5 new suites (drm_frame_sequential, drm_edid_stereo, drm_dp_vsc_sdp_stereo, drm_dp_infoframe_sdp, drm_dp_downstream_frame_seq) and a case in drm_modes_stereo; the fixture EDIDs pass edid-decode --check. Upstream: the core RFC to dri-devel after the HDMI 3D core, never cold.
 36-dp-stereo-core/0001-drm-add-the-frame-sequential-stereo-mode-flag.patch
 36-dp-stereo-core/0002-drm-accept-frame-sequential-stereo-only-where-the-dr.patch
 36-dp-stereo-core/0003-drm-edid-keep-the-2D-mode-of-a-detailed-timing-with-.patch
@@ -374,13 +374,13 @@
 36-dp-stereo-core/0010-drm-tests-test-the-stereo-modes-of-detailed-timings-.patch
 36-dp-stereo-core/0011-drm-tests-test-the-DisplayPort-packets-of-stereo-str.patch
 
-# ==== 37-dp-dual-mode-hdmi-3d: HDMI 3D through DisplayPort made correct: HDMI 3D modes only where the signal is HDMI (a DP++ adaptor in HDMI mode), the HDMI 3D properties wherever HDMI can be driven, amdgpu and nouveau (ORDER 257 milestone 2; 6 commits)
-#      status: this build (build 14, all three flavours: 7.3.1-14+lc1). Source: lane dp-stereo-257-m1, on group 36. Needs 36 (drm_mode_is_frame_sequential()), 02/0002 (amdgpu's stereo_allowed on every connector) and 34/0005 (the two HDMI 3D connector properties).
-#      0001: amdgpu refuses the HDMI 3D layouts (every stereo layout but frame sequential) unless the sink signal is HDMI (TMDS or FRL): DisplayPort, MST, eDP and DVI-mode sinks, and the HDMI sink behind a DP-to-HDMI converter (no InfoFrame SDP yet, milestone 6), stop listing 3D modes that nothing signalled, and frame packing no longer gets its tall timing on a DisplayPort link. A passive DP++ adaptor in HDMI mode keeps its 3D modes.
+# ==== 37-dp-dual-mode-hdmi-3d: HDMI 3D through DisplayPort made correct: HDMI 3D modes only where the signal is HDMI (a DP++ adaptor in HDMI mode), the HDMI 3D properties wherever HDMI can be driven, amdgpu and nouveau (6 commits)
+#      status: this build (build 14, all three flavours: 7.3.1-14+lc1). Source: made on group 36. Needs 36 (drm_mode_is_frame_sequential()), 02/0002 (amdgpu's stereo_allowed on every connector) and 34/0005 (the two HDMI 3D connector properties).
+#      0001: amdgpu refuses the HDMI 3D layouts (every stereo layout but frame sequential) unless the sink signal is HDMI (TMDS or FRL): DisplayPort, MST, eDP and DVI-mode sinks, and the HDMI sink behind a DP-to-HDMI converter (no InfoFrame SDP yet), stop listing 3D modes that nothing signalled, and frame packing no longer gets its tall timing on a DisplayPort link. A passive DP++ adaptor in HDMI mode keeps its 3D modes.
 #      0002: amdgpu attaches "side by side full timing" and "HDMI 3D metadata" to every connector DC can drive HDMI through (HDMI; DisplayPort with HDMI audio on dongles or native, not MST, USB4 tunnels or external bridges; DVI with native HDMI audio), not HDMI-A only.
 #      0004: nouveau refuses the HDMI 3D layouts unless the output is a SOR driving TMDS to an HDMI sink (nv50_hdmi_enable() sends the vendor InfoFrame there only), in mode_valid and in nv50_outp_atomic_check(); 0005 attaches the side by side (full) timing property to DisplayPort connectors too (the metadata property stays off: PB0 to PB6 only).
 #      0003 and 0006: KUnit (3 new amdgpu_dm_connector cases; a new DRM_NOUVEAU_KUNIT_TEST option and nouveau_connector suite).
-#      i915 is unchanged and needs nothing here: its DP connectors never allow stereo, and DP++ ports get their own HDMI connector with HDMI 3D already; LSPCON ports (DP connectors) have no 3D and are left to their own milestone, with the InfoFrame SDP path of milestone 6.
+#      i915 is unchanged and needs nothing here: its DP connectors never allow stereo, and DP++ ports get their own HDMI connector with HDMI 3D already; LSPCON ports (DP connectors) have no 3D and are left to their own milestone, with the InfoFrame SDP path.
 #      nouveau stays ours (its community statement asks for human-written code); amdgpu goes upstream after the core is agreed (layers: kernel first, then drivers).
 37-dp-dual-mode-hdmi-3d/0001-drm-amd-display-offer-HDMI-3D-modes-only-on-HDMI-sig.patch
 37-dp-dual-mode-hdmi-3d/0002-drm-amd-display-attach-the-HDMI-3D-properties-wherev.patch
@@ -389,8 +389,8 @@
 37-dp-dual-mode-hdmi-3d/0005-drm-nouveau-attach-the-side-by-side-full-timing-to-D.patch
 37-dp-dual-mode-hdmi-3d/0006-drm-nouveau-test-which-outputs-carry-HDMI-3D.patch
 
-# ==== 38-vkms-dp-frame-sequential: a VKMS model of a DisplayPort source sending frame-sequential stereo: a connector with a type and an EDID, one eye per frame from the side by side frame with flips at the pair boundary, a per-frame log of the eye, MSA MISC1 and VSC SDP, the connector opt-in, KUnit; a fix of VKMS's composer for back-to-back writeback jobs (ORDER 257 milestone 3); and the stereo modes of an EDID listed by a VKMS connector, their frame composed and written back, tested (ORDER 450); a writeback job takes its vblank reference once the CRTC is on, so a configfs device completes its first writeback commit (ORDER 452); the CRC source fails on a CRTC that is off instead of decaying the vblank reference count (ORDER 452b; 12 commits)
-#      status: this build (build 14, all three flavours: 7.3.1-14+lc1). Source: lane dp-stereo-257-m3, written on v7.3 plus groups 01-37 (build 13's tree with groups 36 and 37). Plan: queue/dp-stereo-257/PLAN.md sections 6.2 and 7.
+# ==== 38-vkms-dp-frame-sequential: a VKMS model of a DisplayPort source sending frame-sequential stereo: a connector with a type and an EDID, one eye per frame from the side by side frame with flips at the pair boundary, a per-frame log of the eye, MSA MISC1 and VSC SDP, the connector opt-in, KUnit; a fix of VKMS's composer for back-to-back writeback jobs; and the stereo modes of an EDID listed by a VKMS connector, their frame composed and written back, tested; a writeback job takes its vblank reference once the CRTC is on, so a configfs device completes its first writeback commit; the CRC source fails on a CRTC that is off instead of decaying the vblank reference count (12 commits)
+#      status: this build (build 14, all three flavours: 7.3.1-14+lc1). Source: written on v7.3 plus groups 01-37 (build 13's tree with groups 36 and 37).2 and 7.
 #      needs 36: DRM_MODE_FLAG_3D_FRAME_SEQUENTIAL and its frame (0001), drm_connector.stereo_frame_sequential_allowed (0002), the frame-sequential twins of stereo DTDs (0004) and the VSC SDP stereo byte (0006, packed by drm_dp_vsc_sdp_pack()).
 #      0001 fixes a stock VKMS race, also in drm-misc-next of 2026-10-29: a writeback job's cleanup, run after its fence signals, switched the composer off, so a job committed right after the previous fence was never composed (IGT: the third of back-to-back captures timed out). The composer now counts its users (the CRC source, each writeback job from prepare to cleanup). Independent of stereo; an upstream candidate on its own.
 #      0002 and 0003 give a configfs connector a type, an EDID and an EDID switch (attributes type, edid, edid_enabled), with the names and values of Louis Chauvet's VKMS configfs series (v5, in review; not in v7.3 nor drm-misc-next), stricter in that they change only while the device is disabled. When his series is merged, drop these two and rebase 0004-0007 on it.
@@ -400,7 +400,7 @@
 #      0007 KUnit: a vkms-config case, vkms-frame-sequential (listing and atomic check, opted in and not) and vkms-frame-sequential-model (connector types, eye order, MISC1/VSC values).
 #      Tests: kernel/tests/kunit (drm-stereo.kunitconfig runs the VKMS suites), kernel/tests/vkms-frame-sequential (QEMU guest: configfs device with two DisplayPort connectors, IGT's kms_frame_sequential, the negative controls) and kernel/tests/igt (two patches on IGT aa4739436: the frame-sequential layout in IGT's stereo framebuffer helper and mode dumps, and kms_frame_sequential).
 #      Upstream: VKMS (Louis Chauvet; reviewers Haneen Mohammed, Simona Vetter, Melissa Wen) after the core RFC of group 36, 0004-0007 rebased on the configfs series; 0001 may go first, alone. IGT: kms_frame_sequential with the core RFC (its flag is not in the uAPI yet). Nothing sent.
-#      0008 to 0010 (ORDER 450, build 17): a VKMS connector lists the HDMI 3D modes of its EDID. Builds 14 and 16 listed none: the EDID parser added them and drm_mode_validate_stereo() dropped each with MODE_NO_STEREO, because VKMS never set connector->stereo_allowed (the vkms-stereo-bench's patches "Allow stereo modes" and "Compose the frame of both eyes", written on Louis Chauvet's v5, did not come over when 0002 and 0003 replaced it). 0008 vkms_frame_size(): the composer, its line buffers and the writeback buffer use the frame of both eyes, drm_mode_get_hv_timing() (frame packing, line alternative, L + depth, side by side (full) and the rest of HDMI 1.4a Appendix H), frame-sequential staying one eye at the mode's size. 0009 stereo_allowed on every VKMS connector (the frame-sequential opt-in is its own). 0010 KUnit: vkms-stereo (an EDID with frame packing, top and bottom, side by side (half); the frame sizes), vkms-stereo-whole-spec (every structure of Table H-2) and vkms-stereo-no-edid. Tests: kernel/tests/kunit (drm-stereo.kunitconfig) and a guest per published kernel with the vkms-stereo-bench's stereo-wb-test.
+#      0008 to 0010 (build 17): a VKMS connector lists the HDMI 3D modes of its EDID. Builds 14 and 16 listed none: the EDID parser added them and drm_mode_validate_stereo() dropped each with MODE_NO_STEREO, because VKMS never set connector->stereo_allowed (the vkms-stereo-bench's patches "Allow stereo modes" and "Compose the frame of both eyes", written on Louis Chauvet's v5, did not come over when 0002 and 0003 replaced it). 0008 vkms_frame_size(): the composer, its line buffers and the writeback buffer use the frame of both eyes, drm_mode_get_hv_timing() (frame packing, line alternative, L + depth, side by side (full) and the rest of HDMI 1.4a Appendix H), frame-sequential staying one eye at the mode's size. 0009 stereo_allowed on every VKMS connector (the frame-sequential opt-in is its own). 0010 KUnit: vkms-stereo (an EDID with frame packing, top and bottom, side by side (half); the frame sizes), vkms-stereo-whole-spec (every structure of Table H-2) and vkms-stereo-no-edid. Tests: kernel/tests/kunit (drm-stereo.kunitconfig) and a guest per published kernel with the vkms-stereo-bench's stereo-wb-test.
 38-vkms-dp-frame-sequential/0001-drm-vkms-keep-the-composer-running-for-every-writeba.patch
 38-vkms-dp-frame-sequential/0002-drm-vkms-give-a-connector-a-type-and-an-EDID-in-its-.patch
 38-vkms-dp-frame-sequential/0003-drm-vkms-set-a-connector-s-type-and-EDID-through-con.patch
@@ -414,14 +414,14 @@
 38-vkms-dp-frame-sequential/0011-drm-vkms-take-a-writeback-job-s-vblank-reference-on.patch
 38-vkms-dp-frame-sequential/0012-drm-vkms-fail-a-crc-source-set-on-a-crtc-that-is-of.patch
 
-# ==== 39-amdgpu-dp-frame-sequential: amdgpu sends frame-sequential stereo in-band on DisplayPort (DCN, SST): the OTG alternates the eyes of the side by side frame, the DIG's stereo sync drives MSA MISC1 bits 2:1, the VSC SDP says DB0 = 0x01; DCN 2.0's HUBP latches stereo flips at the stereo sync; a stereo_state debugfs file reads it all back (ORDER 257 milestone 5; 6 commits)
-#      status: this build (build 14, all three flavours: 7.3.1-14+lc1). Source: lane dp-stereo-257-m5, written on v7.3 plus groups 01-38 (build 13's tree with groups 36 to 38, tree 322e5ed448 checked against main's series). Plan: queue/dp-stereo-257/PLAN.md sections 3.1, 6.3 and 7 (milestone 5).
+# ==== 39-amdgpu-dp-frame-sequential: amdgpu sends frame-sequential stereo in-band on DisplayPort (DCN, SST): the OTG alternates the eyes of the side by side frame, the DIG's stereo sync drives MSA MISC1 bits 2:1, the VSC SDP says DB0 = 0x01; DCN 2.0's HUBP latches stereo flips at the stereo sync; a stereo_state debugfs file reads it all back (6 commits)
+#      status: this build (build 14, all three flavours: 7.3.1-14+lc1). Source: written on v7.3 plus groups 01-38 (build 13's tree with groups 36 to 38, tree 322e5ed448 checked against main's series).1, 6.3 and 7.
 #      needs 36: DRM_MODE_FLAG_3D_FRAME_SEQUENTIAL and its frame (0001), drm_connector.stereo_frame_sequential_allowed (0002); and 37 for context (0001's HDMI 3D mode filter, next to which 0004 refuses frame sequential, and whose test 0004 updates).
 #      0001 (DC) makes hubp2_program_surface_flip_and_addr(), DCN 2.0 only, set SURFACE_FLIP_MODE_FOR_STEREOSYNC and SURFACE_FLIP_IN_STEREOSYNC for a stereo surface as hubp21 does, so a flip never lands between the eyes of a pair; written only when stereo starts or ends, so 2D flips are unchanged. Not run on DCN 2.0 hardware.
 #      0002 (DC) reads back OTG_STEREO_CONTROL, OTG_STEREO_STATUS and OTG_3D_STRUCTURE_CONTROL in read_otg_state, and adds the stream encoder hook read_stereo_state (DIG stereo sync, DP_SEC_CNTL and its GSP0 enable, DP_MSA_MISC, and GSP0 itself where generic packets sit behind AFMT_GENERIC: DCN 1.x and 2.x) to every DIO stream encoder.
 #      0003 (DM) gives a frame-sequential mode on a DisplayPort stream TIMING_3D_FORMAT_INBAND_FA and VIEW_3D_FORMAT_FRAME_SEQUENTIAL with the 2D link timing, and its plane PLN_ADDR_TYPE_GRPH_STEREO with PLANE_STEREO_FORMAT_FRAME_ALTERNATE, the right eye's address the left one plus one eye's width; atomic_check states the constraint: the primary plane alone, covering the whole frame unscaled and unrotated, linear single-plane RGB, the eye's width in bytes a multiple of 256, no async flip. DC's own machinery (dcn10_setup_stereo, optc1_enable_stereo, the DIG stereo sync, mod_build_vsc_infopacket) then runs unchanged.
 #      0004 (DM) opts DisplayPort connectors of every DCN in (stereo_frame_sequential_allowed); DCE (setup_stereo = NULL), MST ports and eDP stay out; per mode it refuses (MODE_NO_STEREO, no stream) unless the sink signal is SST DisplayPort (not MST, eDP, or a DP++ adaptor's HDMI or DVI), no protocol converter is in front, the link is 8b/10b (the 128b/132b encoder takes no stereo sync) and Panel Replay is off.
-#      0005 (DM) adds DP-N/stereo_state in debugfs for the hardware run; 0006 KUnit: 7 amdgpu_dm_connector and 4 amdgpu_dm_plane cases, each failing with the behaviour taken out (evidence in the lane).
+#      0005 (DM) adds DP-N/stereo_state in debugfs for the hardware run; 0006 KUnit: 7 amdgpu_dm_connector and 4 amdgpu_dm_plane cases, each failing with the behaviour taken out (evidence).
 #      Tests: kernel/tests/kunit amdgpu-dm.kunitconfig (x86_64 QEMU; the edition's tree does not build for UML, kernel/Kconfig.hz with BORE's MIN_BASE_SLICE_NS is sourced by x86 only). Hardware: the station's 5600G DisplayPort (DCN 2.1) needs a native DisplayPort sink for the positive run (the DP++ adaptor there makes the sink HDMI, which is refused); the A10 (DCE 11) is the negative control. Neither run yet.
 #      Userspace: Stereo KWin's frame-sequential DisplayPort layer must scan out a linear buffer on amdgpu; its TEST_ONLY probe uses a dumb buffer (linear) and passes, its render swapchain may be tiled and would then be refused at the first real commit.
 #      Upstream: amd-gfx (Harry Wentland, Leo Li, Rodrigo Siqueira; Alex Deucher) after the core RFC of group 36 is agreed, with the CRC and readback evidence of the hardware run; 0001 and 0002 may go on their own. Nothing sent.
@@ -432,7 +432,7 @@
 39-amdgpu-dp-frame-sequential/0005-drm-amd-display-add-a-stereo_state-debugfs-file-to-D.patch
 39-amdgpu-dp-frame-sequential/0006-drm-amd-display-test-frame-sequential-stereo-on-Disp.patch
 
-# ==== 40-debian-kernelvariables: Debian parity: the headers' Makefile reads .kernelvariables (ORDER 311)
+# ==== 40-debian-kernelvariables: Debian parity: the headers' Makefile reads .kernelvariables
 #      status: this build (build 15, all three flavours: 7.3.1-15+lc1). Debian debian/kernelvariables.patch (Bastian Blank; refreshed by Ben Hutchings and Salvatore Bonaccorso) and
 #      debian/makefile-make-compiler-version-comparison-optional.patch (Ben Hutchings, #1019749), carried as Debian has them, context regenerated
 #      on v7.3.1 (offsets -1 and +31; +100). kernel/lean/stage.sh writes Debian's .kernelvariables into the headers (kernelvariables.sh): CC is
@@ -442,32 +442,32 @@
 40-debian-kernelvariables/0001-kbuild-Make-the-toolchain-variables-easily-overwrita.patch
 40-debian-kernelvariables/0002-Makefile-Make-compiler-version-comparison-optional.patch
 
-# ==== 41-stable-security-7.3.2: security fixes queued for 7.3.2 that 7.3.1 lacks (ORDER 364): in v7.3.4, so the group is gone since build 18 (ORDER 636):
+# ==== 41-stable-security-7.3.2: security fixes queued for 7.3.2 that 7.3.1 lacks: in v7.3.4, so the group is gone since build 18:
 #      0001-0005 are stable's 1a9c180cd, 6e11ce129, c4fe1024b, 340944e27, 7df9a3b5e.
 
-# ==== 42-debian-bugfix-7.3.1: Debian parity: the fixes Debian carries on 7.3.1 (ORDER 364)
+# ==== 42-debian-bugfix-7.3.1: Debian parity: the fixes Debian carries on 7.3.1
 #      status: this build (build 15, all three flavours: 7.3.1-15+lc1). Debian 7.3.1-1~exp1 and debian/latest (7.3.1-1~exp2, 2026-11-01) on salsa,
 #      debian/patches/bugfix/all: each is a mainline commit (same patch-id as Debian's file), cherry-picked -x, applies unchanged on groups 01-41.
 #      0001 AppArmor NULL dereference on connected AF_UNIX datagram sockets (Maxime Bélair, 4de32fd05ce9; Debian #1145111);
 #      0002 the Behringer UMC204HD that 7.3's generic Behringer boot quirk stops from probing (Takashi Iwai, e88f4749c02f; Debian #1151339).
 #      Neither is in stable-queue.git queue-7.3 yet. Debian's third new patch (net: skbuff, 79dc34beb1fd) is 41/0001.
-# 42-debian-bugfix-7.3.1/0001 (AppArmor NULL ctx->peer) is in v7.3.4 as 0968d98e7 (ORDER 636): left out; 0002 is not in 7.3.y and stays.
-# 42-debian-bugfix-7.3.1/0002 (Behringer UMC204HD) is in v7.3.6 as e1fc6021ad (upstream e88f4749c02f, Takashi Iwai; ORDER 606), followed there by 95b0d95236
+# 42-debian-bugfix-7.3.1/0001 (AppArmor NULL ctx->peer) is in v7.3.4 as 0968d98e7: left out; 0002 is not in 7.3.y and stays.
+# 42-debian-bugfix-7.3.1/0002 (Behringer UMC204HD) is in v7.3.6 as e1fc6021ad (upstream e88f4749c02f, Takashi Iwai), followed there by 95b0d95236
 # (a comment typo fix); Debian dropped its copy in 7.3.6-1 for the same reason. The group is gone since build 19.
 
-# ==== 43-amdgpu-vm-job-leak: amdgpu leaks the VM page table update job when amdgpu_vm_ptes_update fails; the immediate IB pool then wedges with the VM root page directory reserved (ORDER 417)
+# ==== 43-amdgpu-vm-job-leak: amdgpu leaks the VM page table update job when amdgpu_vm_ptes_update fails; the immediate IB pool then wedges with the VM root page directory reserved
 #      status: this build (build 16, all three flavours: 7.3.1-16+lc1). Thadeu Lima de Souza Cascardo's two patches, amd-gfx 2026-09-29, not merged upstream yet (torvalds/linux master of 2026-11-03 and
 #      amd-staging-drm-next of 2026-11-04 still leak): 0001 makes the update_funcs commit hook return void (both backends always returned 0), 0002 adds an abort hook (empty for the CPU backend, frees the
 #      job for SDMA) and calls it on every error path after the prepare hook succeeded: amdgpu_vm_update_range, amdgpu_vm_update_pdes and amdgpu_vm_pt_clear. Backported to v7.3.1 (the series was written on
 #      a tree where amdgpu_vm_update_range is split into map and unmap): same changed lines, other context. Benjamin Cheng's 2026-11-05 "drm/amdgpu/vm: free pte update job on error" covers only
-#      amdgpu_vm_update_range; it is the same fix there. Evidence: ORDER 417.
+#      amdgpu_vm_update_range; it is the same fix there.
 #      Drop this group when either series is in the release this kernel moves to.
-#      Build 18 (ORDER 636): both ported to v7.3.4, where upstream eb8cfa911 made amdgpu_vm_pt_clear() commit with &vm->last_update and ec67981c8 moved
+#      Build 18: both ported to v7.3.4, where upstream eb8cfa911 made amdgpu_vm_pt_clear() commit with &vm->last_update and ec67981c8 moved
 #      amdgpu_vm_sdma.c; the changed lines are the original ones and every error after the prepare hook still reaches the abort (their notes say how).
 43-amdgpu-vm-job-leak/0001-drm-amdgpu-make-amdgpu_vm_update_funcs-commit-return.patch
 43-amdgpu-vm-job-leak/0002-drm-amdgpu-free-job-when-amdgpu_vm_ptes_update-fails.patch
 
-# ==== 44-ev-btn: more than 80 buttons on a joystick: the EV_BTN event for generic, numbered buttons (ORDER 15)
+# ==== 44-ev-btn: more than 80 buttons on a joystick: the EV_BTN event for generic, numbered buttons
 #      status: this build (build 17, all three flavours: 7.3.1-17+lc1). Tomasz Pakuła's "[RFC PATCH 0/6] Input: New EV_BTN event for generic buttons", linux-input and LKML, 2026-01-04, carried as posted
 #      (no v2 by 2026-11-06; torvalds/linux master of 2026-11-06 has no EV_BTN and KEY_MAX is still 0x2ff). Joysticks keep the EV_KEY codes they have (up to 80 buttons, as before) and
 #      also send EV_BTN with the HID button number, so a device with 128 buttons shows all 128 to a client that reads EV_BTN: 0001 the EV_BTN event type (0x06) and its documentation,
@@ -479,7 +479,7 @@
 #      evtest merge request 25. Applies strictly (git apply) on the build 16 trees of base, v3 and rt, the common series.txt gives all three flavours the group.
 #      0007 is ours, not in the posted series: the evdev client buffer is sized from an estimate that counts 7 events for all keys, so a report that changes many of the 128 buttons at once overflowed it
 #      (runtime proof, reduced 7.3.1 kernel: 44 of 128 EV_BTN events and SYN_DROPPED); it adds one event per EV_BTN button to the estimate and is proposed to the author with its test.
-#      0008 is ours too (ORDER 664), for the next build: 0002's line for the button count gives snprintf() size - len in the pass that measures the modalias with size 0, a negative int, so
+#      0008 is ours too, for the next build: 0002's line for the button count gives snprintf() size - len in the pass that measures the modalias with size 0, a negative int, so
 #      vsnprintf() warned once per start (lib/vsprintf.c:2876, taint W) and the measured length came out short; it uses max(size - len, 0) as the lines around it do. Proof without a kernel
 #      build: sparky-os/tests/kernel-ev-btn-modalias (the function's own text against a shim with the kernel's size check). The next build must show no such warning at a start.
 #      Drop this group when the series, in the author's or the maintainers' final form, is in the release this kernel moves to.
@@ -492,7 +492,7 @@
 44-ev-btn/0007-Size-the-evdev-buffer-for-EV-BTN-buttons.patch
 44-ev-btn/0008-Keep-the-size-of-the-button-count-s-snprintf-from-going-negative.patch
 
-# ==== 45-amdgpu-soft-reset-guilty-fence: a GPU job that outlives amdgpu's 2 s watchdog on Southern Islands wedges the GPU until a reboot (ORDER 525)
+# ==== 45-amdgpu-soft-reset-guilty-fence: a GPU job that outlives amdgpu's 2 s watchdog on Southern Islands wedges the GPU until a reboot
 #      status: this build (build 17, all three flavours: 7.3.1-17+lc1). Jesse Zhang's (AMD) "[PATCH v3 02/15] drm/amdgpu: complete the guilty fence at the end of a multi ring reset", amd-gfx 2026-10-28,
 #      not merged; backported to v7.3.1 without its 01/15 (which only passes the device to the helpers). gfx_v6_0 has no wave-kill soft recovery, so every gfx timeout goes to the
 #      IP block soft reset (Timur Kristóf's, 1fc76380c6ce, v7.3-rc1). When the same fence times out again, or a later fence sits at the freed address ring->guilty_fence still holds,
@@ -500,16 +500,16 @@
 #      never completed (Jesse Zhang's own guard of 2026-09-17, b3f73daa1c24, in v7.3, made the NULL case skip the force completion). On the A10's Hainan: "ring gfx timeout,
 #      signaled seq=90991, emitted seq=90992", a "successful" soft reset and "device wedged, but no recovery needed" every 3.5 s, tasks in D state, only a reboot cleared it.
 #      With the patch the repeated fence is completed with -ETIME and the rest of the ring with -ECANCELED: the program gets a lost device, nothing waits for ever.
-#      v4 of the series (2026-11-05) replaced this patch by Timur Kristóf's 02/13, which replays the first backup on every repeat; on gfx6 that can loop the same way (ORDER 525 model).
+#      v4 of the series (2026-11-05) replaced this patch by Timur Kristóf's 02/13, which replays the first backup on every repeat; on gfx6 that can loop the same way (a model of the code).
 #      Drop this group when a fix that completes a repeated guilty fence after an IP block soft reset is in the release this kernel moves to.
 45-amdgpu-soft-reset-guilty-fence/0001-drm-amdgpu-complete-the-guilty-fence-at-the-end-of-a.patch
 
-# ==== 46-stable-security-7.3.y: the security fixes linux-7.3.y took after 7.3.1 (ORDER 627): in v7.3.4 since build 18 (ORDER 636), so the group is gone;
+# ==== 46-stable-security-7.3.y: the security fixes linux-7.3.y took after 7.3.1: in v7.3.4 since build 18, so the group is gone;
 #      its 0003-0005, which no 7.3.y release has, are 47/0001-0003. 0016 (udlfb, 4bc608af9) is in v7.3.4 too: a later 7.3.4 commit moved its context, so it would
-#      have applied a second time at an offset; the check for blocks stable added found it (evidence of ORDER 636).
+#      have applied a second time at an offset; the check for blocks stable added found it (evidence).
 
-# ==== 47-security-beyond-7.3.4: security fixes no 7.3.y release had (ORDER 636): all six are in v7.3.5 to v7.3.7, so the group is gone since build 19
-#      (ORDER 606): 0001 is 52f5a5ab31 (v7.3.5), 0002 82378cf642, 0003 d5e87d3968, 0004 e417824c09, 0005 c9484616ef, 0006 8a8043bb3b (v7.3.7), each the same patch-id.
+# ==== 47-security-beyond-7.3.4: security fixes no 7.3.y release had: all six are in v7.3.5 to v7.3.7, so the group is gone since build 19:
+# 0001 is 52f5a5ab31 (v7.3.5), 0002 82378cf642, 0003 d5e87d3968, 0004 e417824c09, 0005 c9484616ef, 0006 8a8043bb3b (v7.3.7), each the same patch-id.
 #      What build 18 said of it:
 #      status: this build (build 18, all three flavours: 7.3.4-18+lc1). Checked on 2026-11-16: linux-7.3.y at v7.3.4, stable-rc at v7.3.5-rc1, torvalds master v7.4-rc3.
 #      0001 is the second patch of CVE-2026-99288's series (5b5d8f351dd9; stable-rc 1a3c094f7e, v7.3.5-rc1, Hyunwoo Kim); 0002 and 0003 are CVE-2026-98432's
@@ -518,39 +518,38 @@
 #      0001 is stable's form, the others mainline commits cherry-picked -x; all apply strictly on v7.3.4 + groups 01-45 in this order.
 #      Drop each one when the release this kernel moves to has it.
 
-# ==== 48-debian-wireless-regdb-certificates: trust Debian's signed regulatory database (ORDER 1018)
+# ==== 48-debian-wireless-regdb-certificates: trust Debian's signed regulatory database
 #      Ben Hutchings's patch, with Romain Perier's certificate update, from the Debian kernel team's 7.3.4-1 source.
-#      Debian's file is unchanged in linux 7.3.7-1 (salsa tag debian/7.3.7-1; checked for build 19, ORDER 606).
+#      Debian's file is unchanged in linux 7.3.7-1 (salsa tag debian/7.3.7-1; checked for build 19).
 #      cfg80211 builds the two Debian certificates alongside Seth Forshee's and Chen-Yu Tsai's upstream certificates.
 #      Signature checking stays enabled. All flavours take this group through the common series.
 48-debian-wireless-regdb-certificates/0001-wireless-Add-Debian-wireless-regdb-certificates.patch
 
-# ==== 49-mt76-connac2-frames-before-connection: what an MT7920, MT7921 or MT7922 sends before a connection exists (row 1019): both commits are in
-#      v7.3.6 (11b56b4461 and 5a16c3533c, the same patch-ids), so the group is gone since build 19 (ORDER 606); the station's card gets them from the release.
-#      What row 1019 said of it:
+# ==== 49-mt76-connac2-frames-before-connection: what an MT7920, MT7921 or MT7922 sends before a connection exists: both commits are in
+#      v7.3.6 (11b56b4461 and 5a16c3533c, the same patch-ids), so the group is gone since build 19; the station's card gets them from the release.
+#      What was known of it before:
 #      status: next build, all three flavours (common list). Checked on 2026-11-30: linux-7.3.y at v7.3.6, torvalds master v7.4-rc4-1121-gfe6ff8d5d6.
 #      0001 is MediaTek's fix (Charlie-cy Wu): connac2 fixed-rate frames, which are every management frame (authentication, association, an access
 #      point's authentication reply, beacons), went out on one transmit path (WF0) because mt76_connac2_mac_write_txwi() never filled the descriptor's
 #      spe_idx for connac2; mainline e9fd0a209ff7 (v7.4-rc1), 7.3.y 11b56b4461 (v7.3.6). 0002 is Mark Anthony Agarro's: mt7921 keeps the join
 #      remain-on-channel until the station is authorized, so the 4-way handshake right after association is not lost; mainline 6f591a4bb5 (v7.4-rc1),
 #      7.3.y 5a16c3533c (v7.3.6). Both stable's form, unchanged apart from a DEP-3 block; no other group touches mt76; they apply strictly on v7.3.4 + 01-48.
-#      Not yet shown to cure the station's MT7922: row 1019's kit tests the same two commits as modules first. Drop the group when the release this kernel
+#      Not yet shown to cure the station's MT7922: the kit tests the same two commits as modules first. Drop the group when the release this kernel
 #      moves to is v7.3.6 or later.
 
-# ==== 50-mt76-mt7921-no-power-saving-while-ap: the card's power saving off while it serves an access point, and only then (row 1016)
-#      status: prepared by row 1016 for the next build, all three flavours (common list); not built. Daniel, 2026-11-30: "rá! power saving in a
-#      desktop make no sense at all, in a notebook, since it will be only on the hotspot, also not"; "so, as long as it's only disabled on the
-#      hotspot, that's it". mt7921 turns runtime PM and deep sleep off for a monitor interface only; this treats a beaconing access point the same
-#      way (start_ap and stop_ap recompute pm->enable and pm->ds_enable; the station-only beacon filter iterator leaves an AP alone). Row 1019's set
+# ==== 50-mt76-mt7921-no-power-saving-while-ap: the card's power saving off while it serves an access point, and only then
+#      status: prepared for the next build, all three flavours (common list); not built.
+#  mt7921 turns runtime PM and deep sleep off for a monitor interface only; this treats a beaconing access point the same
+#      way (start_ap and stop_ap recompute pm->enable and pm->ds_enable; the station-only beacon filter iterator leaves an AP alone). The set
 #      c23: on the station's MT7922 the A10 heard the card's beacons 52 of 52 times with it, and the phone and a second device joined at once on
 #      channel 165 with it loaded (2026-11-30, evening); that it fixes the joins by itself is NOT shown (a calm run on 149 still failed). Upstream
-#      searched by row 1019 (lore linux-wireless, openwrt/mt76 tree and issues): no access point exception exists; the maintainers refuse a module
+#      searched (lore linux-wireless, openwrt/mt76 tree and issues): no access point exception exists; the maintainers refuse a module
 #      parameter for power saving (Fietkau, Bianconi, Valo, December 2023), so ours uses the monitor exception's technique in the driver. Applies
-#      strictly on v7.3.4 + 01-49 (git apply on row 1019's mt76 tree with group 49). The card as a client keeps its power saving.
-#      Build 19 (ORDER 606): applies unchanged on v7.3.7, which has group 49's two commits; status: this build, all three flavours.
+#      strictly on v7.3.4 + 01-49 (git apply on the mt76 tree with group 49). The card as a client keeps its power saving.
+#      Build 19: applies unchanged on v7.3.7, which has group 49's two commits; status: this build, all three flavours.
 50-mt76-mt7921-no-power-saving-while-ap/0001-wifi-mt76-mt7921-no-runtime-PM-and-no-deep-sleep-whi.patch
 
-# ==== 51-security-beyond-7.3.7: security fixes no 7.3.y release has (ORDER 606)
+# ==== 51-security-beyond-7.3.7: security fixes no 7.3.y release has
 #      status: this build (build 19, all three flavours). Checked on 2026-12-04 01:34 UTC: kernel.org's latest stable 7.3.7, stable-rc linux-7.3.y at
 #      v7.3.8-rc1 (cbff7f2e4f, 688 commits over v7.3.7), torvalds master v7.4-rc5. vulns.git (6b69b5a992db, 2026-12-03): every published CVE with a fix in
 #      7.4-rc also names a 7.3.y release fix at 7.3.7 or below, so no published CVE is open on v7.3.7. The group takes, from 7.3.8-rc1, by a fixed rule:
@@ -559,7 +558,7 @@
 #      heap overflow, double free, uninitialized data) in code our amd64 configurations build (8: MGMT read_index_list, L2CAP EFS, mlx5 DR, btrfs zstd,
 #      ipv6 mcast, tg3, fuse, virtiofs); and the prerequisites stable marks Stable-dep-of (0003 before 0004) or the text needs (0011 before 0012).
 #      Left out by the rule: riscv, arm64, drm/msm, gic-v3 and smccc (not built on amd64), s390 cert_store, fsl_asrc_m2m, RDMA siw (not built here), the
-#      KASAN detection and its test (KASAN is off). Every file is stable's own commit (format-patch -k), with an ORDER 606 note before the diffstat;
+#      KASAN detection and its test (KASAN is off). Every file is stable's own commit (format-patch -k), with a note before the diffstat;
 #      they apply strictly on v7.3.7 + groups 01-50 in stable's order. Presence: kernel/tests/stable-security/carried-present.sh. Drop each one when the
 #      release this kernel moves to has it (all 21 are in 7.3.8-rc1).
 51-security-beyond-7.3.7/0001-kprobes-Switch-ftrace-ops-when-adding-probe-with-pos.patch

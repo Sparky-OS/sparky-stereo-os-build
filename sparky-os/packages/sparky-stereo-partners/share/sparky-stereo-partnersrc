@@ -1,4 +1,4 @@
-# The system defaults of the Partners page (ORDER 70): who answers each kind of work, with which model. The person's own
+# The system defaults of the Partners page: who answers each kind of work, with which model. The person's own
 # choices are in ~/.config/sparky-stereo-partnersrc and win key by key (KConfig's cascade). The card is not here: it is the
 # Graphics package's one key, [Render] Partners in sparky-stereo-graphicsrc. No key or account is ever written in this file.
 [General]
@@ -12,7 +12,7 @@ Runs=here
 Package=ollama
 Service=ollama.service
 
-# llama.cpp, the other local engine (Daniel's answer: "Ollama, with llama.cpp as the fallback"): offered, chosen by the person
+# llama.cpp, the other local engine (Ollama comes first): offered, chosen by the person
 [Interface][llamacpp-local]
 Name=llama.cpp on this computer
 Kind=openai-compatible
@@ -45,8 +45,8 @@ Interface=none
 [Default][3d]
 Interface=spirula-local
 
-# The models the page offers, their sizes read from the registry before anything is fetched (Daniel, 2026-11-21: Qwen;
-# the 0.8b offered, never proposed)
+# The models the page offers, their sizes read from the registry before anything is fetched (Qwen; the 0.8b offered, never
+# proposed)
 [Models]
 Registry=https://registry.ollama.ai
 Text=qwen3.5:4b,qwen3.5:2b,qwen3.5:0.8b
