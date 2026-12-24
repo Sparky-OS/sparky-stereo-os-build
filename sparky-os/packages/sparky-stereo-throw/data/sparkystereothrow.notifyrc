@@ -11,6 +11,15 @@ Name[ko]=Throw (보내다)
 Name[zh_CN]=Throw (发送)
 Name[zh_TW]=Throw (傳送)
 Comment=Throw to televisions and Google Cast devices
+Comment[pt_BR]=Throw para televisões e dispositivos Google Cast
+Comment[es]=Throw a televisores y dispositivos Google Cast
+Comment[fr]=Throw vers des téléviseurs et des appareils Google Cast
+Comment[de]=Throw an Fernseher und Google-Cast-Geräte
+Comment[pl]=Throw do telewizorów i urządzeń Google Cast
+Comment[ja]=テレビや Google Cast デバイスへの Throw
+Comment[ko]=TV와 Google Cast 기기로 Throw
+Comment[zh_CN]=Throw 到电视和 Google Cast 设备
+Comment[zh_TW]=Throw 到電視和 Google Cast 裝置
 
 [Event/throwStarted]
 Name=Throw started
@@ -67,5 +76,14 @@ Action=Popup
 
 [Event/throwWarning]
 Name=Throw warning
+Name[pt_BR]=Aviso do Throw
+Name[es]=Aviso del Throw
+Name[fr]=Avertissement du Throw
+Name[de]=Throw-Warnung
+Name[pl]=Ostrzeżenie Throw
+Name[ja]=Throw の警告
+Name[ko]=Throw 경고
+Name[zh_CN]=Throw 警告
+Name[zh_TW]=Throw 警告
 Action=Popup
 Urgency=High

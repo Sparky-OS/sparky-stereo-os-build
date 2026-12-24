@@ -58,12 +58,14 @@ open(sys.argv[2], "w", encoding="utf-8").write(s)
 PY
 table() { python3 -I "$W/edit.py" "$HERE/$T/strings.py" "$@"; }
 count=$(sed -n 's/^LANGUAGES: \([0-9]*\) .*/\1/p' < <(python3 -B -I "$HERE/$T/check-po.py"))
+# what the check says of the table as it stands: a count while sentences are owed, "complete" when none is
+asis="LANGUAGES: ${count:-0} sentences owed"; [ -n "$count" ] || asis="LANGUAGES: complete"
 table "$W/ten.py" '"es": "%1 cerró el Throw."' '"es": "%10 cerró el Throw."'
 step "control: %10 where the English has %1" 1 "FAIL es: placeholders ['%10'] != ['%1']: %1 closed the Throw." python3 -B -I "$HERE/$T/check-po.py" "$W/ten.py"
 table "$W/english.py" '"es": "%1 cerró el Throw."' '"es": "%1 closed the Throw."'
 step "control: a translation that is its English is owed" 0 "LANGUAGES: $((${count:-0} + 1)) sentences owed" python3 -B -I "$HERE/$T/check-po.py" "$W/english.py"
 table "$W/marked.py" '"es": "%1 cerró el Throw."' '"es": "%1 closed the Throw."' '    "Details": (("de",), "the German word"),' '    "Details": (("de",), "the German word"), "%1 closed the Throw.": (("es",), "a test"),'
-step "control: the same, marked with its reason, is not" 0 "LANGUAGES: ${count:-0} sentences owed" python3 -B -I "$HERE/$T/check-po.py" "$W/marked.py"
+step "control: the same, marked with its reason, is not" 0 "$asis" python3 -B -I "$HERE/$T/check-po.py" "$W/marked.py"
 table "$W/idle.py" '    "Details": (("de",), "the German word"),' '    "Details": (("de", "fr"), "the German word"),'
 step "control: a mark that names no such translation" 1 "FAIL fr: SAME names what no translation is" python3 -B -I "$HERE/$T/check-po.py" "$W/idle.py"
 table "$W/swap.py" '"de": "Der Throw an %1 konnte seinen Stream nicht starten: %2"' '"de": "%2: der Throw an %1 konnte seinen Stream nicht starten"'
@@ -79,7 +81,7 @@ table "$W/plural.py" '# the translated keys of three files' "${number/\"%1 secon
 # the translated keys of three files"
 step "control: a number whose French is its English in every form is owed" 0 "LANGUAGES: $((${count:-0} + 1)) sentences owed" python3 -B -I "$HERE/$T/check-po.py" "$W/plural.py"
 python3 -I "$W/edit.py" "$W/plural.py" "$W/plural-marked.py" 'SAME = {' 'SAME = {("%1 second", "%1 seconds"): (("fr",), "a test"),'
-step "control: the same number, marked with its reason, is not" 0 "LANGUAGES: ${count:-0} sentences owed" python3 -B -I "$HERE/$T/check-po.py" "$W/plural-marked.py"
+step "control: the same number, marked with its reason, is not" 0 "$asis" python3 -B -I "$HERE/$T/check-po.py" "$W/plural-marked.py"
 mkdir -p "$W/number/po" "$W/mo"
 cp -r "$HERE/kcm" "$HERE/data" "$W/number/"
 cp -r "$HERE/po/." "$W/number/po/"

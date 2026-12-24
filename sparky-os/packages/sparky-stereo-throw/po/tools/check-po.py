@@ -57,7 +57,8 @@ for ctx, msgid, tr in strings.DAEMON + strings.PAGE + [(f"{c} ({place})", text, 
             # the form for one thing may leave its number out ("one second")
             if found != want and not (len(forms) > 1 and form is forms[0] and found == sorted(re.findall(r"%\d+", english[0]))):
                 problem = f"placeholders {found} != {want}"
-            elif "Throw" in english[0] and "Throw" not in form:
+            # the name is the word alone: "Throws the desktop" is the verb, which a language says with its own
+            elif re.search(r"\bThrow\b", english[0]) and "Throw" not in form:
                 problem = "the name Throw is not kept"
         if problem:
             faults += 1

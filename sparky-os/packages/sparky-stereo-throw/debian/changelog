@@ -1,3 +1,22 @@
+sparky-stereo-throw (0.4.14) unstable; urgency=medium
+
+  * Everything that was still English is in the nine other languages
+    (German, Spanish, French, Japanese, Korean, Polish, Brazilian
+    Portuguese, Simplified and Traditional Chinese): the 126 sentences of
+    the program and its settings page, and 4 texts of the notification,
+    menu-entry and page files. Drafted by one model and read by others,
+    106 of the drafts corrected; no native speaker has read them yet. The
+    English is unchanged.
+  * check-po.py takes the name Throw as a word of its own: "Throws the
+    desktop ..." is the verb, which a language says with its own word.
+  * "%1, %2" in six languages and "%1 (error %2)" in Spanish are rightly
+    written as the English is, and are named so with their reasons.
+  * tests/words-check.sh: the two controls that mark a text as rightly
+    equal to its English expect what the check says of the table as it
+    stands, a count while sentences are owed and "complete" when none is.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Wed, 23 Dec 2026 15:07:59 +0000
+
 sparky-stereo-throw (0.4.13) unstable; urgency=medium
 
   * No sentence, program or catalogue changes; only the package's own checks
