@@ -1,6 +1,6 @@
 # sparky-stereo-video-wallpapers: Jeromy Streets's 3D loop clips
 
-The recipe of `sparky-stereo-video-wallpapers`: the two looping side-by-side 3D clips (particles, waves) and the scripts that make them, by Jeromy Streets, made with Claude (Anthropic), public domain (CC0 1.0), release [v1.0](https://github.com/halverneus/stereo-wallpapers/releases/tag/v1.0) of [halverneus/stereo-wallpapers](https://github.com/halverneus/stereo-wallpapers) (commit `ac2812feb8701b8ee9a438d48f02c31ca08a656e`), packaged unchanged (queue row 635).
+The recipe of `sparky-stereo-video-wallpapers`: the two looping side-by-side 3D clips (particles, waves) and the scripts that make them, by Jeromy Streets, made with Claude (Anthropic), public domain (CC0 1.0), release [v1.0](https://github.com/halverneus/stereo-wallpapers/releases/tag/v1.0) of [halverneus/stereo-wallpapers](https://github.com/halverneus/stereo-wallpapers) (commit `ac2812feb8701b8ee9a438d48f02c31ca08a656e`), packaged unchanged.
 They are the first video wallpapers of the edition, for the video wallpaper and lock screen plugin `org.kde.video` (`qml-module-org-kde-video-wallpaper`, recipe `../video-wallpaper`).
 The package Depends on that plugin: it is the one program on the edition that shows these clips (Plasma's Image wallpaper and Stereo Variety take pictures only), so installing the clips brings it.
 

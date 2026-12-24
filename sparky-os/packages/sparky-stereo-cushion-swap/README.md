@@ -28,17 +28,15 @@ Uninstall:
 su
 bash ./install.sh uninstall
 
-Daniel's design
--------------
-The Cushion Swap File is Daniel Ramos's "Dynamic Swap Parachute", which he
-asked for on 2026-08-01 and has run on his own workstation (96 GB of RAM, a
-100 GiB swap file) since then. His doctrine line: "swap is a rescue
+The design ----------- The Cushion Swap File is Daniel Ramos's "Dynamic Swap Parachute", in use since August 2026 on a workstation with 96 GB of RAM and a 100 GiB swap
+--
+file. His doctrine line: "swap is a rescue
 parachute, never a floor". On 2026-10-10 he made it the edition's swap:
 "swapp off on boot ... swapp is on in the sense is available, otherwise
 hibernation options won't even enable ... and the retraction is kept",
 and named it the Cushion Swap File. The same evening he decided the nine
 proposals of version 0.1.0 ("agreed on proposals"); version 0.2.0 carries
-them out. Version 0.3.0 follows his 22:47 answers: idle calibration,
+them out. Version 0.3.0 adds idle calibration,
 problems-only logging and enforced weekly rotation.
 
 His rules, kept as he wrote them (usr/sbin/cushion-swap, run_cycle):
@@ -71,8 +69,8 @@ What the edition adds around his rules
   person's own word. The file as it was: /etc/fstab.before-cushion-swap.
   His host version ran "swapon -a && mount -a"; the edition runs
   "swapon AREA" and "swapoff AREA" only, and no mount -a.
-- An area that holds nothing (Daniel, 2026-10-10: "switch it off after the
-  quiet window only if you make hibernation ignore this and keep enabled").
+- An area that holds
+  nothing.
   An area that is on and was never used, or holds nothing any more, is
   switched off once no deploy condition has been true for the quiet window;
   swapoff then reads nothing back, so his margin has nothing to protect.
@@ -82,10 +80,10 @@ What the edition adds around his rules
   until ExecStopPost, including intermediate RTC wakes during
   suspend-then-hibernate. The hold has no timeout. Cleanup resets the quiet
   window so sleeping time never counts toward retraction.
-- Thresholds for every machine (decided 2026-10-10). At or above 90 GiB of
-  MemTotal, his values apply exactly as written (his machine reports
+- Thresholds for every machine. At or above 90 GiB of MemTotal, the reference values apply exactly as written (a 96 GB
+  machine reports
   93.42 GiB; every 96 GB machine reports 92 to 95 GiB). Below that, each
-  memory value is the same share of RAM as on his machine:
+  memory value is the same share of RAM as on the reference machine:
   value = his value x MemTotal / 90 GiB, with a floor of 256 MiB (hard),
   512 MiB (soft and margin) and 16 MiB per 10 s (rate). The time values (rate
   window 10 s, quiet window 10 min) do not change. Why scale: a 6 GiB floor
@@ -105,20 +103,20 @@ What the edition adds around his rules
   DEPLOY_SOFT_MIB, RATE_MIB, RETRACT_MARGIN_MIB; his GiB names
   DEPLOY_HARD_GIB and the others are accepted too), and
   "cushion-swap --thresholds" prints what this machine uses and why.
-- The wake-up, as Daniel settled it. Where the kernel has pressure stall
+- The wake-up. Where the kernel has pressure stall
   information (PSI), /usr/libexec/cushion-swap/psi-wake holds a trigger on
   /proc/pressure/memory ("some 150000 1000000": 150 ms of stall in one
   second, the example of the kernel's Documentation/accounting/psi.rst) and
-  the kernel wakes the daemon when memory stalls; his rules still make every
-  decision. A 10-second safety tick (his rate window) keeps the retract timer
+  the kernel wakes the daemon when memory stalls; the daemon's rules still make every
+  decision. A 10-second safety tick (the rate window) keeps the retract timer
   and slow drifts covered. Without PSI (older kernels, psi=0, containers:
-  Docker's AppArmor profile refuses the trigger), his 3-second poller runs,
+  Docker's AppArmor profile refuses the trigger), the 3-second poller runs,
   and 0.5 seconds while a game is opening: sparky-stereo-game-performance
   touches $XDG_RUNTIME_DIR/cushion-swap-game-opening, and a new launcher
   process (Steam's reaper and launch wrapper, pressure-vessel, umu, Proton,
   Wine, Lutris, gamemoderun, Legendary, gogdl) counts too; only processes
   started since the last look are read. The fast rate ends when available
-  memory has moved less than his rate threshold for 10 seconds, or after
+  memory has moved less than the rate threshold for 10 seconds, or after
   3 minutes.
 - Pacing (PACING=headroom). At the first idle opportunity, the native
   alloc-rate helper measures fresh base-page faults: up to four workers,
@@ -187,8 +185,7 @@ No LogNamespace or mount namespace is introduced.
 Hibernate with the swap off
 -------------
 Where the image goes is set by the installer in
-/etc/initramfs-tools/conf.d/resume (Daniel, 2026-10-10: "pointing to the
-file"):
+/etc/initramfs-tools/conf.d/resume:
 - RESUME=UUID=... names the device: a swap partition (it does not need a line
   in /etc/fstab), or, for a swap file, the file system the file is on;
 - RESUME_OFFSET= the swap file's first page on that file system;
@@ -273,7 +270,7 @@ Prior art
 - macOS (Apple's dynamic_pager) also adds swap files on demand.
 - systemd-oomd (the systemd project) kills a cgroup when memory pressure
   stays high, instead of giving it swap.
-- Daniel's design differs: the area is allocated in advance and stays off at
+- This design differs: the area is allocated in advance and stays off at
   rest, so it needs no disk-space decisions under pressure and can hold a
   hibernation image; it deploys ahead of the floor from the rate of descent;
   and it retracts only after a quiet window and when the arithmetic shows
@@ -316,7 +313,7 @@ shared host. The final faster calibration did not lower measured CPU.
 | 96 GiB container fixture | explicit assumed 5008 | 3 s after | 0.167% after | 108 |
 
 The 96 GiB case has 60 GiB MemAvailable and a recorded rate override; it
-measures the compatibility loop, not Daniel's machine or a 96 GiB VM.
+measures the compatibility loop, not a real workstation or a 96 GiB VM.
 Weekly bytes = bytes written / sample seconds x 604800. MB here means
 1,000,000 bytes. Retaining the previous uncompressed week can approximately
 double these file sizes. Low headroom can shorten intervals further and
@@ -361,8 +358,8 @@ is reported through Problems.
 
 Nothing fails silently
 -------------
-Daniel, 2026-11-01: "nothing we do should silently fail or have a fall
-back - either it works or not and the user must know". Whatever keeps
+Nothing the edition ships fails silently or falls back in secret: it works, or the person is told.
+Whatever keeps
 the daemon from protecting memory, or from protecting it the way it was
 set, is a problem: a file in /run/sparky-stereo-problems (the edition's one engine, sparky-stereo-problems) with what, why
 and what to do, named in the status, said once in the journal and shown
@@ -411,7 +408,7 @@ offset, too small, switched off), Hibernate still offered after a retraction,
 the hibernation units' switch-on and switch-off for a partition outside
 fstab and for a swap file, the initramfs hook read back the way init reads
 it, the compatibility loop's game-opening rate under both pacings, headroom
-pacing, the PSI fallback and Daniel's harness. Then planted faults (deploying
+pacing, the PSI fallback and the original harness. Then planted faults (deploying
 too late, no rate trigger, retracting under pressure, without the margin, or
 during a hibernation, every swap area, a stuck fast rate, fixed pacing by
 default, headroom ignored or blind to a game, an unused area kept, Hibernate
@@ -427,7 +424,7 @@ proves it in a VM: armed, quiet without pressure, firing under it.
 existed; corrected here.) tests/guest/ also holds the guest-only race
 measurements (README in the edition's power-idle notes).
 
-In Daniel's TV testing window (decided 2026-10-10): the launcher list and
+On a real computer with a television: the launcher list and
 the 0.5 s rate, measured on real game loads. Nothing here changes a game's
 settings or the TV's mode.
 1. Before: "cushion-swap --status" shows MODE. The game rate applies only

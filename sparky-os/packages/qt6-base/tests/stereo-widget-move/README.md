@@ -1,6 +1,6 @@
 # stereo-widget-move: a stereo QOpenGLWidget whose ancestors move while the window repaints
 
-Queue row 863's test of qt6-base (from 6.11.2+dfsg-5+stereo3d24).
+The test of qt6-base (from 6.11.2+dfsg-5+stereo3d24).
 The edition's Qt gives a stereo `QOpenGLWidget` a native window of its own (a subsurface on Wayland) under alien ancestors.
 Up to +stereo3d23 that window was moved inside the backing store's flush, and on Wayland the move repainted the window from within that flush and freed the list of textures the flush then read (patches `o863-0001` and `o863-0002` fix it).
 

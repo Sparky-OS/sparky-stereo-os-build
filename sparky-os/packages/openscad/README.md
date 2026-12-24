@@ -1,10 +1,9 @@
-# openscad (queue row 50, step 4)
+# openscad
 
 OpenSCAD 2026.11~rc1-0+stereo3d1+lc1: upstream's tag `openscad-2026.11-RC1` (commit 2127234b, 2026-11-23), packaged for the edition, with the 3D view drawn as a stereo pair.
 
-Why this source (the main session's ruling for row 50 step 4, not Daniel's words): Debian testing has no OpenSCAD since 2026-10-26 (serious bug 1149820, a build test of the 2021 source; unstable still has 2021.01-14), SparkyLinux's repositories carry none, and the roles scientist, designer and maker name `openscad` (lists/roles.tsv).
+Why this source: Debian testing has no OpenSCAD since 2026-10-26 (serious bug 1149820, a build test of the 2021 source; unstable still has 2021.01-14), SparkyLinux's repositories carry none, and the roles scientist, designer and maker name `openscad` (lists/roles.tsv).
 Debian's source is the release of 2021 (Qt 5, qmake); the stereo work stands on upstream's current tree (Qt 6, CMake).
-Daniel, 2026-11-17: "why you keep binding us to debian testing, partner? it's missing there for a good reason? if not, we keep it if sparkylinux itself won't host it".
 
 ## Version
 `2026.11~rc1-0+stereo3d1`: the `~` sorts below `2026.11` (Debian Policy 5.6.12), so upstream's final release, packaged as `2026.11-0+stereo3d1`, replaces it, and the Debian revision `0` sorts below Debian's own first packaging of 2026.11 (`2026.11-1`), as the edition's formula asks for an upstream update packaged for the first time.
@@ -29,9 +28,9 @@ Then `../../translations/openscad-3d-view-stereo.po.patch`: the nine sentences i
 
 Design followed:
 - /K3D/CLAUDE.md: every source hands Stereo KWin full side by side, declared once (here Qt's stereo `QOpenGLWidget`, which the edition's Qt makes a stereo window of its own that Mesa declares); a program's 3D options are only Enable 3D, render resolution per eye and a shortcut to Display Settings; a program that renders its own 3D scene offers no swap.
-- One separation, one place (Daniel, 2026-11-19): the separation is the person's depth limits, converted by the library, never scaled by the view's width in the program.
-- Scenes where we add the two cameras are fitted to the limits (Daniel, 2026-11-18): the separation is the largest for which every pixel of the 3D area stays inside them. Upstream OpenSCAD draws no pair (RC1: `QGLView`'s format has no stereo buffers, `paintGL()` draws once, `GLView::setupCamera()` has one eye).
-- Enable 3D on by default; a screen with no stereo visual gives one view and nothing is said; a person who ticks Enable 3D there is told (as the KiCad recipe's README quotes Daniel's rule of 2026-10-14).
+- One separation, one place: the separation is the person's depth limits, converted by the library, never scaled by the view's width in the program.
+- Scenes where we add the two cameras are fitted to the limits: the separation is the largest for which every pixel of the 3D area stays inside them. Upstream OpenSCAD draws no pair (RC1: `QGLView`'s format has no stereo buffers, `paintGL()` draws once, `GLView::setupCamera()` has one eye).
+- Enable 3D on by default; a screen with no stereo visual gives one view and nothing is said; a person who ticks Enable 3D there is told (as the KiCad recipe does).
 
 ## Build
 `prepare-source.sh`, then `build.sh ORIG_DIR WORK` in a disposable container with the build dependencies of `debian/control`, `libstereo-declare-dev` 1.12.2 or later, bubblewrap, clang, nodejs, node-acorn, python3-yaml and devscripts (SPARKY_LC_* as the build record route needs them), then `lean.release check-debs`.

@@ -1,13 +1,13 @@
-# A picture set to "Not 3D" gets a flat thumbnail (ORDER 581)
+# A picture set to "Not 3D" gets a flat thumbnail
 
 kio-extras 4:26.04.0-1+stereo3d6+lc1, from the published +stereo3d5+lc1.
 
-A marked picture (a PNG with an sTER chunk) that the person has set to "Not 3D" in the shared per-file store (ORDER 512) kept a pair thumbnail in Dolphin (found by ORDER 551c).
+A marked picture (a PNG with an sTER chunk) that the person has set to "Not 3D" in the shared per-file store kept a pair thumbnail in Dolphin.
 The stereo layer answered "not a pair" for it, correctly.
 The image thumbnailer then read the file plainly, the edition's Qt put the file's own mark on that image as the text `Stereo3DLayout`, and the thumbnail worker sent any such text to the job as `stereo3dLayout`, which cached it as `X-KDE::Stereo3DLayout`: the flat read was announced as a pair.
 
-Design followed (Daniel's words, as recorded):
-- Never touch the user's file (2026-10-23) and the shared per-file store (ORDER 512): "A stored packing applies over the file's mark (a declaration can be wrong); with no entry the mark decides." A file set to "Not 3D" is flat everywhere, its thumbnail included, and the file is never written.
+Design followed (as recorded):
+- Never touch the user's file (2026-10-23) and the shared per-file store: "A stored packing applies over the file's mark (a declaration can be wrong); with no entry the mark decides." A file set to "Not 3D" is flat everywhere, its thumbnail included, and the file is never written.
 - Full side by side at any resolution (2026-10-22): a pair's thumbnail is a declared pair, each eye whole; a flat file's thumbnail is one picture.
 - Nothing fails silently (2026-11-01): the thumbnail is made flat, not shown as a pair.
 - Search upstream first (2026-11-01): upstream kio-extras has no stereo code; the lines touched are the edition's own (stereo-thumbnails.patch).
@@ -24,7 +24,7 @@ Design followed (Daniel's words, as recorded):
 ## Cached thumbnails
 
 A thumbnail made by +stereo3d5 for a file already set to "Not 3D" holds the pair key and stays in the cache until the file's choice changes (`Picture::setFileChoice()` removes the file's cached thumbnails) or the thumbnailer's version goes up.
-This package does not change `ThumbnailerVersion`: how the cache refreshes has no recorded design, and the measure is in the lane's report.
+This package does not change `ThumbnailerVersion`: how the cache refreshes has no recorded design, and the measure is in the report.
 
 ## Dependencies added or changed
 

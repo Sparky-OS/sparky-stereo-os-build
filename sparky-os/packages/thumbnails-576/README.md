@@ -1,8 +1,8 @@
-# 3D thumbnails at every scale (ORDER 576)
+# 3D thumbnails at every scale
 
 stereo-layer 1.18.1-1+lc1 and dolphin 4:26.08.0-1+stereo3d8+lc1.
 
-On a 13.3 inch full HD notebook at 125 % Dolphin's 3D thumbnails showed a strip of each picture and the desktop through the rest of the cell; at 100 % they were right (Daniel, 2026-11-14: "in 3D they are alpha to the desktop background"; "in 100% it works").
+On a 13.3 inch full HD notebook at 125 % Dolphin's 3D thumbnails showed a strip of each picture and the desktop through the rest of the cell; at 100 % they were right.
 
 The cause was in the stereo layer: an eye image that carries its window's device pixel ratio was copied into the surface's buffer at its size divided by that ratio.
 stereo-layer 1.18.1 copies every sample to its own place, and puts the surface of a 3D area on whole device pixels, so every program on the layer has the picture under its hole to the pixel at every scale.

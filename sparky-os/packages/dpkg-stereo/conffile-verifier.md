@@ -78,7 +78,7 @@ A failed engine leaves the journal for the next post-invoke.
 The hook names existing .dpkg-dist/.dpkg-new files, or says when package bytes are installed at the original path or neither candidate remains.
 Repair only rechecks the conffile; it does not merge or overwrite it.
 
-## Where the trust walk fails, and what dpkg-stereo says and does (ORDER 707)
+## Where the trust walk fails, and what dpkg-stereo says and does
 
 Exit 14 has two callers.
 dpkg's native caller refuses first, before it runs anything, when a step of `/`, `/usr`, `/usr/lib`, `/usr/lib/dpkg-stereo`, `/usr/lib/dpkg-stereo/conffile-verify` is not root-owned, can be written by its group or by others, is not a folder where a folder is due, or is not an executable file at the end (leancode_verifier_open in src/main/archives.c).

@@ -1,4 +1,4 @@
-# sparky-stereo-throw: Throw the desktop to televisions and Google Cast devices (queue rows 81 and 888)
+# sparky-stereo-throw: Throw the desktop to televisions and Google Cast devices
 
 A Chromecast, a Google TV, a TV with Google Cast built in or a television that plays from the network (DLNA) becomes one more screen of Stereo KWin.
 The person throws the desktop to it from the Throw page in System Settings or with `sparky-stereo-throw throw <id>`.
@@ -7,7 +7,7 @@ The person throws the desktop to it from the Throw page in System Settings or wi
 
 1. **Discovery:** DNS-SD `_googlecast._tcp` through KDNSSD (Avahi); each device as it names itself (TXT `fn`), its model (`md`) and identity (`id`).
 2. **The device table** (`data/devices.json`, installed in `/usr/share/sparky-stereo-throw/`): what each model plays in H.264 and the mode its screen gets.
-   A model not in the table gets the first Chromecast's limits (1920x1080 at 30 frames a second, H.264 level 4.1), and the person is told once (row 81's review).
+   A model not in the table gets the first Chromecast's limits (1920x1080 at 30 frames a second, H.264 level 4.1), and the person is told once.
 3. **The network screen:** the screencast protocol's version 7 request (`stream_virtual_output_with_properties`), its name the device's identity, its description the device's name, the table's mode, not a headset.
    KWin +stereo3d66 makes it a screen like the others: a monitor's 3D formats and eye swap in Display Settings, the person's choice kept per device, "Throw to" in the window menu.
    KWin gives the protocol to this program through `org.sparky.throw.desktop` (`X-KDE-Wayland-Interfaces`, its `Exec` the daemon's installed path).
@@ -30,7 +30,7 @@ The person throws the desktop to it from the Throw page in System Settings or wi
 
 Without the person's Google account: what it says about itself (`/setup/eureka_info?params=device_info,name` and `build_info` on HTTPS 8443, then HTTP 8008, as pychromecast reads it), its receiver's status, and its volume and mute (`SET_VOLUME` on the receiver namespace).
 Everything else the Google Home app changes (name, time zone and language, Wi-Fi, restart and reset, ambient screen, guest mode, speaker groups) needs the device's local key (`cast-local-authorization-token`), which only the Home app's own sign-in obtains.
-KDE's Online Accounts Google account does not give it yet (row 81's study; skill `stereo-serving`, the Throw reference).
+KDE's Online Accounts Google account does not give it yet (the study; skill `stereo-serving`, the Throw reference).
 
 ## The words
 
@@ -62,5 +62,5 @@ KDE's Online Accounts Google account does not give it yet (row 81's study; skill
 
 ## Licence
 
-GPL-2.0-or-later (Daniel, 2026-10-14), matching KRdp.
+GPL-2.0-or-later, matching KRdp.
 GNOME Network Displays (GPL-3.0-or-later) was read, never copied.

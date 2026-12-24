@@ -1,7 +1,7 @@
 # Bino A10 published/candidate kit
 
 This kit compares published `2.8-1+stereo3d2+lc1` with candidate `2.8-1+stereo3d3+lc1`.
-Run it as the A10's desktop user in the existing Wayland session, during the main session's authorized TV testing window.
+Run it as the A10's desktop user in the existing Wayland session, during a TV testing window.
 It selects these three setups, in order: TV-only 1080p30 frame packing on HDMI-A-1; both displays active with playback on HDMI-A-1; both displays active with playback on eDP-1.
 The extended cases use the reviewed 1366x768@60 anaglyph panel mode and the same TV frame-packing mode.
 Mode IDs are discovered from KScreen's mode attributes, not copied from an older boot.
@@ -28,7 +28,7 @@ Keep `WAYLAND_DISPLAY`, `XDG_SESSION_TYPE=wayland` and `DBUS_SESSION_BUS_ADDRESS
 The CSV directory is mandatory: KWin must already be running with `KWIN_LOG_PERFORMANCE_DATA=1` and writing `kwin perf statistics HDMI-A-1.csv` and, when enabled, `kwin perf statistics eDP-1.csv` there.
 The kit checks that the files advance on the same monotonic clock as the case marks.
 It never restarts KWin or changes its service environment.
-If logging needs enabling after the reboot, the main session sets it up before the run.
+If logging needs enabling after the reboot, set it up before the run.
 Do not use `/tmp` for the results.
 
 The default render choice is `DRI_PRIME=1`, the Hainan measured best on this A10.
@@ -61,7 +61,7 @@ A failed run is marked `confounded` and produces no comparison table.
 
 On normal exit, errors, Ctrl-C or SIGTERM, the runner terminates only its own player PID and restores the original output enable states, modes, positions, scales, rotations and mirror relationships.
 It checks the restored configuration and retains `restore-command.json` and `outputs-original.json` for manual recovery if the session or machine dies before cleanup.
-To retry that exact restoration, the main session can run:
+To retry that exact restoration, run:
 
 ```
 python3 -c 'import json,subprocess,sys; subprocess.run(json.load(open(sys.argv[1])),check=True)' RESULTS/restore-command.json
@@ -103,5 +103,5 @@ The helper's fullscreen placement and telemetry are also exercised in isolated K
 The import observer's retained negative misses EGL 1.5 imports; the final observer sees both NV12 plane imports for each candidate frame.
 The kit has not been run on the A10 by this lane.
 
-The first A10 attempt was discarded by the main session after a TV glasses regression in KWin +stereo3d34 was found.
+The first A10 attempt was discarded after a TV glasses regression in KWin +stereo3d34 was found.
 Do not retain measurements from that attempt; rerun only on the corrected stack.

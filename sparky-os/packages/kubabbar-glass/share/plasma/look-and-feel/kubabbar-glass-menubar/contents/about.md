@@ -6,7 +6,7 @@ The task manager (icons only) sits in a floating, centred dock at the bottom, wi
 Minimised windows fly into their dock icon with KWin's own Magic Lamp effect; `kubabbar-glass-minimize squash` chooses Squash instead.
 The window buttons keep KDE's layout and functions: the window menu on the left; minimize, maximize or restore, and close on the right.
 
-Kubabbar Glass is our own name for this look, chosen by Daniel Ramos on 14 October 2026.
+Kubabbar Glass is our own name for this look.
 SparkyLinux names its releases after the sky and its oldest stories, and two of them come from Mesopotamia: Sparky 5 "Nibiru" and Sparky 9 "Tiamat", the release this edition is built on.
 Sparky Stereo OS 9 is "Mashtabba", the Twins of the Babylonian star lists.
 This look follows the same line: kù-babbar is the Sumerian word for silver, written with the signs for metal and shining.

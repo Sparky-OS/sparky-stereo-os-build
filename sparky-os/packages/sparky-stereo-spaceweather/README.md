@@ -1,7 +1,7 @@
 # sparky-stereo-spaceweather
 
-Space weather for the edition's weather icons (queue row 857).
-Daniel, 2026-11-24, on the Sparky Stereo Real Weather look: "we could find a way to connect to the space weather, if possible - that would make the real sun more real"; "consider adding aurora borealis to north cities, specially if we can connect to space weather".
+Space weather for the edition's weather icons.
+The Sparky Stereo Real Weather look shows the real sun's state from space weather data; "consider adding aurora borealis to north cities, specially if we can connect to space weather".
 
 - `sparky-stereo-spaceweather.timer` (user) starts `sparky-stereo-spaceweather.service` one minute after the login and every five minutes after it; the program decides whether a download is due and exits at once when it is not.
 - With space weather off the program asks the person's systemd (`StopUnit` on the timer, session bus) to stop the timer for the session, logs one line and exits 0: one start per login. Without a systemd user manager it logs the reason and exits 0. The QML module asks systemd to start the timer (`StartUnit`, asynchronous) when space weather is on as it loads and when it is switched on; a failed start is the Weather Icons page's error line.

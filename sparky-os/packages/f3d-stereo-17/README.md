@@ -1,4 +1,4 @@
-# F3D in stereo, libf3d, and a picture of every model (ORDER 17, milestone 2)
+# F3D in stereo, libf3d, and a picture of every model
 
 f3d, libf3d3 and libf3d-dev 3.5.0+dfsg-3+stereo3d1+lc1, built from Debian's own source package (3.5.0+dfsg-3, the F3D release Debian testing ships), and sparky-stereo-mime-models 20261117.1+lc1 (`../sparky-stereo-mime-models`).
 Debian ships no libf3d: its rules build F3D static and remove /usr/lib.
@@ -13,6 +13,6 @@ Design followed:
 - `overlay.py`, `debian-add/`: the changes to Debian's `debian/`: shared libf3d, libf3d3 and libf3d-dev, `libvtkext.so` private to libf3d in `/usr/lib/<multiarch>/f3d` (policy: private libraries in a folder of the package, found through the library's RUNPATH; lintian's relative-library-search-path says why `$ORIGIN` is not kept), `f3d-thumbnail-pair` (a libf3d program: two parallel sheared cameras, the PNG text key `X-KDE::Stereo3DLayout`), F3D's `.thumbnailer` files pointed at it with the canonical type names, the config file that turns 3D on.
 - `build.sh DEBIAN.dsc WORK`: unpack, patches, overlay, changelog (dated by `SOURCE_DATE_EPOCH`), `lean.debian_prepare`, `dpkg-buildpackage`. Run as an ordinary user in a container with the build dependencies, bubblewrap, `SPARKY_LC_ARCHIVE_CONFIG` (the public Debian archive), `SPARKY_LC_SCRATCH`, the previous edition's .deb list (`SPARKY_LC_PREVIOUS_SIBLINGS_FILE`), the siblings of this round (`SPARKY_LC_SIBLINGS_FILE`: sparky-stereo-mime-models +lc1) and the host's build facts (`SPARKY_BUILD_*`); then `python3 -m lean.release check-debs *.deb` writes the build record.
 
-## The cause of one eye in both buffers (ORDER 17)
+## The cause of one eye in both buffers
 
 F3D draws the interface over the cached layers of the last frame whenever no render was requested (the event loop, every input event; `RENDER_UI_ONLY`). The layers hold the last eye drawn, so in a stereo window the left eye of that frame was the right eye's picture and both back buffers showed one eye. Found by reading, in a `vtkF3DGLXRenderWindow` of a debug build, the render framebuffer before VTK's `StereoMidpoint` blit: it held the previous frame's right eye, and VTK's own blits (the render framebuffer to the display framebuffer's two attachments, then to GL_BACK_LEFT and GL_BACK_RIGHT) and our Mesa (a blit control: left red, right blue, through a visual and through an fbconfig window) were innocent. The fix: a UI-only frame draws the scene again when the window has two eyes (`vtkF3DRenderPass`).

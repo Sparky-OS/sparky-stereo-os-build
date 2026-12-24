@@ -1,4 +1,4 @@
-# The published programs on qt6-base +stereo3d24 (row 863, part A)
+# The published programs on qt6-base +stereo3d24
 
 `rerun-part-a.sh [OUT]` runs every row in one command and exits 0 only when each is as expected: the published set
 (`sc50i-rig:a863-pubg`) against the same image with the staged qt6-base 6.11.2+dfsg-5+stereo3d24 and

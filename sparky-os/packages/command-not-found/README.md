@@ -1,6 +1,6 @@
 # command-not-found: the commands Debian installs under another name
 
-Debian's command-not-found 23.04.0-3, rebuilt as 23.04.0-3+sparky1+lc1 with one change: a command that Debian installs under another name names that package too, with the name to run, and the packages that have the command under its own name stay listed (ORDER 252b, study row J15).
+Debian's command-not-found 23.04.0-3, rebuilt as 23.04.0-3+sparky1+lc1 with one change: a command that Debian installs under another name names that package too, with the name to run, and the packages that have the command under its own name stay listed.
 
 Debian Policy 10.1: "Two different packages must not install programs with different functionality but with the same filenames ... If this case happens, one of the programs must be renamed."
 So sharkdp's `fd` is fd-find's `/usr/bin/fdfind`, because fdclone has `/usr/bin/fd`, and `bat` is bat's `/usr/bin/batcat`, because bacula-console-qt has `/usr/sbin/bat`.
@@ -24,7 +24,7 @@ sudo apt install task-spooler  # run it as 'tsp'
 - When the renamed program is installed already, the message says so in its place ("Command 'fd' is installed as '/usr/bin/fdfind' from deb fd-find") and lists the others.
 - When the table cannot be read (missing, unreadable, a broken row), command-not-found says so in one line, with the way to restore it ("reinstalling command-not-found restores it"), and advises the command as without the table.
 
-Shell aliases for `fd` and `bat`: none (Daniel, 2026-11-02: "why alias if there's a program that uses it? ... then we'll mess up with command-not-found").
+Shell aliases for `fd` and `bat`: none.
 
 ## Every caller
 
@@ -74,7 +74,7 @@ python3 -I make-renamed.py --data DATA --evidence EVIDENCE --fetch --out renamed
 The three new messages ship in the nine languages in `patches/sparky-renamed-commands.patch`.
 Upstream's catalogs leave messages command-not-found prints untranslated: ten in pt_BR and zh_TW (the main header "Command '%(command)s' not found, but can be installed with:" among them) and three in ja.
 `sparky-os/translations/command-not-found-messages.po.patch` fills them.
-They are translated by Claude for Daniel Ramos (Capitain Jack), with pt_BR for Daniel's review.
+They are translated by Claude for Daniel Ramos (Capitain Jack), with pt_BR included.
 They are an offer for upstream's translators on Launchpad.
 
 ## Build

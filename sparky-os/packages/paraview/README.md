@@ -1,14 +1,14 @@
-# paraview (ORDER 50, step 5)
+# paraview
 
 ParaView 6.1.1+dfsg1-3+stereo3d2+lc1: Debian testing's own source, offering one stereo output, the declared pair.
-+stereo3d2 adds kde-cli-tools, kscreen and libkf6kcmutils-bin to paraview's Depends: the View menu's "3D display settings..." runs kcmshell6 (libkf6kcmutils-bin) with KScreen's page (kcm_kscreen, in kscreen), and a dependency a designed feature needs is a Depends (memory design-check-every-default; the main session's ruling, continuation 2).
++stereo3d2 adds kde-cli-tools, kscreen and libkf6kcmutils-bin to paraview's Depends: the View menu's "3D display settings..." runs kcmshell6 (libkf6kcmutils-bin) with KScreen's page (kcm_kscreen, in kscreen), and a dependency a designed feature needs is a Depends.
 Patch 0004 starts that page without ParaView's QT_QPA_PLATFORM: with ParaView on xcb inside a Wayland session, KScreen's page had asked for the X11 backend, which aborts ("Process org.kde.KScreen received signal 6"), and showed no display.
 
 ## Design followed
 - /K3D/CLAUDE.md: every source hands Stereo KWin full side by side, left eye first, declared once; a program's 3D options are only enable 3D, render resolution per eye and a shortcut to Display Settings; a program that renders its own 3D scene offers no swap.
-- A program's own output modes go (Daniel, 2026-10-10, 10-14, 10-31): the edition package offers exactly one output, the declared pair; every input and every other function stays.
-- A program that draws its own pair keeps its own separation (Daniel, 2026-11-18): ParaView's EyeAngle and `--eye-separation` stay as upstream has them; no separation setting is added.
-- No silent fallbacks (Daniel, 2026-11-01): a view the desktop shows flat is said once; an old setting or state that names an output format is said once.
+- A program's own output modes go: the edition package offers exactly one output, the declared pair; every input and every other function stays.
+- A program that draws its own pair keeps its own separation: ParaView's EyeAngle and `--eye-separation` stay as upstream has them; no separation setting is added.
+- No silent fallbacks: a view the desktop shows flat is said once; an old setting or state that names an output format is said once.
 
 ## What the patch does (`patches/0001-...`)
 - **Enable 3D**: a Render View setting (Settings, Render View), on by default, with ParaView's own "restart required" notice. At start, without `--stereo` on the command line, it makes the render views stereo-capable with Crystal Eyes, as `--stereo --stereo-type="Crystal Eyes"` does. The View menu has "Enable 3D" (the same setting, applied at the next start, said once) and "3D display settings..." (`kcmshell6 kcm_kscreen`).

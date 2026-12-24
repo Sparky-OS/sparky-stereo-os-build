@@ -1,6 +1,6 @@
 # Kubabbar Glass
 
-Daniel’s second Sparky Stereo desktop look, with the identifier `kubabbar-glass`.
+The second Sparky Stereo desktop look, with the identifier `kubabbar-glass`.
 Everything is in `share/`, `bin/` and `lang/`; the design notes and the verification records are not public yet.
 
 ## The menu bar and dock variant
@@ -21,7 +21,7 @@ The splash draws the clean background of the boot splash and, in its window (the
 On a 3D screen the background stays at the screen and the window, or the middle, stands at the person's popped limit.
 The 3D icon pilot is the Trash, empty and full, as stereo pairs in 16 bits per channel; `tools/icons3d` is the pipeline that makes the rest of the set.
 
-Both Kubabbar Glass and Sparky Stereo Oxygen draw the panel, pop-ups, notifications, tooltips and widget backgrounds at Sparky Black's levels, each look in its own colours, leaving text, icons and controls unchanged (Daniel, 2026-10-15: "Sparky Black transluscent levels transplanted to both sparky stereo themes").
+Both Kubabbar Glass and Sparky Stereo Oxygen draw the panel, pop-ups, notifications, tooltips and widget backgrounds at Sparky Black's levels, each look in its own colours, leaving text, icons and controls unchanged.
 The levels, as KSvg draws Sparky Black's Plasma style (8-bit alpha): the panel 129 at the bottom edge, 44 at the top and the sides, 164 without an edge; pop-ups, notifications and tooltips 157; widget backgrounds 80, translucent ones 60.
 A panel the person sets to Opaque (and an Adaptive one beside a maximized window) keeps 232, 91 %.
 KWin applies the edition’s translucency settings to windows: inactive windows and dialogs at 91 %, existing menu values, full screen excluded, blur and contrast off.
@@ -55,7 +55,7 @@ Kubabbar Glass 9 (`kubabbar-glass-9`, its own package) is the family's classic v
 
 ## The name
 
-Kubabbar Glass is our own name for this look, chosen by Daniel Ramos on 14 October 2026.
+Kubabbar Glass is our own name for this look.
 SparkyLinux names its releases after the sky and its oldest stories, and two of them come from Mesopotamia: Sparky 5 "Nibiru" and Sparky 9 "Tiamat", the release this edition is built on.
 Sparky Stereo OS 9 is "Mashtabba", the Twins of the Babylonian star lists.
 This look follows the same line: kù-babbar is the Sumerian word for silver, written with the signs for metal and shining.

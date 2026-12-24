@@ -79,7 +79,7 @@ Run the full Debian package build, the Lean Code release/link gate and the
 installed-package runtime controls before treating the resulting stage as
 ready. The source integration alone must not be presented as those passes.
 
-## The depth series after the published stereo3d7 source (ORDER 156b)
+## The depth series after the published stereo3d7 source
 
 `next-source.sh PUBLISHED.dsc OUT` makes `1:11.1.2+ds-3+stereo3d8+lc1` from the
 published `+stereo3d7+lc1` source the way the edition's other successors are made

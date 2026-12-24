@@ -31,8 +31,8 @@ su
 
 What it sets (every value can be overridden in /etc/sysctl.d/ and /etc/udev/rules.d/):
 usr/lib/sysctl.d/70-sparky-stereo.conf      15 keys, each with its reason. The last one, kernel.kexec_load_disabled = 1,
-                                            closes kexec_load and kexec_file_load until the next boot (Daniel's decision,
-                                            2026-10-08). The kernel's own default is 0: this file is the only place the
+                                            closes kexec_load and kexec_file_load until the next
+                                            boot. The kernel's own default is 0: this file is the only place the
                                             edition sets it. Delete that line to keep kexec and kdump usable.
 usr/lib/modules-load.d/sparky-stereo.conf   loads ntsync (Wine/Proton)
 usr/lib/udev/rules.d/70-sparky-ntsync.rules /dev/ntsync for the logged-in user
@@ -42,11 +42,11 @@ usr/lib/tmpfiles.d/sparky-thp.conf          THP defrag defer+madvise, THP shrink
 etc/security/limits.d/20-sparky-audio.conf  rtprio 99 and nice -11 for @audio (a conffile)
 etc/tmpfiles.d/tmp.conf                     /tmp keeps its files: no boot wipe, no age cleanup; /var/tmp as Debian (a conffile)
 
-/tmp on disk (Daniel: "the dumb /tmp mounted at a ram fs - final result? no ram"): the first install of 20261010.2
-masks tmp.mount, the way Debian's trixie release notes describe it (5.1.6). This package never empties /tmp: Daniel
-never asked for a wipe (2026-11-02), and 20261103.1 removed the boot-wipe rule earlier versions shipped. Debian's own
+/tmp on disk: the first install of 20261010.2
+masks tmp.mount, the way Debian's trixie release notes describe it (5.1.6). This package never empties /tmp:
+20261103.1 removed the boot-wipe rule earlier versions shipped. Debian's own
 usr/lib/tmpfiles.d/tmp.conf still ages /tmp out after 10 days (q /tmp 1777 root root 10d), which is the RAM-disk behaviour
-Daniel moved /tmp to the disk to leave (2026-11-06: "make sure the tmp cleaner is really off"). From 20261106.1 the
+that /tmp on the disk leaves behind, so that cleaner is off. From 20261106.1 the
 conffile /etc/tmpfiles.d/tmp.conf, which overrides Debian's file of the same name, says "q /tmp 1777 root root -"
 (no age: systemd-tmpfiles --clean never removes from /tmp) and keeps Debian's "q /var/tmp 1777 root root 30d".
 A person's own edit of that file is kept on upgrade (dpkg conffile rules). An administrator's own /etc/systemd/system/tmp.mount is left alone;
@@ -71,7 +71,7 @@ The generated swap unit runs after setup and checks the guard's runtime marker, 
 The generator may create an empty device node before the condition runs; no capacity or active swap is established by the blocked setup.
 Installing the generator explicitly through apt or Stereo APTus marks it manual; the next setup passes without changing a mask or configuration.
 Stereo APTus tells the person to restart for the generator's normal boot setup.
-A kept notice says the leftover is switched off and being removed, in nine languages (since 20261108.1, ORDER 463).
+A kept notice says the leftover is switched off and being removed, in nine languages (since 20261108.1).
 The leftover is purged once by sparky-stereo-kernel-settings-zram-leftover.service, which waits for apt's and dpkg's locks and purges only when the simulation removes nothing else; a package that needs it keeps it, switched off, with a notice naming them.
 A failed systemd-zram-setup@zram0 is told with no Repair: nothing starts a unit the edition did not set up (the person opts in, and out, from Stereo APTus).
 An earlier ZRAM=on with an automatic generator is protected using our own APT::NeverAutoRemove policy file, not by writing apt's database or running a second apt during configuration.
@@ -92,7 +92,7 @@ Debian's procps 4.0.7 no longer ships /etc/sysctl.conf.
 
 Swappiness:
 -------------
-Daniel's value is unchanged: "vm.swappiness = 1 always" (2026-10-10).
+The edition's value is vm.swappiness = 1, always.
 Our explanation follows Linux Documentation/admin-guide/sysctl/vm.rst, swappiness:
 https://docs.kernel.org/admin-guide/sysctl/vm.html#swappiness
 The range is 0 to 200 and expresses the relative I/O cost of swapping and filesystem paging.
@@ -101,7 +101,7 @@ At 0, swapping waits until free plus file-backed pages fall below a zone's high 
 
 Block-device read-ahead sources (checked 2026-11-02):
 -------------
-Daniel's rule is to follow the main gaming distributions (2026-11-02); this is disk read-ahead, not swap read-ahead.
+The edition follows the main gaming distributions; this is disk read-ahead, not swap read-ahead.
 The existing 256 KiB rule matches CachyOS/linux tag cachyos-7.3.1-1, include/linux/pagemap.h:1429, VM_READAHEAD_PAGES = SZ_256K / PAGE_SIZE.
 That value initializes the backing device's ra_pages at mm/backing-dev.c:1037.
 https://github.com/CachyOS/linux/blob/cachyos-7.3.1-1/include/linux/pagemap.h#L1429

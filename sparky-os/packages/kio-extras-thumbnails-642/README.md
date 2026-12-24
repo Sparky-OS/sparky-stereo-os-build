@@ -1,4 +1,4 @@
-# Thumbnails for a FLAC's picture of any type and for Radiance HDR (queue row 642)
+# Thumbnails for a FLAC's picture of any type and for Radiance HDR
 
 kio-extras 4:26.08.3-1+stereo3d2+lc1, from the published +stereo3d1+lc1 (the newest generation on 2026-12-07: published in the round of 2026-12-04, in no stage).
 
@@ -6,7 +6,7 @@ On a fresh image Dolphin showed no thumbnail for two kinds that the image reads:
 - a FLAC whose embedded picture has the type Other (0), which many taggers write, while the same picture as a front cover (3), an MP3's and an M4A's cover gave one;
 - a Radiance HDR picture (`.hdr`, `image/x-hdr`), which Gwenview shows through KImageFormats' `kimg_hdr`.
 
-## Design followed (Daniel's words, as recorded)
+## Design followed (as recorded)
 
 - Fix the engine, not per program (2026-10-24): the thumbnailers every file manager and picker use through KIO, never Dolphin alone.
 - Search upstream first (2026-11-01): the FLAC fix is upstream's, carried as its own commits with their authors' names.

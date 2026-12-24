@@ -35,7 +35,7 @@ The third patch is Tobias Fella's exact QFileInfo include from upstream
 fails in unchanged iconsmodel.cpp without this include. It is shared by
 the control and recovery branches.
 
-## 4:6.7.4-2+stereo3d3 (ORDER 291)
+## 4:6.7.4-2+stereo3d3
 
 `build.sh WORK PREVIOUS_DIR SOURCE_DIR` builds 4:6.7.4-2+stereo3d3+lc1 through Lean Code, as the kwin recipe does:
 the plain +stereo3d2 source (`sparky-os/repo/plain-from-lc.py --no-build-depends --edition-entry` on the published
@@ -46,7 +46,7 @@ link and start gate against the published +stereo3d2+lc1 builds. The three patch
 wallpaper's TransientImage reads its image again when its texture is released, so that it shows in a new window (the
 lock screen moves its wallpaper into a window of its own below the prompt). Test: `testtransientimage`.
 
-## 4:6.7.4-2+stereo3d6 (ORDER 359)
+## 4:6.7.4-2+stereo3d6
 
 Ctrl+Alt+Esc opens the logout screen; the look package makes Ctrl+Alt+Del open System Monitor.
 Ctrl+Esc and Ctrl+Shift+Esc continue to open System Monitor, and Meta+Ctrl+Esc keeps KWin’s Kill Window action.
@@ -54,9 +54,9 @@ The default belongs to startkde/session-shortcuts/main.cpp, which registers the 
 Saved assignments win, and System Settings’ Reset to defaults restores the edition’s assignment.
 The patch is committed in the edition’s plasma-workspace fork on order359-time-shortcuts.
 
-## 4:6.7.4-2+stereo3d15 (rows 679 and 680)
+## 4:6.7.4-2+stereo3d15
 
-`build-launchers.sh WORK PREDECESSOR SIBLINGS PREVIOUS` builds the successor of the published +stereo3d14+lc1 (row 190)
+`build-launchers.sh WORK PREDECESSOR SIBLINGS PREVIOUS` builds the successor of the published +stereo3d14+lc1
 with the two patches of `overlay-stereo3d15`, from the edition's plasma-workspace fork, branch `order679` on v6.7.4:
 
 - `launchers-of-missing-programs.patch`: the task manager hides a pinned launcher whose program is not installed (its
@@ -74,7 +74,7 @@ with the two patches of `overlay-stereo3d15`, from the edition's plasma-workspac
 No new string and no new exported symbol. SIBLINGS holds the edition packages apt takes from our repository when Debian's
 come first (Qt, KDE Frameworks, KWin, the screensavers and their family).
 
-## A desktop Plasma creates (row 677, continuations 3 and 4)
+## A desktop Plasma creates
 
 `LATER_VERSION=V LATER_PREDECESSOR=DSC LATER_PREDECESSOR_SHA256=SUM build-later-desktops.sh WORK PREDECESSOR SIBLINGS
 PREVIOUS` builds V+lc1 on the source closure in PREDECESSOR (DSC, checked against SUM), adding
@@ -94,13 +94,13 @@ named type that is not installed is not set: the log says so and the person is t
 (`sparky-stereo-look`, key `wallpaper-type-not-installed`, message LOCAL3, cleared once the type is installed);
 the engine's library is loaded from `PLASMA_SPARKY_STEREO_PROBLEMS_LIBRARY` (CMake, default the edition's path).
 sparky-stereo-look names the type and the settings there, their one place. The source of the patch is the edition's
-plasma-workspace tree of row 677 (branch `order677-later-desktops`, on the published +stereo3d14 source with its series
+plasma-workspace tree (branch `order677-later-desktops`, on the published +stereo3d14 source with its series
 applied); test: shelltest's four `testNewDesktop*` functions (Debian's build does not run the tests).
 
-## A panel whose opacity was never set (row 685, continuation 1)
+## A panel whose opacity was never set
 
 `PANEL_VERSION=V PANEL_PREDECESSOR=DSC PANEL_PREDECESSOR_SHA256=SUM build-panel-default.sh WORK PREDECESSOR SIBLINGS
-PREVIOUS` builds V+lc1 on the source closure in PREDECESSOR (rows 677 and 676's accepted 4:6.7.4-2+stereo3d16), adding
+PREVIOUS` builds V+lc1 on the source closure in PREDECESSOR (the accepted 4:6.7.4-2+stereo3d16), adding
 `overlay-panel-default/`'s two patches after its series, as 4:6.7.4-2+stereo3d17:
 
 - `upstream-scripting-setopacitymode.patch`: upstream's 0c85cad8 by Luis Bocanegra (merge request 6938, after the 6.7.4

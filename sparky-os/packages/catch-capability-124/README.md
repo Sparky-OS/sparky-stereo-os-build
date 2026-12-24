@@ -1,4 +1,4 @@
-# Catch says a missing decoder on both screens (row 124)
+# Catch says a missing decoder on both screens
 
 A phone whose FFmpeg has no H.264 decoder cannot show a Throw, whose picture is H.264.
 FreeRDP only warns ("Failed to create h264 codec context", libfreerdp/core/codecs.c) and still offers AVC from its settings (channels/rdpgfx/client/rdpgfx_main.c), so the published Catch accepted the Throw, drew nothing and ended at the 25-second first-picture deadline with "Start the Throw again", which cannot help.
@@ -13,8 +13,8 @@ The engine's notifier tells the person; the engine renders the sentence in the p
 The time is an argument so a later refusal is told again after a dismissal.
 KRdp Build-Depends and Depends on sparky-stereo-problems (>= 0.2.4) on amd64, builds the catalogs with `sparky-stereo-problems catalog` and clears its records at removal.
 
-Both catalogues keep the bare name Throw in status and failure lines (Daniel, 2026-11-20); the no-picture notice of row 927 is corrected too.
-KRdp +stereo3d13 and +stereo3d14 are row 762's held stages, so this successor of row 927's +stereo3d12 is +stereo3d15.
+Both catalogues keep the bare name Throw in status and failure lines; the no-picture notice of row 927 is corrected too.
+KRdp +stereo3d13 and +stereo3d14 are the held stages, so this successor of row 927's +stereo3d12 is +stereo3d15.
 
     SOURCE=krdp SOURCE_DATE_EPOCH=... next-source.sh ROW927_STAGE OUT
     SOURCE=krdc SOURCE_DATE_EPOCH=... next-source.sh ROW124_PRESENTATION_STAGE OUT

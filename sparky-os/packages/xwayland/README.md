@@ -24,7 +24,7 @@ Check raw eyes, compositor captures, owner backgrounds, declaration timing
 and lifecycle state separately. These bounded controls do not establish
 partial-update, clipping, overlapping-child, input, DPI or other-GPU coverage.
 
-## +stereo3d5: a stereo window's pair without glamor (ORDER 560)
+## +stereo3d5: a stereo window's pair without glamor
 
 `next-source.sh PUBLISHED.dsc OUT` makes `2:24.1.13-1+stereo3d5+lc1` from the published `+stereo3d4+lc1` source
 (`repo/lc-successor.py --in-place --overlay`): patches 0010 to 0012 join the series, the test's build dependencies join
@@ -43,7 +43,7 @@ The test's build dependencies (weston, three xcb development packages, `x11-xkb-
 To run it against an installed Xwayland: build `stereo-present-pair.c` with `-lxcb -lxcb-present -lxcb-composite` and call
 `xwayland-stereo-pair.sh /usr/bin/Xwayland ./stereo-present-pair`.
 
-## 24.1.15 +stereo3d1: the upstream release rebase (ORDER 562)
+## 24.1.15 +stereo3d1: the upstream release rebase
 
 `rebase-source.py STAGED.dsc UPSTREAM.tar.xz DEBIAN.tar.xz OUT` consumes the accepted
 `24.1.13-1+stereo3d5+lc1` source, X.Org's `xwayland-24.1.15.tar.xz`, and Debian's
@@ -65,7 +65,7 @@ Build the resulting `.dsc` with `release/build-from-lc-dsc.sh`; read the suite's
 `stereo pair without glamor OK` line. The mechanical rebase without the 0005 extension
 fails that test. Keep the predecessor source closure alongside the inputs for reruns.
 
-## 24.1.15 +stereo3d4: no acquire point after an implicit sync fallback (queue row 865)
+## 24.1.15 +stereo3d4: no acquire point after an implicit sync fallback
 
 `next-source-24.1.15-stereo3d4.sh PUBLISHED.dsc OUT` makes `2:24.1.15-1+stereo3d4+lc1` from the published `+stereo3d3+lc1`
 source (`repo/lc-successor.py --in-place --overlay`): patch 0015 joins the series after 0014, and the entry of

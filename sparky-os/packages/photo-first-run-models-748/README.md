@@ -1,6 +1,6 @@
-# digiKam and Showfoto: model files from the system, no question at start (row 748, continuation 1)
+# digiKam and Showfoto: model files from the system, no question at start
 
-digikam 4:9.1.0-1+stereo3d7+lc1 (with showfoto) from the staged +stereo3d6+lc1 of milestone 1 (`../photo-mpo-dimensions-748`).
+digikam 4:9.1.0-1+stereo3d7+lc1 (with showfoto) from the staged +stereo3d6+lc1 (`../photo-mpo-dimensions-748`).
 The model files come from the packages of `../digikam-models`, downloaded from KDE while they are installed.
 
 - `patches/digikam-models-from-the-system.patch`:

@@ -1,9 +1,9 @@
 # sparky-stereo-hotspot
 
-The edition's hotspot comes up where devices can join it, shares the computer's internet, and tells the person when it cannot (row 1016).
+The edition's hotspot comes up where devices can join it, shares the computer's internet, and tells the person when it cannot.
 The person switches the hotspot on in the network applet, or a program of the edition asks for it, and it works: no channel, band, firewall or password step is theirs.
 
-Daniel, 2026-11-29: "the idea here is that is shares the internet and also connect the pc to the android/iphone for sharing the screen with flatheaset or the VR versions".
+The hotspot shares the internet and connects the computer to an Android phone or an iPhone that shows its screen with Flat Headset or the VR programs.
 
 ## What a start does
 
@@ -18,7 +18,7 @@ Daniel, 2026-11-29: "the idea here is that is shares the internet and also conne
 
 A channel the person chose in the hotspot's settings (`channel=N`) is respected; when other networks cover it, that is said.
 
-The rule comes from the station's measurements of 2026-11-30 (row 1019): on a 5 GHz channel inside another network's 40 or 80 MHz block, devices saw the card and their requests to join went unanswered; on 165, which no wide block can cover, the phone and a second device joined at once.
+The rule comes from the station's measurements of 2026-11-30: on a 5 GHz channel inside another network's 40 or 80 MHz block, devices saw the card and their requests to join went unanswered; on 165, which no wide block can cover, the phone and a second device joined at once.
 
 ## The hotspot's life
 
@@ -44,7 +44,7 @@ A hotspot that was up comes back by itself with the same choice, and one sentenc
 
 ## Power saving
 
-Daniel, 2026-11-30: power saving makes no sense while the hotspot is up, "so, as long as it's only disabled on the hotspot, that's it".
+Power saving makes no sense while the hotspot is up, so it is off only there.
 That is the driver's work, not this package's: the kernel's mt7921 driver keeps the card's runtime power saving and deep sleep off while an access point beacons (the edition kernel's series group 50).
 On a kernel without it, an MT7921 or MT7922 card keeps its power saving while it serves, which costs beacons (row 1019 measured it); nothing here writes the driver's debugfs switches.
 
