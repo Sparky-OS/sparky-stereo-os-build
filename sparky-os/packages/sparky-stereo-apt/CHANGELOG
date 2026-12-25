@@ -1,4 +1,13 @@
 -------------------------------------------------------------------------------
+  Version 20261224.1395.1~sparky9~0 (2026-12-24)
+-------------------------------------------------------------------------------
+  * Two packages leave the list, so Debian's builds of them are candidates
+    again: snmptt, since Debian's 1.5-4 depends on libnet-ip-perl itself, and
+    kdepim-addons, since Debian's 26.08.2-3 is built for ktextaddons 2.3.0,
+    which the edition ships. No name joins the list. Everything of
+    20261222.1323.1~sparky9~0 is carried unchanged.
+
+-------------------------------------------------------------------------------
   Version 20261222.1323.1~sparky9~0 (2026-12-22)
 -------------------------------------------------------------------------------
   * The pins over the round after r1215a: the edition now

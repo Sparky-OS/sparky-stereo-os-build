@@ -16,13 +16,18 @@
 # SPARKY_CONTAINER_PREFIX (optional) starts the container name (a lane's own prefix). SPARKY_LC_PREVIOUS_DIR (earlier +lc1 builds the gate compares with) is optional. CPUS (default 4).
 # SPARKY_LC_SIBLINGS_DIR (optional): a folder of .deb files built for this one and not published yet (a library whose new
 # version it depends on); the link gate takes them as edition siblings (lean/debhelper.py, SPARKY_LC_SIBLINGS_FILE).
+# SPARKY_LC_PREVIOUS_SIBLINGS_DIR (optional, with SPARKY_LC_PREVIOUS_DIR): the published .deb files the earlier build of this
+# one needs at a version the archive no longer prefers. Needed when it pins one exactly and Debian has a newer revision: apt
+# then takes Debian's, and the gate stops with "provide the matching previous sibling snapshot".
 # SPARKY_LC_INSTALL_SIBLINGS=1 (optional, with SPARKY_LC_SIBLINGS_DIR): the siblings are also installed, and kept at their
 # version, before the build dependencies, for a source whose Build-Depends names a version the repository has not published yet
 # (a staged library of the round, ORDER 61f).
 # SPARKY_DEB_BUILD_OPTIONS (optional): more words for DEB_BUILD_OPTIONS after parallel=4 (nocheck for a source whose own
 # test suite the recipe runs elsewhere); SPARKY_DEB_BUILD_PROFILES (optional): DEB_BUILD_PROFILES (noudeb for a source
 # whose installer package cannot share a link-gate root with its own library). Both are the recipe's to name and to say why.
-# Last update 2026/12/23
+# REAL_DIR (optional, as in build-dh-lean.sh): the name of the folder the source is unpacked into, for a source that reads its
+# own version from it (plymouth-26.134.222); tree when not given.
+# Last update 2026/12/24
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 # the https-only apt helper must be a file: Docker makes a missing bind source an empty directory, and sh given a
@@ -37,6 +42,9 @@ case $ARCH in amd64) FLAGS=-b ;; i386) FLAGS=-B ;; *) echo "unknown architecture
 PREV_MOUNT=() PREV_ENV=()
 if [ -n "${SPARKY_LC_PREVIOUS_DIR:-}" ]; then
 	PREV_MOUNT=(-v "$(realpath "$SPARKY_LC_PREVIOUS_DIR")":/prev:ro) PREV_ENV=(-e SPARKY_LC_PREVIOUS_DIR=/prev)
+fi
+if [ -n "${SPARKY_LC_PREVIOUS_SIBLINGS_DIR:-}" ]; then
+	PREV_MOUNT+=(-v "$(realpath "$SPARKY_LC_PREVIOUS_SIBLINGS_DIR")":/previous-siblings:ro) PREV_ENV+=(-e PREVIOUS_SIBLINGS=1)
 fi
 if [ -n "${SPARKY_LC_SIBLINGS_DIR:-}" ]; then
 	PREV_MOUNT+=(-v "$(realpath "$SPARKY_LC_SIBLINGS_DIR")":/siblings:ro) PREV_ENV+=(-e SIBLINGS=1 -e INSTALL_SIBLINGS="${SPARKY_LC_INSTALL_SIBLINGS:-}")
@@ -54,7 +62,7 @@ sparky_build_serve docker run --ulimit core=1 --rm --name "${SPARKY_CONTAINER_PR
 	"${SPARKY_PROV_ARGS[@]}" -e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch -v "$ARCHIVE":/archive:ro \
 	"${PREV_MOUNT[@]}" "${PREV_ENV[@]}" \
 	-e DSC="$(basename "$DSC")" -e FLAGS="$FLAGS" -e OWNER="$(id -u):$(id -g)" \
-	-e MORE_OPTIONS="${SPARKY_DEB_BUILD_OPTIONS:-}" -e PROFILES="${SPARKY_DEB_BUILD_PROFILES:-}" \
+	-e REAL_DIR="${REAL_DIR:-tree}" -e MORE_OPTIONS="${SPARKY_DEB_BUILD_OPTIONS:-}" -e PROFILES="${SPARKY_DEB_BUILD_PROFILES:-}" \
 	-v "$(dirname "$DSC")":/src:ro -v "$OUT":/work -v "$HERE/..":/toolkit:ro -v "$REPO":/repo:ro \
 	-v /etc/ssl/certs/ca-certificates.crt:/run/host-ca.crt:ro -v "$HERE/../../tools/https-only-apt.sh":/run/https-only-apt.sh:ro "$IMG" bash -c '
 	set -euo pipefail
@@ -65,6 +73,9 @@ sparky_build_serve docker run --ulimit core=1 --rm --name "${SPARKY_CONTAINER_PR
 	cp /repo/sparky-stereo-repo.asc /usr/share/keyrings/
 	printf "Types: deb\nURIs: file:/repo\nSuites: mashtabba\nComponents: main\nSigned-By: /usr/share/keyrings/sparky-stereo-repo.asc\n" > /etc/apt/sources.list.d/sparky.sources
 	printf "Package: *\nPin: release o=Sparky Stereo OS\nPin-Priority: 1001\n" > /etc/apt/preferences.d/sparky
+	# the pin at 1001 means the edition wins also over a newer build: an image made after Debian moved a package the edition
+	# also builds (dpkg) holds the newer one, and apt asks for this word before it puts the edition build in its place
+	echo "APT::Get::allow-downgrades \"true\";" > /etc/apt/apt.conf.d/99edition-pin
 	apt-get -y -qq update >/dev/null
 	apt-get -y -qq --no-install-recommends install build-essential debhelper devscripts dpkg-dev python3 deb-multimedia-keyring bubblewrap >/dev/null
 	printf "deb [signed-by=/usr/share/keyrings/deb-multimedia-keyring.pgp] https://www.deb-multimedia.org forky main non-free\n" > /etc/apt/sources.list.d/multimedia.list
@@ -72,7 +83,7 @@ sparky_build_serve docker run --ulimit core=1 --rm --name "${SPARKY_CONTAINER_PR
 	id builder >/dev/null 2>&1 || useradd --create-home --uid 1000 builder
 	mkdir -p /work/link-scratch /work/build && chown -R builder:builder /work
 	cd /work/build
-	runuser -u builder -- dpkg-source -x /src/$DSC tree >/dev/null
+	runuser -u builder -- dpkg-source -x /src/$DSC "$REAL_DIR" >/dev/null
 	if [ -n "${SIBLINGS:-}" ] && [ -n "${INSTALL_SIBLINGS:-}" ]; then
 		# the staged siblings first, each kept at its own version against the repository pin
 		mapfile -t staged < <(find /siblings -maxdepth 1 -name "*.deb" ! -name "*-dbgsym_*" ! -name "*-lc-hr_*" | sort)
@@ -81,15 +92,19 @@ sparky_build_serve docker run --ulimit core=1 --rm --name "${SPARKY_CONTAINER_PR
 		done > /etc/apt/preferences.d/staged-siblings
 		apt-get -y --no-install-recommends install "${staged[@]}" >/work/siblings-install.log 2>&1 || { tail -20 /work/siblings-install.log; exit 1; }
 	fi
-	apt-get -y --no-install-recommends build-dep ./tree >/work/build-dep.log 2>&1 || { tail -20 /work/build-dep.log; exit 1; }
+	apt-get -y --no-install-recommends build-dep "./$REAL_DIR" >/work/build-dep.log 2>&1 || { tail -20 /work/build-dep.log; exit 1; }
 	# the downloaded archives stay in the container layer, on the disk that holds Docker, for the whole build (row 1121: two
 	# builds took the root disk from 13 to 3 GB); the installed packages are all the build needs
 	apt-get clean
-	cd tree
+	cd "$REAL_DIR"
 	sib=()
 	if [ -n "${SIBLINGS:-}" ]; then
 		find /siblings -maxdepth 1 -name "*.deb" ! -name "*-dbgsym_*" ! -name "*-lc-hr_*" | sort > /work/siblings.txt
 		sib=(SPARKY_LC_SIBLINGS_FILE=/work/siblings.txt)
+	fi
+	if [ -n "${PREVIOUS_SIBLINGS:-}" ]; then
+		find /previous-siblings -maxdepth 1 -name "*.deb" ! -name "*-dbgsym_*" ! -name "*-lc-hr_*" | sort > /work/previous-siblings.txt
+		sib+=(SPARKY_LC_PREVIOUS_SIBLINGS_FILE=/work/previous-siblings.txt)
 	fi
 	bash /run/as-build-user.sh builder env SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json SPARKY_LC_SCRATCH=/work/link-scratch "${sib[@]}" dpkg-buildpackage -us -uc $FLAGS -j4
 	cd /work/build

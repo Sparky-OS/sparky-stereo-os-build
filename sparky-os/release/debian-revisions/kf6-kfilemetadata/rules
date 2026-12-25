@@ -1,0 +1,31 @@
+#!/usr/bin/make -f
+# -*- makefile -*-
+
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+
+include /usr/share/dpkg/architecture.mk
+
+# xattrs are currently not implemented on the Hurd, so UserMetaData does not work
+ifeq (hurd,$(DEB_HOST_ARCH_OS))
+        EXTRA_CTEST_ARGS += ARGS+=-E ARGS+=usermetadatawritertest
+endif
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+	 dh_auto_configure -- -DBUILD_QCH=ON
+
+override_dh_auto_test:
+	xvfb-run -a --server-args='-screen 0 1280x1024x24 -noreset' dh_auto_test -Skf6 -- $(EXTRA_CTEST_ARGS)
+
+# Distribution-only processing; authored source remains in the source archive.
+execute_before_dh_auto_configure:
+	PYTHONPATH=$(CURDIR)/debian/sparky-lean-toolkit python3 -m lean.source_tree project $(CURDIR)
+
+execute_before_dh_auto_clean:
+	PYTHONPATH=$(CURDIR)/debian/sparky-lean-toolkit python3 -m lean.source_tree restore $(CURDIR)
+	rm -rf .sparky-lc
+
+override_dh_builddeb:
+	PYTHONPATH=$(CURDIR)/debian/sparky-lean-toolkit python3 -m lean.debhelper --provenance $(CURDIR)/debian/sparky-lean-toolkit/provenance.sh

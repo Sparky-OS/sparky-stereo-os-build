@@ -1,0 +1,18 @@
+{
+ "version": "6.11.2+dfsg-10+stereo3d1",
+ "old": "qt6-base_6.11.2+dfsg-5.dsc",
+ "old_sha256": "cb8a481dc1ada63bcbf59bc06a64f8e7547bd78ba32d9bae7fd4bfd066480a7d",
+ "new": "qt6-base_6.11.2+dfsg-10.dsc",
+ "new_sha256": "4e11bf3b712e4c492152095b1ff8dc98cfa5c3f134d2417da0cc84d490b95777",
+ "edition": "qt6-base_6.11.2+dfsg-5+stereo3d27+lc1.dsc",
+ "edition_sha256": "9c99ca8961810643503adba6d61250a279531dd2773571e85730eedec70689a0",
+ "items": [
+  "Follow Debian 6.11.2+dfsg-10, with every patch and packaging change of the edition kept."
+ ],
+ "resolved": {
+  "control": {
+   "file": "control",
+   "why": "both sides added to libqt6gui6's Breaks: Debian's six packages and the edition's one"
+  }
+ }
+}
