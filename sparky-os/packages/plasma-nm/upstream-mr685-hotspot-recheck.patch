@@ -3,7 +3,7 @@ Description: Recompute the hotspot support when devices appear or disappear
  create a hotspot because all wireless radios are in use") although NetworkManager has no primary connection: the
  support was computed while NetworkManager or its Wi-Fi device was gone (Handler::checkHotspotSupported() found no
  Wi-Fi device), and only a change of the primary connection's type or of the Wi-Fi switch computed it again. Measured
- in a Plasma session of the round's set (Sparky Stereo OS, row 1016): with a hotspot up, a restart of NetworkManager
+ in a Plasma session of the round's set (Sparky Stereo OS): with a hotspot up, a restart of NetworkManager
  left the button pressed and greyed, so the person could not stop the hotspot with it.
  This is the device recheck of plasma-nm's open merge request 685, carried alone; that merge request's other changes
  (keeping the toggle available on connected cards that advertise access point mode, and Protected Management Frames

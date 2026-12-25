@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/09
 # Copyright 2026 under the GNU GPL3 License
-# thermald on an Intel machine without Hardware Setup, once per installed system (row 667). Container, root, network for
+# thermald on an Intel machine without Hardware Setup, once per installed system. Container, root, network for
 # apt, sparky-stereo-problems installed, the built package unpacked at /t/hw, a cpuinfo fixture mounted over /proc/cpuinfo.
 # CASE is one of:
 #   intel-new        Intel, thermald never installed: installed (manual), stamp, no problem kept; a second run does nothing

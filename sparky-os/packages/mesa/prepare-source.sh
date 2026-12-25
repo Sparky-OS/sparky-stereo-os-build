@@ -4,7 +4,7 @@ set -euo pipefail
 source_dir=${1:?directory containing the published +stereo3d17+lc1 source package}
 work=${2:?empty output directory}
 recipe=$(cd "$(dirname "$0")" && pwd)
-# the date of this source is its recipe's: SOURCE_DATE_EPOCH, else the last commit touching this folder (ORDER 421b)
+# the date of this source is its recipe's: SOURCE_DATE_EPOCH, else the last commit touching this folder
 REPRO=$recipe/../../repo/reproducible.py
 SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(python3 "$REPRO" epoch "$recipe")}
 SOURCE_DATE_RFC2822=$(python3 "$REPRO" rfc2822 "$SOURCE_DATE_EPOCH")

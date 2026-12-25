@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/11/27
 # Copyright 2026 under the GNU GPL3 License
-"""Tests of the anti-cheat start (sparky-stereo-boot 0.1.17, row 190), each in a fake root.
+"""Tests of the anti-cheat start (sparky-stereo-boot 0.1.17), each in a fake root.
 
 Run as root in a container with grub-common (grub-editenv), grub-efi-amd64-bin and grub-efi-amd64-signed (an unsigned
 and a Debian-signed EFI image), sbsigntool, openssl and python3, with the problems engine installed:

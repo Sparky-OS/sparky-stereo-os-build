@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/04
 # Copyright 2026 under the GNU GPL3 License
-# Sends a round's bill of materials and provenance (round-supply-chain.sh's OUT/publish, signed by the main session) to the
+# Sends a round's bill of materials and provenance (round-supply-chain.sh's OUT/publish, once signed) to the
 # repository server, after the repository itself is live. It owns only sbom/ROUND/ and the symlink sbom/latest: it never
 # touches pool/, dists/ or an earlier round's folder, and it deletes nothing outside sbom/ROUND/.
 #   1. the documents (sbom/ROUND/)       2. SHA256SUMS and then SHA256SUMS.asc   3. sbom/latest -> ROUND

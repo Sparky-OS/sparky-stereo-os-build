@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/14
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, ORDER 567: builds plasma-workspace 4:6.7.4-2+stereo3d8+lc1 and plasma-desktop 4:6.7.4-1+stereo3d4+lc1
+# Builds plasma-workspace 4:6.7.4-2+stereo3d8+lc1 and plasma-desktop 4:6.7.4-1+stereo3d4+lc1
 # (panels on automatic hide while in tablet mode, and the switch for it), each from the source next-source.sh makes,
 # through Lean Code with the link and start gate (../depth-source/build.sh). kwin +stereo3d55 has its own recipe
 # (../kwin/build-55.sh); the two packages here need nothing of it to build.

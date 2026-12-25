@@ -1,4 +1,4 @@
-"""U58 (ORDER 346b): an ELF inventory that readelf or nm could not read is never an empty inventory.
+"""An ELF inventory that readelf or nm could not read is never an empty inventory.
 
 The link gate compares each file's NEEDED libraries and stereo imports with the previous build's. A failed probe
 used to give an empty inventory, the same as a file that imports nothing, so a predecessor whose nm failed hid the

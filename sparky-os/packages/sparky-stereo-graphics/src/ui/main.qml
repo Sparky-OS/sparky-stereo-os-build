@@ -292,7 +292,7 @@ KCM.SimpleKCM {
             text: i18nc("@info", "Players follow their choice from the next time they start. For a game in Steam, set its launch options to: sparky-stereo-gpu-run --category games %command%, and add --3d for a game you play in 3D. For any single program, use the list below.")
         }
 
-        // ORDER 70: the card the partners compute on, one choice with the Partners page; shown with one GPU too, since
+        // The card the partners compute on, one choice with the Partners page; shown with one GPU too, since
         // the processor alone is a choice
         Kirigami.Heading {
             level: 2
@@ -331,7 +331,7 @@ KCM.SimpleKCM {
             Layout.fillWidth: true
         }
 
-        // ORDER 518: how programs made with Qt Widgets paint their windows. The three ways stay the person's choice;
+        // How programs made with Qt Widgets paint their windows. The three ways stay the person's choice;
         // Automatic is what was measured for that kind of program on this computer, and the processor without a measurement
         Kirigami.Heading {
             level: 2
@@ -445,7 +445,7 @@ KCM.SimpleKCM {
                         opacity: 0.8
                     }
                     QQC2.Label {
-                        // ORDER 554: why, for each program (measured on this hardware, not measured here, the person's choice)
+                        // Why, for each program (measured on this hardware, not measured here, the person's choice)
                         Layout.fillWidth: true
                         text: modelData.paintWhy
                         wrapMode: Text.WordWrap

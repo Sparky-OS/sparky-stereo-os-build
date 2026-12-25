@@ -8,8 +8,8 @@ media-gpu-route (0.2.11) unstable; urgency=medium
     decodes it, "No GPU of this computer can decode this ... video in
     hardware, so it is decoded in software." is said once in a session.
     0.2.10 answered unknown, and players said that the GPU's VA-API or
-    NVDEC driver did not answer, which had not happened (queue row 642,
-    continuation 14). A video whose profile is not read yet stays unknown.
+    NVDEC driver did not answer, which had not
+    happened. A video whose profile is not read yet stays unknown.
   * The VA-API profiles asked are FFmpeg's (libavcodec/vaapi_decode.c):
     VC-1's Complex profile is asked as Advanced, HEVC's screen content
     profiles as their own. libva lists H.264 High 4:2:2 and AV1
@@ -31,7 +31,7 @@ media-gpu-route (0.2.10) unstable; urgency=medium
     that started in lower case (the Graphics page could not be resolved; a
     GPU this program cannot open; the players' GPU cannot decode the video;
     decoded on another GPU; the players' GPU could not be asked) in the
-    five languages whose script has one (queue row 642, continuation 8).
+    five languages whose script has one.
   * MEDIA_GPU_SAID_DEPTH_MAP: no hardware decoder of this computer gives a
     video's depth map, so it is decoded in software to keep it, a new
     sentence in the ten languages, naming no GPU.
@@ -58,8 +58,8 @@ media-gpu-route (0.2.9) unstable; urgency=medium
     start; the players' GPU that could not be asked; a video the player
     decoded on another GPU of its own accord; a hardware decoder that would
     give fewer bits per colour than the video has, a new sentence in the
-    ten languages), so that no player keeps a copy of a sentence (queue
-    row 642, Qt Multimedia's players). media_gpu_route_other_gpu_name names
+    ten languages), so that no player keeps a copy of a sentence (Qt Multimedia's
+    players). media_gpu_route_other_gpu_name names
     such another GPU as the Graphics page does, from sysfs. The new symbols
     raise the shlibs minimum to 0.2.9.
   * tests/said-text.c: every kind in every language, the GPU's name in the
@@ -74,7 +74,7 @@ media-gpu-route (0.2.8) unstable; urgency=medium
   * media_gpu_route_not_started_text: what a player says when the hardware
     decoder it was given for a video (the decoder this library named, or the
     person's own choice) does not start, so the video is decoded in
-    software, naming the GPU, in the ten languages (queue row 642). Before,
+    software, naming the GPU, in the ten languages. Before,
     such a failure was only logged (VLC Stereo's copy path, its
     hardware-only AV1 decoder): nothing a person reads. It is a failure,
     not a fact of the computer, so a player says it every time it happens.
@@ -88,7 +88,7 @@ media-gpu-route (0.2.8) unstable; urgency=medium
 media-gpu-route (0.2.7) unstable; urgency=medium
 
   * A caller that imports the decoded surfaces asks the players' GPU first,
-    as a copying caller has since 0.2.5 (queue row 642): before, it listed
+    as a copying caller has since 0.2.5: before, it listed
     the GPUs through Vulkan, whose device list opens every GPU, so Qt
     Multimedia's players (Bino, Dragon Player) held the other card's files
     for a film decoded on the players' card. Another GPU is asked only when
@@ -111,7 +111,7 @@ media-gpu-route (0.2.6) unstable; urgency=medium
   * A video no GPU of this computer can decode in hardware is said,
     naming its codec, in the edition's ten languages: "No GPU of this
     computer can decode this AV1 video in hardware, so it is decoded in
-    software." (queue row 642). Before, the answer was software with no
+    software.". Before, the answer was software with no
     text, so a player decoded such a video in software and said nothing
     (VLC Stereo with an AV1 film on a computer whose GPUs have no AV1
     decoder). media_gpu_route_decoder_said gives the text; the new
@@ -126,9 +126,8 @@ media-gpu-route (0.2.6) unstable; urgency=medium
 
 media-gpu-route (0.2.5) unstable; urgency=medium
 
-  * Knowing which GPU players use opens no other GPU (queue row 642, found
-    in review on 2026-12-06): media_gpu_route_players() listed the GPUs
-    through Vulkan, whose device list opens every GPU of the machine, so
+  * Knowing which GPU players use opens no other GPU:
+    media_gpu_route_players() listed the GPUs through Vulkan, whose device list opens every GPU of the machine, so
     VLC Stereo +stereo3d24 held the NVIDIA card's /dev/nvidiactl,
     /dev/nvidia0 and render node at every film it decoded on the AMD card,
     and a notebook's sleeping GPU would wake for a film it never decodes.
@@ -142,10 +141,9 @@ media-gpu-route (0.2.5) unstable; urgency=medium
     players' and the caller keeps the window system's own device.
   * A caller that copies its pictures back asks the players' GPU first and
     alone; another GPU is opened only when that one cannot decode the
-    video and Decode on another GPU is allowed (Daniel, 2026-10-23, on two
-    GPUs: the efficient path by default). A GPU chosen at launch counts as
-    the players' GPU there too: a decode elsewhere follows the switch and
-    is said.
+    video and Decode on another GPU is allowed (on two GPUs: the efficient path by
+    default). A GPU chosen at launch counts as the players' GPU there too: a
+    decode elsewhere follows the switch and is said.
   * The two-GPU test (graphics-page.sh) checks with strace that answering
     opens no other GPU, names the players' GPU as the page does, asks only
     its own fake page (a page installed on the test machine answered
@@ -156,12 +154,11 @@ media-gpu-route (0.2.5) unstable; urgency=medium
 
 media-gpu-route (0.2.4) unstable; urgency=medium
 
-  * Copying decoded pictures back is allowed by default on every computer
-    (Daniel, 2026-12-06: "if a10 can do it, so do any latter hardware"):
-    turned off by the person (Graphics page, CopyBack=false) or by a
-    machine's record where it measured worse than software there; 0.2.3 and
-    earlier allowed it only where the person or a record turned it on, so
-    players decoded in software on every unmeasured computer (queue row 642).
+  * Copying decoded pictures back is allowed by default on every computer:
+    turned off by the person (Graphics page, CopyBack=false) or by a machine's
+    record where it measured worse than software there; 0.2.3 and earlier
+    allowed it only where the person or a record turned it on, so players
+    decoded in software on every unmeasured computer.
   * Spanish (es) in the sentences, the tenth required language (in the
     source since 2026-11-10, not built until now).
   * media_gpu_route_players(): the GPU players use (a GPU chosen at launch,
@@ -174,15 +171,15 @@ media-gpu-route (0.2.4) unstable; urgency=medium
 
 media-gpu-route (0.2.3) unstable; urgency=medium
 
-  * Correct the test comment: off is its fixture choice; Daniel's default
+  * Correct the test comment: off is its fixture choice; the default
     for Decode on another GPU is on. No routing values change.
 
  -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Mon, 02 Nov 2026 23:00:00 +0000
 
 media-gpu-route (0.2.2) unstable; urgency=medium
 
-  * Nothing changes GPU without telling (Daniel, 2026-11-01; ORDER 346a,
-    row U25): a caller that copies its pictures back decodes on the GPU the
+  * Nothing changes GPU without
+    telling: a caller that copies its pictures back decodes on the GPU the
     Graphics page names for players; a video that GPU cannot decode in
     hardware is decoded on another GPU that can, and that is said (the
     page's Decode on another GPU, on by default; [Decoding] OtherGpu,
@@ -208,9 +205,9 @@ media-gpu-route (0.2.1.1) unstable; urgency=medium
   * No-change rebuild of 0.2.1 for the Lean Code toolkit 0.1.20 of build-repo
     main 29f2ebc: C and C++ files lose their comment-only lines, with no #line
     directive and no empty line where a comment was; dpkg-stereo --resolve
-    finds a lean line's authored line by its content (ORDER 334).
+    finds a lean line's authored line by its content.
   * Built fresh from this source: its C and C++ sources projected again before
-    compilation and its payload sealed by toolkit 0.1.20 (ORDER 311).
+    compilation and its payload sealed by toolkit 0.1.20.
 
  -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sun, 01 Nov 2026 05:32:41 -0300
 

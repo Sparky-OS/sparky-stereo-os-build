@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright 2026 Daniel Campos Ramos. SPDX-License-Identifier: GPL-3.0-or-later
 """compare-a10.py on recorded fixtures: a case whose output was dimmed in one
-phase only is confounded, not worse (the first ORDER 234 A10 run)."""
+phase only is confounded, not worse (the first A10 run)."""
 from pathlib import Path
 import subprocess
 import sys

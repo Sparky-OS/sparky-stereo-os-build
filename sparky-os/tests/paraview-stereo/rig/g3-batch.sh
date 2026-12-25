@@ -1,6 +1,6 @@
 #!/bin/bash
 # Step 3's rows: the edition ParaView on the edition vtk9 (image $IMG, default sci50f-rig:green-pv), installed by apt.
-# One fresh container and session per run. Any build container of the lane is paused meanwhile (four CPUs).
+# One fresh container and session per run. Any build container of the caller is paused meanwhile (four CPUs).
 set -u
 S=/var/lib/sparky-lanes/science-paraview-50f; cd $S
 export DOCKER_HOST=unix:///K3D/partners/queue/science-paraview-edition-build-and-vtk-draw-buffer-50f/docker.sock

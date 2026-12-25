@@ -11,7 +11,7 @@ Description: Never keep a window that went with Xwayland
  window is deleted (the technique of Vlad Zahorodnii's d57be742ff for Dim
  Inactive, BUG 442222) and stores the newly active window before animating the
  previous one, so a failure on the previous window cannot leave every later
- window translucent (queue row 862).
+ window translucent.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Forwarded: not-needed, no contributions to KDE for now; the failure is kept in the edition's list of unfiled failures
 Last-Update: 2026-11-24

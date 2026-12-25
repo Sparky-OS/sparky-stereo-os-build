@@ -1,6 +1,6 @@
 droidcam 2.1.7: Dev47Apps' Linux client for the DroidCam phone app (GPL-2.0), built from the release tag v2.1.7 of github.com/dev47apps/droidcam-linux-client (commit c8a0cc97663d90fe427d2c623b202628f8e95a17).
 
-Not in Debian (no source package in any suite, no open wnpp bug) and not in SparkyLinux's repositories (core and tiamat, read 2026-11-18): the edition carries it (Daniel, 2026-11-17: "if not, we keep it if sparkylinux itself won't host it").
+Not in Debian (no source package in any suite, no open wnpp bug) and not in SparkyLinux's repositories (core and tiamat, read 2026-11-18): the edition carries it.
 The phone app is Dev47Apps' own and comes from the phone's store; nothing of it is in this package.
 
 `make-orig.sh OUTDIR` makes droidcam_2.1.7.orig.tar.xz byte for byte the same each time, pinned by the tag archive's SHA-256, its commit and the git tree id.

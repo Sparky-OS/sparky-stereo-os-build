@@ -1,6 +1,6 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/07. Copyright 2026 under the GNU GPL3 License.
-# Sparky Stereo OS: MLT 7.42.0-1+stereo3d1+lc1 (queue row 1121), the edition's MLT rebased onto Debian testing's 7.42.0-1.
+# Sparky Stereo OS: MLT 7.42.0-1+stereo3d1+lc1, the edition's MLT rebased onto Debian testing's 7.42.0-1.
 # Debian testing replaced libsox-ng3 with libsox-ng5 and rebuilt its mlt 7.42.0-1 (7.42.0-1+b1), so the published
 # 7.40.0-1+stereo3d13+lc1 could no longer be installed. The source is Debian's mlt_7.42.0-1 (source.sha256), the edition's
 # packaging changes over it (edition-debian.patch: the edition's build dependencies, libmlt7's Depends, the Perl and Ruby

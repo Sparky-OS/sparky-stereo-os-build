@@ -72,7 +72,7 @@ CameraInfo Sparky::Camera::findCamera(const QString &nodeName, QString *error, i
 
 namespace
 {
-// One problem for each camera and cause (Daniel 2026-11-02: a failure that must be kept goes to the one engine). The key is the
+// One problem for each camera and cause (a failure that must be kept goes to the one engine). The key is the
 // cause and the camera; the engine keeps it once, however often the choice fails, and the next successful apply clears it.
 QString problemKey(const QString &cause, const QString &cameraKey)
 {
@@ -234,7 +234,7 @@ ApplyReport Sparky::Camera::applyChoice(const CameraInfo &camera)
             keepProblem(formatKey, QStringLiteral("LOCAL2"), {name, why});
         }
     } else {
-        // Nobody chose a mode for this camera: it starts at its best one (ORDER 682). The person chose nothing, so a camera that
+        // Nobody chose a mode for this camera: it starts at its best one. The person chose nothing, so a camera that
         // cannot take it now (another program streams with a mode of its own) is a line in the journal, not a problem.
         const BestModeChoice best = bestModeFor(device);
         if (!best.mode) {
@@ -635,7 +635,7 @@ QStringList Sparky::Camera::useLines(const CameraInfo &camera)
     }
     QStringList lines;
     for (const User &u : std::as_const(users)) {
-        // PipeWire's converter decodes the camera's compressed mode for a program that takes uncompressed video (row 682)
+        // PipeWire's converter decodes the camera's compressed mode for a program that takes uncompressed video
         const bool decoded = now && !u.direct && u.negotiated == QLatin1String("raw") && !spaSubtype(now->fourcc).isEmpty();
         // the camera was made without the converter: a program that takes only uncompressed video cannot follow a compressed mode
         const QString noConverter = !camera.node.converterError.isEmpty() && session && !spaSubtype(session->fourcc).isEmpty()

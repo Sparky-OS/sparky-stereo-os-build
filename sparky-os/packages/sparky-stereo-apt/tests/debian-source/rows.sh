@@ -1,5 +1,5 @@
 #!/bin/bash
-# Queue row 705: one row of the proof, inside a fresh container of the old-state image (prepare.sh), started by run.sh.
+# One row of the proof, inside a fresh container of the old-state image (prepare.sh), started by run.sh.
 # The package under test is the .deb in /new (the new build: every row passes; the published one: the rows that need
 # the migration fail). The last pipeline's status is never the verdict: every check counts in FAIL, the exit status is FAIL != 0.
 set -u
@@ -22,7 +22,7 @@ NEWDEB=$(printf '%s\n' /new/sparky-stereo-apt_*_all.deb | head -n1)
 NEWV=$(dpkg-deb -f "$NEWDEB" Version)
 HELPER=/usr/lib/sparky-stereo-apt/debian-source
 BOOT='deb https://deb.debian.org/debian testing main contrib non-free non-free-firmware'
-# the pack step's file of 2026-11-17 (ORDER 660), written here as pack.sh wrote it, not by the package under test
+# the pack step's file of 2026-11-17, written here as pack.sh wrote it, not by the package under test
 PACK=$'Types: deb\nURIs: https://deb.debian.org/debian\nSuites: testing\nComponents: main contrib non-free non-free-firmware\nSigned-By: /usr/share/keyrings/debian-archive-keyring.pgp'
 md5() { if [ -e "$1" ]; then md5sum <"$1" | cut -c1-32; else echo absent; fi; }
 # apt's notice is printed on a terminal and without -q only (measured with apt 3.3.7): apt-get update under a pseudo-terminal

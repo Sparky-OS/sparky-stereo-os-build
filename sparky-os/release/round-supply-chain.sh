@@ -1,10 +1,10 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/04
 # Copyright 2026 under the GNU GPL3 License
-# Part 1 step of a publication round (ORDER 394b): the bill of materials and the build provenance of the finished tree.
+# Part 1 step of a publication round: the bill of materials and the build provenance of the finished tree.
 # Runs in the supply-chain tools container (release/supply-chain-image), after publish-tree.sh returned 0 and the tree
 # is synced to disk. Writes nothing into DEST and signs and sends nothing: the detached signature of SHA256SUMS (Part 2)
-# and the upload (sync-supply-chain.sh) belong to the main session. Any failure stops with a non-zero exit.
+# and the upload (sync-supply-chain.sh) are separate steps. Any failure stops with a non-zero exit.
 #
 # Usage: round-supply-chain.sh DEST ROUND OUT STAGEDIRS
 #   DEST       the finished repository tree (read only)

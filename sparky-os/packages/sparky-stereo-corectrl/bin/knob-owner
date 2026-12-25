@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 # Created by Daniel Ramos (Capitain Jack) 2026/11/27
 # Copyright 2026 under the GNU GPL3 License
-# knob-owner: one writer for each power setting (queue rows 168 and 601).
+# knob-owner: one writer for each power setting.
 # CoreCtrl (1.5.2) writes a setting only while the control behind it is on in the profile it applies (src/core/components/
 # controls/control.cpp, Control::sync: "if (active()) syncControl(ctlCmds);"): the processor's governor and energy preference
 # through CPU_CPUFREQ_MODE in mode CPU_CPUFREQ, an amdgpu card's power level through AMD_PM_PERFMODE and a radeon card's

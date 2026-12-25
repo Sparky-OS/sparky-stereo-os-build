@@ -23,7 +23,7 @@ Description: Vibe as a speech-to-text engine of KDE's text add-ons
  (sparky-stereo-partners resolve --kind speech), as the text add-ons follow it for
  text, and nothing is written until the person chooses.
  .
- Ported to 2.3.0 (row 1229): the manager of 2.3.0 is upstream's, so the
+ Ported to 2.3.0: the manager of 2.3.0 is upstream's, so the
  no-argument speechToText() our 2.1.2 backport kept goes (upstream's default
  argument covers its callers).
 Author: Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>

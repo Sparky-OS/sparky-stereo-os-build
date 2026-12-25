@@ -2,8 +2,8 @@
   Version 0.1.2 (2026-11-29)
 -------------------------------------------------------------------------------
   * The computer's own preset is the first page of System Monitor's list also for a person who had arranged their
-    pages or edited KDE's Overview (Daniel, 2026-11-29: "place it on first result"); before, such an account got the
-    preset after KDE's own pages. Their start page, their hidden pages and the order of their other pages stay.
+    pages or edited KDE's Overview; before, such an account got the preset after KDE's own pages. Their start page,
+    their hidden pages and the order of their other pages stay.
   * Once, at the first login after the upgrade, an account set up by 0.1.1 or older gets the same: the preset moves
     first where it still stands where System Monitor put it by itself (after KDE's pages, or not in the saved order);
     a preset the person hid or moved in among KDE's pages keeps their place.
@@ -28,13 +28,12 @@
 -------------------------------------------------------------------------------
   Version 0.1.0 (2026-11-27)
 -------------------------------------------------------------------------------
-  * System Monitor's Overview fits the computer it runs on (queue row 182; Daniel, 2026-10-17: "system monitor
-    overview presets for different configs like multiple GPUs and CPUs"; "auto apply by hardware probe"). At a
-    person's login the graphics cards are read in ksystemstats 6.7.4's order (PCI classes 0x030000, 0x030200 and
-    0x038000 of AMD, NVIDIA and Intel), with what each card's driver reports of usage, video memory, temperature and
-    power (AMD: gpu_busy_percent, mem_info_vram_*, the amdgpu hwmon's temp1 and power1; NVIDIA: nvidia-smi dmon, a
-    column printed as - is not reported; Intel: usage only, through i915's PMU and ksystemstats_intel_helper's
-    CAP_PERFMON or perf_event_paranoid 0), and the processor threads from /proc/cpuinfo.
+  * System Monitor's Overview fits the computer it runs on (applied by itself from the hardware found). At a person's
+    login the graphics cards are read in ksystemstats 6.7.4's order (PCI classes 0x030000, 0x030200 and 0x038000 of
+    AMD, NVIDIA and Intel), with what each card's driver reports of usage, video memory, temperature and power (AMD:
+    gpu_busy_percent, mem_info_vram_*, the amdgpu hwmon's temp1 and power1; NVIDIA: nvidia-smi dmon, a column printed
+    as - is not reported; Intel: usage only, through i915's PMU and ksystemstats_intel_helper's CAP_PERFMON or
+    perf_event_paranoid 0), and the processor threads from /proc/cpuinfo.
   * Four presets are written to the person's System Monitor folder: one GPU (the one that draws the desktop) or every
     GPU, few (up to 8) or many processor threads. Every GPU has its usage chart, its name, video memory, temperature
     and power where reported; a sensor its driver does not report is named on the page ("Not reported to System

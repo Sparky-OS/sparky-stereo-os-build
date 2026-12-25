@@ -1,5 +1,5 @@
 #!/bin/bash
-# sparky-stereo-console: a person's change to the console's eight files under /etc is kept across upgrades (row 813).
+# sparky-stereo-console: a person's change to the console's eight files under /etc is kept across upgrades.
 # Root, in a throwaway container of the published edition (the console and its diversions installed), no network.
 #   etc-files.sh CASE NEW [FROM]
 #     CASE  up-none     upgrade, nothing changed: every file is the new package's, nothing said, nothing asked,
@@ -17,8 +17,8 @@
 #           half        a person's change to /etc/zsh/zshrc, then FROM (20261122) whose configure fails on a system without
 #                       zsh-common, then the package under test: it configures and the change is kept
 #           say         the sentences in the ten languages
-#     Every case also runs on a system without zsh-common or nano (continuation 14: on such a machine the published
-#     console was the only owner of /etc/zsh): a file's owning package that is not installed has nothing at the
+#     Every case also runs on a system without zsh-common or nano (on such a machine the published console was the only owner of
+# /etc/zsh): a file's owning package that is not installed has nothing at the
 #     diverted name and nothing at the name after the removal; every folder that holds one of the eight is in an
 #     installed package's list after the install; no empty folder of ours is left after the upgrade, the removal or
 #     the purge, and nothing of another package's goes.

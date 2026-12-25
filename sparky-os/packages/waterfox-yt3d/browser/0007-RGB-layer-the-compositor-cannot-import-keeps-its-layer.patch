@@ -1,4 +1,4 @@
-Description: An RGB layer the compositor cannot import keeps its layer and is copied (ORDER 465, round 4)
+Description: An RGB layer the compositor cannot import keeps its layer and is copied
  +stereo3d10 stopped promoting every picture whose modifier the compositor does not list, which also took a
  WebGL canvas (a 360 video, a WebXR session) out of its layer and with it its stereo declaration. Only decoded
  YUV pictures are drawn by WebRender instead of promoted; an RGB external layer stays and is copied to shared

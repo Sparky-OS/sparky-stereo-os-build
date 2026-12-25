@@ -1,7 +1,7 @@
 qt6-svg (6.11.2-2+stereo3d1) unstable; urgency=medium
 
   * Sparky Stereo OS: Qt SVG reads every CSS colour and paints it at the
-    precision CSS sets (ORDER 348, stereo3d-css-colour-precision). Qt SVG
+    precision CSS sets (stereo3d-css-colour-precision). Qt SVG
     read colours with QColor::fromString(), so color(), lab(), lch(),
     oklab(), oklch(), hsl(), hwb(), color-mix(), relative colours and the
     rec2100 spaces were dropped without a word and painted black. Now the
@@ -13,7 +13,7 @@ qt6-svg (6.11.2-2+stereo3d1) unstable; urgency=medium
     so; values outside [0, 1] kept on floating point targets; 16 bits per
     channel, or float. An invalid colour is still ignored, as CSS says, and
     now reported on qt.svg. light-dark() and the system colours follow
-    the element color scheme (ORDER 348b): the color-scheme property from
+    the element color scheme: the color-scheme property from
     style sheets and style attributes, inherited, resolved against the
     application's colour scheme as CSS Color Adjustment 1 section 2.3
     says, light without color-scheme; when the application palette is of

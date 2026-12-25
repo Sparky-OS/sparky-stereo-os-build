@@ -1,5 +1,5 @@
 #!/bin/bash
-# a1.sh RESULTS PUB_IMAGE Q24_IMAGE -- row 863 part A1: Kubrick, KAlgebra (its 3D graph), Kalzium (its molecule view) and
+# a1.sh RESULTS PUB_IMAGE Q24_IMAGE -- Part A1: Kubrick, KAlgebra (its 3D graph), Kalzium (its molecule view) and
 # Fraqtive (its 3D view), each on the published set and on the image with the staged Qt, the same steps, one fresh
 # Stereo KWin session per run on the AMD card; then analyze-prog.py on each with the program's own proof measure, the +24
 # run against the published one. Last, lag-selftest.py: the known bad cases of the wire-log measure, on Kubrick's +24 log.

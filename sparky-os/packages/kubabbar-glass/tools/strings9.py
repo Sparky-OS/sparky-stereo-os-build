@@ -53,7 +53,7 @@ WALLPAPER_DESCRIPTION = {
     "zh_TW": "原創的淺長春花藍圖案",
 }
 
-# The menu bar layout (milestone 2): the family's menu bar sentence (kubabbar-glass-menubar), and the window list at the
+# The menu bar layout: the family's menu bar sentence (kubabbar-glass-menubar), and the window list at the
 # bar's right end, Plasma's own applet in the place of the classic Application menu.
 MENUBAR_NAME = {
     "en": "Kubabbar Glass 9, menu bar and dock", "de": "Kubabbar Glass 9 mit Menüleiste und Dock",

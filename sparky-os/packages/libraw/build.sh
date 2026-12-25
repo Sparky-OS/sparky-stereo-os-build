@@ -1,6 +1,6 @@
 #!/bin/bash
 # Sparky Stereo OS: builds libraw 0.23.0~git20261207.b94e53d-0+stereo3d1+lc1 (amd64): LibRaw's master at b94e53da2e on Debian's
-# 0.22.3-2 packaging, its library as libraw27 beside Debian's libraw25 (queue row 642: Nikon High Efficiency raw files).
+# 0.22.3-2 packaging, its library as libraw27 beside Debian's libraw25 (Nikon High Efficiency raw files).
 # Created by Daniel Ramos (Capitain Jack) 2026/12/07
 # Copyright 2026 under the GNU GPL3 License
 # Source package once (Debian's debian/ on the orig tarball of make-orig.sh, new-soname.py, the changelog entry), then the

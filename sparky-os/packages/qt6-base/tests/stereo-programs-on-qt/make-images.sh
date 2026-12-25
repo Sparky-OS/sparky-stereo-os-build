@@ -1,13 +1,13 @@
 #!/bin/bash
-# make-images.sh WORKDIR -- row 863 part A's three images, under the tags its runners use:
+# make-images.sh WORKDIR -- Part A's three images, under the tags its runners use:
 #   sc50i-rig:a863-pub   sc50i-rig:fc-deb (the published tree r1123a over Debian testing at 20261123T203846Z, the
 #                        published qt6-base +stereo3d23) with the published programs of part A by apt (the published
-#                        tree at pin 1001, Debian's snapshot, deb-multimedia's own archive online: the lane's frozen copy
+#                        tree at pin 1001, Debian's snapshot, deb-multimedia's own archive online: the frozen copy
 #                        holds only FreeCAD's needs), Qt's qml tool, and Calamares and its branding unpacked in /opt/r863
 #                        (not installed: Calamares needs sparky-artwork, which neither the published tree nor Debian has)
 #   sc50i-rig:a863-pubg  that with the published sparky-stereo-graphics (the control: the published set)
 #   sc50i-rig:a863-q24   that with the staged qt6-base +stereo3d24 and sparky-stereo-graphics 0.2.18 by apt
-#                        (qt-over.sh of the row 863 kit, from the stage's .deb files)
+#                        (qt-over.sh of the kit, from the stage's .deb files)
 # apt's lines and the installed versions go to WORKDIR/images/TAG/.
 set -euo pipefail
 WORKDIR=$(readlink -f "$1"); mkdir -p "$WORKDIR"

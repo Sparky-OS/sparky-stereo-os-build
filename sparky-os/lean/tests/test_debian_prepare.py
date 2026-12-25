@@ -65,7 +65,7 @@ if __name__ == '__main__':
 
 
 class SourceDate(unittest.TestCase):
-    """ORDER 421b: debian_prepare dates its entry by the recipe's SOURCE_DATE_EPOCH and stops without it; no clock fallback."""
+    """debian_prepare dates its entry by the recipe's SOURCE_DATE_EPOCH and stops without it; no clock fallback."""
     def tree(self, root):
         (root / 'debian').mkdir()
         (root / 'debian/rules').write_text('#!/usr/bin/make -f\n%:\n\tdh $@\n')

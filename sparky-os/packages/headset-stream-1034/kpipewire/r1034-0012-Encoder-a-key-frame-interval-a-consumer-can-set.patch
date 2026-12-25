@@ -6,7 +6,7 @@ Subject: [PATCH] Encoder: a key frame interval a consumer can set
 Every video encoder started a key frame every 60 or 100 pictures. Over a reliable
 transport whose consumer asks for a key frame when it needs one, that periodic
 burst only costs: on a 6 Mbit/s link a 1080p key frame every 1.7 s held the
-stream back about 180 ms each time, five pictures lost (row 1034).
+stream back about 180 ms each time, five pictures lost.
 
 setKeyFrameInterval() sets the pictures between periodic key frames for every
 encoder that had a fixed interval (VA-API, NVENC, libx264, libx265, OpenH264);

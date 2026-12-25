@@ -1,13 +1,13 @@
 -------------------------------------------------------------------------------
   Version 0.1.7 (2026-11-29)
 -------------------------------------------------------------------------------
-  * One build of 0.1.6's two changes (the pkcs11-daemon message of row 498 and the Spanish of rows 507 and 626):
-    each row had staged its own 0.1.6 with only its own change, so the version moves to tell this build from both.
+  * One build of 0.1.6's two changes (the pkcs11-daemon message and the Spanish): each had been staged with
+    its own 0.1.6 with only its own change, so the version moves to tell this build from both.
 
 -------------------------------------------------------------------------------
   Version 0.1.6 (2026-11-29)
 -------------------------------------------------------------------------------
-  * pkcs11-daemon (row 498): with sparky-stereo-hardware's drop-in, the daemon is started with the library the edition
+  * pkcs11-daemon: with sparky-stereo-hardware's drop-in, the daemon is started with the library the edition
     decides from the tokens, readers and libraries present, so a failure is said with that library and how it was chosen
     (automatically, by hand in /etc/default/pkcs11-daemon, in System Settings), read from the hardware layer's state, and
     no longer with advice to install libsofthsm2 (LOCAL24 to LOCAL27, ten languages). Without the drop-in the failure
@@ -17,7 +17,7 @@
 -------------------------------------------------------------------------------
   Version 0.1.5 (2026-11-08)
 -------------------------------------------------------------------------------
-  * ClamAV's two updaters (ORDER 460): clamav-freshclam.service (the daemon) and clamav-freshclam-once.service with its
+  * ClamAV's two updaters: clamav-freshclam.service (the daemon) and clamav-freshclam-once.service with its
     timer share /var/log/clamav/freshclam.log, so with all three enabled the once service failed at every boot ("Failed to
     lock the log file", Debian bug #1134489). Debian's clamav 1.4.4+dfsg-2 (Sebastian Andrzej Siewior) stopped enabling the
     once pair on a new install; an upgrade keeps what the older package enabled. Once, when this version arrives, the once
@@ -42,17 +42,16 @@
 -------------------------------------------------------------------------------
   Version 0.1.3 (2026-11-02)
 -------------------------------------------------------------------------------
-  * ORDER 350 (Daniel, 2026-11-02: "Why machinery to keep a failure for each?"): the problems are kept by
-    the edition's one engine, sparky-stereo-problems, and shown by its session notifier; the package's own
-    store, notifier and user units go. status and repair keep working through the engine; dismiss is the
-    engine's Hide (yours, no administrator needed, back when the problem changes); notify starts the
-    session's notifier. Each drop-in empties OnFailure= before naming its own handler, so a failure of these
-    units is told once, with what this package knows of it, instead of the engine's generic handler. The
-    messages, word for word, are built into journal catalogs; the problems go when the package is removed
-  * Nothing fails silently (ORDER 346c; Daniel, 2026-11-01: "either it works or not and the user must know"):
-    each drop-in names sparky-stereo-service-problem@ in OnFailure=, so a service that cannot start is said in the
-    system's language and kept in /var/lib/sparky-stereo-service-defaults/problems with its own last lines;
-    the session shows it as a notification; sparky-stereo-service-defaults status, repair and dismiss
+  * The problems are kept by the edition's one engine, sparky-stereo-problems, and shown by its session notifier;
+    the package's own store, notifier and user units go. status and repair keep working through the engine;
+    dismiss is the engine's Hide (yours, no administrator needed, back when the problem changes); notify starts
+    the session's notifier. Each drop-in empties OnFailure= before naming its own handler, so a failure of these
+    units is told once, with what this package knows of it, instead of the engine's generic handler. The messages,
+    word for word, are built into journal catalogs; the problems go when the package is removed
+  * Nothing fails silently: each drop-in names sparky-stereo-service-problem@ in OnFailure=, so a service that
+    cannot start is said in the system's language and kept in /var/lib/sparky-stereo-service-defaults/problems
+    with its own last lines; the session shows it as a notification; sparky-stereo-service-defaults status, repair
+    and dismiss
   * snmptt: no longer skipped without Net::IP; the edition's snmptt 1.5-3+sparky1 depends on libnet-ip-perl
     (Breaks: snmptt << 1.5-3+sparky1~), and a failure says what is missing
   * pkcs11-daemon: no longer skipped without its library; the edition's pkcs11-daemon 0.4.1-5+sparky1 depends on

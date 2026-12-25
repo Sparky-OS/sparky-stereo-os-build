@@ -2,7 +2,7 @@
 # Created by Daniel Ramos (Capitain Jack) 2026/12/10
 # Copyright 2026 under the GNU GPL3 License
 # Builds a successor of plasma-workspace in which a panel whose opacity was never set takes the global theme's default
-# for panels, with upstream's fix of Plasma's scripting setter carried first (row 685, continuation 1). The predecessor
+# for panels, with upstream's fix of Plasma's scripting setter carried first. The predecessor
 # and the version come from build-panel-default.sh: PANEL_VERSION, PANEL_PREDECESSOR (its .dsc in /predecessor) and
 # PANEL_PREDECESSOR_SHA256; the patches are overlay-panel-default/'s, added after the predecessor's own series.
 set -euo pipefail

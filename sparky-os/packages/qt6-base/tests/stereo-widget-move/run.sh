@@ -1,5 +1,5 @@
 #!/bin/bash
-# run.sh IMAGE RESULTS [LIBDIR] -- queue row 863's test of qt6-base: a stereo QOpenGLWidget under alien ancestors whose
+# run.sh IMAGE RESULTS [LIBDIR] -- The test of qt6-base: a stereo QOpenGLWidget under alien ancestors whose
 # window must move while the window repaints (a scroll area, a graphics view's viewport beside a dock, an item view's
 # cell widget, a dock floated and docked again). One fresh container and Stereo KWin session per case.
 #   IMAGE   an image with the Qt build under test installed (its libqt6* and qt6-base-dev), Stereo KWin (kwin-wayland),

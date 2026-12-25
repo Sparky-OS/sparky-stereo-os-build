@@ -34,7 +34,7 @@ export QML_IMPORT_PATH=$L/qt6/qml${QML_IMPORT_PATH:+:$QML_IMPORT_PATH}
 export XDG_DATA_DIRS=$P/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}
 export DEPTH_SESSION_DIR=$DIR BACKEND
 
-# the seed: the Oxygen look, the default limits, and the displays as he last chose them
+# the seed: the Oxygen look, the default limits, and the displays as the person last chose them
 seed() { # file group key value
     kwriteconfig6 --file "$1" --group "$2" --key "$3" "$4"
 }
@@ -48,7 +48,7 @@ if [ ! -e "$DIR/home/config/.seeded" ]; then
     touch "$DIR/home/config/.seeded"
 fi
 
-# the displays as he last chose them, copied once (a copy; the original is never touched)
+# the displays as the person last chose them, copied once (a copy; the original is never touched)
 if [ ! -e "$DIR/home/config/kwinoutputconfig.json" ] && [ -e "$HOME/.config/kwinoutputconfig.json" ]; then
     cp "$HOME/.config/kwinoutputconfig.json" "$DIR/home/config/kwinoutputconfig.json"
 fi

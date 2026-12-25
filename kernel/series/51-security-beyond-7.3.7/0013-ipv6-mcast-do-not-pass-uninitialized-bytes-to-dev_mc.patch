@@ -34,7 +34,7 @@ Reviewed-by: Ido Schimmel
 Link: https://patch.msgid.link/20261123124458.205233-1-edumazet@kernel.org
 Signed-off-by: Willem de Bruijn
 Signed-off-by: Sasha Levin
-[ORDER 606: stable-rc linux-7.3.y 332bb5a2fb (v7.3.8-rc1, upstream 58f419bfa4c3), in no 7.3.y release on 2026-12-04 (kernel.org: latest stable 7.3.7); carried because it its subject names memory corruption in code our amd64 configurations build. Stable's own diff and message; the header and trailers name people without their addresses (the house rule for carried headers); applies strictly on v7.3.7 + groups 01-50 in this order. Drop it when the release this kernel moves to has it.]
+[stable-rc linux-7.3.y 332bb5a2fb (v7.3.8-rc1, upstream 58f419bfa4c3), in no 7.3.y release on 2026-12-04 (kernel.org: latest stable 7.3.7); carried because it its subject names memory corruption in code our amd64 configurations build. Stable's own diff and message; the header and trailers name people without their addresses (the house rule for carried headers); applies strictly on v7.3.7 + groups 01-50 in this order. Drop it when the release this kernel moves to has it.]
 ---
  net/ipv6/mcast.c | 10 ++++++++--
  1 file changed, 8 insertions(+), 2 deletions(-)

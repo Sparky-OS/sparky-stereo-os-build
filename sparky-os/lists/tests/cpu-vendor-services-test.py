@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/11/07
 # Copyright 2026 under the GNU GPL3 License
-# ORDER 43: no image list names a package that runs on one CPU vendor only (thermald: Intel) or on data-centre NVLink
+# No image list names a package that runs on one CPU vendor only (thermald: Intel) or on data-centre NVLink
 # systems only (nvidia-imex), and no list names urfkill; sparky-stereo-hardware's detection installs thermald on Intel.
 # Run from anywhere: python3 cpu-vendor-services-test.py   Exit 1 on any FAIL.
 import glob

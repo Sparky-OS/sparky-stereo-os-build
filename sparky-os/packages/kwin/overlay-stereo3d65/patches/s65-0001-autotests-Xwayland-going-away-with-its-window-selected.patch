@@ -4,7 +4,7 @@ Description: autotests: Xwayland going away with its window selected
  testTranslucencyXwayland, kills Xwayland with an X11 window selected, then
  selects two Wayland windows in turn under the translucency effect at the
  edition's Inactive=91: it fails on the effect's script error and on an
- opacity held below 100 % on the selected window (queue row 862).
+ opacity held below 100 % on the selected window.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Forwarded: not-needed, no contributions to KDE for now; the failure is kept in the edition's list of unfiled failures
 Last-Update: 2026-11-24
@@ -145,7 +145,7 @@ index 0000000..751cf46
 +{
 +    // An X11 window is the selected one when Xwayland goes away. KWin releases the X11 windows on the shutdown path,
 +    // where nothing activates another window. The windows selected next must be opaque, the others at 91 %, and the
-+    // effect must not fail on the window that went with Xwayland (queue row 862).
++    // effect must not fail on the window that went with Xwayland.
 +    QTest::failOnWarning(QRegularExpression(QStringLiteral("references invalid window")));
 +
 +    std::unique_ptr<KWayland::Client::Surface> surfaceA = Test::createSurface();
@@ -235,7 +235,7 @@ index abe0876..8c26a7c 100644
      QCOMPARE(kwinApp()->x11RootWindow(), XCB_WINDOW_NONE);
  
 +    // The selected window went with Xwayland. Nothing was selected after it, so the compositor says that no window is
-+    // selected, as it does for every other change, and effects and scripts do not keep the window (queue row 862).
++    // selected, as it does for every other change, and effects and scripts do not keep the window.
 +    QCOMPARE(workspace()->activeWindow(), nullptr);
 +    QVERIFY(!windowActivatedSpy.isEmpty());
 +    QCOMPARE(windowActivatedSpy.last().first().value<Window *>(), nullptr);

@@ -28,7 +28,7 @@ VD=$W/src; cp "$W"/base/*.deb "$VD/"
 f2() { dpkg-deb -f "$1" Architecture-Variant; }
 if [ "$(f2 "$V")" = amd64v3 ]; then cp "$V" "$VD/$(basename "$V" _amd64.deb)_amd64v3.deb"; ok "the v3 build carries Architecture-Variant: amd64v3 from its own build (no repack)"; else bad "the v3 deb carries no Architecture-Variant: build it with build-variant.sh"; fi
 # the whole variant set of the build (libstereo-av1, libstereo-av-dev and its -lc-hr companion, each carrying the field from its build) beside the
-# published baseline set: the Lean Code release check with this tree's toolkit (the pairing, ORDER 108)
+# published baseline set: the Lean Code release check with this tree's toolkit (the pairing)
 if ls "$W"/v3all/libstereo-av-dev-lc-hr_*.deb >/dev/null 2>&1; then
 	mkdir -p "$W/setb" "$W/setv"
 	cp /tree-pool/libstereo-av1_*.deb /tree-pool/libstereo-av-dev_*.deb /tree-pool/libstereo-av-dev-lc-hr_*.deb "$W/setb/"

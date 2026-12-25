@@ -1,10 +1,10 @@
 #!/bin/sh
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/10/31
 # Copyright 2026 under the GNU GPL3 License
-# Last update 2026/12/11 (queue row 705)
+# Last update 2026/12/11
 # The first upgrade that made the /etc files conffiles moved the unchanged ones aside (preinst); dpkg has installed the
 # new ones now, so the old copies go.
-# Plain http:// sources become https:// (Daniel, 2026-11-04: "change them to https"): apt 3.3.5's retries let an attacker on the
+# Plain http:// sources become https://: apt 3.3.5's retries let an attacker on the
 # network path replace a verified package downloaded over plain HTTP (CVE-2026-109518, DSA-6607-1). The block file that
 # refused plain http:// until apt 3.3.6 reached Debian testing (apt.conf.d/00sparky-block-plain-http, 20261104.2 to 20261104.3)
 # is removed by this version, which depends on apt (>= 3.3.6); the conversion stays. Every file
@@ -13,15 +13,15 @@
 # turned back to http:// here, and nothing is skipped quietly. A failure here (a read-only /etc, no room for the copy) stops
 # the configuration with its own message, so the person is told.
 set -e
-# The plain-HTTP block of 20261104.2 to 20261104.3 leaves (ORDER 413): the same call in preinst, postinst and postrm. An unmodified
+# The plain-HTTP block of 20261104.2 to 20261104.3 leaves: the same call in preinst, postinst and postrm. An unmodified
 # file is removed; one a person changed is kept as FILE.dpkg-bak and said (dpkg-maintscript-helper(1): rm_conffile).
 # prior-version is this version with ~ (20261106.1~sparky9~0~), so a rebuild of 20261104.3 with a local suffix is covered too.
 dpkg-maintscript-helper rm_conffile /etc/apt/apt.conf.d/00sparky-block-plain-http 20261106.1~sparky9~0~ sparky-stereo-apt -- "$@"
 FILES="/etc/apt/sources.list.d/sparky-stereo.sources /etc/apt/sources.list.d/sparky-stereo-deb-multimedia.sources
 /etc/apt/preferences.d/sparky-stereo /etc/apt/preferences.d/sparky-stereo-only-ours"
 BACKUPS=/var/backups/sparky-stereo-apt
-# Debian's source in the deb822 format on installed machines too (queue row 705; Daniel, 2026-11-18: "debian is complaining some
-# sources could be modernized - we should do it"): the bootstrap's one-line /etc/apt/sources.list, still as the image wrote
+# Debian's source in the deb822 format on installed machines
+# too: the bootstrap's one-line /etc/apt/sources.list, still as the image wrote
 # it, becomes /etc/apt/sources.list.d/debian.sources, the file new images carry; a copy goes to $BACKUPS and one line is said.
 # A file a person changed is left and told once; a failed step leaves the source the machine had and is kept with a Repair
 # (sparky-stereo-problems). It runs before the http:// conversion below, so the copy is the file as the image wrote it.
@@ -55,7 +55,7 @@ if [ "$1" = configure ] && [ -n "${2:-}" ] && dpkg --compare-versions "$2" ge 20
 	fi
 fi
 # A deb-multimedia package that ships files of ours under another name, installed before this version pinned it out, is settled after
-# this apt run (ORDER 458): the unit waits for apt's locks, removes one apt installed by itself, installs ours again, and leaves and tells
+# this apt run: the unit waits for apt's locks, removes one apt installed by itself, installs ours again, and leaves and tells
 # of one the person installed or a program needs.
 if [ "$1" = configure ] && [ -x /usr/lib/sparky-stereo-apt/shadowed-by-dmo ]; then
 	/usr/lib/sparky-stereo-apt/shadowed-by-dmo check || true

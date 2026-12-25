@@ -1,6 +1,6 @@
 Description: Say that a film has no sound when it has a picture and no audio track: the OSD message when the film is loaded and the tooltips of the volume slider and mute button, with the sentence and the rule of the stereo layer's QML module (org.sparky.stereo NoSound). The volume control stays usable.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
-Origin: other, Sparky Stereo OS (ORDER 579)
+Origin: other, Sparky Stereo OS
 Forwarded: not-needed
 Last-Update: 2026-11-15
 Assisted-by: Claude Sonnet 5.5 via Claude Code
@@ -47,7 +47,7 @@ Assisted-by: Claude Sonnet 5.5 via Claude Code
      Q_PROPERTY(TracksModel *audioTracksModel READ audioTracksModel NOTIFY audioTracksModelChanged)
      TracksModel *audioTracksModel() const;
  
-+    // The film has a picture and no audio track (ORDER 579). The tracks are read here from mpv's track list; the rule and the sentence
++    // The film has a picture and no audio track. The tracks are read here from mpv's track list; the rule and the sentence
 +    // are the stereo layer's Stereo.NoSound (QML), which sets this when the tracks are loaded
 +    Q_PROPERTY(bool filmHasNoSound READ filmHasNoSound WRITE setFilmHasNoSound NOTIFY filmHasNoSoundChanged)
 +    bool filmHasNoSound() const;
@@ -119,7 +119,7 @@ Assisted-by: Claude Sonnet 5.5 via Claude Code
          osd.message(text);
      }
  
-+    // A film with a picture and no audio track says so once when it is loaded (ORDER 579): the stereo layer's rule and sentence
++    // A film with a picture and no audio track says so once when it is loaded: the stereo layer's rule and sentence
 +    property url noSoundToldFor
 +    onCurrentUrlChanged: noSoundToldFor = ""
 +    onTracksLoaded: function(hasPicture, audioTracks) {

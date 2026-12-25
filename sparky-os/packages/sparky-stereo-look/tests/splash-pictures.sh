@@ -1,5 +1,5 @@
 #!/bin/sh
-# The loading screen shows the boot splash's picture (ORDER 571): its pictures are sparky-stereo-plymouth's, byte for byte, and
+# The loading screen shows the boot splash's picture: its pictures are sparky-stereo-plymouth's, byte for byte, and
 # Splash.qml places them with the factors gen-theme.py writes into the boot splash's script. Fails on the first difference.
 set -eu
 HERE=$(cd "$(dirname "$0")/.." && pwd)

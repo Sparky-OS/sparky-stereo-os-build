@@ -1,7 +1,7 @@
 qt6-base (6.11.2+dfsg-5+stereo3d14) unstable; urgency=medium
 
   * Build: the documentation's header scan waits for the module header
-    syncs (ORDER 308). The QtCore module header of +stereo3d13 included
+    syncs. The QtCore module header of +stereo3d13 included
     QtCore/qconfig-bootstrapped.h, qjniarray.h, qjnienvironment.h,
     qjniobject.h and qjnitypes.h, which no package ships, so every
     program that includes <QtCore>, <QtDBus>, <QtGui> or <QtWidgets>

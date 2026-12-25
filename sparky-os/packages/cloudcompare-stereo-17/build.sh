@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/18
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, ORDER 17 milestone 5: cloudcompare 2.13.2+git20240821+ds-7+stereo3d1+lc1, built from Debian's own source package
+# Cloudcompare 2.13.2+git20240821+ds-7+stereo3d1+lc1, built from Debian's own source package
 # with the three patches of this folder (patches/: the stereo window gets its stereo format; one 3D mode, Enable 3D, with no dialog
 # and no output modes of its own; the two eyes' separation is the person's depth limits) , this folder's debian additions
 # (overlay.py) and Lean Code (lean.debian_prepare, the toolkit of this tree).

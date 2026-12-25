@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 # Created by Daniel Ramos (Capitain Jack) 2026/11/18
 # Copyright 2026 under the GNU GPL3 License
-# The notice of a CoolerControl made by upstream's makefile beside the package (ORDER 108 milestone 14) in the ten languages: LOCAL1 (the title) and LOCAL2 (the text,
+# The notice of a CoolerControl made by upstream's makefile beside the package in the ten languages: LOCAL1 (the title) and LOCAL2 (the text,
 # two %s: the files of the copy) exist in every debian/problems-lang file, say it in that language (not the English text) and carry the commands of the way over unchanged.
 import pathlib, re
 here = pathlib.Path(__file__).resolve().parent.parent / 'debian' / 'problems-lang'

@@ -15,7 +15,7 @@
 -------------------------------------------------------------------------------
   Version 20261122~sparky9~0 (2026-11-22)
 -------------------------------------------------------------------------------
-  * A person's change to the console's files under /etc is kept across upgrades (Debian Policy 10.7.3; row 813).
+  * A person's change to the console's files under /etc is kept across upgrades (Debian Policy 10.7.3).
     Up to 20261121.1 all eight were plain files, and dpkg replaced them at every upgrade with no word.
   * /etc/motd, /etc/skel/.bash_aliases and /etc/skel/.selected_editor are conffiles.
   * /etc/issue, /etc/issue.net, /etc/update-motd.d/10-uname, /etc/nanorc and /etc/zsh/zshrc, at names the package
@@ -38,13 +38,12 @@
   * Built with Lean Code 0.1.31, which reads /etc/skel/.bash_aliases as a bash file: it ships without its
     comments, as the skel .bashrc did up to 20261102, and the authored text is in sparky-stereo-console-lc-hr
     again, so no machine keeps an orphaned older companion.
-  * The comment in /etc/skel/.bash_aliases says what its lines do; the words of Daniel it carried are in the
-    recipe's comment, where they were up to 20261102.
+  * The comment in /etc/skel/.bash_aliases says what its lines do.
 
 -------------------------------------------------------------------------------
   Version 20261121~sparky9~0 (2026-11-21)
 -------------------------------------------------------------------------------
-  * Rows 629/802: bash's /etc/skel/.bashrc is no longer diverted. The coloured prompt (red for root), the
+  * bash's /etc/skel/.bashrc is no longer diverted. The coloured prompt (red for root), the
     colour aliases, GCC's colours and nano as EDITOR and VISUAL come from /etc/skel/.bash_aliases, which
     Debian's skel .bashrc reads; a new account gets the same prompt, aliases and variables as before. The
     postinst gives bash's own .bashrc back at its name, with a person's change to it kept. A person's
@@ -72,7 +71,7 @@
 -------------------------------------------------------------------------------
   Version 20261014.1~sparky9~0 (2026-10-14)
 -------------------------------------------------------------------------------
-  * Colours in the terminal, Daniel's own (2026-10-14: "I love colored console"): grep, fgrep, egrep, dir and vdir in colour and GCC's coloured messages, beside the coloured prompt and ls
+  * Colours in the terminal: grep, fgrep, egrep, dir and vdir in colour and GCC's coloured messages, beside the coloured prompt and ls
   * nano is the terminal editor ("my editor of choice in terminal is nano"): EDITOR and VISUAL in the default .bashrc and nano in .selected_editor for new users; Debian's editor alternative already picks nano
   * nano in colour for every user and root ("coloured nano would be great"): /etc/nanorc is diverted and ships Debian's own with its first example palette on; syntax colours stay on as in Debian
   * command-not-found stays a dependency: a missing command names the package that has it

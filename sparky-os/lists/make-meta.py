@@ -9,7 +9,7 @@
 # Never listed: hardware-found.list (the hardware setup installs those per machine), aptus.list
 # and base-remove.list (not installed), and emulation-3d.list (emulators install from APTus
 # Stereo AppCenter, never from the ISO; prepack.sh --final purges them).
-# Last update 2026/11/04 (ORDER 346f-3b): the catalogue integrations.map is its own package, sparky-stereo-integration-catalogue,
+# Last update 2026/11/04: the catalogue integrations.map is its own package, sparky-stereo-integration-catalogue,
 # which sparky-stereo-integration Depends on, so the runner is never installed without the catalogue it reads and the meta no
 # longer has to be depended on back (a cycle through the packs, which Depend on the runner).
 # Earlier update 2026/10/24: sparky-stereo-integrations, the meta of the stereo integration packs, read from integrations.tsv
@@ -123,8 +123,8 @@ OURS_PLAYER_OUTPUT = ['vlc-stereo-plugin-pipewire']
 HARDWARE_OPTIONAL = {'libfdk-aac2', 'displaylink-driver', 'evdi-dkms', 'hw-probe', 'memtest86+', 'inxi'}
 SYSTEM_OPTIONAL = {'distrobox', 'timeshift', 'waydroid'}
 
-# The edition's core (Daniel's call): our kernel, our KDE stack and our Mesa at the repository's
-# versions, with the Vulkan stereo layer (shipped and on by default, Daniel 2026-10-04); the
+# The edition's core: our kernel, our KDE stack and our Mesa at the repository's
+# versions, with the Vulkan stereo layer (shipped and on by default); the
 # dependencies of these follow. NVIDIA is never listed (the hardware setup installs it; our
 # libnvidia-egl-wayland1 wins by the repository pin when the driver pulls it in).
 STEREO_STACK = ['linux-image-sparky-stereo', 'linux-headers-sparky-stereo'] + [
@@ -133,7 +133,7 @@ STEREO_STACK = ['linux-image-sparky-stereo', 'linux-headers-sparky-stereo'] + [
                                   # at their exact version, so naming it keeps them ours too
                                   'mesa-libgallium', 'mesa-vulkan-drivers', 'mesa-vulkan-layer-stereo')]
 
-# Role tasks (Daniel, 2026-10-07): task-sparky-stereo-<role> for every role; scientist and
+# Role tasks: task-sparky-stereo-<role> for every role; scientist and
 # student also get task-sparky-<role> with their programs that have no stereo yet, so people
 # can install those without touching our stereo builds (roles.tsv, third column).
 ROLES = {
@@ -150,8 +150,7 @@ ROLES = {
     'developer': ('developer', "KDE's development tools first (KDevelop, Kate and the KDE SDK, the Qt 6 and KDE Frameworks development files, Qt Creator), compilers, debuggers and build systems for C, C++, Rust, Go, Python, Java and the other languages Debian carries, version control, containers and virtual machines, graphics and GPU debugging, the game engines and game libraries"),
     'os-developer': ('Stereo OS developer', "the development files of the edition's stereo stack at the edition's versions (stereo-declare, stereo-layer, gl-stereo, Mesa, KWin, Qt and the Wayland protocols), Debian packaging tools, the stereo proof rig and the virtual display benches, the tools KDE's CI needs locally, and the edition's maintainer skills for humans and local or hosted AI partners; it brings the developer task"),
 }
-# The developer tasks are opt-in (Daniel, 2026-10-16: "just install the meta and start developing"): tasksel lists them,
-# and sparky-stereo does not pull them in.
+# The developer tasks are opt-in: tasksel lists them, and sparky-stereo does not pull them in.
 OPT_IN = {'developer', 'os-developer', 'partner-accessibility'}
 
 # The development files of our stereo stack, at the repository's versions, in the Depends of the Stereo OS developer task.
@@ -226,7 +225,7 @@ def tasks():
             # Future partner components join only when our repository publishes them.
             rec += [name for name in lst('partner-accessibility-pending') if name in RV]
         if r == 'os-developer':
-            # Daniel, 2026-10-19: these instructions belong to distro developers, not regular developers.
+            # These instructions belong to distro developers, not regular developers.
             dep += ['task-sparky-stereo-developer', 'sparky-stereo-skills (>= 0.2.0~dev20261019)',
                     'dpkg-stereo (>= 0.1.7)'] + OS_DEV_STACK
         t['task-sparky-stereo-' + r] = (
@@ -246,10 +245,10 @@ def tasks():
 
 # Breaks per meta-package: older builds that do not work with the stack we ship.
 # libkf6idletime6 built against Qt 6.10 gets no Wayland interface from Qt 6.11 (QWaylandApplication
-# revision 2), so no dim, screen-off or lock happens (Daniel, 2026-10-10: until our qt6-base carries it, ORDER item 31).
+# revision 2), so no dim, screen-off or lock happens (until our qt6-base carries it, ORDER item 31).
 BREAKS = {
     'sparky-stereo-desktop': ['libkf6idletime6 (<< 6.30.0-2)'],
-    # the catalogue file integrations.map moved from the meta to its own package (ORDER 346f-3b); @VERSION@ is this build's version
+    # the catalogue file integrations.map moved from the meta to its own package; @VERSION@ is this build's version
     'sparky-stereo-integration-catalogue': ['sparky-stereo-integrations (<< @VERSION@)'],
 }
 REPLACES = {
@@ -257,8 +256,7 @@ REPLACES = {
 }
 
 # Provides per kernel meta-package: the same virtual packages Debian's linux-image-amd64 and
-# linux-headers-amd64 provide, so packages written for Debian's kernel install on ours (Daniel,
-# 2026-10-23: "we need all functionality debian offer, in the kernels including"). xone-dkms, for
+# linux-headers-amd64 provide, so packages written for Debian's kernel install on ours. xone-dkms, for
 # one, depends on linux-headers-generic. Our kernels keep Debian's WIREGUARD, VBOXGUEST, VBOXSF_FS and
 # DRM_VBOXVIDEO modules (config/debian-*.config; the edition fragment does not touch them).
 KERNEL_PROVIDES = {
@@ -269,8 +267,8 @@ KERNEL_PROVIDES = {
 # The dependency fields of Debian 7.2.11-1's linux-image-7.2.11+deb14-amd64 (Pre-Depends linux-base
 # (>= 4.17~); Recommends apparmor; Suggests debian-kernel-handbook, firmware-linux-free,
 # grub-pc | grub-efi-amd64 | extlinux; Breaks fwupdate (<< 12-7), initramfs-tools (<< 0.120+deb8u2),
-# wireless-regdb (<< 2019.06.03-1~)) were carried here as meta-level stand-ins by the metas 20261023.2
-# (ORDER 212c). Kernel build 11 (ORDER 222) puts them on the image package itself, where Debian has
+# wireless-regdb (<< 2019.06.03-1~)) were carried here as meta-level stand-ins by the metas
+# 20261023.2. Kernel build 11 puts them on the image package itself, where Debian has
 # them (kernel/lean/prepare.py), so the metas of build 11 and later no longer repeat them: a package
 # that depends on or removes the meta must not be the only thing keeping them. The metas of the
 # build 10 pair keep them (20261023.2) because the build 10 image package does not carry them.
@@ -281,14 +279,14 @@ META = {
     'sparky-stereo-desktop': (
         'Sparky Stereo desktop',
         'This meta package installs the desktop of Sparky Stereo OS: the look, console and system information of the edition, the Memory, Camera, Colour Vision, Storage Cleanup and Throw pages in System Settings (Throw: the desktop and its sound sent to a Google Cast device, which becomes one more screen), the Overview of System Monitor fitted to the graphics cards and processor threads of the computer, the notifications of what failed on the computer until it is repaired, time synchronisation, high fidelity sound defaults (the sound system follows the rate of what plays), the Dolphin menus (convert audio, and the stereo integration packs), VLC Stereo as the video player, and the applications beyond the KDE edition.',
-        # sparky-stereo-problems-plasma: the person is told what failed (ORDER 350; a designed feature's dependency is a
-        # Depends, memory design-check-every-default)
+        # sparky-stereo-problems-plasma: the person is told what failed (a designed feature's dependency
+        # is a Depends)
         # sparky-stereo-corectrl: CoreCtrl without a password, in the tray, and one writer per power setting with LACT;
-        # inert until CoreCtrl or LACT is installed (queue rows 168 and 601)
+        # inert until CoreCtrl or LACT is installed
         # sparky-stereo-systemmonitor: System Monitor's Overview fitted to the computer's graphics cards and processor
-        # threads by a probe at the first login (queue row 182; Daniel 2026-10-17: "auto apply by hardware probe")
+        # threads by a probe at the first login
         ['sparky-stereo-audio', 'sparky-stereo-audio-convert', 'sparky-stereo-camera', 'sparky-stereo-cec', 'sparky-stereo-colour-vision', 'sparky-stereo-console', 'sparky-stereo-corectrl', 'sparky-stereo-info', 'sparky-stereo-integrations', 'sparky-stereo-look', 'sparky-stereo-memory-kcm', 'sparky-stereo-power-profiles', 'sparky-stereo-problems-plasma', 'sparky-stereo-storage-kcm', 'sparky-stereo-systemmonitor', 'sparky-stereo-throw', 'sparky-stereo-time'] + lst('look') + OURS_PLAYER,
-        # install-downloads: digiKam's model files (queue row 748), downloaded on the person's machine while they are
+        # install-downloads: digiKam's model files, downloaded on the person's machine while they are
         # installed; the image pins them away, the installer's model step installs them, and this recommendation brings
         # them to a machine installed before they were listed, at its next full upgrade (a newly added Recommends)
         [p for p in lst('apps') if p not in ROLED] + lst('image') + OURS_PLAYER_OUTPUT + lst('install-downloads')),
@@ -391,9 +389,9 @@ def main():
     d = os.path.join(out, 'sparky-stereo-tasks', 'usr', 'share', 'tasksel', 'descs')
     os.makedirs(d, exist_ok=True)
     open(os.path.join(d, 'sparky-stereo.desc'), 'w').write(desc())
-    # Debian's own task lists step aside (Daniel, 2026-10-07: "block the correspondent packages and
-    # tasks from debian as well - they shall not be listed"): tasksel reads only *.desc files, so
-    # a diversion to another name hides them; isenkram's hardware tasks stay.
+    # Debian's own task lists step
+    # aside: tasksel reads only *.desc files, so a diversion to another name hides them; isenkram's
+    # hardware tasks stay.
     hidden = ['debian-tasks.desc', 'debian-multimedia-tasks.desc']
     dd = os.path.join(out, 'sparky-stereo-tasks', 'DEBIAN'); os.makedirs(dd, exist_ok=True)
     pre = ['#!/bin/sh', 'set -e', 'if [ "$1" = install ] || [ "$1" = upgrade ]; then']
@@ -407,7 +405,7 @@ def main():
         open(path, 'w').write('\n'.join(l for l in lines if l != '') + '\n'); os.chmod(path, 0o755)
     for pkg, (title, body, dep, rec) in META.items():
         if pkg == 'sparky-stereo-integrations':
-            # the meta moved the catalogue file out (ORDER 346f-3b): with a plain `apt upgrade` the meta must not move ahead of the
+            # the meta moved the catalogue file out: with a plain `apt upgrade` the meta must not move ahead of the
             # package that now holds integrations.map, or an installed runner finds no catalogue until the full upgrade (measured)
             dep = dep + [f'sparky-stereo-integration-catalogue (>= {version})']
         dep = sorted(set(dep))

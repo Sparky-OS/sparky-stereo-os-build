@@ -5,7 +5,7 @@
 #
 # Cushion Swap File checks, run as an ordinary user in a container: fixtures
 # for /proc, /sys, /dev/disk and /etc, fake swapon/swapoff/findmnt/filefrag
-# that only record or answer, the real logrotate, Daniel's own harness, and
+# that only record or answer, the real logrotate, the original's own harness, and
 # planted faults that must each fail their check.
 # A real PSI trigger cannot be armed in a Docker container (its AppArmor
 # profile denies writing /proc/pressure/memory): guest/psi-wake-check.sh
@@ -92,7 +92,7 @@ exit 1
 EOF
 	chmod +x "$W/bin/"*
 	# The machine: root file system on vda2 with the Cushion area as a swap
-	# file; a swap partition vdb3 that is in no fstab line (Daniel's layout).
+	# file; a swap partition vdb3 that is in no fstab line (the original's layout).
 	: >"$W/dev/vda2"
 	truncate -s 16G "$W/dev/vdb3"
 	truncate -s 16G "$W/root/swapfile"
@@ -144,7 +144,8 @@ samples() {
 
 threshold_cases() {
 	local d=$1 gb total expected out ok=0
-	# MemTotal: 96 GB is Daniel's machine (his fixture); the others keep its MemTotal/nominal ratio.
+	# MemTotal: 96 GB is the reference machine (the original fixture); the others keep its
+	# MemTotal/nominal ratio.
 	while read -r gb total expected; do
 		meminfo "$W/m$gb" "$total" $((40 * G))
 		out=$(daemon MEMINFO_PATH="$W/m$gb" "$d" --thresholds | sed -n 's/^DEPLOY_HARD_KIB=\([0-9]*\) DEPLOY_SOFT_KIB=\([0-9]*\) RATE_KIB=\([0-9]*\) RETRACT_MARGIN_KIB=\([0-9]*\)$/\1 \2 \3 \4/p')
@@ -241,7 +242,7 @@ no_retract_without_margin() {
 	[[ ! -e $W/actions ]] && grep -q 'margin_pass=no' "$W/log"
 }
 
-# Daniel, 2026-10-10: an area that is on and was never used goes off after
+# An area that is on and was never used goes off after
 # the quiet window, and only then.
 retract_unused_area() {
 	local d=$1
@@ -315,7 +316,7 @@ switched_off() {
 	[[ $? == 0 && ! -e $W/actions ]] && grep -qx 'STATE=disabled' "$W/state/status"
 }
 
-# --- Logging (Daniel, 2026-10-10) -----------------------------------------
+# --- Logging -----------------------------------------
 # The unit appends standard output to the log file and sends standard error
 # to the journal; here two files stand for them.
 
@@ -464,10 +465,10 @@ logrotate_while_writing() {
 	return $ok
 }
 
-# --- Hibernation (Daniel, 2026-10-10: "pointing to the file") --------------
+# --- Hibernation --------------
 
-# Generator: the five cases Daniel named, then the size, mismatch and
-# switch cases. Daniel's machine: the installer's file names a swap
+# Generator: the five main cases, then the size, mismatch and
+# switch cases. The reference machine: the installer's file names a swap
 # partition that is in no fstab line, and the command line has no resume=.
 generator_cases() {
 	local d=$1 ok=0
@@ -538,7 +539,7 @@ hibernate_env() {
 	env "${ENV_COMMON[@]}" FSTAB_PATH="$W/fstab-area" SWAPS_PATH="$W/s" "$@"
 }
 
-# Daniel's layout: a swap partition named only in the installer's file.
+# The original's layout: a swap partition named only in the installer's file.
 hibernate_partition_cycle() {
 	local d=$1
 	rm -f "$W/actions" "$W/state/hibernate-deployed"
@@ -839,14 +840,13 @@ psi_helper_refuses() {
 }
 
 daniel_harness() {
-	# his 12 scenarios and 39 assertions
+	# the original's 12 scenarios and 39 assertions
 	DAEMON=$1 bash "$HERE/test_swap_parachute.sh" >"$OUT/daniel-harness.txt" 2>&1
 }
 
-# --- Nothing fails silently (ORDER 346b: U17, U18 and U54 of ORDER 343's audit) --------
-# Daniel, 2026-11-01: "either it works or not and the user must know". Whatever keeps the
-# daemon from protecting memory is kept in $STATE_DIR/problems, named in the status and said
-# once; --status exits 0 only while memory is protected.
+# --- Nothing fails silently --------
+# Whatever keeps the daemon from protecting memory is kept in $STATE_DIR/problems, named in
+# the status and said once; --status exits 0 only while memory is protected.
 
 AREA_OK=$W/root/swapfile
 
@@ -854,7 +854,7 @@ status_value() {
 	sed -n "s/^$1=//p" "$W/state/status" 2>/dev/null
 }
 
-# the problems are kept by the edition's one engine (ORDER 350), for this boot, under the test's own root
+# the problems are kept by the edition's one engine, for this boot, under the test's own root
 problem_file() { echo "$W/state/engine/run/sparky-stereo-problems/sparky-stereo-cushion-swap_$1.json"; }
 kept_problem() {
 	[[ -f $(problem_file "$1") ]] && grep -q -- "$2" "$(problem_file "$1")"
@@ -874,7 +874,7 @@ protecting_control() {
 	return $ok
 }
 
-# U18: unreadable or broken /proc/meminfo: Daniel's fail-safe (no action) stays, and memory is
+# Unreadable or broken /proc/meminfo: the original's fail-safe (no action) stays, and memory is
 # said to be unprotected until the numbers come back.
 meminfo_unreadable() {
 	local d=$1 ok=0 rc
@@ -890,7 +890,7 @@ meminfo_unreadable() {
 	meminfo "$W/m" 97957892 $((40 * G))
 	daemon MEMINFO_PATH="$W/m" SWAPS_PATH="$W/s" CUSHION_SWAP_AREA="$AREA_OK" LOG_EVERY_CYCLE= "$d" --once >"$W/log" 2>&1
 	[[ ! -e $(problem_file meminfo) && $(status_value PROTECTION) == yes ]] || { echo "  not cleared when readable again"; ok=1; }
-	# Daniel's problems-only default log: that the problem is gone is no log line
+	# The problems-only default log: that the problem is gone is no log line
 	[[ ! -s $W/log ]] || { echo "  the default log has more than problems: $(head -1 "$W/log")"; ok=1; }
 	return $ok
 }
@@ -1257,7 +1257,7 @@ zram_not_claimed() {
 	[[ ! -s $W/actions ]] && grep -q '^STATE=no-area$' "$W/state/status"
 }
 
-# Row 933: the initramfs generator present decides where the resume area is read; dpkg-query answers as on each system.
+# The initramfs generator present decides where the resume area is read; dpkg-query answers as on each system.
 generator_detected() {
 	local d=$1 g out ok=0
 	for g in dracut initramfs-tools none; do
@@ -1405,7 +1405,7 @@ suite() {
 	check calibration-idle-cache-invalidation calibration_cache "$d"
 	check psi-fallback psi_fallback "$d"
 	check daniel-harness-39 daniel_harness "$d"
-	# ORDER 346b: nothing fails silently
+	# Nothing fails silently
 	check protecting-control protecting_control "$d"
 	check meminfo-unreadable meminfo_unreadable "$d"
 	check swaps-unreadable swaps_unreadable "$d"
@@ -1485,7 +1485,7 @@ check psi-helper-refuses-without-psi psi_helper_refuses
 check game-performance-signal game_performance_signal
 suite "${DAEMON_UNDER_TEST:-$PKG/sbin/cushion-swap}"
 [[ ${QUICK:-} == 1 ]] && { echo "SUMMARY: $PASS passed, $FAIL failed (no planted faults)"; ((FAIL == 0)); exit; }
-# Daniel's rules (0.1.0)
+# The original rules (0.1.0)
 mutant late-deploy "deploy-at-floor-own-area-only" 's/((MEM_AVAILABLE_KIB < DEPLOY_HARD_KIB)) \&\& hard_trigger=1/((MEM_AVAILABLE_KIB < DEPLOY_HARD_KIB \/ 2)) \&\& hard_trigger=1/'
 mutant no-rate-trigger "deploy-on-rate" 's/^\t\t\t\t\trate_trigger=1$/\t\t\t\t\trate_trigger=0/'
 mutant retract-under-pressure "no-retract-under-pressure no-retract-unused-area-before-quiet" 's/ \&\& quiet_elapsed >= QUIET_SECONDS \&\& !hold))/ \&\& !hold))/'
@@ -1514,7 +1514,7 @@ mutant dracut-reads-initramfs-file "dracut-resume-source repair-dracut-line" 's/
 mutant mismatch-names-initramfs "dracut-mismatch-names-update-grub" 's/^\t\tif \[\[ \$INITRAMFS_GENERATOR == initramfs-tools \]\]; then$/\t\tif true; then/'
 mutant generator-not-asked "generator-detected" 's/^\t\t\[\[ \$status == installed \]\] || continue$/\t\t:/'
 mutant hook-drops-offset "initramfs-hook-offset" 's/^echo "resume_offset=\$offset"/: "resume_offset=$offset"/' hook
-# ORDER 346b: nothing fails silently
+# Nothing fails silently
 mutant problems-never-kept "meminfo-unreadable deploy-failure-kept calibration-problems" 's/^\t((DRY_RUN)) \&\& return 0$/\treturn 0/'
 mutant unprotected-exits-0 "meminfo-unreadable no-area-unprotected" 's/^\tno) exit 2 ;;$/\tno) exit 0 ;;/'
 mutant psi-loss-silent "psi-failures-said" 's/^\t\t\tproblem_set psi-lost degraded LOCAL8 "the trigger was lost: \$why"$/\t\t\t:/'

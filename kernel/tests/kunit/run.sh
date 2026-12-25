@@ -9,7 +9,7 @@
 #                           coverage lines), the amdgpu path a machine without an AMD GPU can run
 #   nouveau.kunitconfig     nouveau's own suites (DRM_NOUVEAU_KUNIT_TEST, series group 37), built into the driver
 # The shipped kernels have CONFIG_KUNIT off: these are test kernels from the same source.
-# NAME: the container's name (optional; a lane names its containers after itself).
+# NAME: the container's name (optional; a caller names its containers after itself).
 # IMAGE: an image with gcc, make, flex, bison, bc, libelf, libssl and qemu-system-x86 (the EFI mixed rig image, kernel/tests/efi-mixed/docker, has them).
 set -euo pipefail
 SRC=$(readlink -f "$1"); B=$(mkdir -p "$2" && readlink -f "$2"); K=$(readlink -f "$3"); LOG=$(readlink -f "$4")

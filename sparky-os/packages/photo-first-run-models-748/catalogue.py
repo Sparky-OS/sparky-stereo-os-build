@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 # Created by Daniel Ramos (Capitain Jack) 2026/12/12
 # Copyright 2026 under the GNU GPL3 License
-# Appends the sentences of digikam-models-from-the-system.patch (queue row 748) to digiKam's nine translated catalogues:
+# Appends the sentences of digikam-models-from-the-system.patch to digiKam's nine translated catalogues:
 #   catalogue.py SOURCE_TREE
 # The model files come from the edition's packages, so digiKam no longer asks at start; a feature used without its files
 # says which package brings them. A first draft with AI assistance, pending review by native speakers. The dialog's

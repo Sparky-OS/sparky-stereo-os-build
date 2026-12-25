@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sparky Stereo OS: builds sparky-chrooter 0.1.20+stereo3d2+lc1 from SparkyLinux's published 0.1.20 and its pinned commit (queue row 890).
+# Sparky Stereo OS: builds sparky-chrooter 0.1.20+stereo3d2+lc1 from SparkyLinux's published 0.1.20 and its pinned commit.
 # Created by Daniel Ramos (Capitain Jack) 2026/12/18
 # Copyright 2026 under the GNU GPL3 License
 # The shape of the other carried SparkyLinux tools (packages/sparky-about: upstream.json, make-orig.sh, the source built once from

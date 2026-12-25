@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-only
-"""Pack a prepared kernel source tree (without debian/) into its orig archive: the same tree gives the same bytes (ORDER 636).
+"""Pack a prepared kernel source tree (without debian/) into its orig archive: the same tree gives the same bytes.
 
     pack(SOURCE_DIR, ARCHIVE, TOP, STAMP)
 
@@ -7,7 +7,7 @@ Before build 18 the archive took each file's own time, owner and order from the 
 again gave another orig (build 17's rt: the same tree, another .dsc). Here every member is sorted by name, dated STAMP
 (the recipe's date, the SOURCE_DATE_EPOCH the source package uses), owned by 0:0 numerically, without group or other
 write bits (a umask of 002 or 022 gives the same modes), in GNU format, under the top directory TOP; xz keeps its
-preset and its multi-threaded mode on every processor this process may use (ORDER 638): that mode splits the stream into
+preset and its multi-threaded mode on every processor this process may use: that mode splits the stream into
 the same blocks whatever the number of threads (-T+N; plain -T1 would be the single-threaded format).
 """
 from pathlib import Path

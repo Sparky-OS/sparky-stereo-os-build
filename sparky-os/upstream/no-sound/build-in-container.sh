@@ -1,10 +1,10 @@
 #!/bin/bash
-# Sparky Stereo OS: builds one +lc1 source of ORDER 579 through Lean Code, in a throwaway container (ns-579-build:*).
+# Sparky Stereo OS: builds one +lc1 source through Lean Code, in a throwaway container (ns-579-build:*).
 # Created by Daniel Ramos (Capitain Jack) 2026/11/15
 # Copyright 2026 under the GNU GPL3 License
 # Inside the container: /src holds the .dsc with its orig tarball and Debian tarball (read only), /work the job folder (the
 # new packages and the build log land here), /repo the published repository (read only), /stage the flat folder of the
-# earlier packages of this lane (the stereo layer), /toolkit this build tree's sparky-os (read only), /prev the earlier
+# earlier packages (the stereo layer), /toolkit this build tree's sparky-os (read only), /prev the earlier
 # +lc1 .deb files for the link gate's siblings, /archive the link gate's sources.json.
 # Usage: build-in-container.sh DSC_NAME
 set -euo pipefail
@@ -24,7 +24,7 @@ apt-get -y --no-install-recommends build-dep ./source >/work/build-dep.log 2>&1 
 apt-get -y --no-install-recommends install bubblewrap >>/work/build-dep.log 2>&1
 export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(dpkg-parsechangelog -l source/debian/changelog -S Timestamp)}
 mkdir -p "${SPARKY_LC_SCRATCH:=/work/link-scratch}"
-# the link gate's siblings: the lane's own unpublished libraries (the stereo layer) the package was built against
+# the link gate's siblings: the unpublished libraries (the stereo layer) the package was built against
 if [ "${DSC#stereo-layer_}" = "$DSC" ] && ls /stage/libstereo-*1_*.deb >/dev/null 2>&1; then
 	ls /stage/libstereo-*1_*_amd64.deb > /work/siblings.txt
 	export SPARKY_LC_SIBLINGS_FILE=/work/siblings.txt

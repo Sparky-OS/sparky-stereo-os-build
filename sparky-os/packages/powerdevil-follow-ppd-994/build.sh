@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/29
 # Copyright 2026 under the GNU GPL3 License
-# Queue row 994: builds powerdevil 4:6.7.4-1+stereo3d5+lc1 (build-job.sh) from the published +stereo3d4+lc1 source.
+# Builds powerdevil 4:6.7.4-1+stereo3d5+lc1 (build-job.sh) from the published +stereo3d4+lc1 source.
 # Usage: IMAGE=BUILDER SPARKY_LC_ARCHIVE_DIR=DIR REPO=PUBLISHED_TREE build.sh WORK PREDECESSOR_DIR SIBLINGS_DIR PREVIOUS_DIR
 #   PREDECESSOR_DIR  the folder holding the predecessor's +lc1 .dsc with every file it names
 #   SIBLINGS_DIR     the edition's policy package sparky-stereo-apt, whose pins the link gate then applies

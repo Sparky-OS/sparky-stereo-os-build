@@ -1,11 +1,11 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/26. Copyright 2026 under the GNU GPL3 License.
-# Sparky Stereo OS: calligra 1:26.08.0+dfsg-1+stereo3d1+lc1 from Debian testing's source (queue row 121), the edition's first calligra.
+# Sparky Stereo OS: calligra 1:26.08.0+dfsg-1+stereo3d1+lc1 from Debian testing's source, the edition's first calligra.
 # Usage: build-1.sh WORK SOURCE_DIR REPO_DIR ARCHIVE_DIR EXTRA_DIR PREVIOUS_SIBLINGS_FILE SIBLINGS_FILE
 #   SOURCE_DIR: Debian's calligra_26.08.0+dfsg-1 source (source.sha256 names its files); EXTRA_DIR: .deb files installed before the
 #   build dependencies; PREVIOUS_SIBLINGS_FILE: the published edition's packages as /repo paths; SIBLINGS_FILE: the same with
 #   the packages this build depends on at newer versions (qt6-base +stereo3d26) and its matching KWin, as /repo or /staged paths.
-# Run with the lane's DOCKER_HOST, SPARKY_BUILD_IMAGE and BUILD_NAME_PREFIX; the recipe's date is its last commit.
+# Run with the caller's DOCKER_HOST, SPARKY_BUILD_IMAGE and BUILD_NAME_PREFIX; the recipe's date is its last commit.
 # Set SPARKY_PKG_RESUME=1 to finish a checked source closure using its existing CMake build tree and source date.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)

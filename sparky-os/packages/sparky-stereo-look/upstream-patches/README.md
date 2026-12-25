@@ -1,16 +1,16 @@
 # Patches to offer upstream (nothing is sent)
 
-Our packages never modify Pawel's files in place. Each fix below ships as our own copy under our own name, and the look selects it. These patches are the same fixes against the originals, to offer to the owner later (2026-10-02, Daniel's call whether and when).
+Our packages never modify Pawel's files in place. Each fix below ships as our own copy under our own name, and the look selects it. These patches are the same fixes against the originals.
 
 | Patch | Original | Owner | Our copy |
 |---|---|---|---|
 | `sddm-sparky-black-qt6.patch` | the SDDM theme `sparky-black` (`-p1`, run inside `/usr/share/sddm/themes/`) | Pawel "pavroo" Pijanowski and Daniel Campos (its `metadata.desktop` credits David Edmundson, pavroo, Daniel Campos; Breeze Qt 5 base) | `/usr/share/sddm/themes/sparky-stereo-black` (package `sparky-stereo-look-sparkyblack`) |
-| `sparkyblack-splash-bottomrect.patch` | `org.kde.sparkyblack.desktop/contents/splash/Splash.qml` (`-p1`, run inside the look-and-feel folder) | Daniel's own Sparky black (his Sparky-OS organisation); the file is Marco Martin's KDE splash | same global theme, fixed file inside our package |
+| `sparkyblack-splash-bottomrect.patch` | `org.kde.sparkyblack.desktop/contents/splash/Splash.qml` (`-p1`, run inside the look-and-feel folder) | Daniel Ramos's own Sparky black (the Sparky-OS organisation); the file is Marco Martin's KDE splash | same global theme, fixed file inside our package |
 | `oxygen-splash-bottomrect.patch` | `org.kde.oxygen/contents/splash/Splash.qml` | KDE, Debian package `plasma-theme-oxygen` (confirmed with `dpkg -S` in a debian:testing container); this one is for KDE, not for Pawel | `org.sparkystereo.desktop` carries the fixed file (our default look) |
 
 ## How the owners were found
 
-The host's `/var/lib/dpkg/info/*.list` has no entry for the Sparky black SDDM theme, global theme, Plasma style or Plymouth theme: they were installed by hand on Daniel's build host, so `dpkg -S` cannot name a Sparky package for them. The ownership above comes from the files' own credits. If Pawel's repository ships `sparky-black` inside one of his packages, the patch applies there unchanged.
+The host's `/var/lib/dpkg/info/*.list` has no entry for the Sparky black SDDM theme, global theme, Plasma style or Plymouth theme: they were installed by hand on the build host, so `dpkg -S` cannot name a Sparky package for them. The ownership above comes from the files' own credits. If Pawel's repository ships `sparky-black` inside one of his packages, the patch applies there unchanged.
 
 ## What the patches change
 

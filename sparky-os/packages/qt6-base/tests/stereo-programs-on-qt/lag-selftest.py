@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# lag-selftest.py STDERR -- the known bad cases for this folder's lag.py (row 863 part A): a real wire log in which Qt
+# lag-selftest.py STDERR -- the known bad cases for this folder's lag.py: a real wire log in which Qt
 # changed its frame (a program run with "full" twice, so the probe's flush lines carry margins 3,30 and 0,0) is copied
 # with one change at a time, and lag.py must count the change as misplaced:
 #   unchanged      no misplaced commit (the run as it was)

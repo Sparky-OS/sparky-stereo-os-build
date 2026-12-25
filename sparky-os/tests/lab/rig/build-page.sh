@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds the two images of the Sound Quality page rows: lab22-page-stock:1 (the audio-stock image with Debian's plasma-pa) and
 # lab22-page-ours:1 (the audio-ours image with the edition's plasma-pa, the one with the Sound Quality page, installed from its .deb).
-#   build-page.sh SKILLS_CLONE PLASMA_PA_DEB      needs DOCKER_HOST (the lane's socket) and the two audio images (build-audio.sh)
+#   build-page.sh SKILLS_CLONE PLASMA_PA_DEB      needs DOCKER_HOST (the container socket) and the two audio images (build-audio.sh)
 # SKILLS_CLONE holds skills/audio/bench/page-rig, PLASMA_PA_DEB is the plasma-pa package of the edition (staged; apt resolves its
 # dependencies from Debian). Both images get qml6 (the package qml-qt6) and the page rig's files in /opt/lab/rig, over the audio rig's.
 # Containers are named lab22-build-*, started with --pull=never, apt over HTTPS only.

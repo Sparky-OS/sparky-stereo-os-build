@@ -6,7 +6,7 @@ It never writes a consent database or supplies an acceptance preseed.
 
 Calamares runs it in the live environment. The target's apt uses the library's documented `DEBIAN_FRONTEND=passthrough` / `DEBCONF_PIPE` socket interface, with the socket under `TARGET/run`.
 Using `DEBIAN_FRONTEND=kde` directly in the chroot would start the helper there and require the live Wayland runtime socket inside the target.
-The surrounding settings package renders ORDER 399's existing declaration/assessment in a graphical notice and reports refusal or failure. Only that already-displayed transaction suppresses the duplicate terminal warning.
+The surrounding settings package renders the existing declaration/assessment in a graphical notice and reports refusal or failure. Only that already-displayed transaction suppresses the duplicate terminal warning.
 The text installer retains readline.
 
 The licence note and false-default boolean are queued before one debconf GO.

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/11/09
 # Copyright 2026 under the GNU GPL3 License
-# Last update 2026/11/09 (ORDER 458)
+# Last update 2026/11/09
 """Finds the deb-multimedia packages that ship a FILE one of our packages ships, under another package name (apt/shadowed.py), from the
 Contents files of the two repositories, and exits 1 when one is in neither list of apt/shadowed.py.
 

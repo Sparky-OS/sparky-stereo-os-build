@@ -4,7 +4,7 @@
 # Created by Daniel Ramos (Capitain Jack) 2026/11/07
 # Copyright 2026 under the GNU GPL3 License
 # Source package once (the stereo GtkGLArea patch after Debian's series, the changelog entry), then the Lean Code source,
-# then the build with the link and start gate against Debian's 4.24.1+ds-1 build (ORDER 137). Debian's own test suite
+# then the build with the link and start gate against Debian's 4.24.1+ds-1 build. Debian's own test suite
 # is not run here: the proof runs GTK's suites before and after the patch (tests/gtk-glarea-stereo).
 # Candidates stay in WORK. A guard stops the build below 12 GB free on / or 10 GB on the WORK disk.
 # Usage: build.sh WORK PREVIOUS_DIR SOURCE_DIR   (PREVIOUS_DIR: a folder holding Debian's gtk4 4.24.1+ds-1 binary packages;

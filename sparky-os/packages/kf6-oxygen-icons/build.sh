@@ -1,8 +1,8 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/23
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS: the Oxygen icon theme with the icon cache it lost (queue row 850b, with row 59; Daniel, 2026-10-14:
-# "we need the entire oxygen suite from kde"). Debian's oxygen-icon-theme 5:6.32.0-1 installs with no icon-theme.cache in
+# Sparky Stereo OS: the Oxygen icon theme with the icon cache it lost. Debian's oxygen-icon-theme 5:6.32.0-1 installs
+# with no icon-theme.cache in
 # /usr/share/icons/oxygen: gtk-update-icon-cache rejects the cache it generates ("The generated cache was invalid") while
 # three entries whose names contain a space are present (simbolicActions/22x22 and 24x24/actions/go-first copy.svg and a
 # symlink at 48x48). KDE removed them after the 6.32.0 tag: upstream commit 5bfe432258fff393d65442ae275f3126df90de8c,

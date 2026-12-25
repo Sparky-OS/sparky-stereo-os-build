@@ -36,7 +36,7 @@ O=$D/usr/share/wallpapers/SparkyOSOxygen
 mkdir -p "$O/contents/images" "$O/contents/stereo"
 ln -s /opt/artwork/sparkyos-oxygen.png "$O/contents/images/3840x2160.png"
 ln -s /opt/artwork/sparkyos-oxygen-3d.pns "$O/contents/stereo/7680x2160.pns"
-# the smaller sizes Plasma's Image wallpaper chooses from (ORDER 456): downscales of the same pictures, the 3840x2160 kept
+# the smaller sizes Plasma's Image wallpaper chooses from: downscales of the same pictures, the 3840x2160 kept
 python3 "$HERE/wallpaper-sizes.py" "$ART/opt/sparkyos-oxygen.png" "$O/contents/images"
 for P in "$D"/usr/share/wallpapers/*/; do
 	if [ "${P%/}" != "$O" ] && [ -f "$P/contents/images/3840x2160.png" ]; then

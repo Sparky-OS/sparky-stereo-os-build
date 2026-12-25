@@ -2,9 +2,9 @@
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/10/16
 # Copyright 2026 under the GNU GPL3 License
 # Builds sparkyos-plymouth, the SparkyOS boot splash, from the artwork repository's plymouth/ folder
-# at the commit pinned below (ART_COMMIT, with the plymouth/ tree's hash: a work tree's current
-# checkout is never a source, ORDER 715; 9~20261102+lc1 was built from a checkout left on an older branch
-# and shipped the old squeezed pair): the themes sparkyos-stereo (every screen: both eyes on a stereo output, which the edition's
+# at the commit pinned below (ART_COMMIT, with the plymouth/ tree's hash: a work tree's current checkout is never a source;
+# 9~20261102+lc1 was built from a checkout left on an older branch and shipped the old squeezed
+# pair): the themes sparkyos-stereo (every screen: both eyes on a stereo output, which the edition's
 # Plymouth gives a theme declaring Stereo=full-side-by-side, one picture elsewhere) and sparkyos (2D),
 # installed where its install.sh puts them. sparkyos-stereo becomes the default theme, as sparky-plymouth
 # makes sparky-blue SparkyLinux's. sparky-plymouth sets sparky-blue again at every upgrade, whatever theme
@@ -61,7 +61,7 @@ case "$1" in
 			mkdir -p /var/lib/sparkyos-plymouth
 			echo "$DEFAULT" >"$STATE"
 		elif [ "$cur" != "$(cat "$STATE" 2>/dev/null || true)" ]; then
-			# the owner chose another theme: the trigger below leaves it alone from now on
+			# the person chose another theme: the trigger below leaves it alone from now on
 			rm -f "$STATE"
 		fi
 	;;
@@ -120,7 +120,7 @@ mkdir -p "$W/authoring/build-tools"
 cp "$COPY" "$W/authoring/build-tools/"
 printf 'artwork repository commit %s\nplymouth/ tree %s\n' "$ART_COMMIT" "$ART_TREE" > "$W/authoring/artwork/SOURCE"
 # the standalone package is sealed in the build image, its source package is built again with dpkg-buildpackage
-# (repo/rebuild-script-source.py) and check-debs writes the complete build record (ORDER 639, ORDER 715)
+# (repo/rebuild-script-source.py) and check-debs writes the complete build record
 TREE=$(cd "$HERE/../../.." && pwd)
 IMAGE=$SPARKY_BUILD_IMAGE
 chmod -R a+rX "$W"

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Row 681: the staged kio-extras against the published set. In a throwaway container (Debian testing, the published tree
+# The staged kio-extras against the published set. In a throwaway container (Debian testing, the published tree
 # pinned 1001, deb-multimedia): the published kio-extras with what the image already carries for the action (Dolphin,
 # fuse3, pkexec, cifs-utils, nfs-common), then the stage as a second signed-free file repository with the edition's
 # Origin, apt's plan for the upgrade (every Inst and Remv line), the sizes of what arrives, and the upgrade itself.

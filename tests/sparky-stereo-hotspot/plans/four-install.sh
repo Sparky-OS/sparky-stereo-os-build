@@ -1,5 +1,5 @@
 #!/bin/bash
-# Row 1016, continuation 7: the four sources of the successor (sparky-stereo-hotspot 0.1.6, plasma-nm +stereo3d5, the
+# The four sources of the successor (sparky-stereo-hotspot 0.1.6, plasma-nm +stereo3d5, the
 # edition's network-manager, kdeconnect +stereo3d5) on a machine like the A10 with the round's set: apt's plans, then
 # the real install of the four together, every Inst and Remv line read, dpkg's audit, the versions and the new files.
 set -u

@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright 2026 Daniel Campos Ramos
-# Sparky Welcome's first-run unit under a real user manager (ORDER 63/720): skipped where the Welcome Center carries the
+# Sparky Welcome's first-run unit under a real user manager: skipped where the Welcome Center carries the
 # edition's first page (sparky-stereo-welcome's drop-in), started where it does not.
 # Run as root in a throwaway container of an installed system with systemd as PID 1 (docker run -d --cgroupns=private
 # --security-opt writable-cgroups=true --tmpfs /run --tmpfs /tmp IMAGE /lib/systemd/systemd), the way

@@ -1,5 +1,5 @@
 #!/bin/sh
-# dpkg-stereo 0.1.44 (rows 629 and 802): what the published edition left behind is repaired, and nothing is
+# dpkg-stereo 0.1.44: what the published edition left behind is repaired, and nothing is
 # downloaded behind the person's back on a metered connection.
 #   1. a person who is not root gets one sentence (LOCAL23, exit 2), no traceback;
 #   2. the records 0.1.41 and 0.1.42 lost (a projected conffile the same in two versions) come back, from APT's cache

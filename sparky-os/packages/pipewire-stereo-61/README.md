@@ -1,8 +1,8 @@
 # PipeWire GStreamer camera formats
 
 The edition's PipeWire is Debian testing's pipewire (now 1.6.12-1, versions.sh) with
-three patches on top and nothing else changed: 1.6.12-1+stereo3d3+lc1 (the third since
-row 1034, below; +stereo3d3 ships the four files both architectures share as authored,
+three patches on top and nothing else changed: 1.6.12-1+stereo3d3+lc1 (the
+third, below; +stereo3d3 ships the four files both architectures share as authored,
 `pipewire.service`, `pw-jack`, `pw-v4l2` and `spa/utils/cleanup.h`, through the Lean Code
 payload preservation plan, so our i386 twins install over Debian's pair: queue row 1119,
 lean/LC-PACKAGES.md). Debian's
@@ -75,7 +75,7 @@ structure per size, a range is given with its preferred value first and a steppe
 range carries its step. The multiview conversion needed no change for that shape;
 the four interaction rows of tests/multiview-format.c prove each case.
 
-## +stereo3d14: the published source rebuilt against libcamera 0.8 (queue row 1258)
+## +stereo3d14: the published source rebuilt against libcamera 0.8
 
 Debian testing moved libcamera to 0.8 (libcamera0.8 0.8.0-4; libcamera0.7 left every archive) and rebuilt its pipewire
 of the same source as the binNMU 1.6.12-1+b1. The published +stereo3d13's libspa-0.2-libcamera names libcamera0.7, so
@@ -136,7 +136,7 @@ but waits for a connected input before reading an image, and checks the buffer
 pointer. This is an example fix, not a claim that the JACK video extension's
 general buffer negotiation is qualified.
 
-## A param result is never a completion (patch 0003, row 1034)
+## A param result is never a completion (patch 0003)
 
 impl-link and impl-node completed their work queue for every result a node emitted with an
 asynchronous seq. A param enumeration of a client-node's port is answered through the same node
@@ -151,7 +151,7 @@ the same two seqs had completed the wait. A sync, a command or a buffer use comp
 result or an error, so a param result is no longer taken as one. Upstream (master of 2026-11-20)
 routes results the same way; nothing filed there yet.
 
-## Cameras through the video adapter (row 682, +stereo3d4 to +stereo3d8)
+## Cameras through the video adapter (+stereo3d4 to +stereo3d8)
 
 - Patch 0004: the V4L2 source offers the mode the device holds first (`tests/held-mode-red-green.sh`).
 - `-Dffmpeg=enabled` (+stereo3d5): PipeWire's own FFmpeg converter, against the edition's FFmpeg; patch 0005 keeps pwtest's
@@ -185,7 +185,7 @@ routes results the same way; nothing filed there yet.
 
 Upstream's 97699d70 by Viorel Cernateanu, carried unchanged: at a reconfigure while the stream runs, pipewiresrc compared its fixed caps with the peer's first structure, which still holds ranges, so it disconnected the stream and connected it again with the format it already had.
 In the edition that restart met Kamoso's own pipeline restart after its first frame: the change to NULL deactivated the stream just connected again, its link to the camera never negotiated (`in_active:0` in PipeWire's link log), and `wait_negotiated()` in the streaming thread, which no unlock ends, held the change to NULL and Kamoso's window for pipewiresrc's 30 s timeout.
-Measured with the rig's `kamosorepeat` row (queue row 682, continuation 11; skill stereo-proof-rig, uvc-gadget-guest): `negotiation failed after 30.0 s` in GStreamer's pipewiresrc log in 15 of 24 Kamoso runs on the published set (+stereo3d4) and 10 of 24 through the video adapter (+stereo3d11), none of 24 with this patch; the camera started streaming 5 times in a Kamoso run's median with it, 10 and 14 without, and Kamoso's viewfinder no longer crashed on a buffer removed by the reconnect (3 crashes in the 24 runs through the adapter, none with the patch).
+Measured with the rig's `kamosorepeat` row (skill stereo-proof-rig, uvc-gadget-guest): `negotiation failed after 30.0 s` in GStreamer's pipewiresrc log in 15 of 24 Kamoso runs on the published set (+stereo3d4) and 10 of 24 through the video adapter (+stereo3d11), none of 24 with this patch; the camera started streaming 5 times in a Kamoso run's median with it, 10 and 14 without, and Kamoso's viewfinder no longer crashed on a buffer removed by the reconnect (3 crashes in the 24 runs through the adapter, none with the patch).
 The remaining case, a pipeline set to NULL while pipewiresrc negotiates its very first connect, still waits for the timeout; upstream's master has no change for it.
 
 ## pipewiresrc's borrowed MemPtr frames (+stereo3d13, patch 0011)
@@ -193,5 +193,5 @@ The remaining case, a pipeline set to NULL while pipewiresrc negotiates its very
 Cryolitia PukNgae's open merge request 3117 (commit 7e1c8a2e), carried and adapted to 1.6.12: pipewiresrc copies a frame whose memory PipeWire lends it (`SPA_DATA_MemPtr`) before handing it on; memory with its own file descriptor (MemFd, DmaBuf) is still shared, and the parent buffer meta is added only when something was shared.
 Before it, pipewiresrc wrapped a MemPtr frame's data with no owner and shared it downstream, while the mapping belongs to PipeWire's client node: when the link's buffers are taken away (`port_use_buffers` with none, at a pause or a suspend), `clear_buffers()` frees the mapping and, under the camera node's suspend, the memory block too, so a frame still held downstream points at unmapped memory.
 In the edition it struck Kamoso's effect step through the video adapter (the Camera page 0.1.8 makes camera nodes with `node.suspend-on-idle`, and links through the adapter get MemPtr buffers; WirePlumber's own V4L2 node gives DmaBuf, which keeps its own mapping): Kamoso sets its camera pipeline to NULL at each effect choice, the link pauses and the node suspends, and a frame videoflip was still copying faulted at its first byte (`gst_video_frame_copy`, gstvideoflip.c line 1691; caught with gdb in the real-driver rig, the fault address equal to the data pointer pipewiresrc's `on_remove_buffer` reported for that buffer, its mapping freed by `pw_memmap_free` from `clear_buffers` among the last calls before the signal).
-Measured with the rig's `memptrhold` row (a frame held downstream while the link stops, then read in place) and `kamosoeffect` row (Kamoso's effect step repeated; queue row 682, continuation 12; skill stereo-proof-rig, uvc-gadget-guest), red and green counts in skill kde-desktop-defaults, references/camera-modes.md.
+Measured with the rig's `memptrhold` row (a frame held downstream while the link stops, then read in place) and `kamosoeffect` row (Kamoso's effect step repeated; skill stereo-proof-rig, uvc-gadget-guest), red and green counts in skill kde-desktop-defaults, references/camera-modes.md.
 Upstream's own handling (bb1bb07f, Sanchayan Maity) sends a flush only with `on-disconnect=error` or `eos`; the default `none` sends nothing, so it does not cover this.

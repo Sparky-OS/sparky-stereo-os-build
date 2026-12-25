@@ -371,7 +371,7 @@ pub const Bus = struct {
         return f;
     }
 
-    // A phone's USB network (row 1016, the cable): a volatile wired profile bound to that interface, an address from
+    // A phone's USB network (the cable): a volatile wired profile bound to that interface, an address from
     // the phone, never the default route (this computer keeps its own internet) and metered (the phone's data)
     pub fn startCable(self: *Bus, dev: []const u8, iface: []const u8, uuid: []const u8) Error![]const u8 {
         const m = try self.method(NM_PATH, NM, "AddAndActivateConnection2");

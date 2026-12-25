@@ -1,8 +1,7 @@
 kscreen (4:6.7.4-1+stereo3d11) unstable; urgency=medium
 
-  * What wdisplays offered that Display Settings lacked, added to ours
-    (Daniel, 2026-10-31: "if any functionality from it is still missing,
-    add as extra menus to ours"):
+  * What wdisplays offered that Display Settings lacked, added to
+    ours:
     - Upstream's arrow keys, which move the selected screen pixel by pixel
       without snapping: c7b9b8b5 by Antti Savolainen (bug 519347, merge
       request 476, in Plasma 6.8.0), backported without the display number

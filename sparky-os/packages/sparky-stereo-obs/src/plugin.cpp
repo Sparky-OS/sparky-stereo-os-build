@@ -53,7 +53,7 @@ namespace SparkyStereo {
 
 namespace {
 
-// Daniel, 2026-10-01: "Default 1920x1080 per eye for 3D TVs" (the render resolution, a program's one stereo setting)
+// 1920x1080 per eye by default, for 3D televisions (the render resolution, a program's one stereo setting)
 constexpr uint32_t kDefaultEyeWidth = 1920;
 constexpr uint32_t kDefaultEyeHeight = 1080;
 
@@ -412,8 +412,8 @@ void offerEnable()
 	box->show();
 }
 
-// Daniel, 2026-11-19, for the edition's capture programs: "the default mode is 3D when 3D is active"; "in 2d only, the
-// default is also a 2D picture". Decided once per start (and per profile change), never over the person's own choice,
+// A capture program of the edition starts in 3D when 3D is active, and in 2D
+// otherwise. Decided once per start (and per profile change), never over the person's own choice,
 // and never resizing a canvas that already holds the person's scenes: that is told once, with the action.
 void evaluateDefault(bool timedOut)
 {

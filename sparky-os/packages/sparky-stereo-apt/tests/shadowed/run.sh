@@ -1,5 +1,5 @@
 #!/bin/bash
-# ORDER 458: one proof container per mode: run.sh MODE   (red | green | manual | needed | fresh; container mlt-458-MODE, removed at the end)
+# One proof container per mode: run.sh MODE   (red | green | manual | needed | fresh; container mlt-458-MODE, removed at the end)
 # Paths come from the environment: NEW (folder with the built sparky-stereo-apt), REPO (a published tree, default /K3D/sparky-repo-r1107a),
 # CACHE (a folder that keeps the downloaded .debs between runs), EVID (where the log goes). Needs the https-only helper of /K3D/partners.
 set -u

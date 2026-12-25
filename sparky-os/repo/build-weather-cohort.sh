@@ -70,7 +70,7 @@ cleanup() {
 }
 trap cleanup EXIT
 # NETWORK: none (the default) for a link gate whose archive holds the package bytes; a network name when the archive
-# configuration names online archives (a lane that has no offline copy of them)
+# configuration names online archives (a caller that has no offline copy of them)
 network=${NETWORK:-none}
 # With no network the link gate can read only what the archive holds: an online source there stops the build only after
 # hours of compiling, so it is refused here (make the archive with build-weather-offline-archive.sh)

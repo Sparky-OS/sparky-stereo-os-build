@@ -3,7 +3,7 @@
 # Copyright 2026 under the GNU GPL3 License
 # Last update 2026/11/04
 # Builds sparky-stereo-wheel-access: the helper the wheel drivers' udev rules run to give the games group their sysfs
-# controls, which says through sparky-stereo-problems what it cannot set (ORDER 346f-1). Needs dpkg-deb and
+# controls, which says through sparky-stereo-problems what it cannot set. Needs dpkg-deb and
 # sparky-stereo-problems; run it in a throwaway container or on any Debian.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)

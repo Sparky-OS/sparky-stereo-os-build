@@ -22,7 +22,7 @@ first = (plain14 / 'debian/changelog').read_text().split('\n', 1)[0]
 if f'({BASE})' not in first:
     sys.exit(f'make-source-stereo3d15: {plain14} is not the plain source of {BASE}: {first}')
 out.mkdir(parents=True, exist_ok=True)
-# ORDER 421: the date of the source is the recipe's (the last commit that touched the recipe folder or this script, or
+# The date of the source is the recipe's (the last commit that touched the recipe folder or this script, or
 # SOURCE_DATE_EPOCH); the clock, the zone, the umask and the checkout time do not reach the bytes.
 try:
     STAMP = reproducible.epoch([RECIPE, Path(__file__)])

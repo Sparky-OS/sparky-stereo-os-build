@@ -1,10 +1,10 @@
 Description: opengl: the iZ3D pair gets the colour intensity on each eye
- Row 687: ized3d.frag decodes each eye's shadow buffer from the blending space's own encoding, applies the output's
+ ized3d.frag decodes each eye's shadow buffer from the blending space's own encoding, applies the output's
  colour intensity and encodes it again before iZ3D's panel formula, so the back panel shows the mean of the two
  stepped eyes and the front panel their share; at 1 nothing is decoded and the panels are the same bits as before.
  testOutputIntensity's ized3d() checks both panels against each eye stepped alone by the output pass.
 Author: Daniel Campos Ramos
-Origin: other, Sparky-OS row 687 (lane bundle kwin-order687.bundle, commit 3027782)
+Origin: other, Sparky Stereo OS (commit 3027782)
 Forwarded: not-needed
 Last-Update: 2026-12-11
 ---
@@ -168,7 +168,7 @@ index 932636d..c51d197 100644
      }
      ShaderBinder binder(m_surface->ized3dShader.get());
      GLShader *shader = binder.shader();
-+    // row 687: the colour intensity on each eye in the blending space, so the shader decodes and encodes the shadow
++    // The colour intensity on each eye in the blending space, so the shader decodes and encodes the shadow
 +    // buffers' own encoding
 +    shader->setColorspaceUniforms(m_surface->blendingColor, m_surface->blendingColor, RenderingIntent::AbsoluteColorimetricNoAdaptation);
 +    setOutputIntensityUniforms(shader, m_surface->blendingColor, m_colorIntensity);
@@ -193,7 +193,7 @@ index e91f328..94bbf88 100644
      return mix(1.055 * pow(value, vec3(1.0 / 2.4)) - 0.055, 12.92 * value, lessThanEqual(value, vec3(0.0031308)));
  }
  
-+// the output's colour intensity (row 687), on each eye's picture alike before the panel formula; the shadow buffers hold
++// the output's colour intensity, on each eye's picture alike before the panel formula; the shadow buffers hold
 +// the blending space's encoding, which the source transfer function uniforms describe
 +vec3 intensified(vec3 encoded)
 +{

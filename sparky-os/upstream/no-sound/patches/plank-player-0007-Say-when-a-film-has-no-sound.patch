@@ -1,6 +1,6 @@
 Description: Say that a film has no sound when it has a picture and no audio track: a banner for a few seconds and a line in the OSD, with the sentence and the rule of the stereo layer's QML module (org.sparky.stereo NoSound).
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
-Origin: other, Sparky Stereo OS (ORDER 579)
+Origin: other, Sparky Stereo OS
 Forwarded: not-needed
 Last-Update: 2026-11-15
 Assisted-by: Claude Sonnet 5.5 via Claude Code
@@ -21,7 +21,7 @@ Assisted-by: Claude Sonnet 5.5 via Claude Code
  
 +        Rectangle {
 +            id: noSoundBanner
-+            // the film is loaded, has a picture and no audio track: the rule and the sentence are the stereo layer's (ORDER 579)
++            // the film is loaded, has a picture and no audio track: the rule and the sentence are the stereo layer's
 +            readonly property bool filmHasNoSound: Stereo.NoSound.saysFor(video.duration > 0, video.hasVideo, video.hasAudio ? 1 : 0)
 +            property bool told: false
 +            onFilmHasNoSoundChanged: {
@@ -76,7 +76,7 @@ Assisted-by: Claude Sonnet 5.5 via Claude Code
      property bool menuOpened
      property var videoItem
      property bool pinned: false
-+    // the film has a picture and no audio track: the OSD says so beside its buttons (ORDER 579)
++    // the film has a picture and no audio track: the OSD says so beside its buttons
 +    property bool noSound: false
  
      onOpenedChanged: {

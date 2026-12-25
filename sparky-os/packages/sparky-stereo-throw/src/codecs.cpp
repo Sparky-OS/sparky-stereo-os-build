@@ -44,8 +44,8 @@ namespace Codecs
 
 CodecInfo info(const QString &codec)
 {
-    // the container follows the codec, among those Google's media page names (MP4, WebM, Ogg), Matroska for H.264 as row
-    // 81's review chose; the sound goes in the lossless FLAC where the container carries it, Opus in WebM, which
+    // the container follows the codec, among those Google's media page names (MP4, WebM, Ogg), Matroska for H.264 as the
+    // review chose; the sound goes in the lossless FLAC where the container carries it, Opus in WebM, which
     // carries Opus or Vorbis only
     if (codec == QLatin1String("h264")) {
         return {codec, QStringLiteral("H.264"), PipeWireBaseEncodedStream::H264Main, QStringLiteral("matroska"), QStringLiteral("video/x-matroska"),

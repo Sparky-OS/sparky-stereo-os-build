@@ -1,6 +1,6 @@
 boot-repair (4ppa200+stereo3d1) unstable; urgency=medium
 
-  * Sparky Stereo OS (queue row 890): on a UEFI Live session the repair
+  * Sparky Stereo OS: on a UEFI Live session the repair
     chroot gets the firmware's variables. prepare_chroot (gui-actions-grub.sh)
     mounted /sys with mount -B, which is not recursive, so efivarfs was
     missing in the chroot, efibootmgr said "EFI variables are not

@@ -24,7 +24,7 @@ Signed-off-by: ido <106871003+idobutidont@users.noreply.github.com>
 (cherry picked from commit 03a883a3dada356f1c0f42948749fd5616afc89f)
 
 OGC-tag: FROM-ML
-[ORDER 636: ported to v7.3.4 with 17/0024 as ported: the default state flags use TUF_RGB_STATE_SHUTDOWN, the name upstream b5b3ac5af gave bit 23 (0024 named it TUF_RGB_STATE_KEYBOARD); kbd_rgb_state_store's variable is shutdown, so hunk 4 sits on that context; the other hunks move by 2 to 38 lines (upstream 7fb548304, the WMI method mutex, and b5b3ac5af). Every other changed line is the original one.]
+[ported to v7.3.4 with 17/0024 as ported: the default state flags use TUF_RGB_STATE_SHUTDOWN, the name upstream b5b3ac5af gave bit 23 (0024 named it TUF_RGB_STATE_KEYBOARD); kbd_rgb_state_store's variable is shutdown, so hunk 4 sits on that context; the other hunks move by 2 to 38 lines (upstream 7fb548304, the WMI method mutex, and b5b3ac5af). Every other changed line is the original one.]
 ---
 --- a/drivers/platform/x86/asus-wmi.c
 +++ b/drivers/platform/x86/asus-wmi.c

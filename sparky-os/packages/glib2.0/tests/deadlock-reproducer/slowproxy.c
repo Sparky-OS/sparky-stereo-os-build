@@ -1,4 +1,4 @@
-/* A GIO proxy resolver module for the ORDER 768 reproducer.
+/* A GIO proxy resolver module for the reproducer.
  *
  * Its construction does what libproxy's config-sysconfig plugin does inside glib-networking's
  * GLibproxyResolver: it makes a GFile (so it needs g_vfs_get_default()), after a pause that lets

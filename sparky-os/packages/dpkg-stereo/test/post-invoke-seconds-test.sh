@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
 # SPDX-License-Identifier: MIT
-# dpkg-stereo's post-invoke hook gives the same records whichever second dpkg and the hook ran in (ORDER 365), with the
+# dpkg-stereo's post-invoke hook gives the same records whichever second dpkg and the hook ran in, with the
 # edition's dpkg and a Multi-Arch: same package whose /usr/share script and conffile both architectures share, in a
 # throwaway Debian container (root) where both are installed and dpkg has i386. The hook looks at a package again when
 # its file list's time is in the second packages.tsv was written in (the racy rule): each case runs twice, once with

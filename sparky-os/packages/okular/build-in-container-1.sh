@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sparky Stereo OS: build okular 4:26.08.2-1+stereo3d1 through Lean Code, inside build-1.sh's container (queue row 121).
+# Sparky Stereo OS: build okular 4:26.08.2-1+stereo3d1 through Lean Code, inside build-1.sh's container.
 # Created by Daniel Ramos (Capitain Jack) 2026/11/26. Copyright 2026 under the GNU GPL3 License.
 # /src holds Debian's okular 4:26.08.2-1 source; /tools this recipe; /toolkit sparky-os; /repo the published edition; /extra
 # .deb files installed before the build dependencies.

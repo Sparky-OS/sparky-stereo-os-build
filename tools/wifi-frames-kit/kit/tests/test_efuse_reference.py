@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""efuse-reference-from-page.py on a made page (row 1019, continuation 11): the hex table read row by row, the
+"""efuse-reference-from-page.py on a made page: the hex table read row by row, the
 sample's address and a second one of the same maker blanked, the output readable by efuse-read.py."""
 import os
 import subprocess

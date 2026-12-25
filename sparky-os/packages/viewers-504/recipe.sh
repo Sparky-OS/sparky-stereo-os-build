@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/10
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, ORDER 504: the next +stereo3dN+lc1 of a KDE application (gwenview, kio-extras) with one more patch, inside the Lean Code migration
+# The next +stereo3dN+lc1 of a KDE application (gwenview, kio-extras) with one more patch, inside the Lean Code migration
 # container, after the way of spatial-video-rebuilds/gwenview-stereo3d8-build.sh. Mounts: /stage staged debs (stereo-layer), /in the published
 # +lc1 source set, /patch the patch, /toolkit sparky-os, /prev the published debs of the package (link gate), /out. Environment: PKG, OLD (old
 # version), NEW (new version without +lc1), PATCH (file name), ITEM (changelog text).

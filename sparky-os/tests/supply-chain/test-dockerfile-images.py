@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Created by Daniel Ramos (Capitain Jack) 2026/12/23
 # Copyright 2026 under the GNU GPL3 License
-"""Row 1367: tools/https-only-build.sh stops before docker build when an image of the Dockerfile is not on this machine.
+"""tools/https-only-build.sh stops before docker build when an image of the Dockerfile is not on this machine.
 A stand-in docker holds the images a row names and writes down what it was asked; the real one is never called."""
 import os
 from pathlib import Path

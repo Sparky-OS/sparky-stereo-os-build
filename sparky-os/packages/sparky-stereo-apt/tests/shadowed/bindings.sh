@@ -1,5 +1,5 @@
 #!/bin/bash
-# ORDER 458b: MLT's Perl and Ruby bindings under the pins, inside the systemd container of run-systemd.sh bindings (the rig of setup.sh, the new
+# MLT's Perl and Ruby bindings under the pins, inside the systemd container of run-systemd.sh bindings (the rig of setup.sh, the new
 # sparky-stereo-apt at /new, the .debs of our MLT +stereo3d6 at /mlt). A person who had deb-multimedia's libmlt7-perl and libmlt7-ruby3.3 (which
 # take our libmlt7 out) upgrades, finds them left and told, then asks for ours, which take theirs. The last pipeline's status is never the verdict.
 set -u

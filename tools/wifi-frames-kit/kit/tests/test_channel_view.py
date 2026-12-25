@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""channel-view.py in this process (row 1019, continuation 12): stand-ins for nl80211's survey, mt76's debugfs register
+"""channel-view.py in this process: stand-ins for nl80211's survey, mt76's debugfs register
 path and ethtool. Green: per-second increments, other networks' airtime as rx - bss_rx, the read-clear MIB words in
 ms, the control word first and last, regidx put back, the summary's busy-against-airtime line. Red: a wrong control
 word leaves the MIB words unread and exits 3."""

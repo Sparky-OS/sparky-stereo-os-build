@@ -26,7 +26,7 @@ t = t.replace(' libmp3lame-dev,',
               ' libavfilter-dev, libavutil-dev, libswscale-dev, libswresample-dev, libdvdread-dev,\n'
               ' libx265-dev (>= 1:4.3-dmo1+stereo3d2+lc1), libstereo-gtk-dev (>= 1.23.2-1+lc1), zlib1g-dev, libmp3lame-dev,')
 # shlibs give only libavcodec63 (>= 10:9.0.2), which the published +15 meets: on a machine with the i386 FFmpeg
-# libraries apt then kept the cohort back and Stereo HandBrake ran on +15 (ORDER 742). The floors keep the two programs
+# libraries apt then kept the cohort back and Stereo HandBrake ran on +15. The floors keep the two programs
 # on the libraries that carry HandBrake's imported patches and the frame packing API.
 cohort = '10:9.0.2-dmo1+stereo3d16~'
 floors = ', '.join(f'{name} (>= {cohort})' for name in (
@@ -37,7 +37,7 @@ if t.count('Depends: ${shlibs:Depends},') != 2:
 t = t.replace('Depends: ${shlibs:Depends},', 'Depends: ${shlibs:Depends}, ' + floors + ',')
 # ghb plays the live preview through GTK's GStreamer backend (GstPlay), which ends the program when GStreamer's playbin
 # element is missing; playbin is in gstreamer1.0-plugins-base (libgstplayback.so). A dependency a feature needs is a
-# Depends (ORDER 742). libstereo-gtk1 1.23.2 declares the preview's 3D area again after "Enable 3D" is turned back on.
+# Depends. libstereo-gtk1 1.23.2 declares the preview's 3D area again after "Enable 3D" is turned back on.
 gtk_stanza = t.index('Package: handbrake-gtk')
 gtk_depends = t.index('Depends: ${shlibs:Depends}, ', gtk_stanza)
 t = t[:gtk_depends] + 'Depends: ${shlibs:Depends}, gstreamer1.0-plugins-base, libstereo-gtk1 (>= 1.23.2),' + \

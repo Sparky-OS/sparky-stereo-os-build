@@ -1,5 +1,5 @@
 #!/bin/bash
-# lib.sh's nm_settle, nm_leave_disconnected, nm_baseline_report and lock_holder (row 1019, continuations 7 and 12), against a stand-in nmcli on PATH whose
+# lib.sh's nm_settle, nm_leave_disconnected, nm_baseline_report and lock_holder, against a stand-in nmcli on PATH whose
 # device state follows a script (one state per call, the last one repeated) and a real flock on a scratch file.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)

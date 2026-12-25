@@ -15,7 +15,7 @@ readelf -SW "$destination/vmlinux" > build/header-sections.txt
 grep -q ' \.BTF ' build/header-sections.txt
 test -s "$destination/Module.symvers"
 
-# What Debian's kbuild package ships and the upstream external-module install leaves out (ORDER 222):
+# What Debian's kbuild package ships and the upstream external-module install leaves out:
 # the configuration tool (make oldconfig, menuconfig on the installed headers), the certificate extractor
 # and the x86 relocation tool, built by this very build. genksyms is not needed: CONFIG_MODVERSIONS is off.
 for tool in scripts/kconfig/conf certs/extract-cert arch/x86/tools/relocs; do
@@ -39,7 +39,7 @@ else
     exit 1
 fi
 echo "$compiler" > build/compiler.txt
-# Debian's .kernelvariables (ORDER 311): the Makefile reads it (series group 40), so external modules build with
+# Debian's .kernelvariables: the Makefile reads it (series group 40), so external modules build with
 # x86_64-linux-gnu-gcc-N, which the headers' Depends brings, and DKMS needs no plain gcc command.
 bash debian/kernel-recipe/kernelvariables.sh "$RELEASE" "$compiler" > "$destination/.kernelvariables"
 chmod 0644 "$destination/.kernelvariables"
@@ -84,7 +84,7 @@ for kind in image headers; do
 done
 
 # Signing must precede the payload manifest. The optional path is supplied only
-# by the release coordinator; a source rebuild needs no private signing key.
+# at release; a source rebuild needs no private signing key.
 if [ -n "${SPARKY_SIGNING_KEY_DIR:-}" ]; then
     image=debian/linux-image-${RELEASE}/boot/vmlinuz-${RELEASE}
     sbsign --key "$SPARKY_SIGNING_KEY_DIR/key.pem" \

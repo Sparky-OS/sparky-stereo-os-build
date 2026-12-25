@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Sparky Stereo OS: the amd64 and i386 packages of one source side by side (network-manager, row 1016; pipewire, row 935).
+# Sparky Stereo OS: the amd64 and i386 packages of one source side by side (network-manager; pipewire).
 # Created by Daniel Ramos (Capitain Jack) 2026/12/01
 # Copyright 2026 under the GNU GPL3 License
 """Every Multi-Arch: same package of the i386 build against its amd64 twin, as dpkg installs them side by side.

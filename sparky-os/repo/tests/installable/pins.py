@@ -45,7 +45,7 @@ class StaticPins(unittest.TestCase):
 
 
 class MesaOpenclPair(unittest.TestCase):
-    """The designed limit for the OpenCL ICD twins holds for any LLVM version, the same on both sides (row 607)."""
+    """The designed limit for the OpenCL ICD twins holds for any LLVM version, the same on both sides."""
     versions = {"amd64": "26.2.8-2+stereo3d1+lc1", "i386": "26.2.8-2+stereo3d1+lc1"}
 
     def reason(self, log, package="mesa-opencl-icd", versions=None):

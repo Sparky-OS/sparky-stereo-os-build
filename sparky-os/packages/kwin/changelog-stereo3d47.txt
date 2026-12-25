@@ -1,7 +1,7 @@
 kwin (4:6.7.4-2+stereo3d47) unstable;
 
   * Carry three fixes of KWin's Plasma/6.7 branch that our 6.7.4-based
-    source lacks, each upstream's own commit with its authors (ORDER 449):
+    source lacks, each upstream's own commit with its authors:
     - Vlad Zahorodnii's 5f587fb72b of 6.7.6 (BUG 510116),
       SurfaceInterface::removeExtension also removes the extension's
       state from the current surface state, so a destroyed and a new

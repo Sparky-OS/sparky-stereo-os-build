@@ -1,4 +1,4 @@
-# libkdcraw: a Canon CR3 photo gets its thumbnail (queue row 642)
+# libkdcraw: a Canon CR3 photo gets its thumbnail
 
 libkdcraw 26.04.0-1+stereo3d1+lc1 is Debian's 26.04.0-1 with one upstream commit, built by the edition for the first time.
 The recipe is the form of [a Debian base library with one upstream commit](https://github.com/Sparky-OS/sparky-stereo-os/blob/main/skills/edition-packaging/references/a-debian-base-library-with-one-upstream-commit.md) (glib2.0's), for amd64 only: no 32-bit program of the edition loads libkdcraw.

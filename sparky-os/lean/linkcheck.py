@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 """Link and start gate for lc1 packages: a rebuild must still link and load like the build it replaces.
 
-Why this exists (ORDER 198, found 2026-10-22): torcs 1.3.7+dfsg-5+stereo3d1+lc1 was published
+Why this exists (found 2026-10-22): torcs 1.3.7+dfsg-5+stereo3d1+lc1 was published
 and installed although torcs-bin could not start ("undefined symbol XRRConfigCurrentConfiguration
 in libtgfclient.so"). The lc1 link dropped libXrandr from NEEDED and libxrandr2 from Depends
 because nothing checked that the rebuilt ELF files still resolve every symbol. The payload
@@ -22,19 +22,19 @@ Four checks, none installs anything and none needs a display:
            an executable (a library alone reports what its program supplies). A plugin outside the
            system library directories whose previous build already left symbols to its program may
            leave it new ones when every executable of this build that supplies the old ones (with the
-           build's shared objects in the plugin's directory) supplies the new ones too (a note; QEMU's
-           ui-gtk.so with qemu-system-x86_64 and ui-opengl.so, ORDER 156b). An ELF file of
-           another machine is guest data only where Debian keeps it (GUEST_DATA); it is noted.
+           build's shared objects in the plugin's directory) supplies the new ones too (a note; QEMU's ui-gtk.so with
+           qemu-system-x86_64 and ui-opengl.so). An ELF file of another machine is guest data only where Debian keeps
+           it (GUEST_DATA); it is noted.
   smoke    start the programs named in a smoke table with LD_BIND_NOW=1 (every symbol is bound
            at load, which is exactly what failed for torcs) and no display; a dynamic-loader
            error in the output blocks.
 
 The stereo and needed checks read each host ELF file's inventory with readelf -d and nm -D. An inventory that
 cannot be read (the tool fails, times out or is missing) blocks, naming the tool's own error: it never stands for
-a file that imports nothing (U58, ORDER 346b). A static file has a readable, empty inventory (readelf: "There is
+a file that imports nothing. A static file has a readable, empty inventory (readelf: "There is
 no dynamic section", nm: "no symbols", both exit 0).
 
-Recommends, narrowly (ORDER 311 step 4, fltk1.4's flpuzzle): Depends-only resolution is the rule. Where an ELF's
+Recommends, narrowly (fltk1.4's flpuzzle): Depends-only resolution is the rule. Where an ELF's
 missing library is shipped by a package that the supplied package's own Recommends names, that ELF is resolved again
 with those Recommends installed, and the result is a note naming them; the predecessor is treated the same way. Debian
 Policy 7.2: Recommends "declares a strong, but not absolute, dependency" and "should list packages that would be found
@@ -100,7 +100,7 @@ def probe(args, what, path, timeout):
         try:
             run = subprocess.run(args, capture_output=True, text=True, timeout=timeout, env=env)
         except subprocess.TimeoutExpired:
-            # one longer try on a busy machine, as for the loader trace (ORDER 648)
+            # one longer try on a busy machine, as for the loader trace
             run = subprocess.run(args, capture_output=True, text=True, timeout=timeout * 6, env=env)
     except subprocess.TimeoutExpired:
         raise InventoryError(f'cannot verify the {what} of {path}: {args[0]} timed out after {timeout * 6} s')
@@ -230,7 +230,7 @@ def program_exports(debs, directory, check_space=None):
 
 
 def supplied_by_programs(name, items, before, programs, plugins):
-    """The programs of this build that supply the plugin `name` its new undefined `items`, or [] (ORDER 156b).
+    """The programs of this build that supply the plugin `name` its new undefined `items`, or [].
     Only a shared object outside the system library directories, whose previous build already left symbols to its
     program, counts as a plugin. What a program supplies it is its own exports and those of this build's shared
     objects in the plugin's directory; its programs are the executables that, so counted, supply every symbol the
@@ -267,7 +267,7 @@ LOADERS = {'amd64': '/lib64/ld-linux-x86-64.so.2', 'i386': '/lib/ld-linux.so.2',
 MACHINES = {'amd64': 'Advanced Micro Devices X86-64', 'i386': 'Intel 80386', 'arm64': 'AArch64'}
 
 
-# An ELF file of another machine that no host loader loads (ORDER 340): QEMU's guest firmware, which
+# An ELF file of another machine that no host loader loads: QEMU's guest firmware, which
 # qemu-system-data ships in /usr/share/qemu and its machine models read with load_elf(). Debian's rule:
 # Lintian's binary-from-other-architecture compares each ELF with its package's architecture and has none
 # to compare in an Architecture: all package (lib/Lintian/Check/Binaries/Architecture/Other.pm); such a

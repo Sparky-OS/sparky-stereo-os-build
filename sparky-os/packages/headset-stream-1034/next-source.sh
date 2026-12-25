@@ -3,24 +3,24 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Usage: SOURCE=krdp|kpipewire [NEXT=N] next-source.sh BASE_DIR OUT; SOURCE_DATE_EPOCH is the recipe's date.
 # KRdp (+16): BASE_DIR holds the published krdp_6.7.4-1+stereo3d15 (round r1204b's pool).
-# KPipeWire (+13): BASE_DIR holds row 192's staged kpipewire_6.7.4-1+stereo3d12.
-# KPipeWire NEXT=14: BASE_DIR holds row 1034's staged kpipewire_6.7.4-1+stereo3d13.
-# KPipeWire NEXT=15: BASE_DIR holds row 1034's staged kpipewire_6.7.4-1+stereo3d14 (stage folder kpipewire14).
-# KRdp NEXT=17: BASE_DIR holds row 1034's staged krdp_6.7.4-1+stereo3d16.
-# KPipeWire NEXT=16: BASE_DIR holds row 1034's staged kpipewire_6.7.4-1+stereo3d15 (stage folder kpipewire15).
-# KRdp NEXT=18: BASE_DIR holds row 1034's staged krdp_6.7.4-1+stereo3d17 (stage folder krdp17).
-# KRdp NEXT=19: BASE_DIR holds row 1034's staged krdp_6.7.4-1+stereo3d18 (stage folder krdp18).
-# KPipeWire NEXT=17: BASE_DIR holds row 1034's staged kpipewire_6.7.4-1+stereo3d16 (stage folder kpipewire16).
-# KPipeWire NEXT=18: BASE_DIR holds row 1034's staged kpipewire_6.7.4-1+stereo3d17 (stage folder kpipewire17).
-# KRdp NEXT=20: BASE_DIR holds row 1034's staged krdp_6.7.4-1+stereo3d19 (stage folder krdp19).
-# KRdp NEXT=21: BASE_DIR holds row 1034's staged krdp_6.7.4-1+stereo3d20 (stage folder krdp20).
-# KPipeWire NEXT=19 (the quantiser ceiling and the key frame interval): BASE_DIR holds row 1034's staged kpipewire_6.7.4-1+stereo3d18 (stage folder kpipewire18).
-# KRdp NEXT=22: BASE_DIR holds row 1034's staged krdp_6.7.4-1+stereo3d21 (stage folder krdp21).
+# KPipeWire (+13): BASE_DIR holds the staged kpipewire_6.7.4-1+stereo3d12.
+# KPipeWire NEXT=14: BASE_DIR holds the staged kpipewire_6.7.4-1+stereo3d13.
+# KPipeWire NEXT=15: BASE_DIR holds the staged kpipewire_6.7.4-1+stereo3d14 (stage folder kpipewire14).
+# KRdp NEXT=17: BASE_DIR holds the staged krdp_6.7.4-1+stereo3d16.
+# KPipeWire NEXT=16: BASE_DIR holds the staged kpipewire_6.7.4-1+stereo3d15 (stage folder kpipewire15).
+# KRdp NEXT=18: BASE_DIR holds the staged krdp_6.7.4-1+stereo3d17 (stage folder krdp17).
+# KRdp NEXT=19: BASE_DIR holds the staged krdp_6.7.4-1+stereo3d18 (stage folder krdp18).
+# KPipeWire NEXT=17: BASE_DIR holds the staged kpipewire_6.7.4-1+stereo3d16 (stage folder kpipewire16).
+# KPipeWire NEXT=18: BASE_DIR holds the staged kpipewire_6.7.4-1+stereo3d17 (stage folder kpipewire17).
+# KRdp NEXT=20: BASE_DIR holds the staged krdp_6.7.4-1+stereo3d19 (stage folder krdp19).
+# KRdp NEXT=21: BASE_DIR holds the staged krdp_6.7.4-1+stereo3d20 (stage folder krdp20).
+# KPipeWire NEXT=19 (the quantiser ceiling and the key frame interval): BASE_DIR holds the staged kpipewire_6.7.4-1+stereo3d18 (stage folder kpipewire18).
+# KRdp NEXT=22: BASE_DIR holds the staged krdp_6.7.4-1+stereo3d21 (stage folder krdp21).
 # KPipeWire NEXT=20 (a ceiling per encoder): BASE_DIR holds the published kpipewire_6.7.4-1+stereo3d19 (stage folder kpipewire19).
-# KRdp NEXT=27 (the line per encoder): BASE_DIR holds row 1034's staged krdp_6.7.4-1+stereo3d26 (stage folder krdp26), which round r1208a did not take.
-# KRdp NEXT=31 (row 1301, the computer's controller works the phone's menu): BASE_DIR holds row 1299's staged krdp_6.7.4-1+stereo3d30 (/var/lib/sparky-lanes/flat-redmi-1299/stage).
-# KRdp NEXT=32 (row 1301, continuation 1: the person's switch, times, copies, the seat, the problems record): BASE_DIR holds the same staged krdp_6.7.4-1+stereo3d30; +31 is not its base.
-# KRdp NEXT=36 (row 1323, six texts in nine languages): BASE_DIR holds row 1301's staged krdp_6.7.4-1+stereo3d35 (/var/lib/sparky-lanes/menu-keys-1301/stage).
+# KRdp NEXT=27 (the line per encoder): BASE_DIR holds the staged krdp_6.7.4-1+stereo3d26 (stage folder krdp26), which round r1208a did not take.
+# KRdp NEXT=31 (the computer's controller works the phone's menu): BASE_DIR holds the staged krdp_6.7.4-1+stereo3d30 (/var/lib/sparky-lanes/flat-redmi-1299/stage).
+# KRdp NEXT=32 (the person's switch, times, copies, the seat, the problems record): BASE_DIR holds the same staged krdp_6.7.4-1+stereo3d30; +31 is not its base.
+# KRdp NEXT=36 (six texts in nine languages): BASE_DIR holds the staged krdp_6.7.4-1+stereo3d35 (/var/lib/sparky-lanes/menu-keys-1301/stage).
 set -euo pipefail
 here=$(cd -- "$(dirname -- "$0")" && pwd)
 toolkit=$(cd -- "$here/../.." && pwd)
@@ -31,7 +31,7 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
         dsc="$base/krdp_6.7.4-1+stereo3d15.dsc"
         sha=145deb9f2c50d66b64165232e4e7ef4620e7c100254dbad1991ffba37cc37636
         version=6.7.4-1+stereo3d16
-        # row 762's pose receiver and its local recovery (unchanged from the unpublished +14), row 1070's HEVC kept when the
+        # The pose receiver and its local recovery (unchanged from the unpublished +14), the HEVC kept when the
         # graphics capabilities arrive late, and Yury MonZon's fe003738 (Origin: backport, so not in the provenance list)
         series=(order762-paired-tracking.patch order762-local-pose-recovery.patch
                 r1070-0001-VideoStream-keep-the-headset-channel-HEVC-when-caps-arrive-late.patch
@@ -299,8 +299,8 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
     kpipewire:22)
         # Supersede the unpublished +21 directly from published +20. The
         # four added symbols first ship with the DEP-3 patches in +22.
-        # row 888: the frame packing SEI of a network screen's 3D format, for a DLNA television's own player (not built
-        # for publication in row 888's milestone 1, which proved the change from the +stereo3d20 source tree in its rig)
+        # The frame packing SEI of a network screen's 3D format, for a DLNA television's own player (not built
+        # for publication, which proved the change from the +stereo3d20 source tree in its rig)
         dsc="$base/kpipewire_6.7.4-1+stereo3d20.dsc"
         sha=6449b0768a0b2b676ec83fbe5247a9d7a1c7def55baf7307f3a52dd09aa4785a
         version=6.7.4-1+stereo3d22
@@ -322,8 +322,8 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
     kpipewire:23)
         # Supersede the unpublished +22 (and +21) directly from published +20.
         # The four added symbols first ship with the DEP-3 patches in +23.
-        # row 888: the frame packing SEI of a network screen's 3D format, for a DLNA television's own player (not built
-        # for publication in row 888's milestone 1, which proved the change from the +stereo3d20 source tree in its rig)
+        # The frame packing SEI of a network screen's 3D format, for a DLNA television's own player (not built
+        # for publication, which proved the change from the +stereo3d20 source tree in its rig)
         dsc="$base/kpipewire_6.7.4-1+stereo3d20.dsc"
         sha=6449b0768a0b2b676ec83fbe5247a9d7a1c7def55baf7307f3a52dd09aa4785a
         version=6.7.4-1+stereo3d23
@@ -350,11 +350,11 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
         ;;
     kpipewire:25)
         # Supersede the unpublished +21, +22 and +23 directly from published +20: the whole of +23's series, r888-0007 with
-        # its header corrected, and r888-0008 and r888-0009 after it (+24 is row 1309's, on the same +23).
+        # its header corrected, and r888-0008 and r888-0009 after it (+24 is the picture fixes, on the same +23).
         # The four added symbols carry +25, the first of this series meant for publication, so a program built on them
         # (the Throw) asks for the generation whose streams tell why they end.
-        # row 888: the frame packing SEI of a network screen's 3D format, for a DLNA television's own player (not built
-        # for publication in row 888's milestone 1, which proved the change from the +stereo3d20 source tree in its rig)
+        # The frame packing SEI of a network screen's 3D format, for a DLNA television's own player (not built
+        # for publication, which proved the change from the +stereo3d20 source tree in its rig)
         dsc="$base/kpipewire_6.7.4-1+stereo3d20.dsc"
         sha=6449b0768a0b2b676ec83fbe5247a9d7a1c7def55baf7307f3a52dd09aa4785a
         version=6.7.4-1+stereo3d25
@@ -384,11 +384,11 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
                'The small NVENC session is tried once in a process: when it cannot be opened (no NVIDIA card, every encoder session of the card taken), NVENC is not used until the program is started again and the log says so once, with the reason, and with what NVIDIA'"'"'s driver does only where an NVIDIA device is there; KPipeWire'"'"'s choice goes on to the next encoder, and a stream that forced NVENC does not start. An NVENC encoder refused for a stream is a warning in the log, no longer a debug line (row 888).')
         ;;
     kpipewire:27)
-        # Supersede the unpublished +21 to +25 directly from published +20: row 1309's +24 as its stage holds it (r888-0001 to
+        # Supersede the unpublished +21 to +25 directly from published +20: +24 as its stage holds it (r888-0001 to
         # 0006, then r1309-0001 to 0003 unchanged, its three build dependencies and its five symbols), r888-0007 to 0009 as
-        # +25 had them (0007's header with a corrected figure), and continuation 10's r888-0010 to 0019, five of them
+        # +25 had them (0007's header with a corrected figure), and r888-0010 to 0019, five of them
         # upstream's own commits. The four added symbols of the recorder carry +27, the first of this series meant for
-        # publication; the picture item's five keep +24, as row 1309 wrote them.
+        # publication; the five of the picture fixes keep +24.
         dsc="$base/kpipewire_6.7.4-1+stereo3d20.dsc"
         sha=6449b0768a0b2b676ec83fbe5247a9d7a1c7def55baf7307f3a52dd09aa4785a
         version=6.7.4-1+stereo3d27
@@ -533,7 +533,7 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
         # dependency changes.
         control=()
         # LOCAL18 (a controller that cannot be read for the headset's menu) and its subject LOCAL17 join the catalogue;
-        # the nine other languages carry the English sentence until the translation lane's round
+        # the nine other languages carry the English sentence until they are translated
         catalogue_add=1
         catalogue_dir=catch-capability-lang-add-32
         catalogue_rules='--subject LOCAL16=LOCAL15|--subject LOCAL16=LOCAL15 --subject LOCAL17=LOCAL18'
@@ -562,8 +562,8 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
 |               libpam0g-dev,
                libsdl2-dev (>= 2.24),
 ')
-        # LOCAL17 and LOCAL18 as +32 added them, in their final English (settled point 3 of continuation 2); the nine
-        # other languages carry the English sentence until the translation lane's round
+        # LOCAL17 and LOCAL18 as +32 added them, in their final English; the nine
+        # other languages carry the English sentence until they are translated
         catalogue_add=1
         catalogue_dir=catch-capability-lang-add-33
         catalogue_rules='--subject LOCAL16=LOCAL15|--subject LOCAL16=LOCAL15 --subject LOCAL17=LOCAL18'
@@ -596,7 +596,7 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
                libsdl2-dev (>= 2.24),
 ')
         # LOCAL17 and LOCAL18 unchanged since +33 (the controller's name now reaches %s through the details' "args"); the
-        # nine other languages carry the English sentence until the translation lane's round
+        # nine other languages carry the English sentence until they are translated
         catalogue_add=1
         catalogue_dir=catch-capability-lang-add-33
         catalogue_rules='--subject LOCAL16=LOCAL15|--subject LOCAL16=LOCAL15 --subject LOCAL17=LOCAL18'
@@ -633,7 +633,7 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
                libsdl2-dev (>= 2.24),
 ')
         # LOCAL17 and LOCAL18 unchanged since +33 (the controller's name reaches %s through the details' "args" since +34);
-        # the nine other languages carry the English sentence until the translation lane's round
+        # the nine other languages carry the English sentence until they are translated
         catalogue_add=1
         catalogue_dir=catch-capability-lang-add-33
         catalogue_rules='--subject LOCAL16=LOCAL15|--subject LOCAL16=LOCAL15 --subject LOCAL17=LOCAL18'

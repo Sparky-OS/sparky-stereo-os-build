@@ -1,7 +1,7 @@
 kwin (4:6.7.4-2+stereo3d55) unstable;
 
-  * A notebook's built-in panel gets its first scale from its real size
-    (ORDER 567). Three causes made a 13.3 inch full HD convertible and a 14
+  * A notebook's built-in panel gets its first scale from its real
+    size. Three causes made a 13.3 inch full HD convertible and a 14
     inch full HD notebook start at 100 %:
     - KWin generated its first output configuration before libinput had
       listed any device, so no notebook had a lid and every built-in panel

@@ -1,6 +1,6 @@
 libkdcraw (26.04.0-1+stereo3d1) unstable; urgency=medium
 
-  * Sparky Stereo OS: a Canon CR3 photo gets its thumbnail (queue row 642).
+  * Sparky Stereo OS: a Canon CR3 photo gets its thumbnail.
     KDcraw::loadEmbeddedPreview() refuses a file whose extension is not in
     rawFiles(), and *.cr3 was not there, so Dolphin's raw thumbnailer gave
     none for a CR3 while LibRaw reads the file. This carries Dmytro

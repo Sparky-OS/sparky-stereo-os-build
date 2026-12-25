@@ -1,5 +1,5 @@
 #!/bin/bash
-# Row 681: one server-away row, from the host. Dolphin must already show MOUNTED_PATH in the guest's session.
+# One server-away row, from the host. Dolphin must already show MOUNTED_PATH in the guest's session.
 # Starts guest/away.sh in the guest, presses F5 in Dolphin at 15, 75 and 135 s (a person refreshing the folder), takes a
 # capture every 20 s, waits for the end, copies the timeline and the probes into EVIDENCE/away-LABEL and prints a summary.
 #   away-row.sh LABEL MOUNTED_PATH SECONDS MODE EVIDENCE_DIR

@@ -1,7 +1,7 @@
 #!/usr/bin/python3 -I
 # SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
 # SPDX-License-Identifier: GPL-3.0-or-later
-# A stand-in for the session's systemd on a private bus (ORDER 467): the units a test describes in a JSON file, answered the
+# A stand-in for the session's systemd on a private bus: the units a test describes in a JSON file, answered the
 # way systemd answers GetUnit and the Unit and Service properties the handler reads. The real systemd is run by
 # died-systemd-test.sh. Usage: fake-systemd.py UNITS.json
 import json

@@ -1,10 +1,10 @@
 Description: Output: a screen's transmission size and automatic mode
- Row 1034: the size a phone's or headset's screen is sent at over its link
+ the size a phone's or headset's screen is sent at over its link
  (empty: automatic), the panel's bound, the size sent now, and automatic
  mode, kept by clone, apply and the serializer (the backend launcher's D-Bus
  path), with a test.
 Author: Daniel Campos Ramos
-Origin: other, Sparky-OS row 1034
+Origin: other, Sparky Stereo OS
 Forwarded: not-needed
 Last-Update: 2026-12-06
 ---
@@ -28,7 +28,7 @@ index 3392a63..b6247d8 100644
  
 +    void testSerializeTransmissionSize()
 +    {
-+        // Row 1034: a phone's or headset's screen, its transmission size (empty: automatic), the panel's bound, the size
++        // A phone's or headset's screen, its transmission size (empty: automatic), the panel's bound, the size
 +        // sent, and automatic mode; through the property system, so the test builds against a library without them
 +        KScreen::OutputPtr output(new KScreen::Output);
 +        for (const char *name : {"transmissionSize", "transmissionBound", "transmissionSent", "automaticMode"}) {

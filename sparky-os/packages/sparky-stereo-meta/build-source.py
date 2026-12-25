@@ -94,7 +94,7 @@ binary-arch build build-arch build-indep clean:
 .PHONY: binary binary-arch binary-indep build build-arch build-indep clean
 ''')
     rules.chmod(0o755)
-    # a native source: dated by its own changelog entry, the whole tree normalized (ORDER 421b)
+    # a native source: dated by its own changelog entry, the whole tree normalized
     stamp = reproducible.parse_trailer((source / 'debian/changelog').read_text())
     reproducible.normalize(source, stamp)
     subprocess.run(['dpkg-source', '-b', str(source)], cwd=work, check=True, env=os.environ | {'SOURCE_DATE_EPOCH': str(stamp)})

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sparky Stereo OS: build calligra 1:26.08.0+dfsg-1+stereo3d1 through Lean Code, inside build-1.sh's container (queue row 121).
+# Sparky Stereo OS: build calligra 1:26.08.0+dfsg-1+stereo3d1 through Lean Code, inside build-1.sh's container.
 # Created by Daniel Ramos (Capitain Jack) 2026/11/26. Copyright 2026 under the GNU GPL3 License.
 # /src holds Debian's calligra 1:26.08.0+dfsg-1 source; /tools this recipe; /toolkit sparky-os; /repo the published edition; /extra
 # .deb files installed before the build dependencies.

@@ -154,7 +154,7 @@ int main(int argc, char **argv)
         // A camera whose node was awake (a program linked to it: idle or running) and is suspended again (PipeWire closed the
         // device after its last program; WirePlumber suspends a node some seconds after it went idle, so a pass every two seconds
         // sees it awake) gets the session's mode back: a program that asked for a mode of its own leaves it on the device
-        // otherwise (row 682). The mode only, at that change of state only: never while the node is awake, never at every pass.
+        // otherwise. The mode only, at that change of state only: never while the node is awake, never at every pass.
         QSet<QString> seen;
         QSet<QString> told;
         QSet<QString> streamed;
@@ -162,10 +162,10 @@ int main(int argc, char **argv)
         QSet<QString> droppedTold;
         // A program that opened the device itself (not through PipeWire) leaves its mode on the camera too. The kernel says when
         // a descriptor of the device is closed (inotify, IN_CLOSE_*): then, if the camera's node is not awake and no process holds
-        // the device, the session's mode is set again (row 682, continuation 2). The unit's own opens are closes too: their
+        // the device, the session's mode is set again. The unit's own opens are closes too: their
         // events are read and dropped right after its own work, so only another process's close is acted on.
-        // A camera plugged in again has a new node; the watch follows it (CloseWatch, row 682, continuation 6).
-        // The node's state is read again at the close (row 682, continuation 9), not taken from the last pass: a program that
+        // A camera plugged in again has a new node; the watch follows it (CloseWatch).
+        // The node's state is read again at the close, not taken from the last pass: a program that
         // ran between two passes left that pass's state behind, and a program that named a mode of its own left it to the next
         // program by chance. PipeWire closes the device when its node is suspended, and when a node made without the video
         // adapter loses its last link (its node stays idle until WirePlumber suspends it): the session's mode is set again as
@@ -206,7 +206,7 @@ int main(int argc, char **argv)
                 // never while a program is linked to the camera's node, its link still being made included: PipeWire
                 // opens and closes the device for each enumeration while it negotiates a link, so a close and a node
                 // that does not run yet came between PipeWire's setting of the program's own mode and its buffers, and
-                // the session's mode set then replaced the program's (row 682, continuation 10)
+                // the session's mode set then replaced the program's
                 if (c.key.isEmpty() || c.node.state == QLatin1String("running") || !c.node.users.isEmpty() || deviceOpenAnywhere(path)) {
                     continue; // PipeWire or another program still has it: never while a holder remains
                 }
@@ -353,7 +353,7 @@ int main(int argc, char **argv)
         return fail(V4l2Camera::explain({false, dev.lastError(), QStringLiteral("VIDIOC_G_FMT")}, cam.node.description));
     }
     if (verb == QLatin1String("best")) {
-        // the mode this camera starts at when nobody chose one (ORDER 682), and the known machine's caveat that limits it
+        // the mode this camera starts at when nobody chose one, and the known machine's caveat that limits it
         const BestModeChoice best = bestModeFor(dev);
         QJsonObject o{{QStringLiteral("usb"), usbIdOf(dev.path())}, {QStringLiteral("allowedFormats"), QJsonArray::fromStringList(best.allowedFormats)}};
         if (best.mode) {

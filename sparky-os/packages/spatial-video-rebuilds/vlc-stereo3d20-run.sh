@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/15
 # Copyright 2026 under the GNU GPL3 License
-# ORDER 578: run vlc-stereo3d20-build.sh in a container of IMAGE (Debian testing with the edition's repository pinned at
+# Run vlc-stereo3d20-build.sh in a container of IMAGE (Debian testing with the edition's repository pinned at
 # 1001 and deb-multimedia as apt sources), with the build's provenance recorded (build-provenance.sh) and apt over HTTPS
 # only (tools/https-only-apt.sh).
 # Usage: SPARKY_LC_ARCHIVE_DIR=DIR vlc-stereo3d20-run.sh IMAGE OUT [REPO]

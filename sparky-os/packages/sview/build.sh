@@ -4,7 +4,7 @@
 # Copyright 2026 under the GNU GPL3 License
 # The plain source package is made from the commit (a native package: debian/ is in the tree), then the Lean Code
 # source, then the build with the link and start gate against the earlier +lc1 builds, then the one-output check
-# (ORDER 312: Stereo KWin's output only), the identity check of lean 0.1.24. Candidates stay in WORK.
+# (Stereo KWin's output only), the identity check of lean 0.1.24. Candidates stay in WORK.
 # Usage: build.sh WORK PREVIOUS_DIR CLONE [POLICY_DIR]
 # POLICY_DIR optionally supplies the matching unpublished libstereo-policy1/dev .debs; it is also a link-gate sibling.
 #   (PREVIOUS_DIR: the earlier +lc1 .deb files, an empty folder for a first build; CLONE: a clone holding the commit)

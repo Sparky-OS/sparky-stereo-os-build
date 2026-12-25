@@ -1,5 +1,5 @@
 #!/bin/sh
-# Sparky Stereo OS (row 1016): an access point NetworkManager brings up starts the hotspot's life
+# Sparky Stereo OS: an access point NetworkManager brings up starts the hotspot's life
 # (sparky-stereo-hotspot@IFACE.service: Docker's chain, the internet's path, the join check, the sentences), and its
 # going down ends it. NetworkManager-dispatcher(8): $1 is the interface, $2 the action, CONNECTION_UUID the profile;
 # scripts run after the fact, so the channel is chosen before the start by sparky-stereo-hotspot start, never here.

@@ -1,11 +1,11 @@
 # TORCS in stereo: it starts in stereo, "Enable 3D" is its off switch, the separation comes from the person's depth limits
 
 The source producer starts from the published TORCS 1.3.7+dfsg-5+stereo3d4+lc1 and verifies its descriptor.
-That source already carries the screen planes by camera mode, the libtgfclient Xrandr link correction, the stereo drawable asked for only where the display offers one, and the launcher of row 693's first step.
+That source already carries the screen planes by camera mode, the libtgfclient Xrandr link correction, the stereo drawable asked for only where the display offers one, and the launcher of the first step.
 
-## What +stereo3d5 adds (queue row 693)
+## What +stereo3d5 adds
 
-Daniel, 2026-11-18: a stereo program the edition ships starts in stereo, and "Enable 3D" in the program's own options is its off switch; with no saved choice a game takes the screen's current mode; and (CLAUDE.md, 2026-11-19) one separation setting, the person's, in one place.
+A stereo program the edition ships starts in stereo, and "Enable 3D" in the program's own options is its off switch; with no saved choice a game takes the screen's current mode; and one separation setting, the person's, in one place.
 
 - `setup-keeps-the-persons-screen-and-graph-files.patch`: `setup_linux.sh` copied a newer shipped `screen.xml` or `graph.xml` over the account's own at the next start (the person's went to `FILE.old`); those two are now copied only into an account that has none.
 - `enable-3d-display-settings-and-first-start.patch`: "Enable 3D" (Yes by default) and "3D display settings..." in Options, Display, kept in `~/.torcs/config/screen.xml` and applied by Apply (which restarts the game); the launcher no longer sets `PLIB_SSG_STEREO` (set by hand it still decides one run). A new account's `screen.xml` names no size, and the game starts at the screen's current mode, full screen, without a mode change; a saved size is kept, and a saved full screen at the screen's own size also opens without GLUT's game mode (its unmanaged window is not a declared window for Stereo KWin).
@@ -17,9 +17,9 @@ Daniel, 2026-11-18: a stereo program the edition ships starts in stereo, and "En
 
 Upstream searched first (TORCS master, 1.3.9-test1, 2026-09-30): no stereo, no first start at the screen's mode; Bernhard Wymann's longer resolution list (46731dcca84b, b2b180bc2b47) is the `#else` branch of `USE_RANDR_EXT`, which Debian's build defines, so it is not carried (the Display options list RandR's sizes, and the patch adds the screen's mode when RandR lacks it). plib's ssg.cxx last changed upstream in 2012 (r2171).
 
-## +stereo3d4 (queue row 693, first step)
+## +stereo3d4 (first step)
 
-Daniel, 2026-10-10: stereo by default. Until +stereo3d3 the game drew in stereo only when the person set `PLIB_SSG_STEREO=ON` by hand.
+Stereo by default. Until +stereo3d3 the game drew in stereo only when the person set `PLIB_SSG_STEREO=ON` by hand.
 
 - `launcher-starts-in-stereo.patch`: `/usr/games/torcs` sets `PLIB_SSG_STEREO=ON` when the environment does not set it. `PLIB_SSG_STEREO=OFF torcs` starts the game in 2D; a value the person set is kept.
 - `stereo-drawable-only-where-offered.patch`: before the game picks its video mode it tests whether the display offers a stereo drawable. Where it does not, the game prints one line ("This display offers no stereo drawable: TORCS draws in 2D.") and goes on in 2D with its usual video mode, so the default never stops the game from starting.
@@ -38,7 +38,7 @@ Proof (2026-11-23, a throwaway container with the published repository against D
 Not captured again: the two eyes inside a race. That code is +stereo3d3's, unchanged and measured there.
 Trap for the next proof: under Stereo KWin the game's window has a stereo-capable visual in every case, also with `OFF`, so the window's visual does not tell whether a program draws a pair; and a killed game loses its buffered output (run it under `stdbuf -oL`).
 
-Still open in row 693: an "Enable 3D" entry in the game's own options as the visible off switch, and the same default for the other programs built on plib.
+Still open in an "Enable 3D" entry in the game's own options as the visible off switch, and the same default for the other programs built on plib.
 
 ## The screen planes (+stereo3d3)
 

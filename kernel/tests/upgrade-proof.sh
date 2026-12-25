@@ -11,7 +11,7 @@
 #            no -lc-hr companions needed) as a second local archive of the same origin: apt-get -s full-upgrade must install
 #            every candidate package the metas and libc6-dev reach and remove nothing; the full upgrade then runs, and
 #            dpkg --audit must be empty and every candidate package installed.
-#   from     (ORDER 636) an earlier build that is not published yet first: the .deb files under FROM_DIR (searched recursively,
+#   from     an earlier build that is not published yet first: the .deb files under FROM_DIR (searched recursively,
 #            a stage's folders included; mounted read-only, never changed) as a local archive of the same origin, a full
 #            upgrade to them, which must install some of them and remove nothing; then the candidate exactly as in upgrade.
 # OUT_DIR gets one log per case (the Inst and Remv lines, apt's exit status, dpkg --audit). Exit status 1 on any failure.

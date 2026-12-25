@@ -11,10 +11,9 @@ which graphics drivers call digital vibrance. The color_intensity capability
 and event, and the set_color_intensity request. The compositor applies it once,
 after composing, to each eye alike, and keeps greys, lightness and hue; the two
 outputs of a stereo pair share one value.
-Row 687 (queue row 687), Sparky Stereo OS.
 
 Assisted-by: Claude Opus 5.5
-Origin: other, Sparky-OS row 687
+Origin: other, Sparky Stereo OS
 Forwarded: not-needed
 Last-Update: 2026-12-11
 
@@ -150,7 +149,7 @@ diff -ruN a/tests/virtual-stereo-contract.py b/tests/virtual-stereo-contract.py
                           ['set_stereo_glasses', 'set_transmission_size', 'set_automatic_mode'])
  
 +    def test_color_intensity(self):
-+        # device version 33, configuration version 31: how intense an output's colours are, 10000 as they are (row 687)
++        # device version 33, configuration version 31: how intense an output's colours are, 10000 as they are
 +        device = ET.parse(ROOT / 'kde-output-device-v2.xml')
 +        entries = device.findall("interface[@name='kde_output_device_v2']/enum[@name='capability']/entry")
 +        capabilities = {entry.get('name'): (int(entry.get('value'), 0), entry.get('since')) for entry in entries}

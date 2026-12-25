@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""A build script that never called sparky_provenance_init is a stated failure, never a silent "NOT complete" (ORDER 412)."""
+"""A build script that never called sparky_provenance_init is a stated failure, never a silent "NOT complete"."""
 from contextlib import redirect_stderr
 from pathlib import Path
 import io
@@ -53,7 +53,7 @@ class NeverCalled(TestCase):
             self.assertNotIn('provenanceOptOut', obj)
 
     def test_the_source_date_and_its_basis_are_in_the_record(self):
-        # ORDER 421b: the record says which recipe date the source used, so a reader can make the source again
+        # The record says which recipe date the source used, so a reader can make the source again
         with TemporaryDirectory() as d:
             (Path(d) / 'demo_1.0-1+lc1_amd64.buildinfo').write_text('Format: 1.0\n')
             environ = dict(HOST, SOURCE_DATE_EPOCH='1793974631', SPARKY_SOURCE_DATE_BASIS='the last commit touching packages/demo')
@@ -119,7 +119,7 @@ class PythonDrivers(TestCase):
 
 
 class DeclaresTheContainer(TestCase):
-    """ORDER 1358: every launcher that takes the shared arguments tells the programs inside that this is a container."""
+    """Every launcher that takes the shared arguments tells the programs inside that this is a container."""
     def test_the_real_init_passes_container_docker(self):
         with TemporaryDirectory() as d:
             stub = Path(d) / 'docker'                                # Docker away: the image's id is then "unrecorded"
@@ -134,7 +134,7 @@ class DeclaresTheContainer(TestCase):
 
 
 class TheImageIsHere(TestCase):
-    """Row 1367: an image that is not on this machine stops the build before any docker run could ask a registry for it."""
+    """An image that is not on this machine stops the build before any docker run could ask a registry for it."""
     def init(self, body, **environ):
         with TemporaryDirectory() as d:
             stub = Path(d) / 'docker'
@@ -190,7 +190,7 @@ esac
 
 
 class TheBuildUsersContainer(TestCase):
-    """ORDER 1358: what sparky_build_serve starts for a request from the recipe's container, read from its docker commands."""
+    """What sparky_build_serve starts for a request from the recipe's container, read from its docker commands."""
     def serve(self, request, **knobs):
         with TemporaryDirectory() as d:
             stub, log = Path(d) / 'docker', Path(d) / 'log'
@@ -230,7 +230,7 @@ class TheBuildUsersContainer(TestCase):
                 self.assertEqual('kill user' in log, status != '7\n', log)
         done, _ = self.serve('abcdefgh 1000 1000', LASTS='3', FAIL='^(wait|inspect .*State)', TIMES='9')
         self.assertEqual(done.stdout, '125\n', done.stderr)
-        # and what it wrote is still named (row 1367)
+        # and what it wrote is still named
         done, _ = self.serve('abcdefgh 1000 1000', LASTS='3', FAIL='^(wait|inspect .*State)', TIMES='9', DIFF='A /opt/result.deb\n')
         self.assertIn('A /opt/result.deb', done.stderr)
         # the question whether the asking container lives, unanswered, does not stop the step
@@ -238,7 +238,7 @@ class TheBuildUsersContainer(TestCase):
         self.assertEqual((done.stdout, 'kill' in log), ('7\n', False), done.stderr)
 
     def test_an_answer_that_cannot_be_written_stops_the_build(self):
-        """Row 1367, the second reader's F4: with TMPDIR full, the recipe waited for ever for a status that nobody could write."""
+        """The second reader's F4: with TMPDIR full, the recipe waited for ever for a status that nobody could write."""
         done, log = self.serve('abcdefgh 1000 1000', BLOCK='1', TURNS='100')
         self.assertEqual((done.stdout, done.returncode), ('', 125), done.stderr)
         self.assertRegex(done.stderr, 'answer.*could not be written')

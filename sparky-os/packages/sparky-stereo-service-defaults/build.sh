@@ -2,9 +2,9 @@
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/10/15
 # Copyright 2026 under the GNU GPL3 License
 # Builds sparky-stereo-service-defaults: systemd drop-ins that give services of other packages a
-# working default where they failed at every boot (queue item 140), and, since 0.1.3 (ORDER 346c),
-# say and keep each one's failure instead of skipping it (sparky-stereo-service-problem@, problems.py), kept since
-# ORDER 350 by the edition's one engine, sparky-stereo-problems.
+# working default where they failed at every boot (queue item 140), and, since 0.1.3,
+# say and keep each one's failure instead of skipping it (sparky-stereo-service-problem@, problems.py), kept
+# by the edition's one engine, sparky-stereo-problems.
 # Needs dpkg-deb and sparky-stereo-problems (its catalog command).
 # Last update 2026/11/02
 # Workstation paths come from the local configuration: sparky-os/config/build.conf.example.
@@ -20,7 +20,7 @@ D=$W/$PKG
 mkdir -p "$D/DEBIAN" "$D/usr/lib/systemd" "$D/usr/share/doc/$PKG" "$D/usr/bin" "$D/usr/lib/$PKG" \
 	"$D/usr/share/sparky/$PKG" "$D/usr/lib/systemd/catalog"
 cp -r "$HERE/system" "$HERE/user" "$D/usr/lib/systemd/"
-# the package's own messages, word for word, as journal catalogs the engine reads in the person's language (ORDER 350)
+# the package's own messages, word for word, as journal catalogs the engine reads in the person's language
 sparky-stereo-problems catalog $PKG "$HERE/lang" "$D/usr/lib/systemd/catalog" --subject LOCAL13
 find "$D/usr/lib/systemd" -type d -exec chmod 755 {} + && find "$D/usr/lib/systemd" -type f -exec chmod 644 {} +
 install -D -m 755 "$HERE/NetworkManager/dispatcher.d/90-sparky-stereo-ipwatchd" \
@@ -69,7 +69,7 @@ set -e
 if [ "$1" = "configure" ] && [ -d /run/systemd/system ]; then
 	python3 /usr/lib/sparky-stereo-service-defaults/problems.py run systemd-reload LOCAL21 -- systemctl daemon-reload || :
 fi
-# ORDER 460: ClamAV's two updaters (see the helper): once, when this version first arrives, and as the engine's Repair
+# ClamAV's two updaters (see the helper): once, when this version first arrives, and as the engine's Repair
 if [ "$1" = "configure" ] && { [ -z "${2:-}" ] || dpkg --compare-versions "$2" lt 0.1.5~; }; then
 	sparky-stereo-problems run --machine --repair '["/usr/lib/sparky-stereo-service-defaults/clamav-updaters"]' \
 		sparky-stereo-service-defaults clamav-updaters LOCAL23 -- /usr/lib/sparky-stereo-service-defaults/clamav-updaters || :
@@ -80,7 +80,7 @@ cat >"$D/DEBIAN/postrm" <<'EOS'
 #!/bin/sh
 # postrm script
 set -e
-# a problem of a package that is gone cannot be repaired by it (ORDER 350): the engine lets go of them, and says
+# a problem of a package that is gone cannot be repaired by it: the engine lets go of them, and says
 # what it could not
 if [ "$1" = "remove" ] && command -v sparky-stereo-problems >/dev/null; then
 	sparky-stereo-problems clear --all sparky-stereo-service-defaults || :

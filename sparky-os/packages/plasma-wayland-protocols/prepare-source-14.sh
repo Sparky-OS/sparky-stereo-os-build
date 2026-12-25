@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/26. Copyright 2026 under the GNU GPL3 License.
 # Usage: prepare-source-14.sh INPUT_DIR OUT_DIR TOOLKIT
-# INPUT_DIR holds the milestone 1 +13+lc1 source closure. TOOLKIT is sparky-os.
+# INPUT_DIR holds the +13+lc1 source closure. TOOLKIT is sparky-os.
 set -euo pipefail
 export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com
 here=$(cd "$(dirname "$0")" && pwd)

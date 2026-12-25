@@ -17,13 +17,13 @@
 #                          source's toolkit 0.1.20 reads no architectures field, so leave out the CUDA source
 #   BUILD_ROOT             disposable scratch, OUT the staged result
 set -euo pipefail
-# apt over HTTPS only (ORDER 400b, CVE-2026-109518): the container mounts the host's CA bundle at /run/host-ca.crt and
+# apt over HTTPS only (CVE-2026-109518): the container mounts the host's CA bundle at /run/host-ca.crt and
 # tools/https-only-apt.sh at /run/https-only-apt.sh (read-only); a missing helper stops the script
 sh /run/https-only-apt.sh || exit 1
 HERE=$(cd "$(dirname "$0")" && pwd)
 : "${SPARKY_PUBLISHED_TREE:?}" "${SPARKY_RELEASE_TOOLKIT:?}" "${SPARKY_LC_PREVIOUS_DIR:?}" "${BUILD_ROOT:?}" "${OUT:?}"
 : "${SPARKY_LC_ARCHIVE_CONFIG:?}" "${SPARKY_LC_SCRATCH:?}"
-# The source is dated by its recipe, never by the clock (ORDER 421b): SOURCE_DATE_EPOCH (python3 sparky-os/repo/reproducible.py epoch
+# The source is dated by its recipe, never by the clock: SOURCE_DATE_EPOCH (python3 sparky-os/repo/reproducible.py epoch
 # sparky-os/packages/kf6-kio), which the changelog entry, Lean Code and dpkg-source all read.
 REPRO=$SPARKY_RELEASE_TOOLKIT/repo/reproducible.py
 : "${SOURCE_DATE_EPOCH:?export the recipe date: python3 $SPARKY_RELEASE_TOOLKIT/repo/reproducible.py epoch $HERE}"

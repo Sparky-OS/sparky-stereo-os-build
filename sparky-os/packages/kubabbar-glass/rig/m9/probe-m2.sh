@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-only
-# DESKTOP_PROBE for the stereo-proof-rig's login-splash/login.sh, Kubabbar Glass 9 milestone 2: STEPS is a list of
-# session2.py steps ("panels:NAME keep greeter qt5 gtk") and of milestone 1's probe steps ("glass") run in this login.
+# DESKTOP_PROBE for the stereo-proof-rig's login-splash/login.sh, Kubabbar Glass 9 STEPS is a list of
+# session2.py steps ("panels:NAME keep greeter qt5 gtk") and of the first probe's steps ("glass") run in this login.
 set -u
 RIG=${RIG:-/rig-scripts}
 M9=${M9:-/m9}

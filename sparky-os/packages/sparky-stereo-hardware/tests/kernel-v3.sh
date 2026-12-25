@@ -1,5 +1,5 @@
 #!/bin/bash
-# The x86-64-v3 kernel by detection (ORDER 108), what a fixture cannot show, in an amd64 debian:testing container:
+# The x86-64-v3 kernel by detection, what a fixture cannot show, in an amd64 debian:testing container:
 #  1. which kernel GRUB lists first: grub-mkconfig_lib's own version_test_gt and linux-version, on the release names of the edition's three
 #     flavours (the base and v3 releases of one build, and a newer base build);
 #  2. the two package names exist in the published tree (apt-cache policy), installing them removes nothing and keeps the base kernel meta.

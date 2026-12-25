@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/09
 # Copyright 2026 under the GNU GPL3 License
-# The problem "suggestions" ends when an apt update fills command-not-found's index (row 667). Container, root, the
+# The problem "suggestions" ends when an apt update fills command-not-found's index. Container, root, the
 # edition's published repository as an apt source with command-not-found, apt-file and sparky-stereo-integration installed
 # from it, network for Debian's Contents; the package under test at /t/pkg.deb.
 #   docker run --rm --ulimit core=1 -v DEB:/t/pkg.deb:ro IMAGE bash /t/suggestions-filled.sh

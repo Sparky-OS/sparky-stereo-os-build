@@ -1,6 +1,6 @@
 #!/bin/bash
-# A package whose builds moved between Architecture: all and a native architecture (row 1159: plasma-wallpaper-stereo-image
-# 0.1.1-2 all, 0.1.1-8 amd64): publish-tree's selection keeps only the newer side, so the tree offers one version of the name
+# A package whose builds moved between Architecture: all and a native architecture (plasma-wallpaper-stereo-image 0.1.1-2 all,
+# 0.1.1-8 amd64): publish-tree's selection keeps only the newer side, so the tree offers one version of the name
 # and the link gate's siblings hold one identity per package. Runs the exact selection phase of publish-tree.sh on fixture
 # packages. Usage: run.sh [PUBLISH_TREE]   (default: ../../publish-tree.sh; give main's copy for the red run)
 set -euo pipefail

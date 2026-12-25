@@ -1,5 +1,5 @@
 #!/bin/bash
-# Inside a session (session.sh): ParaView as installed, with the two-square fixture (lane 50e's paraview-case.sh, extended).
+# Inside a session (session.sh): ParaView as installed, with the two-square fixture (paraview-case.sh, extended).
 #   PV_STEREO     a stereo type: adds --stereo --stereo-type="$PV_STEREO"; "-" adds --stereo alone; empty adds nothing
 #   PV_EXTRA      more arguments, split on spaces (no argument here contains one)
 #   PV_NODATA=1   no --data (a state file opens its own)

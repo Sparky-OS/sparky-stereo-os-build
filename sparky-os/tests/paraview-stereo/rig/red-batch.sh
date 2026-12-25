@@ -2,7 +2,7 @@
 # The red rows of step 2: Debian's paraview 6.1.1+dfsg1-3 on Debian's vtk9 9.6.2+ds-3 (image sci50f-rig:1), Crystal Eyes on
 # both routes (native Wayland as the session starts it; the GLX child with QT_QPA_PLATFORM=xcb) and both cards, plus the
 # mono starts. One fresh container and Stereo KWin session per run. The vtk9 build container, if running, is paused
-# meanwhile so this lane stays at four CPUs.
+# meanwhile, to stay at four CPUs.
 set -u
 S=/var/lib/sparky-lanes/science-paraview-50f; cd $S
 export DOCKER_HOST=unix:///K3D/partners/queue/science-paraview-edition-build-and-vtk-draw-buffer-50f/docker.sock

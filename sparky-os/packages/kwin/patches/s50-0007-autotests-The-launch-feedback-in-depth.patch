@@ -67,11 +67,11 @@ index 0000000000..cb2c96d2bd
 +/**
 + * The launch feedback (the busy cursor) on a stereo output. The icon is part of the pointer: it takes the pointer's plane (the screen's
 + * over the active window, the sunk limit over a window beneath it, the popped limit over a menu), and the bounce goes in depth only,
-+ * between that plane and the popped limit above it, while the icon keeps its place on the screen (Daniel, 2026-11-08: "only bounce on
-+ * depth - alternating the effect following the 3D enabled in any screen"). On an output that does not show 3D the bounce is KDE's own,
-+ * up and down on the screen with no parallax, and it follows the pointer from one output to the other and when 3D is switched. The icon
-+ * is a red square: the red of each eye's half of a capture is the icon, and the horizontal distance between its centre in the two halves
-+ * is its parallax; the bounce is held at a frame of the animation (the highest, 0, and the lowest, 9).
++ * between that plane and the popped limit above it, while the icon keeps its place on the
++ * screen. On an output that does not show 3D the bounce is KDE's own, up and down on the screen with no parallax,
++ * and it follows the pointer from one output to the other and when 3D is switched. The icon is a red square: the
++ * red of each eye's half of a capture is the icon, and the horizontal distance between its centre in the two
++ * halves is its parallax; the bounce is held at a frame of the animation (the highest, 0, and the lowest, 9).
 + */
 +class StartupFeedbackStereoTest : public QObject
 +{

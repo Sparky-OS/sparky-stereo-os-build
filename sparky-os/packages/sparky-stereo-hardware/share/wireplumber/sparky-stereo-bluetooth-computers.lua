@@ -1,8 +1,7 @@
 -- Created by Daniel Ramos (Capitain Jack) and Paweł "pavroo" Pijanowski 2026/11/29
 -- Copyright 2026 under the GNU GPL3 License
--- Sound between two computers over Bluetooth uses a music codec, never the headset (call) profile by itself (row 990; Daniel,
--- 2026-11-28: "transmit using the best codec as well, not \"headset\" low quality - either my prefered or acc"; SBC-XQ is
--- his preferred, "that's the default only between computers, or when a user chooses it for a headset").
+-- Sound between two computers over Bluetooth uses a music codec, never the headset (call) profile by itself: the best codec
+-- both computers share, SBC-XQ first, by default only between computers, or when a person chooses it for a headset.
 -- 51-sparky-stereo-bluetooth-computers.conf gives computers their profile order, which WirePlumber applies only when the
 -- device appears. Bluetooth settings' Connect brings the hands-free profile first: WirePlumber then finds none of the order
 -- and takes the call profile, and when A2DP arrives its Bluetooth autoswitch restores its own first A2DP profile (aptX HD),
@@ -13,8 +12,8 @@
 --   * whenever its list of profiles changes, the first available profile of the order is set.
 -- A profile the person chose stays: one WirePlumber stored for the device (state "default-profile") or the current one when
 -- it was set as the person's (save). Headsets, speakers and phones are not touched.
--- And another computer's Bluetooth nodes never become a default output or input by themselves (row 990, Daniel 2026-11-28:
--- "permission is granted, but not actionated"): WirePlumber ranks Bluetooth nodes 1010 and 2010, one above a machine's first
+-- And another computer's Bluetooth nodes never become a default output or input by
+-- themselves: WirePlumber ranks Bluetooth nodes 1010 and 2010, one above a machine's first
 -- analog card (1009 and 2009), so on a machine whose person never chose a default, the computer that pressed Connect and the
 -- one that did not both moved their default output, and the first its default input, to the other computer. After
 -- WirePlumber's best-node choice, when that choice is another computer's node and nothing the person chose put it there

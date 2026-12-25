@@ -1,6 +1,6 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/23. Copyright 2026 under the GNU GPL3 License.
-# Sparky Stereo OS, row 50 step 5: the source of octave 11.3.0-1+stereo3d3+lc1, the successor of the published
+# The source of octave 11.3.0-1+stereo3d3+lc1, the successor of the published
 # 11.3.0-1+stereo3d2+lc1 (round r1118a; Debian testing and unstable carry 11.3.0-1, the same base): its debian/ kept,
 # overlay-stereo3d3/ adds patch 0004 (each 3D axes of a stereo figure fitted to the person's depth limits, the stereo
 # format on the drawing area only, Enable 3D and the display settings in the figure's Tools menu), the whole series, the

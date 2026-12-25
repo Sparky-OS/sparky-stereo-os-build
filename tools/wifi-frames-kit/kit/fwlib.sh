@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Firmware helpers of the row 1019 kit, sourced after lib.sh.
+# Firmware helpers of the kit, sourced after lib.sh.
 # The card says which firmware it runs in two kernel lines at every driver start (mt76, mt76_connac2_load_patch() and
 # mt76_connac2_load_ram()):
 #   mt7921e 0000:06:00.0: HW/SW Version: 0x8a108a10, Build Time: 20260724143257a       (the patch, ROM part)

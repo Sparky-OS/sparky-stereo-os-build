@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/07
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS: the DisplayXR OpenXR runtime from its release tag (ORDER 58 with 187), with the packaging of
+# Sparky Stereo OS: the DisplayXR OpenXR runtime from its release tag, with the packaging of
 # Sparky-OS/displayxr-packaging, through the Lean Code toolkit (release/build-dh-lean.sh), in a throwaway Debian
 # testing container with the edition's repository pinned at 1001.
 # The source package has four upstream tarballs, each checked before it is used:

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sparky Stereo OS: builds kwin 4:6.7.4-2+stereo3d46+lc1 from the published +stereo3d43+lc1 source package, carrying the s44 patches (ORDER 418), the s45 patches (ORDER 424) and the s46 patches (ORDER 442), none published on its own.
+# Sparky Stereo OS: builds kwin 4:6.7.4-2+stereo3d46+lc1 from the published +stereo3d43+lc1 source package, carrying the s44 patches, the s45 patches and the s46 patches, none published on its own.
 # Created by Daniel Ramos (Capitain Jack) 2026/10/22, updated 2026/11/07.
 # Copyright 2026 under the GNU GPL3 License
 # Source package once (the s43 patches after the series, the XREAL EDIDs in the debian tarball, changelog entry), then the

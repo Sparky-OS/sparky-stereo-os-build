@@ -6,7 +6,7 @@ devices with hardware-accelerated rendering, since color transformations can
 cause severe slowdowns with software rendering.
 
 (adapted from commit 8de14844cf34f9a41358107d203801a2fa1070db)
-Adapted for 6.7.4 and the edition (Sparky Stereo OS row 688):
+Adapted for 6.7.4 and the edition:
 - applied only to an output that has no colour profile source saved yet, so a
   saved source (an earlier generation's sRGB, the person's own choice) is kept;
   upstream sets it whenever a new setup is generated;

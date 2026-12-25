@@ -36,7 +36,7 @@ Last-Update: 2026-12-17
 +        QTest::newRow("3D") << true;
 +    }
 +
-+    // Queue row 873: every tile shows its effect's name, in 2D as in 3D, and a screen reader gets the same name
++    // Every tile shows its effect's name, in 2D as in 3D, and a screen reader gets the same name
 +    // from the tile (its accessible name, with the role of a button).
 +    void nameShowsIn2DAnd3D()
 +    {
@@ -88,7 +88,7 @@ Last-Update: 2026-12-17
          property bool previewFailed: false
          id: delegateItem
  
-+        // The tile's name for a screen reader: the same name the label shows (queue row 873)
++        // The tile's name for a screen reader: the same name the label shows
 +        Accessible.role: Accessible.Button
 +        Accessible.name: WebcamControl.effectName(model.filters || "")
 +        Accessible.onPressAction: delegateItem.choose()

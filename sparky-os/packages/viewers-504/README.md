@@ -1,4 +1,4 @@
-# Viewers: unmarked pictures and the picture area's background (ORDER 504)
+# Viewers: unmarked pictures and the picture area's background
 
 stereo-layer 1.17.3-1+lc1 (built with `../depth-source/stereo-layer-source.sh` and `build.sh stereo-layer`), gwenview 4:26.04.0-1+stereo3d9+lc1 and kio-extras 4:26.04.0-1+stereo3d5+lc1.
 

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/11. Copyright 2026 under the GNU GPL3 License.
-# +16 (row 687): the published +15 and overlay-stereo3d16 (patch s16-0001, the colour intensity).
+# +16: the published +15 and overlay-stereo3d16 (patch s16-0001, the colour intensity).
 # Usage: prepare-source-16.sh INPUT_DIR OUT_DIR TOOLKIT
 # INPUT_DIR holds the published +15+lc1 source closure (round r1208a's pool). TOOLKIT is sparky-os.
 set -euo pipefail

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/14
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, ORDER 551: the +lc1 source of kf6-kimageformats 6.30.0-1+stereo3d7 (ORDER 526's JPS descriptor
+# The +lc1 source of kf6-kimageformats 6.30.0-1+stereo3d7 (the JPS descriptor
 # writer and shared JPEG codec, ../jps-descriptor) from the published +stereo3d5+lc1 source: that recipe's
 # prepare-source.py gives the plain +stereo3d7, and Lean Code prepares it with this tree's toolkit. Runs inside the Lean
 # Code migration container (round.sh starts it): /in holds the published source set, /toolkit is sparky-os, /out receives
@@ -9,7 +9,7 @@
 set -euo pipefail
 export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com
 RECIPE=/toolkit/packages/jps-descriptor
-# the date of this source is its recipe's (ORDER 421b)
+# the date of this source is its recipe's
 : "${SOURCE_DATE_EPOCH:?the date of the jps-descriptor recipe (repo/reproducible.py epoch)}"
 export SOURCE_DATE_EPOCH
 W=$(mktemp -d /tmp/kimageformats-source-XXXXXX)

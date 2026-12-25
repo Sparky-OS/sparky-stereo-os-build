@@ -4,7 +4,7 @@
 # Last update 2026/11/02
 """The NVIDIA branch the plan picks for a Turing, a Pascal, a Maxwell (laptop), a Kepler and an unknown card, from the
 fixtures in tests/fixtures (lspci -Dnnv lines with the cards' real PCI IDs and subsystems; the machines are synthetic), with
-the installed tool in a container, --dry-run only (ORDER 354). The open modules for Turing and newer; NVIDIA's 580 driver for
+the installed tool in a container, --dry-run only. The open modules for Turing and newer; NVIDIA's 580 driver for
 Maxwell, Pascal and Volta, with both drivers said as the person's choice and the default marked; nouveau, with the reason,
 for Kepler and for a card in none of NVIDIA's tables. On sparky-stereo-hardware 0.1.16 the Pascal and Maxwell cases fail:
 those cards get no driver offer."""
@@ -26,7 +26,7 @@ def plan(name, *extra):
     kinds = {}
     for line in lines:
         kind, _, value = line.partition('\t')
-        # the lights actions (OpenRGB with the session, the SMBus: ORDER 108, milestone 6) are not NVIDIA's; the fixtures' Corsair keyboard raises them
+        # the lights actions (OpenRGB with the session, the SMBus) are not NVIDIA's; the fixtures' Corsair keyboard raises them
         if kind == 'action' and value in ('openrgb-session', 'i2c-dev'):
             continue
         kinds.setdefault(kind, []).append(value)
@@ -44,7 +44,7 @@ def check(name, condition, what):
 out, lines, kinds = plan('nvidia-turing-gtx1660s')
 check('turing', kinds.get('action') == ['nvidia-open'], "the edition's open modules (action nvidia-open), and nothing else")
 check('turing', 'choice' not in kinds, 'no choice between drivers: the open modules have HDMI 3D')
-# The partner engine's runner is the hardware's answer for the Partners page, never a package of this setup (ORDER 70)
+# The partner engine's runner is the hardware's answer for the Partners page, never a package of this setup
 check('turing', [p.split('\t')[0] for p in kinds.get('partner', [])] == ['ollama-cuda'],
       'the partner line names ollama-cuda, the CUDA 13 runner, for the Partners page')
 check('turing', 'ollama-cuda' not in kinds.get('package', []), 'the setup does not install the runner itself')

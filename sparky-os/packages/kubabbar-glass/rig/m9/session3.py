@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""session3.py STEP: milestone 3's steps inside a real login (rig/m9/probe-m3.sh), with the session's own environment
+"""session3.py STEP: the steps inside a real login (rig/m9/probe-m3.sh), with the session's own environment
 (plasmashell's), results in $CASE. Shares session2.py's helpers.
   bars            a GTK 3 and a GTK 4 program with a scrolled list (bars.py), on Wayland, left alone with the pointer at
                   the screen's corner: what GTK resolved (overlay scrolling, the bar's classes and opacity) into
@@ -8,7 +8,7 @@
                   look (bars-gtk4-theme.json, bars-shot-gtk4-theme.png), what the settings
                   portal serves (bars-portal.json), and the settings the sync wrote (bars-settings.json: both
                   settings.ini files, dconf's value, the sync's record, the portal's names on the bus)
-  greeter-family  SDDM's greeter in test mode with Kubabbar Glass's own theme (row 945), a Wayland window of the session:
+  greeter-family  SDDM's greeter in test mode with Kubabbar Glass's own theme, a Wayland window of the session:
                   its log (greeter-family.log) and a capture (greeter-family.png)
   dock            every launcher of the desktop's task managers, and whether its desktop entry is on the system (dock.json)"""
 import json

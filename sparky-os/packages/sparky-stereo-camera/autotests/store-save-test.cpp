@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The camera store (row 682, continuation 9): a choice is written and read back; a configuration folder the person cannot
+// The camera store: a choice is written and read back; a configuration folder the person cannot
 // write is said with the file's name, never taken as saved (the Camera page 0.1.7 answered 0 and kept nothing when a
 // ~/.config made by root stood in the way).
 #include "camerastore.h"

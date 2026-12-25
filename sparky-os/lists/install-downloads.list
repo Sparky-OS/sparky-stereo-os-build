@@ -1,5 +1,5 @@
-# Downloads the edition installs by default on the person's machine while it is installed, never on the image (queue
-# row 748): iso-build/rootfs.sh pins them away while the image is built, the installer's model step installs them
+# Downloads the edition installs by default on the person's machine while it is installed, never on the
+# image: iso-build/rootfs.sh pins them away while the image is built, the installer's model step installs them
 # (calamares-settings-sparky-stereo, lib/install-downloads), and sparky-stereo-desktop recommends them, so a machine
 # installed before they were on this list gets them at its next full upgrade (apt installs a newly added Recommends).
 # Each carries the install-download declaration; one package per line.

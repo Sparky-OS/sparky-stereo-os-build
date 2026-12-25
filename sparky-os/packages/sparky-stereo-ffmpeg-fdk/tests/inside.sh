@@ -3,7 +3,7 @@
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/10/08
 # Copyright 2026 under the GNU GPL3 License
 # The end-to-end test of sparky-stereo-ffmpeg-fdk, inside a debian:testing container (root) that has deb-multimedia
-# configured (the proof base of the media-on-dmo lane: dmo-setup.sh), with the test repositories of make-test-repos.sh
+# configured (the media stack's proof base: dmo-setup.sh), with the test repositories of make-test-repos.sh
 # mounted at /repo2, /repo2-no386 and /repo3, the helper and a stand-in for sparky-stereo-apt in /pkgs, the edition's pins
 # in /pins and this folder in /tests. Run it with run-tests.sh. I386=1 adds the 32-bit libraries to the computer.
 # What it proves, each with a check that can fail:

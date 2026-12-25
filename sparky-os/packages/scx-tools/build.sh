@@ -7,7 +7,7 @@ set -euo pipefail
 : "${SPARKY_LC_ARCHIVE_CONFIG:?signed archive configuration for the link gate}"
 : "${SPARKY_LC_SCRATCH:?private link-gate scratch directory}"
 HERE=$(cd "$(dirname "$0")" && pwd)
-# The source is dated by its recipe, never by the clock (ORDER 421b): SOURCE_DATE_EPOCH, else the last commit touching this folder.
+# The source is dated by its recipe, never by the clock: SOURCE_DATE_EPOCH, else the last commit touching this folder.
 REPRO=$HERE/../../repo/reproducible.py
 SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(python3 "$REPRO" epoch "$HERE")}
 export SOURCE_DATE_EPOCH

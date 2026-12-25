@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-# order990-po.py KDECONNECT_SRC BLUEDEVIL_SRC OUT_DIR: the edition's catalogue entries for queue row 990 (a pairing only by
+# order990-po.py KDECONNECT_SRC BLUEDEVIL_SRC OUT_DIR: the edition's catalogue entries (a pairing only by
 # a person's choice; requests that say who asks and what accepting grants), in the nine languages besides English, added to
 # the catalogues of KDE Connect 26.04.3 (core, kded, cli, app) and bluedevil 6.7.4, written as two patches:
 # OUT_DIR/kdeconnect-order990.po.patch and OUT_DIR/bluedevil-order990.po.patch (paths relative to each source's root).

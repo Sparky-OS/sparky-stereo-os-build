@@ -132,14 +132,14 @@ void MachineRecordTest::theA10IsAKnownModel()
     QCOMPARE(known.name, u"lenovo-ideapad-310-15abr"_s);
     QCOMPARE(known.vendor, u"LENOVO"_s);
     QCOMPARE(known.gpus, (QStringList{u"1002:6660"_s, u"1002:9874"_s}));
-    // ORDER 234: the R5 M430 dropped about a ninth of the frames of the Carrizo that drives the screens, and
+    // The R5 M430 dropped about a ninth of the frames of the Carrizo that drives the screens, and
     // copying decoded pictures back dropped more than software decoding
     QCOMPARE(known.record.bestGpu, u"1002:6660"_s);
     QCOMPARE(known.record.copyBack, std::optional<bool>(false));
     QCOMPARE(known.record.model, u"Lenovo ideapad 310-15ABR"_s);
     QVERIFY(known.record.measurement.contains(u"589.6"_s));
     QVERIFY(known.record.measurement.contains(u"65.3"_s));
-    // ORDER 70: for the partners the Carrizo was fastest (the main session's run of 2026-11-21, qwen3.5:2b, three runs)
+    // For the partners the Carrizo was fastest (measured on 2026-11-21, qwen3.5:2b, three runs)
     QCOMPARE(known.record.partnersBestGpu, u"1002:9874"_s);
     QCOMPARE(known.record.partnersModel, u"qwen3.5:2b"_s);
     QVERIFY(known.record.partnersMeasurement.contains(u"3.73"_s));

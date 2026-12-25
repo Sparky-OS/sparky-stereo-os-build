@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/18
-# plasma-workspace 4:6.7.4-2+stereo3d10+lc1 (ORDER 108 milestone 12 round 3): the staged +stereo3d9 source plus patches/s10-0001 (the system tray's menu opens on every right click).
-# Same shape as build-job-defaults.sh, one step on: the predecessor is the accepted +stereo3d9 stage (ORDER 684) mounted at /predecessor, its .dsc pinned by hash.
+# plasma-workspace 4:6.7.4-2+stereo3d10+lc1: the staged +stereo3d9 source plus patches/s10-0001 (the system tray's menu opens on every right click).
+# Same shape as build-job-defaults.sh, one step on: the predecessor is the earlier +stereo3d9 stage mounted at /predecessor, its .dsc pinned by hash.
 # Copyright 2026 under the GNU GPL3 License
 # Inside an isolated build container; /work is owned scratch, /repo the published tree, /predecessor the staged +stereo3d9 files, /toolkit sparky-os.
 set -euo pipefail

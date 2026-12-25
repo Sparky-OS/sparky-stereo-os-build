@@ -1,6 +1,6 @@
 #!/bin/bash
 # Sparky Stereo OS: libxext 2:1.3.4-1+stereo3d1, Debian's 2:1.3.4-1 with the Generic Event extension's record kept for the
-# life of the process (queue row 762c), built with Lean Code.
+# life of the process, built with Lean Code.
 # Created by Daniel Ramos (Capitain Jack) 2026/11/21
 # Copyright 2026 under the GNU GPL3 License
 # Runs inside the Lean Code migration container; build.sh starts it. /work is the job folder, /src Debian's source package,

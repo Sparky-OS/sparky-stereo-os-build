@@ -3,7 +3,7 @@
 # Copyright 2026 under the GNU GPL3 License
 # Usage: prepare-source-14.sh STAGED_SOURCE_DIR OUT TOOLKIT
 # The successor of the +stereo3d13 source that publication round r1116a carries: Display Settings' two 3D switches
-# (the 3D switches and every other string the edition adds to Display Settings) in Spanish (ORDER 507b).
+# (the 3D switches and every other string the edition adds to Display Settings) in Spanish.
 set -euo pipefail
 export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com
 HERE=$(cd "$(dirname "$0")" && pwd)

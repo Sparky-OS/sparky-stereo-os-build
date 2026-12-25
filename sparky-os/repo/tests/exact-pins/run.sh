@@ -1,5 +1,5 @@
 #!/bin/bash
-# check-exact-pins.py (row 944) on small fixture indexes: the codec pinned to PipeWire 1.6.9-2 against a testing that moved
+# check-exact-pins.py on small fixture indexes: the codec pinned to PipeWire 1.6.9-2 against a testing that moved
 # to 1.6.11-2 is a FAIL (red); its successor pinned to 1.6.11-2 passes, with a WARN when unstable already has 1.6.12-1;
 # a pin satisfied by a versioned Provides passes; a pin on a package no index has is a NOTE; a pin on an edition package
 # is judged against the edition's own records. Plain Python on the host, no network.

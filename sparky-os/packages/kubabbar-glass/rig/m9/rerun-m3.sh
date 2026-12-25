@@ -1,8 +1,8 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-only
-# rerun-m3.sh BEFORE AFTER OUT [CASE...]: Kubabbar Glass 9 milestone 3's proof (queue row 147, with row 945), from the
-# packages installed in two proof rig images (the stereo-proof-rig's login-splash/mkrig.sh): BEFORE, the published round
-# with milestone 2's stage and the portal packages the edition's image ships; AFTER, the same with this milestone's stage
+# rerun-m3.sh BEFORE AFTER OUT [CASE...]: Kubabbar Glass 9's proof of the bars and the greeter, from the
+# packages installed in two proof rig images (the stereo-proof-rig's login-splash/mkrig.sh): BEFORE, the published packages with the staged ones
+# and the portal packages the edition's image ships; AFTER, the same with the staged packages
 # (gtk4 +stereo3d4, sparky-stereo-gtk, the family look, its menu bar, Kubabbar Glass 9) and the Stereo Browser. Every case
 # runs on both images, into OUT/before and OUT/after; the rows the before image must fail are the red ones. Logins are
 # fresh, each in a container of its own (login-splash/run-case.sh), KWin on the NVIDIA card through CDI, the session's

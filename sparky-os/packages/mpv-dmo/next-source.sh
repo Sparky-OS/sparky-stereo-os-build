@@ -1,8 +1,8 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/15
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS: the next +lc1 source of mpv-dmo, +stereo3d12 (row 137): the published +stereo3d11+lc1 source
-# (row 835) unpacked, patch 0064 (the render API's stereo view parameter, ours: upstream has none) appended to its
+# Sparky Stereo OS: the next +lc1 source of mpv-dmo, +stereo3d12: the published +stereo3d11+lc1 source
+# unpacked, patch 0064 (the render API's stereo view parameter, ours: upstream has none) appended to its
 # series, libmpv-dev's Depends completed with the two development packages mpv.pc requires and it did not name
 # (libmedia-gpu-route-dev, libstereo-av-dev: without them `pkg-config --cflags mpv` fails), the changelog entry of the
 # plain version then the Lean Code entry on top of that history (repo/lc-successor.py --in-place --overlay), so the old

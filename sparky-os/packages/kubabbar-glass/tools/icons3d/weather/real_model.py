@@ -116,7 +116,7 @@ def moon_spec(params, by):
 CLOUD_PIGMENTS = ('e7eef4', 'b9c6d8', '8797b1', '65748e')
 # The lift depends on the light that falls on the cloud too (the day sun lamp is twice the sky's), so a cloud of one
 # darkness reads alike under the sun, the sky and the Moon.
-# Measured against the approved modelled look on #020202 and #f0f0f0 (continuation 4, scripts/fable-legibility.py):
+# Measured against the modelled look on #020202 and #f0f0f0 (scripts/fable-legibility.py):
 # lifts that leave every name at least 0.6 of the modelled look's share of legible pixels at 22 and 64 px, keep the
 # day cloud lighter than its night twin (+0.08 to +0.12 luminance at 22 px) and the night one bluer.
 CLOUD_LIFT = {'sun': {0: .5, 1: .3, 2: .2, 3: .05}, 'sky': {0: .5, 1: .7, 2: .45, 3: .45},

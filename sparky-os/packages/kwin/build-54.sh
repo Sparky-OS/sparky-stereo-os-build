@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sparky Stereo OS: build kwin 4:6.7.4-2+stereo3d54+lc1 from the accepted +stereo3d53+lc1 source and the s54 versioned-event patches (ORDER 487b).
+# Sparky Stereo OS: build kwin 4:6.7.4-2+stereo3d54+lc1 from the earlier +stereo3d53+lc1 source and the s54 versioned-event patches.
 # Created by Daniel Ramos (Capitain Jack) 2026/10/22, updated 2026/11/09.
 # Copyright 2026 under the GNU GPL3 License
 # Source package once (the s54 patches after the series, the XREAL EDIDs in the debian tarball, changelog entry), then the

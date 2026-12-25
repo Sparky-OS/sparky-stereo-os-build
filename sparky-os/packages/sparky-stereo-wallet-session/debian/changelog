@@ -1,6 +1,6 @@
 sparky-stereo-wallet-session (0.2.9) unstable; urgency=medium
 
-  * The carry waits for the person's answer (queue row 1031). An automatic login unlocks
+  * The carry waits for the person's answer. An automatic login unlocks
     neither GNOME Keyring's saved collections nor KDE Wallet: the carry asks for each in that
     store's own password window (Secret Service Unlock and Prompt), the old store first, and
     waits, with no time limit and no polling, for the store's Prompt.Completed and
@@ -21,8 +21,8 @@ sparky-stereo-wallet-session (0.2.9) unstable; urgency=medium
 
 sparky-stereo-wallet-session (0.2.8) unstable; urgency=medium
 
-  * The wallet as Daniel accepted it on 2026-11-29 (queue rows 66 and 683), without its development
-    mark: the same sources as 0.2.8~dev1, for the publication round after r1128a (queue row 1001).
+  * The wallet without its development
+    mark: the same sources as 0.2.8~dev1, for the publication round after r1128a.
 
  -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sun, 29 Nov 2026 16:45:00 +0000
 

@@ -1,6 +1,6 @@
 # gimp-stereo-pictures: the stereo pictures plug-in for GIMP 3
 
-The plug-in that opens and saves stereo photographs (MPO, JPS, PNS) as "Left eye" and "Right eye" layers and edits side-by-side pictures one eye at a time or both eyes alike (queue row 101, round 1), packaged from a source package for the first time (queue row 137 with row 148, the stereo GIMP's milestone 1).
+The plug-in that opens and saves stereo photographs (MPO, JPS, PNS) as "Left eye" and "Right eye" layers and edits side-by-side pictures one eye at a time or both eyes alike, packaged from a source package for the first time.
 The edition's GIMP (package `gimp`, recipe `../gimp`) shows these images per eye.
 
 - **Source:** the plug-in's code lives in [Sparky-OS/PhotoGIMP](https://github.com/Sparky-OS/PhotoGIMP), branch `order137e`; `source.pin` names the commit and the two trees taken, and `make-source.sh` refuses any other.

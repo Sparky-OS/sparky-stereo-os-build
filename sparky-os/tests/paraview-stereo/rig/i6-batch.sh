@@ -1,5 +1,5 @@
 #!/bin/bash
-# Item 6 (row 50 step 5): jmol +stereo3d2 and python3-stereo-matplotlib 0.1.1 from the stage (image sci50f-rig:green-i6).
+# Item 6: jmol +stereo3d2 and python3-stereo-matplotlib 0.1.1 from the stage (image sci50f-rig:green-i6).
 # The pair once each, the told-once sentences in de and ja, the loaders for all eight languages. Builds are paused meanwhile.
 S=/var/lib/sparky-lanes/science-paraview-50f; cd $S
 export DOCKER_HOST=unix:///K3D/partners/queue/science-paraview-edition-build-and-vtk-draw-buffer-50f/docker.sock

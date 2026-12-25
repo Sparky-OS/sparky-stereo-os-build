@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/15
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, ORDER 581: builds kio-extras 4:26.04.0-1+stereo3d6+lc1, whose image thumbnailer does not announce a plain read as a
+# Builds kio-extras 4:26.04.0-1+stereo3d6+lc1, whose image thumbnailer does not announce a plain read as a
 # pair, through Lean Code with the link and start gate (../depth-source/build.sh), after ../thumbnails-576/round.sh:
 #   1. kio-extras (next-source.sh from the published +stereo3d5+lc1), built against the published stereo layer
 # Usage: round.sh WORK PUBLISHED_TREE ARCHIVE_DIR [STEP...]

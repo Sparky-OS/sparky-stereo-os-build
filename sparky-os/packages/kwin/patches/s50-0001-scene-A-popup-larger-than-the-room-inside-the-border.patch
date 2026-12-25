@@ -5,7 +5,7 @@ Subject: [PATCH 1/8] scene: A popup larger than the room inside the border
  keeps its level
 
 A menu taller or wider than the output leaves room for inside the invisible
-border (ORDER 418) touches the output's edge whatever KWin does, so the edge
+border touches the output's edge whatever KWin does, so the edge
 rule flattened it to the screen's level: it was left out of the share of the
 popped limit and, as a sub-menu, was drawn at the screen while its parent was
 popped, behind it. Measured on the packaged +39 and +46 with a chain of
@@ -27,9 +27,9 @@ index 0b35dc8cf2..779a89de62 100644
  }
  
 +// Whether the edge rule flattens @a window to the screen's level: a popped thing that touches its output's edge. A popup that cannot
-+// fit inside the invisible border of an output (ORDER 418), a menu taller or wider than the room the border leaves, is the exception:
-+// where the client lets the positioner resize it, ORDER 418's bounds fit it inside the border; otherwise it keeps its place, and it
-+// keeps its level and its place in front of what it was opened from (Daniel, 2026-11-08), where the edge rule dropped it behind its
++// fit inside the invisible border of an output, a menu taller or wider than the room the border leaves, is the exception:
++// where the client lets the positioner resize it, the bounds fit it inside the border; otherwise it keeps its place, and it
++// keeps its level and its place in front of what it was opened from, where the edge rule dropped it behind its
 +// parent to the screen's level.
 +static bool edgeFlattens(const Window *window)
 +{

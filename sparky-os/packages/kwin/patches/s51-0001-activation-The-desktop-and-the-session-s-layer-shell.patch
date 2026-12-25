@@ -80,9 +80,9 @@ index 0000000000..04de1c547f
 +{
 +
 +/**
-+ * The first windows of a session open on the screen marked main in Display Settings, also when Plasma's desktop windows come first
-+ * (Daniel, 2026-11-08, after rebooting onto kwin +stereo3d50: "we're back and it's not solved"; "I even left the windows that open
-+ * when I start"). Plasma maps one desktop window per output, in the order its screens come in, and the first one found KWin without
++ * The first windows of a session open on the screen marked main in Display Settings, also when Plasma's desktop windows come first (seen
++ * after rebooting onto kwin
++ * +stereo3d50). Plasma maps one desktop window per output, in the order its screens come in, and the first one found KWin without
 + * an active window, so Workspace::addWaylandWindow() activated it and Workspace::setActiveWindow() moved the active output to the
 + * output of that desktop. A program mapped after it, the KDE Wallet prompt or an autostart program, opened on that output, whatever
 + * the order of Display Settings said, until the pointer moved. A desktop that is activated only because nothing else is active is

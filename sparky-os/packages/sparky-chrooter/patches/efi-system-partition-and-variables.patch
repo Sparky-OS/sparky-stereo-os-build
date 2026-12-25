@@ -13,9 +13,9 @@ Description: Mount the target's EFI system partition and the firmware's variable
  umount -R /mnt, already run when Chrooter closes, unmounts both before /sys.
  A BIOS Live session runs no new line.
  The line is English: Sparky Chrooter reads its sentences from lang/* and
- this change adds none to them (listed in the hand-back of queue row 890).
+ this change adds none to them.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
-Origin: vendor, Sparky Stereo OS (queue row 890)
+Origin: vendor, Sparky Stereo OS
 Bug-Upstream: none found on 2026-12-18: github.com/sparkylinux/sparky-chrooter has no issue or pull request, and master (a8334cc3, bin/sparky-chrooter) is 0.1.20
 Forwarded: no
 Last-Update: 2026-12-18

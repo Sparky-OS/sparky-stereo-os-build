@@ -33,7 +33,7 @@ Fixes: 5dd7caf0bdc5 ("kprobes: Skip clearing aggrprobe's post_handler in kprobe-
 Cc: stable@vger.kernel.org
 Signed-off-by: Masami Hiramatsu (Google)
 Signed-off-by: Sasha Levin
-[ORDER 606: stable-rc linux-7.3.y 373483383a (v7.3.8-rc1, upstream f60f98881b54), in no 7.3.y release on 2026-12-04 (kernel.org: latest stable 7.3.7); carried because it completes the fix of CVE-2022-49779 (its Fixes: names 5dd7caf0bdc5, that CVE's fix, which v7.3.7 has). Stable's own diff and message; the header and trailers name people without their addresses (the house rule for carried headers); applies strictly on v7.3.7 + groups 01-50 in this order. Drop it when the release this kernel moves to has it.]
+[stable-rc linux-7.3.y 373483383a (v7.3.8-rc1, upstream f60f98881b54), in no 7.3.y release on 2026-12-04 (kernel.org: latest stable 7.3.7); carried because it completes the fix of CVE-2022-49779 (its Fixes: names 5dd7caf0bdc5, that CVE's fix, which v7.3.7 has). Stable's own diff and message; the header and trailers name people without their addresses (the house rule for carried headers); applies strictly on v7.3.7 + groups 01-50 in this order. Drop it when the release this kernel moves to has it.]
 ---
  kernel/kprobes.c | 55 +++++++++++++++++++++++++++++++++++++++---------
  1 file changed, 45 insertions(+), 10 deletions(-)

@@ -7,7 +7,7 @@ toolkit=$(realpath "$here/../..")
 published=${CALAMARES_SOURCE:?directory containing the published Calamares source closure}
 out=$(realpath "${OUT:?empty output directory}")
 # The published +stereo3d4 source already carries patches/automatic-swap.patch (this recipe's +stereo3d4 step);
-# +stereo3d5 adds patches/sudo-without-password.patch (queue row 659).
+# +stereo3d5 adds patches/sudo-without-password.patch.
 base=3.4.3~sparky9~4-1+stereo3d4+lc1
 version=3.4.3~sparky9~4-1+stereo3d5+lc1
 dsc="$published/calamares_$base.dsc"

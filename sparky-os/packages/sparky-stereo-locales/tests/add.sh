@@ -1,5 +1,5 @@
 #!/bin/bash
-# sparky-stereo-locales 0.3.0 (ORDER 252c, J8): --add, and the manual pages and Tesseract files as language packages.
+# sparky-stereo-locales 0.3.0: --add, and the manual pages and Tesseract files as language packages.
 # Runs in a throwaway container (root, no network) that has dpkg-dev: the edition's package list (languages.list) is
 # turned into empty stand-in packages of the same names in a local apt repository, so apt installs and purges for real.
 # Usage: DEB=/path/sparky-stereo-locales.deb LIST=/path/lists/languages.list add.sh   (/srv/standin/repo is built when absent)

@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
 # SPDX-License-Identifier: GPL-3.0-or-later
-# kwin 4:6.7.4-2+stereo3d74: the successor of row 1034's staged +73, for rows 642 and 1105 (window-inside-screen/).
+# kwin 4:6.7.4-2+stereo3d74: the successor of the staged +73 (window-inside-screen/).
 # A window that resizes itself (a player growing to its film's size) is centred on where it stood and kept where the
 # person can reach it, as upstream KWin does since 6.8: Vlad Zahorodnii's 18b044c2 and 1073df28 with the upstream
 # commits they stand on and upstream's two test fixes made for them, carried as upstream's own patches (s74-0001..0024),
@@ -32,7 +32,7 @@ for name in "${series[@]}"; do
     cp "$here/window-inside-screen/$name" "$overlay/patches/"
     printf '%s\n' "$name" >> "$overlay/patches/series"
 done
-# ORDER 451: the copyright file names our own patches only; a carried upstream commit stays its author's (s74-0001..0027)
+# The copyright file names our own patches only; a carried upstream commit stays its author's (s74-0001..0027)
 cp -r "$work/base/debian/patches/." "$work/prov-patches"
 cp "$overlay/patches/"*.patch "$work/prov-patches/"
 mkdir -p "$work/prov/debian"

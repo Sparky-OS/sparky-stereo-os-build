@@ -1,5 +1,5 @@
 #!/bin/bash
-# Queue row 705, the proof as a person meets it: every row in a fresh container of the old-state image (prepare.sh).
+# The proof as a person meets it: every row in a fresh container of the old-state image (prepare.sh).
 # Usage: run.sh [ROW...]   (no ROW: all of them; rows.sh names them)
 # Environment: NEW (a folder with the sparky-stereo-apt .deb under test: the new build is green, the published one red),
 #   REPO (the published tree, read-only), OLD_VERSION (the published sparky-stereo-apt in REPO), KEYS (a folder with

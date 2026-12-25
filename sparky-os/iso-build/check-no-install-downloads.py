@@ -3,10 +3,9 @@
 # Copyright 2026 under the GNU GPL3 License
 """Refuse install-time download packages and downloaded FlightGear or Microsoft core-font data on an image.
 
-Daniel, 2026-11-04: "if the user choosed on install to include the games, that's already during install, so no big deal, and
-yes, we will not ship with the iso heavy files ... aiming to max out at 7.5 Gb"; memory image-ships-our-stereo-programs:
-"TORCS and FlightGear stay out". A package declares its install-time download in its control file (Sparky-Install-Download-Size
-and Sparky-Install-Download-Source, sparky-stereo-apt's reader); a package that does so runs a download in its postinst, which an
+The ISO carries no heavy data files (the aim is 7.5 GB at most), so TORCS and FlightGear stay out of it; a person who chooses
+the games during the installation downloads their data there. A package declares its install-time download in its control
+file (Sparky-Install-Download-Size and Sparky-Install-Download-Source, sparky-stereo-apt's reader); a package that does so runs a download in its postinst, which an
 image build must never do: it would put the data on the ISO or fail the build. This gate reads the image's dpkg status
 (dpkg keeps the fields) and refuses every installed package that declares one, and the data folder FlightGear's downloader
 fills.

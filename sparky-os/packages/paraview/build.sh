@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sparky Stereo OS, ORDER 50 step 5: paraview 6.1.1+dfsg1-3+stereo3d2+lc1, Debian testing's own source plus patches/ (one
+# Paraview 6.1.1+dfsg1-3+stereo3d2+lc1, Debian testing's own source plus patches/ (one
 # stereo output, the declared pair: Enable 3D, the View menu's two entries, ParaView's own output formats not offered) and
 # ../../translations/paraview-stereo.po.patch (the sentences in the gettext domain paraview-stereo). The source and the
 # architecture-dependent packages are built (--build=source,any): paraview-doc is Debian's, unchanged.
@@ -32,7 +32,7 @@ c = c.replace(old, '               gettext,\n' + old, 1)
 old = 'Package: paraview\nArchitecture: any\nDepends: tclsh,\n'
 assert c.count(old) == 1, 'Debian control changed'
 # the View menu's "3D display settings..." runs kcmshell6 (libkf6kcmutils-bin) with KScreen's page (kcm_kscreen, in kscreen);
-# kde-cli-tools as the main session's ruling names it (kscreen depends on it too)
+# kde-cli-tools (kscreen depends on it too)
 c = c.replace(old, old + '         kde-cli-tools,\n         kscreen,\n         libkf6kcmutils-bin,\n', 1)
 Path('debian/control').write_text(c)
 i = Path('debian/paraview.install').read_text()

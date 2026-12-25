@@ -1,8 +1,8 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/02
 # Copyright 2026 under the GNU GPL3 License
-# Builds sparky-stereo-problems (ORDER 350): the engine every package of the edition hands its failures to. The core
-# is Zig (cgm-zig, Daniel's Zig; ZIG names it, `zig` by default), built twice from the same source: the command and
+# Builds sparky-stereo-problems: the engine every package of the edition hands its failures to. The core
+# is Zig (cgm-zig; ZIG names it, `zig` by default), built twice from the same source: the command and
 # the private C library. Then its own message catalogs (with the command just built), the source package, provenance
 # and Lean Code's build-tree. Needs zig, libsystemd-dev, dpkg-dev and python3.
 # Last update 2026/11/30
@@ -26,7 +26,7 @@ mkdir -p "$D/usr/libexec/$PACKAGE" "$D/usr/bin" "$D/$PRIVATE" "$D/usr/include" "
 	"$D/usr/share/polkit-1/actions" "$D/usr/share/doc/$PACKAGE"
 JOBS=${JOBS:-4}
 # -mcpu=baseline: without it Zig builds for the processor of the machine that builds, and the engine, with every program
-# that loads it, dies of an illegal instruction on an older one (ORDER 658); cpu-baseline.py below refuses such a build
+# that loads it, dies of an illegal instruction on an older one; cpu-baseline.py below refuses such a build
 (cd "$HERE/src" && "$ZIG" build-exe main.zig -lc -lsystemd -O ReleaseSafe -mcpu=baseline -j"$JOBS" \
 	--name $PACKAGE -femit-bin="$WORK/bin/$PACKAGE") 2>&1 | grep -v '^info: threads' || :
 (cd "$HERE/src" && "$ZIG" build-lib -dynamic capi.zig -lc -lsystemd -O ReleaseSafe -mcpu=baseline -j"$JOBS" \
@@ -58,7 +58,7 @@ install -m 644 "$HERE/python/sparky_stereo_problems.py" "$D/usr/lib/python3/dist
 	--subject LOCAL29 --subject LOCAL1=LOCAL4,LOCAL72 --subject LOCAL2=LOCAL13,LOCAL21,LOCAL59 --subject LOCAL3=LOCAL15
 install -m 644 "$HERE/systemd/system/service.d/50-sparky-stereo-problems.conf" "$D/usr/lib/systemd/system/service.d/"
 install -m 644 "$HERE/systemd/system/sparky-stereo-problems-failed@.service" "$D/usr/lib/systemd/system/"
-# a failed hibernation that the unit survives by suspending (ORDER 446)
+# a failed hibernation that the unit survives by suspending
 for u in systemd-suspend-then-hibernate systemd-hybrid-sleep; do
 	mkdir -p "$D/usr/lib/systemd/system/$u.service.d"
 	install -m 644 "$HERE/systemd/system/sleep-attempt.conf" "$D/usr/lib/systemd/system/$u.service.d/50-sparky-stereo-problems.conf"
@@ -166,7 +166,7 @@ clean:
 build:
 EOS
 chmod +x "$S/debian/rules"
-# A native package is dated by its own newest changelog entry (ORDER 421b); the tree is normalized so the checkout time and the umask stay out
+# A native package is dated by its own newest changelog entry; the tree is normalized so the checkout time and the umask stay out
 SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(python3 "$REPRO" changelog "$S/debian/changelog")}
 export SOURCE_DATE_EPOCH
 python3 "$REPRO" normalize "$SOURCE_DATE_EPOCH" "$S"
@@ -174,6 +174,6 @@ python3 "$REPRO" normalize "$SOURCE_DATE_EPOCH" "$S"
 cp "$WORK/${PACKAGE}_${VERSION}.dsc" "$WORK/${PACKAGE}_${VERSION}.tar.xz" "$OUT/"
 
 "$HERE/../../repo/provenance.sh" --tree "$D"
-# Lean Code 0.1.24 reads Zig with Zig's own tokenizer: the same compiler as the build (ORDER 352a)
+# Lean Code 0.1.24 reads Zig with Zig's own tokenizer: the same compiler as the build
 LEAN_ZIG=${LEAN_ZIG:-$ZIG} PYTHONPATH="$HERE/../..${PYTHONPATH:+:$PYTHONPATH}" python3 -m lean.release build-tree "$D" "$OUT"
 sync

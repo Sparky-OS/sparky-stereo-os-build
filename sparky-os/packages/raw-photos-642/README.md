@@ -1,9 +1,9 @@
-# raw-photos-642: the edition's LibRaw consumers on libraw27 (queue row 642)
+# raw-photos-642: the edition's LibRaw consumers on libraw27
 
 The two sources of the edition that link LibRaw, rebuilt on the edition's libraw27 ([../libraw](../libraw/)), so a Nikon High Efficiency raw photo opens in Gwenview and every Qt program:
 
 - kf6-kimageformats 6.32.0-1+stereo3d2+lc1, from the published 6.32.0-1+stereo3d1+lc1: `kimg_raw.so`, the raw reader of every Qt program;
-- libkdcraw 26.04.0-1+stereo3d2+lc1, from the staged 26.04.0-1+stereo3d1+lc1 (Canon CR3 in the raw list, continuation 12): Gwenview's raw loading and Dolphin's raw thumbnails (`rawthumbnail`).
+- libkdcraw 26.04.0-1+stereo3d2+lc1, from the staged 26.04.0-1+stereo3d1+lc1 (Canon CR3 in the raw list): Gwenview's raw loading and Dolphin's raw thumbnails (`rawthumbnail`).
 
 There is no code change: `next-source.sh` raises each source's one `libraw-dev` build dependency to `libraw-dev (>= 0.23.0~)` (repo/lc-successor.py `--in-place --depends`), so a later rebuild cannot link Debian's libraw25 without saying so, and adds the changelog entry from `changelog/SOURCE.items`.
 Both move together: Gwenview links libkdcraw and loads Qt's raw reader in one process, and LibRaw's unversioned symbols must come from one generation there (the libraw README says what was measured).

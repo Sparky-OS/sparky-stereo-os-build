@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """Which of the card's frames come back acknowledged, by rate, kind, queue, power, shared-antenna bit and the time
-since the card's previous transmission and previous reception, from one or more mt1019 traces (row 1019,
-continuation 8).
+since the card's previous transmission and previous reception, from one or more mt1019 traces.
 
   ack-table.py [--queue all|altx|ac] [--frames all|fixed|rate-control] [--kind KIND] TRACE...
 
-Continuation 11 added the fields the chip itself reports or could use per frame: the TX_DONE reason and flag, and
+The table also has the fields the chip itself reports or could use per frame: the TX_DONE reason and flag, and
 the time since the last beacon heard on the radio's channel (any access point: the receive probe keeps no address).
 
 Counts every frame whose transmit status record (MT_TXS*, mt76_connac2_mac.h:141-174) came back: acknowledged, or an

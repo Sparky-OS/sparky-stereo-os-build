@@ -1,4 +1,4 @@
-/* ORDER 348 measurement: renders the corpus with librsvg into cairo image surfaces (RGBA128F, the deepest cairo has,
+/* Measurement: renders the corpus with librsvg into cairo image surfaces (RGBA128F, the deepest cairo has,
  * and ARGB32) and prints the stored values as JSON lines, with what librsvg logged (GLib messages and its
  * RSVG_LOG output on stderr) for that render.
  * Usage: RSVG_LOG=1 rsvg_render CORPUS_DIR CASES_LIST > results.jsonl

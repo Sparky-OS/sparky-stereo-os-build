@@ -1,6 +1,6 @@
   Version 20261129~sparky9~0 (2026-11-29)
   * Spanish (es), the tenth required language, ships: its 56 messages were written on 2026-11-10
-    and no build carried them (rows 507 and 626). System Settings is named by KDE's own Spanish,
+    and no build carried them. System Settings is named by KDE's own Spanish,
     "Preferencias del sistema", in LOCAL11 and LOCAL53.
 
 -------------------------------------------------------------------------------
@@ -21,16 +21,14 @@
 -------------------------------------------------------------------------------
   Version 20261102~sparky9~0 (2026-11-02)
 -------------------------------------------------------------------------------
-  * ORDER 350 (Daniel, 2026-11-02: "Why machinery to keep a failure for each?"): the problems are kept by
-    the edition's one engine, sparky-stereo-problems, and shown by its session notifier; the package's own
-    store, notifier and user units go. --status, --repair and --dismiss keep working through the engine
-    (dismiss is the engine's Hide: yours, kept listed, back when the problem changes); --notify starts the
-    session's notifier. The messages, word for word, are built into journal catalogs; the problems of the
-    package go when it is removed
-  * Nothing fails silently (ORDER 346c; Daniel, 2026-11-01: "either it works or not and the user must know"):
-    what fails is said in the system's language (and in English), kept in /var/lib/sparky-stereo-time/problems
-    with its evidence until it works again (lib/problems.py), and shown in the session as a notification;
-    sparky-stereo-time --status, --repair and --dismiss STEP
+  * The problems are kept by the edition's one engine, sparky-stereo-problems, and shown by its session
+    notifier; the package's own store, notifier and user units go. --status, --repair and --dismiss keep
+    working through the engine (dismiss is the engine's Hide: yours, kept listed, back when the problem
+    changes); --notify starts the session's notifier. The messages, word for word, are built into journal
+    catalogs; the problems of the package go when it is removed
+  * Nothing fails silently: what fails is said in the system's language (and in English), kept in
+    /var/lib/sparky-stereo-time/problems with its evidence until it works again (lib/problems.py), and shown in the
+    session as a notification; sparky-stereo-time --status, --repair and --dismiss STEP
   * A time-server catalogue that cannot be read (missing, unreadable, without rows), timezone tables that cannot be
     read and a timezone that is not known are said (exit 3); the sources in use are left as they were, never
     replaced by Debian's pool, which stays the policy only for a country without a service of its own

@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 # Created by Daniel Ramos (Capitain Jack) 2026/12/09
 # Copyright 2026 under the GNU GPL3 License
-"""The MacBookPro9,2 panel's record and its fetch program (row 688, 0.1.55).
+"""The MacBookPro9,2 panel's record and its fetch program (0.1.55).
 
 1. The record share/display-profiles/macbookpro9-2.json parses by Stereo KWin's rules (+stereo3d76,
    src/utils/displayprofilerecords.cpp): version 1; a record has only the keys id, match, icc and offer; a match only

@@ -52,7 +52,7 @@ with tempfile.TemporaryDirectory() as tmp:
         if command[0] == 'journalctl':
             return subprocess.CompletedProcess(command, 0, 'Failed to put system to sleep: No space left on device\n', '')
         # systemd's merged sleep settings as `systemd-analyze cat-config --tldr systemd/sleep.conf` prints them, and
-        # dpkg's answers about the file that sets AllowHibernation (row 1024)
+        # dpkg's answers about the file that sets AllowHibernation
         if command[:2] == ['systemd-analyze', 'cat-config']:
             return subprocess.CompletedProcess(command, state.get('sleep_status', 0), state.get('sleep', ''),
                                                'fixture reader failure' if state.get('sleep_status') else '')
@@ -90,7 +90,7 @@ with tempfile.TemporaryDirectory() as tmp:
         state['status'] = 0
         assert module.boot_check() == 0 and not records(True)
         print('PASS the recorded system response explains a failed capability query')
-        # row 1024: the person's own systemd sleep settings forbid hibernation (the station's /etc/systemd/sleep.conf,
+        # The person's own systemd sleep settings forbid hibernation (the station's /etc/systemd/sleep.conf,
         # a file of 2024 that differs from systemd's), and logind answers "no": their choice, not a fault
         person = w / 'person-sleep.conf'
         person.write_text('[Sleep]\nAllowSuspend=no\nAllowHibernation=no\nAllowSuspendThenHibernate=no\nAllowHybridSleep=no\n')

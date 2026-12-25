@@ -1,4 +1,4 @@
-"""ORDER 348 test set: one SVG per colour syntax and space of CSS Color 4, CSS Color 5 and CSS Color HDR, each also as
+"""The test set: one SVG per colour syntax and space of CSS Color 4, CSS Color 5 and CSS Color HDR, each also as
 a gradient, plus ramps and step wedges that tell 8, 10, 12 and 16 bits apart.  Expected values come from the
 reference engine (tools/csscolor/ref.py, the specifications' own sample code).
 
@@ -171,7 +171,7 @@ def context():
 
 def expected(colour, space, bounded, ctx):
     # CSS Color HDR section 5: hdr-color() takes the target's headroom; an SDR (bounded) target has none, and an
-    # extended-range target takes the HDR colour, which the compositor maps per screen (Daniel's call, ORDER 348)
+    # extended-range target takes the HDR colour, which the compositor maps per screen
     ctx.headroom = 0.0 if bounded else 1000.0
     c = ref.parse(colour, ctx)
     rgb, alpha, mapped = ref.target_value(c, space, bounded)

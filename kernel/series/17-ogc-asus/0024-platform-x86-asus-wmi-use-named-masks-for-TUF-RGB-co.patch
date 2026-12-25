@@ -33,7 +33,7 @@ Signed-off-by: ido <106871003+idobutidont@users.noreply.github.com>
 (cherry picked from commit 100b8c9307682274e118b3f5653b802523540786)
 
 OGC-tag: FROM-ML
-[ORDER 636: ported to v7.3.4. Upstream b5b3ac5af ("platform/x86: asus-wmi: fix TUF keyboard power state shutdown naming", Bartu Alev, 7.3.4) renamed the fourth state flag from "keyboard" to "shutdown" (the bit gates the backlight at power-off), so the variable is shutdown and its mask TUF_RGB_STATE_SHUTDOWN, bit 23 as before; and linux/cleanup.h now follows linux/bits.h in the includes. Every other changed line is the original one.]
+[ported to v7.3.4. Upstream b5b3ac5af ("platform/x86: asus-wmi: fix TUF keyboard power state shutdown naming", Bartu Alev, 7.3.4) renamed the fourth state flag from "keyboard" to "shutdown" (the bit gates the backlight at power-off), so the variable is shutdown and its mask TUF_RGB_STATE_SHUTDOWN, bit 23 as before; and linux/cleanup.h now follows linux/bits.h in the includes. Every other changed line is the original one.]
 ---
 --- a/drivers/platform/x86/asus-wmi.c
 +++ b/drivers/platform/x86/asus-wmi.c

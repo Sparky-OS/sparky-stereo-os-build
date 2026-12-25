@@ -1,5 +1,5 @@
 #!/bin/bash
-# Tests of the menu shown after a start that did not finish (0.1.11, ORDER 572b): the rule of 30-sparky-stereo-boot.cfg
+# Tests of the menu shown after a start that did not finish (0.1.11): the rule of 30-sparky-stereo-boot.cfg
 # with a stand-in for grub-probe, what 01_sparky_stereo_menu and 90_sparky_stereo_start write (checked by
 # grub-script-check), and sparky-stereo-boot's login-check and start-finished in a fake root.
 #   unfinished-start-tests.sh PACKAGE_DIR      (needs grub-common, sparky-stereo-problems; run as root in a container)
@@ -66,7 +66,7 @@ out=$(header off ''); hasnot '01 (off) writes no function' "$out" recordfail
 printf 'quick_boot="1"\n' > "$W/00_header"; out=$(header grubenv 30 "$W/00_header")
 hasnot "01 with a GRUB built with quick boot leaves the function to 00_header" "$out" 'function recordfail'
 hasnot "01 with a GRUB built with quick boot leaves the call to 10_linux" "$out" 'function load_video'
-# the call through load_video (0.1.13, rows 629/802): Debian's 10_linux and 00_header stay as they are
+# the call through load_video (0.1.13): Debian's 10_linux and 00_header stay as they are
 cat > "$W/00_header.debian" <<'H'
 #!/bin/sh
 cat <<'EOF'
@@ -112,7 +112,7 @@ start grubenv >"$W/out" 2>"$W/err"; ok 'every entry records: 90 exits 0 and says
 start grubenv "$W/10_linux.text" >/dev/null 2>"$W/err"; has 'entries without load_video and no text setting (another cause): LOCAL97 said' "$(cat $W/err)" 'wrote its entries in a form sparky-stereo-boot does not know'
 has 'and kept' "$(plist)" 'form sparky-stereo-boot does not know'
 start grubenv >/dev/null 2>&1; hasnot 'cleared when the entries carry load_video again' "$(plist)" 'form sparky-stereo-boot does not know'
-# 0.1.14 (rows 629/802): the person's GRUB_GFXPAYLOAD_LINUX=text has its own sentence (LOCAL102): the file and the line
+# 0.1.14: the person's GRUB_GFXPAYLOAD_LINUX=text has its own sentence (LOCAL102): the file and the line
 # that set it, what brings the menu back, and no "repair", which cannot help while the setting stays
 mkdir -p "$W/def.d"; printf 'GRUB_DEFAULT=0\nGRUB_TIMEOUT=5\nGRUB_GFXPAYLOAD_LINUX=text\n' > "$W/def"
 start_text() { env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin SPARKY_STEREO_ROOT="$W/st" SPARKY_STEREO_LIB="$PKG/lib" SPARKY_STEREO_LANG_DIR="$PKG/lang" SPARKY_STEREO_PROBLEMS_CATALOG="$CAT:/usr/lib/systemd/catalog" \

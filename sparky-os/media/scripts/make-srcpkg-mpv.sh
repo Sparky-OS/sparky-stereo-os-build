@@ -2,7 +2,7 @@
 # Source packages: dmo's own source package with only our patches, changelog and packaging changes added
 set -eu
 export HOME=/tmp/home; mkdir -p $HOME
-# A source is dated by its own changelog entry, and its tree is normalized so the checkout time and the umask stay out (ORDER 421b)
+# A source is dated by its own changelog entry, and its tree is normalized so the checkout time and the umask stay out
 REPRO=${REPRO:-/run/reproducible.py}
 cd /w/srcpkg
 for pkg in ffmpeg mpv; do

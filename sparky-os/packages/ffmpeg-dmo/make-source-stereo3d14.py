@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""ffmpeg-dmo 10:9.0.2-dmo1+stereo3d14(+lc1): the published +stereo3d12+lc1 source with the Matroska display size rule of
-ORDER 577 (patches 0074 and 0075 of media/ffmpeg/stereo3d14): the whole series of that recipe, its changelog entry, the toolkit
-of this tree. +stereo3d13 (ORDER 61c) was never published and is not in it.
+"""ffmpeg-dmo 10:9.0.2-dmo1+stereo3d14(+lc1): the published +stereo3d12+lc1 source with the Matroska display size rule
+(patches 0074 and 0075 of media/ffmpeg/stereo3d14): the whole series of that recipe, its changelog entry, the toolkit
+of this tree. +stereo3d13 was never published and is not in it.
 Steps, as make-source.py does for +stereo3d12: plain debian/ (plain-from-lc.py on `dpkg-source --skip-patches -x` of the
 published .dsc, so upstream is pristine) + the recipe's patches and series + the entry -> lean.debian_prepare with this tree's
 toolkit -> dpkg-source -b next to the published orig tarball.
@@ -24,7 +24,7 @@ first = (plain12 / 'debian/changelog').read_text().split('\n', 1)[0]
 if f'({BASE})' not in first:
     sys.exit(f'make-source-stereo3d14: {plain12} is not the plain source of {BASE}: {first}')
 out.mkdir(parents=True, exist_ok=True)
-# ORDER 421: the date of the source is the recipe's (the last commit that touched the recipe folder or this script, or
+# The date of the source is the recipe's (the last commit that touched the recipe folder or this script, or
 # SOURCE_DATE_EPOCH); the clock, the zone, the umask and the checkout time do not reach the bytes.
 try:
     STAMP = reproducible.epoch([RECIPE, Path(__file__)])

@@ -1,13 +1,13 @@
 #!/usr/bin/python3
 # SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Gate, and then remove, the generator inherited from the edition's old automatic dependency (ORDER 463).
+"""Gate, and then remove, the generator inherited from the edition's old automatic dependency.
 
 --allow           the ExecCondition of systemd-zram-setup@zram0: skip the setup while the generator is only an unchosen leftover
 --migrate         at configure: keep what is to be said about a chosen or a leftover generator
 --purge-leftover  once, after the apt run that brought this version (and at boot while the leftover is still there): purge
-                  systemd-zram-generator when it is marked automatic and no other package needs it, as thermald was settled
-                  (ORDER 43); a generator the person chose (installed by hand, chosen in Stereo APTus, ZRAM=on, zram-tools
+                  systemd-zram-generator when it is marked automatic and no other package needs it, as thermald was
+                  settled; a generator the person chose (installed by hand, chosen in Stereo APTus, ZRAM=on, zram-tools
                   by hand) is kept
 --failed UNIT     the handler of a failed zram unit: said and kept for this boot, with no Repair that would start it
 """
@@ -124,8 +124,8 @@ def purge_leftover():
 
 
 def failed(unit):
-    # no repair: starting a zram unit again is not something the edition set up (Daniel 2026-11-03: off and not installed;
-    # the person opts in from Stereo APTus)
+    # no repair: starting a zram unit again is not something the edition set up (off and not installed; the person opts in from
+    # Stereo APTus)
     subprocess.run([ENGINE, 'keep', '--boot', '--severity', 'failed', '--unit', unit, PACKAGE, 'zram-setup', 'LOCAL27', unit],
                    check=True)
     return 0

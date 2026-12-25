@@ -1,8 +1,8 @@
 #!/bin/bash
 # SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
 # SPDX-License-Identifier: GPL-3.0-or-later
-# kwin 4:6.7.4-2+stereo3d75: the successor of rows 642 and 1105's staged +74, for rows 1034, 1036 and 1037 (headset-stream/).
-# Daniel, 2026-10-22, "agreed": KWin integrates the area for any shrink. A phone's stream fitted to a smaller transmission
+# kwin 4:6.7.4-2+stereo3d75: the successor of the staged +74 (headset-stream/).
+# KWin integrates the area for any shrink. A phone's stream fitted to a smaller transmission
 # size took one bilinear sample per pixel (+stereo3d73's canvas fit); its eyes now go through the area filter a declared
 # window's eyes are drawn with (r1034-0006), with the test of the shrink and its cost (r1034-0007).
 set -euo pipefail

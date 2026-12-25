@@ -1,4 +1,4 @@
-Description: An image with image-rendering: pixelated that the compositor would scale stays in the tiles (ORDER 482)
+Description: An image with image-rendering: pixelated that the compositor would scale stays in the tiles
  A canvas, video or image styled image-rendering: pixelated was promoted to a Wayland compositor surface without an
  external image, and WebRender locked it for direct compositing with no GL context (Bug 1959975's path), so it was drawn
  from texture 0: a black canvas, a green video. Wayland also has no request for a sampling filter, so such a surface could

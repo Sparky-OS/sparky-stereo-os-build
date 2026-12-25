@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/19
 # Copyright 2026 under the GNU GPL3 License
-# ORDER 40: a SenseGlove Nova on firmware 1.x pairs over Bluetooth Classic (serial port profile) and appears as /dev/rfcomm0; SenseCom
+# A SenseGlove Nova on firmware 1.x pairs over Bluetooth Classic (serial port profile) and appears as /dev/rfcomm0; SenseCom
 # (SenseGlove's install page: "sudo adduser $USER dialout") opens it, so the person's account needs the group dialout.
 # This proves, with no glove and no Bluetooth adapter (umockdev), that (1) Debian's udev already gives rfcomm nodes the group dialout,
 # so no rule of ours is needed, and (2) a new account gets dialout from this package's list. Each has a control that must fail.

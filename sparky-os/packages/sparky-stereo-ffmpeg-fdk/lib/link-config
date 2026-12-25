@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/11/04
 # Copyright 2026 under the GNU GPL3 License
-# The sources for the link check of a build made on this computer (ORDER 402).
+# The sources for the link check of a build made on this computer.
 # The packages of the build are checked by Lean Code's link gate (lean/archive.md), which resolves their dependencies from
 # signed archives it is given as JSON, in an apt of its own that sees nothing of this computer's configuration. Here the
 # archives are this computer's own: the sources of apt that serve the packages the build depends on, with the keys apt trusts

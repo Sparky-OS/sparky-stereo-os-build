@@ -1,5 +1,5 @@
 #!/bin/bash
-# a2.sh RESULTS PUB_IMAGE Q24_IMAGE FILMS -- row 863 part A2: VLC Stereo (a Qt 5 program) playing a marked 3D film
+# a2.sh RESULTS PUB_IMAGE Q24_IMAGE FILMS -- Part A2: VLC Stereo (a Qt 5 program) playing a marked 3D film
 # (FILMS/x264-fsbs.mp4: full side by side with the frame packing SEI, made by VLC's own tests/mkclips2.py) in its main
 # window, on the published set and on the image with the staged Qt, one fresh session each on the AMD card. The probe,
 # built against Qt 5 (PROBE_LIB=r863-probe-qt5.so), watches VLC's VideoWidget and drives the steps: start, grow,

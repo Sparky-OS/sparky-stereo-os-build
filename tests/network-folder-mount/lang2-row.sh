@@ -1,5 +1,5 @@
 #!/bin/bash
-# Row 681, continuation 2: the two new sentences in one language, on screen. The session's own language is set in the
+# The two new sentences in one language, on screen. The session's own language is set in the
 # person's user manager (the launcher runs there) and Dolphin's; then (1) "Mount this folder…" on the NFS export with
 # the helper's records' folder full: the administrator's password typed, the dialog says the mount was undone; (2) a
 # file saved into Samba's read-only open share: the notification says it is not sent. Captures in OUT.

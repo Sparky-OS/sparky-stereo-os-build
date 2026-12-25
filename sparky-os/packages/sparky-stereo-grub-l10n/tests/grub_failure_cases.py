@@ -60,7 +60,7 @@ def failure_case(action, deb, language, sh, check, calls):
     log = Path('/var/log/sparky-stereo-grub-l10n.log')
     record = Path('/var/lib/sparky-stereo-problems/sparky-stereo-grub-l10n_update-grub.json')
     if configured:
-        # the edition's one engine keeps it (ORDER 350): the error, the exit status and the repair, root's only
+        # the edition's one engine keeps it: the error, the exit status and the repair, root's only
         kept = json.loads(record.read_text()) if record.exists() else {}
         check(ERROR in kept.get('output', '') and kept.get('status') == 1 and english in kept.get('text_en', '')
               and repair in kept.get('text_en', '') and kept.get('repair') == [['update-grub']],

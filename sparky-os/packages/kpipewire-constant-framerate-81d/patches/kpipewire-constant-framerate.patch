@@ -6,7 +6,7 @@ Description: Keep a constant frame rate on a still source when asked
  always gets its next picture; the encoder already gives a repeated frame
  its elapsed time (a10-reviewed-sender.patch). Off by default: a recording
  or a remote desktop session keeps sending frames on change only.
- Measured on a real Chromecast (Sparky Stereo OS, queue row 81, part D): a
+ Measured on a real Chromecast (Sparky Stereo OS): a
  still desktop gave two pictures and then none, and the receiver buffered
  for ever; at a constant 30 frames a second it played. The repeat timer was
  made in initialize() with 100 ms, after start() had set the rate, so its

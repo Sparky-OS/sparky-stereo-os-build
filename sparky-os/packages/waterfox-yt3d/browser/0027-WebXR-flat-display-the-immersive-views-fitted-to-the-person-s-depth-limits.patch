@@ -1,6 +1,6 @@
-Description: WebXR flat display: an immersive session's views fitted to the person's depth limits each frame (row 760)
+Description: WebXR flat display: an immersive session's views fitted to the person's depth limits each frame
  On a flat 3D screen the browser gives an immersive session its two views, so it adds the cameras, and the rule for a scene
- where the edition adds the cameras applies (Daniel, 2026-11-18, and with the screen plane free, 2026-12-11): the largest
+ where the edition adds the cameras applies (and with the screen plane free, 2026-12-11): the largest
  separation for which every pixel stays inside the person's depth limits, the nearest pixel at the popped limit and the farthest
  at the sunk limit, from what the frame's depth shows. Published +stereo3d18 in the rig (Stereo KWin's 1920 px side-by-side
  output, limits 10 and 4): the nearest point of a tilted object 17 px in front of the screen, a near square before a far wall

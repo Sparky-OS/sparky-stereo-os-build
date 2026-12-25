@@ -1,6 +1,6 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/22
-# Builds plasma-integration 6.7.4-1+stereo3d2+lc1 (queue row 77 milestone 3) with build-job-stereo3d2.sh: the staged
+# Builds plasma-integration 6.7.4-1+stereo3d2+lc1 with build-job-stereo3d2.sh: the staged
 # +stereo3d1 (pinned by its .dsc's SHA-256 in the job) plus patches/s2-0001.
 # usage: build-stereo3d2.sh WORK PREDECESSOR_DIR SIBLINGS_DIR PUBLISHED_TREE ARCHIVE_DIR
 #   WORK             empty scratch folder for the build

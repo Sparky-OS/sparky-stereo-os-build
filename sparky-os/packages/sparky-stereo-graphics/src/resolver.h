@@ -45,8 +45,8 @@ struct Resolution {
     bool missing = false; // the choice cannot be used: problem says why
     QString reason; // "app", "choice", "profile:performance", "desktop", "measured", "unmeasured", "measured-missing", "only-gpu", ...
     QStringList environment; // KEY=value lines; empty for the main GPU
-    // Why the choice cannot be used; nothing else is put in its place (Daniel, 2026-11-01: "either it works or not and the user
-    // must know"): "gpu-missing" (no GPU at that PCI address has a graphics device), "gpu-cannot-render" (here, no render node),
+    // Why the choice cannot be used; nothing else is put in its
+    // place: "gpu-missing" (no GPU at that PCI address has a graphics device), "gpu-cannot-render" (here, no render node),
     // "gpu-not-allowed" (the account may not open its render node), "kind-missing" (no integrated or discrete GPU),
     // "profile-unreadable" (the choice follows the power profile, which could not be read)
     QString problem;
@@ -61,12 +61,12 @@ class Resolver
 {
 public:
     // measuredBest: the machine record's GPU for players and 3D ("pci-0000:03:00.0" or "1002:6660"), empty when not measured;
-    // partnersBest: the record's card for the partners ([MeasuredPartners] BestGpu, ORDER 70), empty when not measured
+    // partnersBest: the record's card for the partners ([MeasuredPartners] BestGpu), empty when not measured
     Resolver(const QList<Gpu> &gpus, const QString &savedMainGpu, const ProfileReading &profile, const QString &measuredBest = QString(),
              const QString &partnersBest = QString());
 
-    // ORDER 70: the own memory a card needs for the model the Partners page proposes on a computer with such a card: the
-    // smallest it proposes, qwen3.5:2b, used 2.3 to 2.9 GB on the A10 (the main session's measurement, 2026-11-21); a card
+    // The own memory a card needs for the model the Partners page proposes on a computer with such a card: the
+    // smallest it proposes, qwen3.5:2b, used 2.3 to 2.9 GB on the A10 (measured on 2026-11-21); a card
     // with 6 GB or more gets the 4b proposed, which fits there
     static constexpr quint64 partnersModelMemory = 3ULL * 1024 * 1024 * 1024;
     // Whether a card can hold that model: an integrated card computes in the computer's own memory (Ollama put the whole

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sparky Stereo OS, queue row 50 step 4: the upstream source of OpenSCAD 2026.11-RC1 as openscad_2026.11~rc1.orig.tar.xz.
+# The upstream source of OpenSCAD 2026.11-RC1 as openscad_2026.11~rc1.orig.tar.xz.
 #   prepare-source.sh OUTDIR [UPSTREAM_CLONE]
 # The tag openscad-2026.11-RC1 has no release tarball (upstream published one for RC0 only, on 2026-11-07), so the orig
 # tarball is made from the tag's commit, checked against the commit recorded here, with the two submodules the build

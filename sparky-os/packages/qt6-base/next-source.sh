@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/07
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS: the next +lc1 source of qt6-base, +stereo3d16 (ORDER 146b): the published +stereo3d15+lc1 source unpacked,
+# Sparky Stereo OS: the next +lc1 source of qt6-base, +stereo3d16: the published +stereo3d15+lc1 source unpacked,
 # this folder's patch appended to its series, and the changelog entry of the plain version then the Lean Code entry on top of the
 # published history (repo/lc-successor.py --in-place --overlay), so the old changelog stays a byte identical suffix.
 #   next-source.sh PUBLISHED.dsc OUT

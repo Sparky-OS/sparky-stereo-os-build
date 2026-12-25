@@ -14,7 +14,7 @@ ffmpeg-dmo (@VERSION@) unstable; urgency=medium
     when the encoder writes a mark.
   * Carry upstream NVENC's HEVC SEI budget fix with its original credit;
     reserve the mandatory packing payload before optional SEI.
-  * Carry the nine ORDER 174 changes and regression tests, preserving
+  * Carry the nine changes and regression tests, preserving
     the AuxId and CBS mantissa implementations already present in +12.
     Append full-width reference-display fields and retain the edition's
     existing multiview representation and ffprobe output fields.

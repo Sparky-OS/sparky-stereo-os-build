@@ -11,7 +11,7 @@ Description: obs-ffmpeg: the custom output's raw callbacks and its stop share a 
  Upstream reports the same race from its other side, not fixed: obs-studio issue 14153 (a frame from the previous
  recording leaks into the next one).
 Author: Daniel Campos Ramos
-Origin: other, Sparky Stereo OS (ORDER 61, milestone 3, continuation 6)
+Origin: other, Sparky Stereo OS
 Bug: https://github.com/obsproject/obs-studio/issues/14153
 Forwarded: no, OBS asks for human-written submissions only (CONTRIBUTING.md, AI/Machine Learning Policy)
 Last-Update: 2026-11-23

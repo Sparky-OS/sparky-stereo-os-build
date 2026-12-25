@@ -1,5 +1,5 @@
 sparky-stereo-partners
-The Partners page of System Settings (ORDER 70): for each kind of work (text, speech, image, 3D), who answers, with which model
+The Partners page of System Settings: for each kind of work (text, speech, image, 3D), who answers, with which model
 and on which card; the local engines (Ollama, installed with the runner for this computer's card, and llama.cpp), turned on and
 off, Ollama's models downloaded with their size shown first; signing in to Ollama's service; providers with their keys in KDE
 Wallet; each program's own choice beside the system default.

@@ -1,4 +1,4 @@
-Description: A compositor on another GPU, the application menu's 3D Video and 3D Display, a WebRender blob panic (ORDER 465)
+Description: A compositor on another GPU, the application menu's 3D Video and 3D Display, a WebRender blob panic
  A hybrid machine routed the browser to the NVIDIA GPU while Stereo KWin renders on the AMD one: the layers' buffers
  (exported EGLImages) and hardware decoded pictures carried modifiers that are in none of the compositor's linux-dmabuf
  feedback tranches and KWin closed the connection ("importing the supplied dmabufs failed"). A frame whose

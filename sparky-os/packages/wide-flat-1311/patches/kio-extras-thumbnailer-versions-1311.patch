@@ -1,4 +1,4 @@
-Description: Thumbnails of unmarked wide pictures are made again for stereo-layer 1.26.0 (rows 1311 and 1314)
+Description: Thumbnails of unmarked wide pictures are made again for stereo-layer 1.26.0
  stereo-layer 1.26.0 shows an unmarked picture in the shape of a pair (2:1 to 3.6:1) flat when its halves are certainly two
  pictures, and as a pair when its halves match even where its colours looked red-cyan. The image and JPEG thumbnailers ask
  the layer for every unmarked picture they read (Stereo::Picture::loadPair()), so a thumbnail cached under 1.25.0 keeps the

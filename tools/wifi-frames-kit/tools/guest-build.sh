@@ -1,10 +1,10 @@
 #!/bin/bash
 # Build the kit's proof guest: root image (ext4), initramfs and kernel, from the published linux-image package.
-# usage: guest-build.sh SCRATCH KERNEL [OUT]    (run on the host with DOCKER_HOST set to the lane's socket)
+# usage: guest-build.sh SCRATCH KERNEL [OUT]    (run on the host with DOCKER_HOST set to the container socket)
 #   KERNEL: a linux-image .deb (ours), or debian:SUITE (testing, unstable, stable): Debian's own linux-image-amd64 and
 #   firmware-mediatek from that suite of the archive, in the same userland (the kernel is the variable).
 # Writes SCRATCH/OUT/{root.ext4,initrd.gz,vmlinuz} (OUT default guest). Containers: mt1019-guestroot (root inside, apt with
-# the https-only helper), mt1019-guestimg (root, writes the image then hands it to the lane's user).
+# the https-only helper), mt1019-guestimg (root, writes the image then hands it to the calling user).
 set -euo pipefail
 S=${1:?scratch}; kern=${2:?linux-image deb or debian:SUITE}; out=${3:-guest}
 L=$(cd "$(dirname "$0")/.." && pwd)
@@ -102,7 +102,7 @@ docker export mt1019-guestroot >"$G/root.tar"
 note_id mt1019-guestroot
 docker rm mt1019-guestroot >/dev/null
 
-# the ext4 image: extracted as root inside a throwaway container, the image file handed back to the lane's user
+# the ext4 image: extracted as root inside a throwaway container, the image file handed back to the calling user
 docker rm -f mt1019-guestimg >/dev/null 2>&1 || true
 docker run --pull=never -d --name mt1019-guestimg --ulimit core=1 --network none -v "$G":/g mt1019-tools:forky sh -c "
 set -e

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sparky Stereo OS: libstereo-policy 1.13.0 (and the whole stereo-layer cohort at 1.13.0-1+lc1) through Lean Code (ORDER 193, 6a-2).
+# Sparky Stereo OS: libstereo-policy 1.13.0 (and the whole stereo-layer cohort at 1.13.0-1+lc1) through Lean Code.
 # Created by Daniel Ramos (Capitain Jack) 2026/11/05
 # Copyright 2026 under the GNU GPL3 License
 # The source is the release tag of the stereo-layer clone (its own debian/ directory is the recipe); the yt3d site mark reader is in

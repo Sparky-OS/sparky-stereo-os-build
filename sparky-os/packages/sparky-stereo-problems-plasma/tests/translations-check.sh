@@ -1,10 +1,10 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/08
 # Copyright 2026 under the GNU GPL3 License
-# ORDER 468: the nine required languages on the INSTALLED packages (run as root in a container with sparky-stereo-problems
+# The nine required languages on the INSTALLED packages (run as root in a container with sparky-stereo-problems
 # and sparky-stereo-problems-plasma installed and the locales generated): every message of the notifier's and the page's
 # catalogs is translated (none empty, the same set in every language), the page's metadata and the notifier's events name
-# each language, and the engine says the messages of ORDER 468 in each language, differently from English.
+# each language, and the engine says the service messages in each language, differently from English.
 # Usage: translations-check.sh   (exit status: the number of failed checks)
 set -u
 fail=0

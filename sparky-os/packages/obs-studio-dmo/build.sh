@@ -11,7 +11,7 @@
 #   (libstereo-av1 1.23 for media playback), as paths under SIBLINGS_DIR mounted at /siblings.
 #   With the stereo layer 1.24 published (round r1204a) no sibling is needed.
 # Optional: SPARKY_CONTAINER_NAME and SPARKY_CONTAINER_CIDFILE (docker run --name and --cidfile, a file that must not
-#   exist yet), as catalogue-rebuilds/build.sh has them, for a lane whose containers carry its own names.
+#   exist yet), as catalogue-rebuilds/build.sh has them, for a caller whose containers carry its own names.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 TREE=$(cd "$HERE/../../.." && pwd)

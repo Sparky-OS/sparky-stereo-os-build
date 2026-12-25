@@ -21,7 +21,7 @@
 #   chan-red       ap-channel-test.sh on 36, the medium stopping the peer at each step in turn (beacons, the card's
 #                  authentication, association and key frames dropped), and the A10's bench lock held elsewhere
 #   ap-back        the way back after ap-test.sh --serve: the card's connection waited for and named, and with the
-#                  router gone, "connection not back (state N)" (continuation 7)
+#                  router gone, "connection not back (state N)"
 #   survey         nl80211probe.py survey once and sampled (the second machine's reading without debugfs)
 #   chan-mirror    ap-channel-test.sh --role mirror: wlan2 as the A10 serving (ap-test.sh --serve), the card joining;
 #                  green, the card's authentication dropped (not on the air) and the A10's dropped (not heard back)
@@ -481,7 +481,7 @@ sets | sets-b)
 	# registers: this proves that each set loads, initialises and unloads on the published kernel, and the scripts
 	list="c0-v7.3.4-control c1-v7.3.4+spe_idx c2-v7.3.4+join-roc c3-v7.3.4+spe_idx+join-roc c4-v7.3.6-mt76
 		c5-v7.3.1-mt76 c7-v7.0.14-mt76 c8-v6.18.65-mt76"
-	# sets-b: the second lane's sets (row 1019, second part), mounted as /sets by guest-run.sh with SETS=
+	# sets-b: the second group of sets, mounted as /sets by guest-run.sh with SETS=
 	[ "$scenario" = sets-b ] && list="c11-v7.3.4+roc-grant c12-v7.3.4+spe_idx+join-roc+roc-grant c13-v7.3.4+mgmt-ac-queue c14-v7.3.4+bss-before-sta c15-v7.3.4+mgmt-as-group c16-v7.3.4+mgmt-rate-control c17-v7.3.4+fixed-rate-power-offset c18-v7.3.4+efuse-dump c19-v7.3.4+bss-before-sta+mgmt-rate-control c20-v7.3.4+ap-without-he c21-v7.3.4+ap-bss-without-he c22-v7.3.4+unii3-at-unii1-power c23-v7.3.4+no-pm-while-ap"
 	for set in $list; do
 		mark=$(journalctl -k -n0 --show-cursor --no-pager | sed -n 's/^-- cursor: //p')
@@ -703,7 +703,7 @@ ap-back)
 	nmcli connection delete home >/dev/null 2>&1; rm -f /run/mt1019-serve-in
 	;;
 survey)
-	# the second machine's reading without debugfs (continuation 7): nl80211's survey, once and sampled
+	# the second machine's reading without debugfs: nl80211's survey, once and sampled
 	radios_up pass router || { echo "PROOF $scenario FAIL (setup)"; systemctl poweroff; exit 1; }
 	home_profile
 	nmcli --wait 30 connection up home >/dev/null 2>&1
@@ -715,7 +715,7 @@ survey)
 	check "survey sampled: the busy-time line" has "$R/series.txt" '^busy time per second: '
 	check "survey sampled: hwsim's flat counters are said to show nothing, not read as an idle channel" has "$R/series.txt" 'counters did not move during the run'
 	check "no address in the survey output" bash -c "! grep -q -E '([0-9a-fA-F]{2}:){5}' '$R/once.txt' '$R/series.txt'"
-	# channel-view.py (continuation 12) on a real kernel: the survey and ethtool parts; hwsim has no mt76 debugfs, so
+	# channel-view.py on a real kernel: the survey and ethtool parts; hwsim has no mt76 debugfs, so
 	# the MIB part must say it was not read, not fail
 	rc=0; env -u MAIN_SESSION_RUNS_THIS python3 -I "$KIT/channel-view.py" --iface "$CARD" --seconds 2 --out "$R/view-refused.txt" >/dev/null 2>&1 || rc=$?
 	check "channel-view.py refuses without MAIN_SESSION_RUNS_THIS (exit $rc)" test "$rc" != 0
@@ -727,14 +727,14 @@ survey)
 	rc=0; MAIN_SESSION_RUNS_THIS=1 python3 -I "$KIT/channel-view.py" --iface "$CARD" --seconds 2 --no-mib --out "$R/view-nomib.txt" >/dev/null 2>&1 || rc=$?
 	check "channel-view.py --no-mib: exit 0, says no MIB word was read (exit $rc)" bash -c "test $rc = 0 && grep -q 'MIB words read: none (--no-mib)' '$R/view-nomib.txt'"
 	check "no address in the channel view" bash -c "! grep -q -E '([0-9a-fA-F]{2}:){5}' '$R/view.txt' '$R/view-nomib.txt'"
-	# continuation 16: every network in the scan results, numbered and never named, and the interface's own channel
+	# Every network in the scan results, numbered and never named, and the interface's own channel
 	python3 -I -B "$KIT/nl80211probe.py" elements-all "$CARD" >"$R/elements-all.txt" 2>&1; rc=$?
 	python3 -I -B "$KIT/nl80211probe.py" iface "$CARD" >"$R/iface.txt" 2>&1
 	cat "$R/elements-all.txt" "$R/iface.txt"
 	check "elements-all: networks listed with their level and elements (exit $rc)" bash -c "test $rc = 0 && grep -q -E '^network 1 at [0-9]+ MHz, -?[0-9]+ dBm' '$R/elements-all.txt' && grep -q 'rates:' '$R/elements-all.txt'"
 	check "iface: the card's own frequency and width" bash -c "grep -q -E '^$CARD: [0-9]+ MHz, width [0-9]+ MHz' '$R/iface.txt'"
 	check "no address or network name in either" bash -c "! grep -q -E '([0-9a-fA-F]{2}:){5}' '$R/elements-all.txt' '$R/iface.txt' && ! grep -q -F '$SSID' '$R/elements-all.txt'"
-	# mib-map.py (continuation 14): gated; on a radio without mt76's debugfs it stops and says why, writing nothing
+	# mib-map.py: gated; on a radio without mt76's debugfs it stops and says why, writing nothing
 	rc=0; env -u MAIN_SESSION_RUNS_THIS python3 -I "$KIT/mib-map.py" --iface "$CARD" --seconds 2 --out "$R/map-refused.tsv" >/dev/null 2>&1 || rc=$?
 	check "mib-map.py refuses without MAIN_SESSION_RUNS_THIS (exit $rc)" bash -c "test $rc != 0 && ! test -e '$R/map-refused.tsv'"
 	rc=0; MAIN_SESSION_RUNS_THIS=1 python3 -I "$KIT/mib-map.py" --iface "$CARD" --seconds 2 --out "$R/map.tsv" >"$R/map.txt" 2>&1 || rc=$?
@@ -743,7 +743,7 @@ survey)
 	nmcli connection delete home >/dev/null 2>&1
 	;;
 vis)
-	# visibility.py (continuation 18): wlan2 plays the A10 as a watcher (ssid-seen on its own scan list); green on 36
+	# visibility.py: wlan2 plays the A10 as a watcher (ssid-seen on its own scan list); green on 36
 	# and 1; red: a watcher that lists nothing gives no verdict, never "not seen"
 	radios_up pass peer || { echo "PROOF $scenario FAIL (setup)"; systemctl poweroff; exit 1; }
 	nm_manage wlan2
@@ -766,7 +766,7 @@ vis)
 	check "vis red: a watcher that lists nothing gives no verdict" has "$R/vis-red.txt" 'A10: no verdict \(the watcher listed nothing fresh'
 	;;
 bringup)
-	# bringup-count.py (continuation 19): four traced bring-ups on 36, two from the disconnected state and two hopping
+	# bringup-count.py: four traced bring-ups on 36, two from the disconnected state and two hopping
 	# from 40; the stand-in watcher (wlan2 through ssid-seen) sees every other bring-up and is alive in the others,
 	# and its command holds an awk program's braces
 	radios_up pass peer || { echo "PROOF $scenario FAIL (setup)"; systemctl poweroff; exit 1; }
@@ -789,7 +789,7 @@ bringup)
 	check "bringup: the baseline read and reported by lib.sh" has "$R/bc/summary.txt" '^# ([0-9:]+ )?baseline: as found'
 	;;
 listen)
-	# the direct listener (continuation 20): wlan2, left unmanaged, listens on one frequency with a control network on
+	# the direct listener: wlan2, left unmanaged, listens on one frequency with a control network on
 	# 5220 MHz (hostapd on wlan1 in the peer namespace); the counter takes it as its A10 watcher, three listens a start
 	radios_up pass peer || { echo "PROOF $scenario FAIL (setup)"; systemctl poweroff; exit 1; }
 	nm_manage
@@ -813,7 +813,7 @@ listen)
 	check "listen red: nothing on the control and nothing heard gives no verdict" has "$R/listen-dead.txt" '^verdict: no verdict \(the control frequency heard nothing\)'
 	;;
 calm)
-	# the calm step (continuation 22): a saved hotspot profile as the person's, hostapd's control network on 44, wlan2
+	# the calm step: a saved hotspot profile as the person's, hostapd's control network on 44, wlan2
 	# as the A10 (listener and joining peer through peer-join.sh --hold), stand-in phone commands
 	radios_up pass peer || { echo "PROOF $scenario FAIL (setup)"; systemctl poweroff; exit 1; }
 	nm_manage wlan2
@@ -904,7 +904,7 @@ chan-both)
 	rm -f /etc/NetworkManager/conf.d/95-mt1019-air.conf
 	;;
 probe-try)
-	# which form of a cfg80211 probe argument names the interface on this kernel (row 1019, continuation 4)
+	# which form of a cfg80211 probe argument names the interface on this kernel
 	radios_up pass peer || { echo "PROOF $scenario FAIL (setup)"; systemctl poweroff; exit 1; }
 	T=/sys/kernel/tracing
 	defs=(

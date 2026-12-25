@@ -1,6 +1,6 @@
 #!/bin/bash
 # Copyright 2026 Daniel Campos Ramos. SPDX-License-Identifier: MIT
-# ORDER 346a, U25: when the GPU chosen for players cannot be resolved (the Graphics page's command fails, answers
+# when the GPU chosen for players cannot be resolved (the Graphics page's command fails, answers
 # nothing, or names a GPU this program cannot open), the decoder choice says so and decodes on no other GPU; the 0.2
 # entry point answers software and says it on stderr. Runs without any GPU: a fake sparky-stereo-gpu-env answers.
 # Usage: unresolved.sh PATH-TO-media-gpu-route-query PATH-TO-old-api-test

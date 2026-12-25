@@ -1,5 +1,5 @@
 #!/bin/bash
-# ORDER 413 proofs, inside a clean amd64 debian:testing container that run.sh started with /run/https-only-apt.sh.
+# Proofs, inside a clean amd64 debian:testing container that run.sh started with /run/https-only-apt.sh.
 # Usage: inside.sh red|green|modified
 # Never fetches over plain HTTP: the helper turned the container's sources to https; the only http:// source ever written is
 # the person's test file, and it is read only while 20261104.3's block refuses it (red/green part 1) or after the new package

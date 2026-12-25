@@ -1,9 +1,9 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/27
 # Copyright 2026 under the GNU GPL3 License
-# Row 190, anti-cheat restart. Usage: IMAGE=BUILDER REPO=PUBLISHED_TREE SPARKY_LC_ARCHIVE_DIR=DIR
+# anti-cheat restart. Usage: IMAGE=BUILDER REPO=PUBLISHED_TREE SPARKY_LC_ARCHIVE_DIR=DIR
 #        build-restart-to-firmware.sh WORK PREDECESSOR SIBLINGS PREVIOUS
-# PREDECESSOR holds the staged plasma-workspace source closure (+stereo3d13, row 170). SIBLINGS
+# PREDECESSOR holds the staged plasma-workspace source closure (+stereo3d13). SIBLINGS
 # supplies staged Screensavers and its package family. PREVIOUS holds the
 # predecessor's binaries and the edition's APT policy for the link gate.
 set -euo pipefail

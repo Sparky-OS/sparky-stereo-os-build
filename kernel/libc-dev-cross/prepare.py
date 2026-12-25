@@ -43,7 +43,7 @@ sys.path.insert(0, str(KIT / 'sparky-os/repo'))
 import reproducible
 MAINTAINER = 'Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>'
 NAME = 'linux-stereo-libc-dev-cross'
-# the source is dated by its recipe, never by the clock: SOURCE_DATE_EPOCH, else the last commit touching this folder (ORDER 421b)
+# the source is dated by its recipe, never by the clock: SOURCE_DATE_EPOCH, else the last commit touching this folder
 STAMP = reproducible.recipe_epoch([HERE])
 
 

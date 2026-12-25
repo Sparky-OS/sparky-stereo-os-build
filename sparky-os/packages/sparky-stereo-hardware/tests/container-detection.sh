@@ -5,7 +5,7 @@
 # (it builds the journal catalogs), so the container installs that package from the published tree.
 # Usage: SPARKY_TREE=/path/to/published/tree container-detection.sh [package-dir]
 #   SPARKY_TREE  a published apt tree (dists/mashtabba and pool), read only: the source of sparky-stereo-problems
-#   CONTAINER_NAME  optional name for the container (a lane names its own)
+#   CONTAINER_NAME  optional name for the container (a caller names its own)
 #   IMAGE        the container image (default debian:testing; pin it by digest on a shared machine)
 #   package-dir  default: the package this test belongs to; give an older checkout to see the test fail on it.
 # Last update 2026/11/16

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Indexes the lane's staged packages (/stage, flat) with the edition's Origin, so the edition's pins
+# Indexes the staged packages (/stage, flat) with the edition's Origin, so the edition's pins
 # (o=Sparky Stereo OS at 1001) treat them like the development repository and the higher version wins.
 set -eu
 cd /stage

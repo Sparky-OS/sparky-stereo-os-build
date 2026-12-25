@@ -1,6 +1,6 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/22
-# kf6-kiconthemes 6.32.0-1+stereo3d3+lc1 (queue row 77 milestone 2): the staged +stereo3d2 source plus
+# kf6-kiconthemes 6.32.0-1+stereo3d3+lc1: the staged +stereo3d2 source plus
 # patches/s3-0001 (each drawing of an icon the theme has in stereo is counted on the application, so that the KDE
 # platform theme and Kirigami's Icon learn which windows show such icons).
 # Same shape as packages/plasma-workspace/build-job-tray-menu.sh: one step on from a predecessor pinned by hash.

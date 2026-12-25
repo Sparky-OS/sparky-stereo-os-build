@@ -33,7 +33,7 @@ RESTORE = ("\tPYTHONPATH=$(CURDIR)/debian/sparky-lean-toolkit python3 -m lean.so
 BUILDDEB = ("override_dh_builddeb:\n"
             "\tPYTHONPATH=$(CURDIR)/debian/sparky-lean-toolkit python3 -m lean.debhelper --provenance "
             "$(CURDIR)/debian/sparky-lean-toolkit/provenance.sh\n")
-# ORDER 768b: a hook the rules file already defines (Debian's glib2.0: `execute_before_dh_auto_configure: cross-tools`) is
+# A hook the rules file already defines (Debian's glib2.0: `execute_before_dh_auto_configure: cross-tools`) is
 # kept as it is, and the toolkit's commands go into a target of its own that becomes a prerequisite of that hook.
 # GNU make merges the prerequisites of all the rules of one target, in the order the rules appear, and runs them before
 # the target's one recipe; the toolkit's rule is appended last, and `.WAIT` (GNU make 4.4) keeps it after the others under
@@ -113,7 +113,7 @@ def add_build_dependencies(control, dependencies):
 
 
 def source_date_epoch():
-    """The recipe's date for the changelog entry (ORDER 421, 421b): SOURCE_DATE_EPOCH, always UTC. There is no clock fallback:
+    """The recipe's date for the changelog entry: SOURCE_DATE_EPOCH, always UTC. There is no clock fallback:
     a source dated by the clock cannot be made again from its recipe, so the step stops and says what to set."""
     when = os.environ.get("SOURCE_DATE_EPOCH", "")
     if not when.isdigit():
@@ -144,7 +144,7 @@ def prepare(root, version, toolkit, build_dependencies=(), preserve_sources=(), 
     destination = root / "debian/sparky-lean-toolkit"
     if destination.exists():
         raise ValueError("Refusing to replace an existing toolkit")
-    # ORDER 435: the published source's plan (repo/plain-from-lc.py --save-plan FILE) comes first, then this call's own patterns
+    # The published source's plan (repo/plain-from-lc.py --save-plan FILE) comes first, then this call's own patterns
     carried = Path(carried_plan) if carried_plan else None
     carried_text = carried.read_text() if carried and carried.exists() else None
     carried_items = list(json.loads(carried_text).items()) if carried_text is not None else []
@@ -202,7 +202,7 @@ def prepare(root, version, toolkit, build_dependencies=(), preserve_sources=(), 
         preserve_path.write_text(json.dumps(preserve, indent=2) + '\n')
     if generated:
         generated_path.write_text(json.dumps(generated, indent=2) + '\n')
-    # ORDER 421, 421b: the entry's date is the recipe's (SOURCE_DATE_EPOCH, always UTC), so the same recipe gives the same source.
+    # The entry's date is the recipe's (SOURCE_DATE_EPOCH, always UTC), so the same recipe gives the same source.
     date = ["--date", email.utils.format_datetime(datetime.datetime.fromtimestamp(when, datetime.timezone.utc))]
     subprocess.run([
         "dch", *date, "--newversion", version, "--distribution", "UNRELEASED",

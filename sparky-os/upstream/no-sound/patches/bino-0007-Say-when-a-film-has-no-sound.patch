@@ -1,6 +1,6 @@
 Description: Say that a film has no sound when it has a picture and no audio track: on the picture for six seconds, in place of a missing subtitle, and in the Media menu beside the volume controls, with the sentence of the stereo layer in ten languages. The volume controls stay usable.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
-Origin: other, Sparky Stereo OS (ORDER 579)
+Origin: other, Sparky Stereo OS
 Forwarded: not-needed
 Last-Update: 2026-11-15
 Assisted-by: Claude Sonnet 5.5 via Claude Code
@@ -13,7 +13,7 @@ Assisted-by: Claude Sonnet 5.5 via Claude Code
  include(cmake/StereoDesktop.cmake)
 -# Optional: Sparky Stereo OS's stereo layer, the rule that the players of the edition share to tell what a 3D video is
 -find_package(StereoLayer 1.5 CONFIG QUIET)
-+# Optional: Sparky Stereo OS's stereo layer, the rule that the players of the edition share to tell what a 3D video is, and the sentence of a film without sound (ORDER 579)
++# Optional: Sparky Stereo OS's stereo layer, the rule that the players of the edition share to tell what a 3D video is, and the sentence of a film without sound
 +find_package(StereoLayer 1.21 CONFIG QUIET)
  bino_anaglyph_input()
  if(StereoLayer_FOUND)
@@ -54,7 +54,7 @@ Assisted-by: Claude Sonnet 5.5 via Claude Code
  }
  
 +// The subtitle of the frame; in the first seconds of a film with a picture and no audio track, when it has none, the sentence that
-+// says so (ORDER 579)
++// says so
 +QString Bino::subtitleText() const
 +{
 +    QString subtitle = _frame.subtitle;
@@ -101,7 +101,7 @@ Assisted-by: Claude Sonnet 5.5 via Claude Code
      // for managing the overlay UI:
      bool _overlayUILocked;
      qint64 _overlayUILastTrigger;
-+    // a film with a picture and no audio track says so on its picture until this moment (ORDER 579)
++    // a film with a picture and no audio track says so on its picture until this moment
 +    qint64 _noSoundUntil;
 +    QString subtitleText() const;
      QPointF _overlayUIPointerInView;
@@ -123,7 +123,7 @@ Assisted-by: Claude Sonnet 5.5 via Claude Code
      _mediaVolumeDecAction->setShortcuts({ Qt::Key_VolumeDown });
      connect(_mediaVolumeDecAction, SIGNAL(triggered()), this, SLOT(mediaVolumeDec()));
      addBinoAction(_mediaVolumeDecAction, mediaMenu);
-+    // beside the volume controls, which stay usable: the film has a picture and no audio track (ORDER 579)
++    // beside the volume controls, which stay usable: the film has a picture and no audio track
 +    _mediaNoSoundAction = new QAction(this);
 +    _mediaNoSoundAction->setEnabled(false);
 +    _mediaNoSoundAction->setVisible(false);

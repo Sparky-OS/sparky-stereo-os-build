@@ -88,7 +88,7 @@ class StandaloneSource(unittest.TestCase):
         return self.authoring_members(self.base / 'out')
 
     def test_authoring_in_a_checkout_ships_only_what_git_tracks(self):
-        """ORDER 339's rule for lean.standalone --authoring: the untracked note and the caches stay out of the source
+        """The rule for lean.standalone --authoring: the untracked note and the caches stay out of the source
         and HR archives; a tracked file goes with its working bytes."""
         members = self.built(self.authoring(git=True))
         self.assertEqual(set(members), {'build.sh', 'README'})

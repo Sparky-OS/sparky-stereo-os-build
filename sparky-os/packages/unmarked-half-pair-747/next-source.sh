@@ -1,11 +1,11 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/12
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, row 747: the next +lc1 source of gwenview, 4:26.04.0-1+stereo3d13, from row 746's staged
-# 4:26.04.0-1+stereo3d12+lc1, after the way of ../correction-save-746/next-source.sh: the given source unpacked; this
-# folder's patch appended to its series; libstereo-layer-dev raised to 1.25.0 in Build-Depends (the layer that gives the size
-# one view is shown at, Picture::oneViewSize(), which the patch takes); the plain entry, then the Lean Code entry, on top
-# of that source's history (repo/lc-successor.py --in-place --overlay), so the old changelog stays a byte identical suffix.
+# The next +lc1 source of gwenview, 4:26.04.0-1+stereo3d13, from the staged 4:26.04.0-1+stereo3d12+lc1, after the way of
+# ../correction-save-746/next-source.sh: the given source unpacked; this folder's patch appended to its series;
+# libstereo-layer-dev raised to 1.25.0 in Build-Depends (the layer that gives the size one view is shown at,
+# Picture::oneViewSize(), which the patch takes); the plain entry, then the Lean Code entry, on top of that source's history
+# (repo/lc-successor.py --in-place --overlay), so the old changelog stays a byte identical suffix.
 #   next-source.sh GIVEN.dsc OUT
 # Run it where dpkg-source is (the Lean Code migration container; round.sh does).
 set -euo pipefail
@@ -21,7 +21,7 @@ NEXT=4:26.04.0-1+stereo3d13
 W=$(mktemp -d "${TMPDIR:-/tmp}/unmarked-half-747-XXXXXX")
 trap 'rm -rf "${W:?}"' EXIT
 dpkg-source --skip-patches -x "$DSC" "$W/given" >/dev/null
-# without it an older libstereo-layer-dev is "not found", CMake prints no error and Gwenview is built without stereo (ORDER 512)
+# without it an older libstereo-layer-dev is "not found", CMake prints no error and Gwenview is built without stereo
 grep -q -- '-DCMAKE_REQUIRE_FIND_PACKAGE_StereoLayer=ON' "$W/given/debian/rules" || { echo "gwenview: debian/rules does not require the stereo layer" >&2; exit 2; }
 mkdir -p "$W/overlay/patches"
 cp "$W/given/debian/patches/series" "$W/overlay/patches/series"

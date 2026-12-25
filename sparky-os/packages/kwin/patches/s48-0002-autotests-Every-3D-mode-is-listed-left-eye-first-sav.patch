@@ -58,7 +58,7 @@ index 0000000..612eacd
 @@ -0,0 +1,342 @@
 +/* SPDX-License-Identifier: GPL-2.0-or-later */
 +
-+// The eye order of an output is its one swap eyes setting, for every 3D mode (ORDER 116). A right eye first twin of
++// The eye order of an output is its one swap eyes setting, for every 3D mode. A right eye first twin of
 +// rows, columns, checkerboard or frame sequential saved by an earlier KWin comes back as its left eye first mode with the swap flipped,
 +// which draws the same picture; a saved frame sequential mode is restored. (The list of twins is checked in virtualStereoTest.)
 +

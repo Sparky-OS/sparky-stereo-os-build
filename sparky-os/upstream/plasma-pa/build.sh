@@ -16,7 +16,7 @@ PREV=$(cd "${3:?previous binary packages}" && pwd)
 SOURCE_DATE_EPOCH=$(python3 "$HERE/source-epoch.py" "$SRC/plasma-pa_6.7.4-1+stereo3d5+lc1.debian.tar.xz")
 export SOURCE_DATE_EPOCH SPARKY_PROVENANCE_REQUIRED=1 SPARKY_SOURCE_DATE_BASIS='the newest changelog of the supplied plasma-pa LC source'
 sparky_provenance_init "$IMAGE" "$HERE"
-# Edition packages this one depends on that are staged and not yet in the signed repository (sparky-stereo-audio, ORDER 631): their paths, as seen in /previous, one per line in PREVIOUS_DEBS_DIR/siblings.txt
+# Edition packages this one depends on that are staged and not yet in the signed repository (sparky-stereo-audio): their paths, as seen in /previous, one per line in PREVIOUS_DEBS_DIR/siblings.txt
 SIBLINGS=()
 [ -f "$PREV/siblings.txt" ] && SIBLINGS=(-e SPARKY_LC_SIBLINGS_FILE=/previous/siblings.txt)
 sparky_build_user_init

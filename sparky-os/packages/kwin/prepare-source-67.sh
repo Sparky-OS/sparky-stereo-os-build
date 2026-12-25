@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/25. Copyright 2026 under the GNU GPL3 License.
 # Usage: prepare-source-67.sh STAGED_66_DIR OUT TOOLKIT; SOURCE_DATE_EPOCH is the recipe's date.
-# STAGED_66_DIR holds the staged kwin_6.7.4-2+stereo3d66+lc1 source (row 81's stage: dsc, debian tarball, orig and its signature).
+# STAGED_66_DIR holds the staged kwin_6.7.4-2+stereo3d66+lc1 source (the stage: dsc, debian tarball, orig and its signature).
 set -euo pipefail
 export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com
 HERE=$(cd "$(dirname "$0")" && pwd)

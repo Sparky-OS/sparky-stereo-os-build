@@ -484,8 +484,8 @@ index 000000000..7625425fb
 +            _fit->mh = (int)vp->height();
 +        }
 +
-+        // The fit (Daniel, 2026-11-18: the camera offset is the largest for which every pixel stays inside
-+        // the person's limits). A point at distance D has the disparity f e (1/C - 1/D), right eye minus
++        // The fit (the camera offset is the largest for which every pixel stays inside the person's
++        // limits). A point at distance D has the disparity f e (1/C - 1/D), right eye minus
 +        // left eye, positive behind the screen; the sky is at infinity, f e / C. With the screen plane free
 +        // too, the largest e puts the nearest pixel on the popped limit and the farthest (or the sky) on
 +        // the sunk limit: e = (sunk + popped) / (f (1/Dnear - 1/Dfar)), 1/C = 1/Dfar + sunk / (f e).

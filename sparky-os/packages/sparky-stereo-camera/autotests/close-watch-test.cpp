@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The close watch of the unit (row 682): a close of a watched node is reported, and a node made again at the same path (a
+// The close watch of the unit: a close of a watched node is reported, and a node made again at the same path (a
 // camera unplugged and plugged in again) is watched again. Regular files stand in for the device nodes: inotify reports their
 // closes and the end of their watch (IN_IGNORED) the same way.
 #include "closewatch.h"

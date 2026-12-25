@@ -118,7 +118,7 @@ def _checked(deb):
         why = identities.problem(obj['renderer']['identity'], obj['renderer']['sha256'])
         if why:
             raise package.Invalid(f'{deb}: {why}')
-        # An apt architecture variant (Architecture-Variant: amd64v3 in the control file, ORDER 108) shares its package, version and
+        # An apt architecture variant (Architecture-Variant: amd64v3 in the control file) shares its package, version and
         # architecture with its baseline twin; the variant is the rest of its identity, and its HR companion carries the same one.
         variant = package.control(Path(work)).get('architecture-variant', '')
         licence = Path(work) / 'usr/share/doc' / obj['package'] / 'copyright'
@@ -153,7 +153,7 @@ def check_debs(paths):
         hr_key = (obj['hr_package'], obj['version'], obj['architecture'] + (':' + variants[key] if variants[key] else ''))
         if hr_key not in verified:
             raise package.Invalid(f'{key}: matching HR documentation package is missing')
-        # ORDER 451c: the companion says exactly what its base package says about who wrote the packaging; build_tree copies the
+        # The companion says exactly what its base package says about who wrote the packaging; build_tree copies the
         # base's final copyright (after provenance.sh) into it, and a pair from different builds is refused
         if copyrights[key] != copyrights[hr_key]:
             raise package.Invalid(f'{key}: the copyright file of {obj["hr_package"]} is not the copyright file of {obj["package"]}')
@@ -262,7 +262,7 @@ def check_link(debs, previous_dir=None, smoke_table=None, archive_config=None, s
     contexts = {}
     native = subprocess.run(['dpkg', '--print-architecture'], capture_output=True, text=True, check=True).stdout.strip()
     # each package as the loop of one process checked it, its notes printed and its refusal raised in this order;
-    # a refusal before a package's check comes after the checks of the packages before it (ORDER 638)
+    # a refusal before a package's check comes after the checks of the packages before it
     _LINK.update(contexts=contexts, smoke=smoke_table, plan=[], private={}, parent=os.getpid())
     stop = None
     dated_count = mixed_count = 0

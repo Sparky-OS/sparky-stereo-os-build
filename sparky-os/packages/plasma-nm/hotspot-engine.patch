@@ -1,5 +1,5 @@
 Description: The hotspot button starts the edition's hotspot engine; the hotspot's channel in its settings
- Sparky Stereo OS (row 1016): with an access point capable card, the network applet's hotspot button runs
+ Sparky Stereo OS: with an access point capable card, the network applet's hotspot button runs
  pkexec /usr/libexec/sparky-stereo-hotspot/pkexec-hotspot start (the polkit action
  org.sparkylinux.sparkystereo.hotspot.start, allowed without a window in an active local session) with the
  hotspot's name, password and channel on standard input, instead of a volatile profile whose password is
@@ -31,7 +31,7 @@ index 8aef687..6faa010 100644
                  }
              }
 +
-+            // Sparky Stereo OS (row 1016): Automatic measures the channels at each start (165 first, then 161 down to 149,
++            // Sparky Stereo OS: Automatic measures the channels at each start (165 first, then 161 down to 149,
 +            // then 48 down to 36, above 165 only after those); a number is the person's own channel, kept as chosen.
 +            // The numbers are the channels this card may serve here, read from the card when the dialog opens.
 +            QQC2.ComboBox {
@@ -50,7 +50,7 @@ index 8aef687..6faa010 100644
 +                font: Kirigami.Theme.smallFont
 +            }
 +
-+            // Sparky Stereo OS (row 1016): a hotspot that was up comes back by itself after NetworkManager restarts (its
++            // Sparky Stereo OS: a hotspot that was up comes back by itself after NetworkManager restarts (its
 +            // own upgrade does it, and systemd restarts it after a crash) and after the computer wakes from sleep, with
 +            // the same channel choice; the person may keep it off instead, each on its own (both on by default). The
 +            // switches are the hotspot engine's own settings (sparky-stereo-hotspot settings, set through pkexec), so
@@ -354,7 +354,7 @@ index f9ea9ce..210c991 100644
      QString hotspotPassword() const;
      void setHotspotPassword(const QString &password);
  
-+    // Sparky Stereo OS (row 1016): the hotspot's channel, 0 for Automatic (measured at each start)
++    // Sparky Stereo OS: the hotspot's channel, 0 for Automatic (measured at each start)
 +    int hotspotChannel() const;
 +    void setHotspotChannel(int channel);
 +
@@ -479,7 +479,7 @@ index bb5847d..9a31dc7 100644
      QCoro::Task<> removeConnectionInternal(const QString &connection);
      QCoro::Task<> requestScanInternal(const QString &interface = QString());
      QCoro::Task<> createHotspotInternal();
-+    // Sparky Stereo OS (row 1016): the edition's hotspot engine starts the access point (the channel measured, the
++    // Sparky Stereo OS: the edition's hotspot engine starts the access point (the channel measured, the
 +    // password held by NetworkManager so no window ever waits); its profile keeps one UUID per interface, so after a
 +    // move to another channel the same hotspot is followed again
 +    void startHotspotWithEngine(const NetworkManager::WirelessDevice::Ptr &device);

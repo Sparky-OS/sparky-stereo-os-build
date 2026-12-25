@@ -1,5 +1,5 @@
 #!/bin/bash
-# The edition's Mesa at x86-64-v3, written as a variant at BUILD time (ORDER 108, milestone 5 part B).
+# The edition's Mesa at x86-64-v3, written as a variant at BUILD time.
 # The source is the edition's own mesa 26.1.6-1+stereo3d25+lc1 (recipe sparky-os/packages/mesa, patches 0024 to 0042), unpacked as it is; debian/rules,
 # the patches and the Lean Code pipeline are untouched. The recipe's steps on the source are only these:
 #   - XB-Architecture-Variant: amd64v3 in every binary stanza of debian/control and of debian/control.in (debian/rules regenerates the first from the

@@ -1,13 +1,13 @@
 #!/bin/bash
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/11/08
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS: Debian's urfkill 0.5.0-8 with the session tracking it was meant to have (ORDER 460; Debian bug #1152866,
-# our report with this patch). urfkill 0.5.0-3 switched to logind, 0.5.0-7 made it depend on default-logind | logind, and
-# 0.5.0-8 lost the trailing backslash in debian/rules, which left "--with-session-tracking=systemd" commented out; configure
-# then takes its default, ConsoleKit, and urfkilld stops at "failed to setup session checker" on a system that has
-# systemd-logind and no ConsoleKit. Debian's packaging stays as Debian has it: we restore the option, add our changelog entry
-# and the maintainer fields, then Lean Code at +lc1. The edition keeps this build until Debian ships a urfkill that asks
-# logind again (0.5.0-7.3, in stable, does).
+# Sparky Stereo OS: Debian's urfkill 0.5.0-8 with the session tracking it was meant to have (Debian bug #1152866, our report with
+# this patch). urfkill 0.5.0-3 switched to logind, 0.5.0-7 made it depend on default-logind | logind, and 0.5.0-8 lost the
+# trailing backslash in debian/rules, which left "--with-session-tracking=systemd" commented out; configure then takes its
+# default, ConsoleKit, and urfkilld stops at "failed to setup session checker" on a system that has systemd-logind and no
+# ConsoleKit. Debian's packaging stays as Debian has it: we restore the option, add our changelog entry and the maintainer
+# fields, then Lean Code at +lc1. The edition keeps this build until Debian ships a urfkill that asks logind again
+# (0.5.0-7.3, in stable, does).
 # Run inside a clean distribution build container with the source dependencies installed.
 # SOURCE_DSC names the unmodified Debian urfkill_0.5.0-8.dsc and its adjacent archives. With LINK_GATE_ON_HOST=1 the
 # disposable build tree leaves Lean Code's link gate out (it needs bubblewrap and the archive-qualified universe), and

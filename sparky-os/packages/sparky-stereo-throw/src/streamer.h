@@ -85,7 +85,7 @@ public:
         return m_firstMs < 0 ? -1 : m_firstMs + m_skipMs;
     }
     // after a pause: this reader's stream goes on at the next video key frame, its times following on from the last ones
-    // written, so its player sees no jump in time (row 888, continuation 3, settled 2)
+    // written, so its player sees no jump in time
     void resumeAtNextKeyFrame()
     {
         m_resuming = true;
@@ -138,7 +138,7 @@ public:
     {
         return QByteArrayLiteral("DLNA.ORG_OP=00;DLNA.ORG_FLAGS=8d100000000000000000000000000000");
     }
-    // the frame packing of the network screen, given to the encoder (row 888): set before start() it is on the first
+    // the frame packing of the network screen, given to the encoder: set before start() it is on the first
     // frame; the encoder's name once it opened
     void setFramePacking(const PipeWireBaseEncodedStream::FramePacking &packing);
     // the television said PAUSED_PLAYBACK (or a Cast device PAUSED): nothing is queued for its reader; at false the stream
@@ -149,7 +149,7 @@ public:
         return m_paused;
     }
     // the most the stream server holds for the readers of one Throw together, and the most connections one Throw keeps
-    // open at a time, the oldest idle connection closed first (the main session's numbers)
+    // open at a time, the oldest idle connection closed first
     static constexpr qint64 HoldLimit = 4 * 1024 * 1024;
     static constexpr int MaxConnections = 4;
     // what this Throw's connections still hold unread, together

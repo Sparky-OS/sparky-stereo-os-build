@@ -1,7 +1,6 @@
 # digiKam's model files, downloaded while they are installed
 
-Queue row 748.
-digiKam 9.1.0 and Showfoto asked every new account at start to download model files from KDE (Showfoto 232,589 bytes, digiKam 976,934,014 bytes in 10 files; its dialog said "11 files, 1.2 GiB" because EfficientNet B7 is listed twice).
+DigiKam 9.1.0 and Showfoto asked every new account at start to download model files from KDE (Showfoto 232,589 bytes, digiKam 976,934,014 bytes in 10 files; its dialog said "11 files, 1.2 GiB" because EfficientNet B7 is listed twice).
 The edition's rule is that a download a shipped program needs happens while the program is installed, said with its size, never at first start and never on the image.
 
 | Package | Feature | Files | Bytes |

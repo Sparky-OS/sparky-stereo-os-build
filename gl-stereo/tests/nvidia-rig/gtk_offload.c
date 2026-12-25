@@ -1,4 +1,4 @@
-/* A GtkGLArea under a GtkGraphicsOffload: the case that died on zink over NVIDIA's Vulkan (ORDER 457). Draws green. */
+/* A GtkGLArea under a GtkGraphicsOffload: the case that died on zink over NVIDIA's Vulkan. Draws green. */
 #include <gtk/gtk.h>
 #include <epoxy/gl.h>
 static gboolean render(GtkGLArea *a, GdkGLContext *c, gpointer d) { glClearColor(0, 1, 0, 1); glClear(GL_COLOR_BUFFER_BIT); return TRUE; }

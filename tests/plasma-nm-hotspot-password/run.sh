@@ -1,5 +1,5 @@
 #!/bin/bash
-# Row 1016, continuation 7: the three ways a person meets the hotspot's password, on a fresh account each, with the
+# The three ways a person meets the hotspot's password, on a fresh account each, with the
 # library under test first on the path (LIB). Prints hashes only. usage: run.sh LIBDIR
 set -u
 lib=${1:?the folder holding libplasmanm_editor.so.6}

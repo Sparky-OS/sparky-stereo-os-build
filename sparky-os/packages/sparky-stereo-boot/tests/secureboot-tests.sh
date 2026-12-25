@@ -96,7 +96,7 @@ check "certificate missing from the package: said and kept" "$rc:$(key):$(echo "
 out=$(run c en_US.UTF-8 esp 2>&1); rc=$?
 check "an EFI system partition without shim: said, not failed" "$rc:$(echo "$out" | grep -c "No shim is on the EFI system partition $T/c")" "0:1"
 
-# 0.1.8: this computer's DKMS certificate (ORDER 374), beside the edition's
+# 0.1.8: this computer's DKMS certificate, beside the edition's
 mkdir -p "$T/bin" "$T/dkms" "$T/efi/efivars" "$T/efi/mok-variables"
 openssl req -new -x509 -nodes -days 1 -subj "/CN=DKMS module signing key" -newkey rsa:2048 -keyout "$T/mok.key" \
 	-addext "extendedKeyUsage=codeSigning" -outform DER -out "$T/mok.pub" >/dev/null 2>&1
@@ -201,7 +201,7 @@ DKMS_USED=$T/none.der run a pt_BR.UTF-8 dkms-key >/dev/null 2>&1
 check "no DKMS key on the computer: nothing kept" "$(ekey)" none
 DKMS_USED=$T/mok.pub KERNEL_USED=7.3.1-stereo3d14 run a pt_BR.UTF-8 dkms-key >/dev/null 2>&1
 check "no DKMS module for the running kernel: nothing kept" "$(ekey)" none
-# 0.1.15 (ORDER 666): the enrolment entries only where the firmware has Secure Boot; what the menu was written for is
+# 0.1.15: the enrolment entries only where the firmware has Secure Boot; what the menu was written for is
 # kept, and the check at every boot writes the menu again when the firmware no longer matches it
 SBV=$T/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c
 OTHER=$T/efi/efivars/Boot0000-8be4df61-93ca-11d2-aa0d-00e098032b8c

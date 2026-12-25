@@ -1,5 +1,5 @@
 # Created by Daniel Ramos (Capitain Jack) 2026/11/22
-# plasma-integration +stereo3d1 (queue row 77 milestone 2): the trigger links the stereo layer (Stereo::ScreenMode), and
+# plasma-integration +stereo3d1: the trigger links the stereo layer (Stereo::ScreenMode), and
 # it learns of a drawn stereo icon only from KIconThemes +stereo3d3, which counts each drawing of one: a build
 # dependency and a dependency of the feature.
 # Copyright 2026 under the GNU GPL3 License

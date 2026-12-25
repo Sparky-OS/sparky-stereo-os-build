@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""session2.py STEP: milestone 2's steps inside a real login (rig/m9/probe-m2.sh), with the session's own environment
+"""session2.py STEP: the steps inside a real login (rig/m9/probe-m2.sh), with the session's own environment
 (plasmashell's), geometry from KWin and Plasma's scripting, results in $CASE.
   panels NAME   the desktop's panels (edge, height, floating, opacity, applets), into NAME.json
   panelshot NAME  a capture once KWin lists the two panels (NAME.png)

@@ -130,7 +130,7 @@ void PjeOfficeKcm::checkUpstream()
 
 void PjeOfficeKcm::readTokens()
 {
-    // the hardware layer's report, read as the person; the same decision the launcher hands the signer (row 498)
+    // the hardware layer's report, read as the person; the same decision the launcher hands the signer
     const QString helper = QStringLiteral("/usr/bin/sparky-stereo-pkcs11");
     if (!QFileInfo(helper).isExecutable())
         return;

@@ -8,13 +8,13 @@
 # --choice: this start only, on a GPU the person names (pci-0000:03:00.0, integrated, discrete, auto, profile).
 # Steam: set the launch options of a game to  sparky-stereo-gpu-run --category games %command%
 # (for a game played in 3D:  sparky-stereo-gpu-run --category games --3d %command%)
-# Nothing fails silently (Daniel, 2026-11-01): when the chosen GPU cannot be used, the program is not started on another
+# Nothing fails silently: when the chosen GPU cannot be used, the program is not started on another
 # GPU; sparky-stereo-gpu-env says what failed, why and what to do, keeps it for the notification at login, and with a
 # display asks on which of the GPUs that can draw the program starts this time. Without an answer the program does not
 # start (exit status 4). A missing or failing sparky-stereo-gpu-env is said, and the program does not start either.
 # A GPU already chosen in the environment (DRI_PRIME, MESA_VK_DEVICE_SELECT, VK_LOADER_DRIVERS_SELECT,
 # __NV_PRIME_RENDER_OFFLOAD) is the caller's explicit choice: it is kept and the page is not asked.
-# --compute (ORDER 70): a program that computes on a card (a partner's engine, as Ollama's service starts) gets the
+# --compute: a program that computes on a card (a partner's engine, as Ollama's service starts) gets the
 # variables of sparky-stereo-gpu-env --print compute-env, which leave only the chosen card visible to its runners (CUDA,
 # ROCm, Vulkan), or none for the processor; nothing is asked, also with a display: a card that cannot be used is said and
 # kept, and the program does not start (exit status 4). A card the caller already chose for computing (CUDA_VISIBLE_DEVICES,
@@ -164,7 +164,7 @@ if [ -z "$chosen" ]; then
 		;;
 	esac
 elif command -v sparky-stereo-gpu-env >/dev/null 2>&1; then
-	# the caller chose the GPU; how the program paints its windows is still the page's (Paint windows, ORDER 518)
+	# the caller chose the GPU; how the program paints its windows is still the page's (Paint windows)
 	# shellcheck disable=SC2086
 	if paint_env=$(sparky-stereo-gpu-env --shell --print paint-env $choice); then
 		eval "$paint_env"

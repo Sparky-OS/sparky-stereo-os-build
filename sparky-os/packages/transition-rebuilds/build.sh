@@ -3,7 +3,7 @@
 # Created by Daniel Ramos (Capitain Jack) 2026/10/31
 # Copyright 2026 under the GNU GPL3 License
 # A package of ours can stop being installable without any change on our side: Debian testing moves a library to a new
-# soname, and our build still depends on the old one (sparky-os/repo/check-installable.py finds them; ORDER 317).
+# soname, and our build still depends on the old one (sparky-os/repo/check-installable.py finds them).
 # This is the edition's binNMU: the published source, back to its plain form (sparky-os/repo/plain-from-lc.py), one
 # changelog entry naming the order and the transition (entries/NAME_VERSION.txt), the Lean Code source
 # (lean.debian_prepare), then the build with the link and start gate. Candidates stay in WORK/lc.
@@ -46,7 +46,7 @@ sys.exit('not in the published Sources: ' + dsc)
 PY
 DSC_SHA256=$(cat "$WORK/dsc.sha256")
 # PATCHES_DIR (optional): patches added to the end of the published series, for a recipe of its own that reuses this
-# container (row 818, packages/marble-quick-pair); unset, the rebuild is unchanged as above
+# container (packages/marble-quick-pair); unset, the rebuild is unchanged as above
 patches=()
 if [ -n "${PATCHES_DIR:-}" ]; then
 	patches=(-v "$(cd "$PATCHES_DIR" && pwd)":/patches:ro -e PATCHES=/patches)

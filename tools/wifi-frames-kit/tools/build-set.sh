@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build one module set out of tree against the published headers, inside the lane's tools container.
+# Build one module set out of tree against the published headers, inside the tools container.
 # usage (inside the container): build-set.sh NAME SRCROOT OUTROOT [HEADERS]
 #   SRCROOT holds drivers/net/wireless/mediatek/mt76 (and, for a whole-stack set, net/mac80211 and net/wireless);
 #   for the hwsim set it holds drivers/net/wireless/virtual.

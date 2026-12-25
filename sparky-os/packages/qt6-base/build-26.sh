@@ -4,7 +4,7 @@
 #   PREVIOUS_DIR: the previous binaries (+25 or +26); PREVIOUS_SIBLINGS_FILE: only edition packages the build needs that are not
 #   published yet, an empty file for +26 or +27 (the published ones reach the gate through ARCHIVE_DIR; a list holding the published
 #   qt6-base binaries stops the gate: "conflicting supplied package: libqt6core6t64").
-# Run with the lane's DOCKER_HOST, SPARKY_BUILD_IMAGE, BUILD_NAME_PREFIX and recipe SOURCE_DATE_EPOCH.
+# Run with the caller's DOCKER_HOST, SPARKY_BUILD_IMAGE, BUILD_NAME_PREFIX and recipe SOURCE_DATE_EPOCH.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/../../repo/build-provenance.sh"

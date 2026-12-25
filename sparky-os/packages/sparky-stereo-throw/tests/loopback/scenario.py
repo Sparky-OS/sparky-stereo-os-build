@@ -1091,7 +1091,7 @@ try:
     make_pair()
     # a file "only-partd" beside this script runs part D's rows alone (a development loop)
     if os.environ.get("THROW_ROWS") == "cost":
-        # the cost of a still screen alone (step 4 of part D's second half; the lane's encoder rows)
+        # the cost of a still screen alone (step 4 of part D's second half; the encoder rows)
         cost_rows()
     elif os.environ.get("THROW_ROWS") == "dependent":
         # a client of KPipeWire that did not ask for a constant rate, alone (its session has KWin's fake input)

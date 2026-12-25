@@ -2,7 +2,7 @@
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/11/06
 # Copyright 2026 under the GNU GPL3 License
 # Last update 2026/11/06
-# Proof of BleachBit's "System mail" cleaner (ORDER 415), in a throwaway Debian testing container only: it empties
+# Proof of BleachBit's "System mail" cleaner, in a throwaway Debian testing container only: it empties
 # /var/mail, installs and removes mail programs and diverts a catalog, so it must never run on a real system.
 # The mail is made up (cron, sudo and chkrootkit notices of an invented machine); every check can fail.
 #   run-tests.sh postfix|dma DEB      postfix: postfix installed, exim4, nullmailer and dma absent, with their queues

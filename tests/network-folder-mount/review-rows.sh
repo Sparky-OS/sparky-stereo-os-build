@@ -1,5 +1,5 @@
 #!/bin/bash
-# Row 681: the reviewer's rows, from a stopped state. Starts the guest (the kept disk and secrets), logs the person in
+# The reviewer's rows, from a stopped state. Starts the guest (the kept disk and secrets), logs the person in
 # at SDDM as a person types, installs the staged kio-extras, and runs: the administrator helper's rows (green and red),
 # the record that cannot be written, the target swapped for a link between the check and the move, and one kind row per
 # route that needs no typed password (Samba's open share by rclone; SFTP through the person's agent, with the server's
@@ -7,7 +7,7 @@
 # and the guest's raw output beside it; stops the guest at the end.
 #   review-rows.sh
 # Environment:
-#   DOCKER_HOST   the socket (the reviewer's ordinary one, or the lane's)
+#   DOCKER_HOST   the socket (the ordinary one, or a proxy's)
 #   PREFIX        the container name prefix (default mf681-)
 #   OUT           the result folder (made if missing)
 #   SCRATCH       the kept guest folder with guest/ and secrets/ (default /var/lib/sparky-lanes/mount-this-folder-681)

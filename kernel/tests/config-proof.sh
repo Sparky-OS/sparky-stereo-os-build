@@ -9,7 +9,7 @@
 #   kernel/tests/config-proof.sh [out-dir] [flavour...]     (default ${SPARKY_SCRATCH}/linux-stereo3d-config-proof, base v3 rt)
 #
 # Uses the same environment as build-deb.sh (TAG, TAG_COMMIT, KERNEL_GIT, SERIES, CPUS, MEM). One CPU is enough; nothing is built.
-# NAME names the container (optional; a lane names its containers after itself).
+# NAME names the container (optional; a caller names its containers after itself).
 # Workstation paths come from the local configuration: sparky-os/config/build.conf.example.
 set -eu
 HERE=$(cd "$(dirname "$0")/.." && pwd)

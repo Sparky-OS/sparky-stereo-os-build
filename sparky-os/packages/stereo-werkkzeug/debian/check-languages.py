@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""The menu entry and the AppStream metadata in the edition's ten languages (memory required-languages: "Every string
+"""The menu entry and the AppStream metadata in the edition's ten languages ("Every string
 the edition adds ships in ten languages"), checked at build time so that a sentence missing in any language fails it.
 
   debian/check-languages.py DESKTOP_FILE METAINFO_FILE

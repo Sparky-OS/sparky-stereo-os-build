@@ -5,7 +5,7 @@ Description: Produce: close the old encoder before the remade one opens
  second one was open, on the process's one CUDA context
  (Encoder::sharedCudaDevice).
  .
- Measured in row 888's rigs with NVIDIA's driver 615.71.09 (RTX 3060),
+ Measured in the rigs with NVIDIA's driver 615.71.09 (RTX 3060),
  NVENC forced, each run alone on the card: KRdp 6.7.4+stereo3d30 serving a
  FreeRDP client died with SIGSEGV in libnvcuvid.so.1 in every run on a
  build with this change left out and the rest of the series kept (3 of 3),
@@ -32,7 +32,7 @@ Description: Produce: close the old encoder before the remade one opens
  The old encoder is now released first, as restartEncoder() and
  recoverFilter() already do.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
-Origin: vendor, Sparky Stereo OS (row 888)
+Origin: vendor, Sparky Stereo OS
 Forwarded: no
 Last-Update: 2026-12-19
 Assisted-by: Claude Opus 5.5
@@ -52,7 +52,7 @@ index e532a06..751d0a5 100644
 +    // The old encoder is closed before the new one opens, as restartEncoder() and recoverFilter() do. Made first, the
 +    // new NVENC session was open when the process's first one was closed: with NVIDIA's driver 615.71.09 every KRdp run
 +    // that remade its encoder that way died seconds later (SIGSEGV in libnvcuvid.so.1), and every run with this line
-+    // lived (row 888, three runs each). NVIDIA's developer forum reports that use after free since driver 520.56.06
++    // lived (three runs each). NVIDIA's developer forum reports that use after free since driver 520.56.06
 +    // (topic 269974).
 +    m_encoder.reset();
      m_encoder = makeEncoder();

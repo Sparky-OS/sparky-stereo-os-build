@@ -41,9 +41,9 @@ QString hostFor(const Device &device)
                                                                       : device.address.toString();
 }
 
-// a DLNA television's row: H.264 at the modes its own Sink lists, never a row of Cast's device table (row 888,
-// continuation 3, settled 5, finding 18: a Sony whose model name the Cast table lists got that row). A set that says
-// nothing of its pictures gets 1920x1080 at 30 (continuation 2, settled), and its plan says so.
+// a DLNA television's row: H.264 at the modes its own Sink lists, never a row of Cast's device table (a Sony whose
+// model name the Cast table lists got that row). A set that says nothing of its pictures gets 1920x1080 at 30, and its
+// plan says so.
 ModelRow dlnaRow(const Device &device, const QList<Mode> &listed, const QStringList &profiles)
 {
     ModelRow row;
@@ -60,10 +60,10 @@ ModelRow dlnaRow(const Device &device, const QList<Mode> &listed, const QStringL
     return row;
 }
 
-// a DLNA television: H.264 in MPEG-TS, with the mode, the sound and the spelling of ONE entry of its Sink (continuation 3,
-// settled 6; DlnaSink::read picks it); a choice of the person it cannot take, and a set that cannot take the desktop at
+// a DLNA television: H.264 in MPEG-TS, with the mode, the sound and the spelling of ONE entry of its Sink (DlnaSink::read picks
+// it); a choice of the person it cannot take, and a set that cannot take the desktop at
 // all, are told with a whole sentence of their own, never replaced. A mode and a sound the person chose are taken only
-// together from one entry (continuation 4, settled 5)
+// together from one entry
 Plan dlnaPlan(const Device &device, const QString &chosenCodec, const QString &chosenMode, const QString &chosen, const QStringList &failed)
 {
     const DlnaSink::Reading r = DlnaSink::read(device.sink, chosenMode, chosen);
@@ -118,7 +118,7 @@ Plan dlnaPlan(const Device &device, const QString &chosenCodec, const QString &c
         return plan;
     }
     if (!chosenMode.isEmpty() && !chosen.isEmpty() && r.holds(chosenMode, QString()) && r.holds(QString(), chosen) && !r.holds(chosenMode, chosen)) {
-        // both are listed, but by no one entry together: said so, never as a sound the set does not list (finding F)
+        // both are listed, but by no one entry together: said so, never as a sound the set does not list
         plan.error = {QStringLiteral("@info a Throw cannot start as chosen; %1 the television's name, %2 a picture size and rate, %3 a sound"),
                       QStringLiteral("The Throw to %1 cannot start as chosen: %1 does not take %2 together with %3 sound. Choose another mode or sound on its page."),
                       {device.name, chosenMode, Codecs::sound(chosen).label.isEmpty() ? chosen : Codecs::sound(chosen).label}};
@@ -222,7 +222,7 @@ Daemon::Daemon(QObject *parent)
         }
         Q_EMIT DevicesChanged();
     });
-    // DLNA televisions (row 888), on the same page and in the same list
+    // DLNA televisions, on the same page and in the same list
     connect(&m_renderers, &Renderers::deviceAdded, this, [this] {
         Q_EMIT DevicesChanged();
     });
@@ -309,7 +309,7 @@ QString Daemon::Searching()
     // whether devices can appear by themselves: DNS-SD for Cast devices, a network interface up for televisions
     return json(QJsonObject{
         {QStringLiteral("cast"), QJsonObject{{QStringLiteral("error"), m_discovery.error()}}},
-        // moreThanListed: more televisions were announced than are listed (continuation 3, settled 4), so the page can say it
+        // moreThanListed: more televisions were announced than are listed, so the page can say it
         {QStringLiteral("televisions"), QJsonObject{{QStringLiteral("error"), m_renderers.error()}, {QStringLiteral("networkUp"), m_renderers.networkUp()},
                                                     {QStringLiteral("moreThanListed"), m_renderers.moreThanListed()}}},
     });
@@ -416,7 +416,6 @@ QJsonObject Daemon::describe(const Device &device) const
     }
     if (device.dlna && !plan.error.isEmpty()) {
         // a set that cannot be thrown to as things stand gets no container or sound shown: it would not get them
-        // (continuation 3, finding 17)
         for (const char *key : {"container", "sound", "soundId", "soundAbout"}) {
             o.insert(QLatin1String(key), QString());
         }
@@ -424,7 +423,7 @@ QJsonObject Daemon::describe(const Device &device) const
     }
     if (device.dlna) {
         // what the person may choose: the modes and sounds that one entry holds together, and what Automatic gives with the
-        // other choice kept (continuation 4, settled 5)
+        // other choice kept
         const DlnaSink::Reading reading = DlnaSink::read(device.sink);
         const QString keptCodec = group.readEntry("Codec", QString());
         const QString keptMode = group.readEntry("Mode", QString());
@@ -444,8 +443,7 @@ QJsonObject Daemon::describe(const Device &device) const
         // a kept codec other than H.264 (from before the set was a television, or by hand): the page offers to clear it
         o.insert(QStringLiteral("codecNotH264"), !keptCodec.isEmpty() && keptCodec != QLatin1String("h264"));
         // the default is said where the set offers surround sound only with another picture: Automatic takes the largest
-        // picture at the highest rate first (continuation 4, Design: both combinations are the person's; the order between
-        // them is Daniel's)
+        // picture at the highest rate first (both combinations are offered; only the order between them is the edition's)
         const Plan &best = plan;
         QJsonArray split;
         if (best.error.isEmpty()) {
@@ -511,7 +509,6 @@ QJsonObject Daemon::describe(const Device &device) const
         }
         o.insert(QStringLiteral("sink"), session->sinkName());
         // the person paused the Throw on the television (its remote): the stream waits, and goes on live at PLAYING
-        // (continuation 3, settled 2)
         o.insert(QStringLiteral("pausedOnTelevision"), session->pausedOnTelevision());
     }
     return o;
@@ -528,7 +525,7 @@ QString Daemon::SetChoice(const QString &id, const QString &codec, const QString
         return json(QJsonObject{{QStringLiteral("error"), i18nc("@info an answer of the Throw service; %1 the device's name, %2 a codec's short name", "%1 does not take %2", device->name, codec)}});
     }
     if (device->dlna && !mode.isEmpty()) {
-        // a mode is taken only with a sound one entry holds together with it (continuation 4, settled 5)
+        // a mode is taken only with a sound one entry holds together with it
         const QString keptSound = choiceGroup(id).readEntry("Sound", QString());
         if (!keptSound.isEmpty() && !DlnaSink::read(device->sink).holds(mode, keptSound)) {
             return json(QJsonObject{{QStringLiteral("error"),
@@ -571,7 +568,7 @@ QString Daemon::SetSound(const QString &id, const QString &sound)
         return json(QJsonObject{{QStringLiteral("error"), i18nc("@info an answer of the Throw service; %1 a stream format's short name, %2 a sound's short name", "the %1 stream cannot carry %2", plan.info.format, sound)}});
     }
     if (device->dlna && !sound.isEmpty()) {
-        // a sound is taken only where one entry holds it, and with the kept mode when there is one (continuation 4, settled 5)
+        // a sound is taken only where one entry holds it, and with the kept mode when there is one
         const DlnaSink::Reading reading = DlnaSink::read(device->sink);
         const QString keptMode = choiceGroup(id).readEntry("Mode", QString());
         if (!reading.holds(QString(), sound)) {

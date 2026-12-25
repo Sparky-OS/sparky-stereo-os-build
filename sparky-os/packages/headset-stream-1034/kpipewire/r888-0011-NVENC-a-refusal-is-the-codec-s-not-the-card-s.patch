@@ -4,10 +4,10 @@ Description: NVENC: a refusal is the codec's, not the card's
  for H.264 too until the program was started again. The refusal is kept for each codec now: each is still tried once and
  said once, and the sentence names the encoder it is about.
  .
- Found by reading (a second reader of row 888), then run both ways, one codec's small session made to fail: without this
+ Found by reading (a second reader), then run both ways, one codec's small session made to fail: without this
  the other codec's stream was encoded by the processor (libx264, libx265), with it by NVENC.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
-Origin: vendor, Sparky Stereo OS (row 888)
+Origin: vendor, Sparky Stereo OS
 Forwarded: no
 Last-Update: 2026-12-22
 Assisted-by: Claude Opus 5.6

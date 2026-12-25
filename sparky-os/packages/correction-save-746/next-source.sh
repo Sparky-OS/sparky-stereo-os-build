@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/12
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, ORDER 746: the next +lc1 source of gwenview, 4:26.04.0-1+stereo3d12, from the published
+# The next +lc1 source of gwenview, 4:26.04.0-1+stereo3d12, from the published
 # 4:26.04.0-1+stereo3d11+lc1, after the way of ../album-programs-551c/next-source.sh: the given source unpacked; this
 # folder's patch appended to its series; libstereo-layer-dev raised to 1.24.1 in Build-Depends (the layer that saves a
 # correction into a PNG, so Gwenview depends on it and offers that save); the plain entry, then the Lean Code entry, on top
@@ -21,7 +21,7 @@ NEXT=4:26.04.0-1+stereo3d12
 W=$(mktemp -d "${TMPDIR:-/tmp}/correction-save-746-XXXXXX")
 trap 'rm -rf "${W:?}"' EXIT
 dpkg-source --skip-patches -x "$DSC" "$W/given" >/dev/null
-# without it an older libstereo-layer-dev is "not found", CMake prints no error and Gwenview is built without stereo (ORDER 512)
+# without it an older libstereo-layer-dev is "not found", CMake prints no error and Gwenview is built without stereo
 grep -q -- '-DCMAKE_REQUIRE_FIND_PACKAGE_StereoLayer=ON' "$W/given/debian/rules" || { echo "gwenview: debian/rules does not require the stereo layer" >&2; exit 2; }
 mkdir -p "$W/overlay/patches"
 cp "$W/given/debian/patches/series" "$W/overlay/patches/series"

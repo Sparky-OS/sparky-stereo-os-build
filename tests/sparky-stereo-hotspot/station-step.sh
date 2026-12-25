@@ -21,11 +21,11 @@
 #                                             access point, the life and the kept sentences; waits up to 120 s for it back
 #   station-step.sh sleep IFACE [SECONDS]     (continuation 7) the same around a suspend through logind, the computer
 #                                             woken by its own clock after SECONDS (default 60)
-#   station-step.sh crash IFACE               (continuation 7) the same around NetworkManager killed (systemd restarts
+#   station-step.sh crash IFACE               the same around NetworkManager killed (systemd restarts
 #                                             it, as after a crash)
 #   station-step.sh stop IFACE                the test hotspot the engine started stops (its rules go with it) and the
 #                                             step's secret is removed; a saved hotspot is stopped with nmcli as usual
-# Run as root. Output names no network of Daniel's, no address and no secret.
+# Run as root. Output names no network of the person's, no address and no secret.
 set -uo pipefail
 S=/var/lib/sparky-lanes/hotspot-links-the-phone-1016
 STEP=/run/sparky-stereo-hotspot-step

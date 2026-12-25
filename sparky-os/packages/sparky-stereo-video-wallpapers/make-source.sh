@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/06
 # Copyright 2026 under the GNU GPL3 License
-# Jeromy Streets's loop clips and the scripts that make them, the first video wallpapers of the edition (queue row 635):
+# Jeromy Streets's loop clips and the scripts that make them, the first video wallpapers of the edition:
 # release v1.0 of https://github.com/halverneus/stereo-wallpapers, packaged unchanged. This script makes the unpacked
 # source and its orig tarball from a clone of that repository and the release's two side-by-side clips, fetched by name
 # and refused unless each has the SHA-256 pinned below (the same sums as the release's own SHA256SUMS, also pinned).

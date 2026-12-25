@@ -277,14 +277,14 @@ Result applyKnown(const QString &root, const QString &folder)
     });
     if (match == known.cend()) {
         if (existing.origin == u"shipped"_s) {
-            // the model's way of painting windows goes with its record (ORDER 518)
+            // the model's way of painting windows goes with its record
             return PaintRecord::remove(path, false) && removeOurs(path) ? Result::Removed : Result::Failed;
         }
         return Result::NothingKnown;
     }
     const MachineRecord &wanted = match->record;
     // the way of painting windows measured for each program on this model, in the same shipped file
-    // ([MeasuredPaintPrograms], ORDER 554)
+    // ([MeasuredPaintPrograms])
     const PaintRecord wantedPaint = PaintRecord::readFile(QDir(folder).filePath(match->name + u".conf"_s));
     const PaintRecord existingPaint = PaintRecord::readFile(path);
     const bool paintOurs = existingPaint.origin == u"shipped"_s || existingPaint.isEmpty();

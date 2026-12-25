@@ -18,7 +18,7 @@
 #   OUTDIR           where the source package goes
 #   FFMPEG_VERSION   mpv only: the ffmpeg-dmo version (ours) it is built against, for the changelog
 #   SOURCE_DATE_EPOCH  the date of the changelog entry; default the committer date of the last commit touching ../<package> (a clean
-#                    tree is required), never the clock (ORDER 421b). SOURCE_DATE (RFC 5322) is still read and gives the epoch.
+#                    tree is required), never the clock. SOURCE_DATE (RFC 5322) is still read and gives the epoch.
 # Last update 2026/10/08
 set -euo pipefail
 pkg=${1:?package: ffmpeg or mpv}

@@ -1,4 +1,4 @@
-// r863-probe: a library preloaded into an unmodified Qt 6 Widgets program (queue row 863): it overrides QtCore's
+// r863-probe: a library preloaded into an unmodified Qt 6 Widgets program: it overrides QtCore's
 // qt_startup_hook(), installs an event filter on the application, and
 //  - logs, at every update request or expose of the top level that holds the watched widgets (the events whose
 //    processing paints and commits it; Qt 5 sends the update request to the top level QWidget, Qt 6 to its QWindow),

@@ -1,4 +1,4 @@
-# Row 671: helpers for guest/proof.sh (sourced). Sparky Stereo OS.
+# Helpers for guest/proof.sh (sourced). Sparky Stereo OS.
 
 # ifname MAC: the interface with that address, exit 1 when none
 ifname() {

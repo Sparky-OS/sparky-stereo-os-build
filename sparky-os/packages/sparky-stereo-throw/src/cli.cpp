@@ -49,7 +49,7 @@ int main(int argc, char **argv)
             return 1;
         }
         out << QJsonDocument::fromJson(reply.value().toUtf8()).toJson(QJsonDocument::Indented);
-        // why no television may appear: said under the list (row 888)
+        // why no television may appear: said under the list
         const QDBusReply<QString> searching = throwd.call(QStringLiteral("Searching"));
         if (searching.isValid()) {
             const QJsonObject tv = QJsonDocument::fromJson(searching.value().toUtf8()).object().value(QStringLiteral("televisions")).toObject();
@@ -61,7 +61,7 @@ int main(int argc, char **argv)
                 err << i18nc("@info no network interface is up", "No network is up, so no television can be found. They are searched for when a network comes up.")
                     << '\n';
             }
-            // continuation 3, settled 4: a full list is said
+            // A full list is said
             if (tv.value(QStringLiteral("moreThanListed")).toBool()) {
                 err << i18nc("@info the list of televisions is full", "More televisions were announced on the network than are listed here.") << '\n';
             }

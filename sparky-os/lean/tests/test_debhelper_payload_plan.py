@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""The dh route's payload preservation plan (queue row 1119): which binary packages keep which payload files as built.
+"""The dh route's payload preservation plan: which binary packages keep which payload files as built.
 package.prepare's own tests cover what a plan does to one staging tree (test_package.py, preserved payload)."""
 import json
 from pathlib import Path

@@ -29,7 +29,7 @@ QString noticesPath();
 
 enum class Refresh { Hourly, Quarter, Manual };
 
-// The Sun's X-ray class is asked for every ten minutes while the Sun's activity is shown (queue row 857, continuation 3)
+// The Sun's X-ray class is asked for every ten minutes while the Sun's activity is shown
 inline constexpr int FlareEverySeconds = 10 * 60;
 // A class older than this is never shown as flaring
 inline constexpr int FlaringForSeconds = 15 * 60;

@@ -15,7 +15,7 @@ What it does:
 - What the person chose is kept in ~/.config/sparky-stereo-camera/cameras.ini, and the user service sparky-stereo-camera.service applies it again when the camera is plugged in (a camera starts at its own defaults).
 - A refused value, a camera held by another program, a camera that went away, no camera at all and a preview that cannot start are each said on the page; a saved value the camera refuses at plug-in is kept by sparky-stereo-problems once, and cleared when it applies again.
 
-Cameras through PipeWire's video adapter (0.1.7, row 682):
+Cameras through PipeWire's video adapter (0.1.7):
 -------------
 - wireplumber/wireplumber.conf.d/60-sparky-stereo-camera.conf adds the hook monitors/sparky-stereo-camera/create-node.lua as its own WirePlumber component, which WirePlumber's V4L2 monitor only wants (a component rule's merge): when the script cannot load, WirePlumber says so and makes every camera as before.
 - The hook runs before WirePlumber's own V4L2 node hook and makes the camera through PipeWire's video adapter with PipeWire's FFmpeg converter (video.adapt.converter=video.convert.ffmpeg, from libspa-0.2-modules +stereo3d6). A program that takes only uncompressed video gets the camera's mode decoded for it; a program that takes the camera's format gets it as the camera sends it; a program that asks for its own mode keeps it.
@@ -23,14 +23,14 @@ Cameras through PipeWire's video adapter (0.1.7, row 682):
 - The script's name starts with monitors/ on purpose: WirePlumber's own component rules load every other hook before the standard event source, and a hook the V4L2 monitor wants would then close a circle that stops WirePlumber at start.
 - Proved on the real-driver rig (skill stereo-proof-rig, scripts/uvc-gadget-guest: rows wpfallback, page, convert, kamosocap, unplug).
 
-When the last program ends (0.1.8, row 682):
+When the last program ends (0.1.8):
 -------------
 - The hook makes the camera's node with PipeWire's own node.suspend-on-idle = true (unless a rule set it): PipeWire suspends the node when it goes from running to idle, the video adapter's Suspend stops and unconfigures the camera, and the next program's Start negotiates it again with the mode the camera holds. Without it the camera streamed until WirePlumber's suspend, five seconds later, because WirePlumber makes V4L2 nodes with node.pause-on-idle = false and the adapter keeps its follower running when its outside port loses its format (rig rows streamoff and quickrestart). It Depends on PipeWire +stereo3d11: before it a link made to the suspended node read the camera's modes once for every format the program offered and stayed "negotiating" for seconds (Kamoso's video broke, rig rows kamosocap), and the converter kept a cleared side's format, which left a program's own mode to the next program (rig rows quickrestart).
-- The unit sets the session's mode again at a close of the device once the node does not run and no process holds the device, the PipeWire daemon included (it reads the node's state at that moment, not the last pass's). Nor while a program is linked to the node, its link still being made included: PipeWire opens and closes the device for each enumeration while it negotiates (continuation 10).
+- The unit sets the session's mode again at a close of the device once the node does not run and no process holds the device, the PipeWire daemon included (it reads the node's state at that moment, not the last pass's). Nor while a program is linked to the node, its link still being made included: PipeWire opens and closes the device for each enumeration while it negotiates.
 - sparky.video.frame-dropped on a camera's node (PipeWire +stereo3d10 and later: its converter left out a frame larger than the buffer the link allocated) is said on the page under the camera's lines and kept by sparky-stereo-problems (LOCAL5) until the camera is applied again.
 - A store that cannot be written is said: the command exits 1 with the file's name, the page shows it under the default camera.
 
-What is kept (0.1.3, ORDER 678):
+What is kept (0.1.3):
 -------------
 Only a setting is saved: a control that has a range (or is a menu or a boolean), that the camera both takes and reports, and that is active when it is read. One rule (keepRule, src/v4l2camera.cpp) answers for the page, the command and the apply step. Each flag of the V4L2 API (VIDIOC_QUERYCTRL, "Control Flags", Documentation/userspace-api/media/v4l/vidioc-queryctrl.rst) and each kind:
 
@@ -62,9 +62,9 @@ An entry written by 0.1.0 to 0.1.2 (no version=2 in its group) is cleaned once w
 A saved value that waits is set on the camera as soon as its control is active again: at plug-in after its governing control, and at once when the person switches the governing control (automatic white balance off) on the page or with the command, before anything is saved.
 A camera the command is asked for by name and PipeWire does not list is asked for again for 3 seconds (a camera being plugged in, or its node being made again, is missing for a moment), then "No camera called NAME is present." with exit status 1. A camera PipeWire lists whose device opens and does not answer (going away, still starting) is said too ("... is not connected any more"), never answered with an empty list; the user service tries such a camera again at its next pass.
 
-The best mode (0.1.3, ORDER 682):
+The best mode (0.1.3):
 -------------
-Daniel, 2026-11-18: "I think the defaults on the cameras should be for the best resolution then best framerate in this order of priority". A camera with no saved mode (a new camera, or a remembered one whose entry holds no mode) starts at its largest picture and, at that size, its highest frame rate (bestMode); two sizes of one pixel count give the wider one; one size and rate in two formats gives the format that needs no decoding; then the driver's order. It is set at plug-in, shown as the page's first values, and restored by the page's Defaults; the page saves a mode only when the person chose one. "sparky-stereo-camera best NAME" prints it.
+A camera starts at its best resolution, then at its best frame rate, in this order. A camera with no saved mode (a new camera, or a remembered one whose entry holds no mode) starts at its largest picture and, at that size, its highest frame rate (bestMode); two sizes of one pixel count give the wider one; one size and rate in two formats gives the format that needs no decoding; then the driver's order. It is set at plug-in, shown as the page's first values, and restored by the page's Defaults; the page saves a mode only when the person chose one. "sparky-stereo-camera best NAME" prints it.
 A known machine's caveat wins: a reference in sparky-stereo-hardware's table with "owner": "sparky-stereo-camera", "camera": "VVVV:PPPP" (the USB ids) and "formats": [...] names the only formats that camera, in that machine, delivers correctly, and the best mode is chosen among them.
 Programs built on Qt Multimedia, and programs that ask PipeWire for a camera, follow the default camera, and choose their own size and frame rate: Qt Multimedia picks its own (QPlatformCamera::findBestCameraFormat: at least 29 frames a second, then the largest), and a PipeWire client that states no preference gets the first mode of the driver's list (spa_v4l2_enum_format).
 

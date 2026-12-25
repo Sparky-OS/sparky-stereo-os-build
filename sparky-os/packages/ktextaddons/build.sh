@@ -1,15 +1,15 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/21
 # Copyright 2026 under the GNU GPL3 License
-# Debian's ktextaddons 2.3.0-2 with the edition's series (row 1229 followed Debian testing's move from 2.1.2-8, on which
-# KDE PIM 4:26.08.2-3 now depends at >= 2.3.0~). KDE's text add-ons follow the Partners page (ORDER 70,
-# partners-follow.patch). Dictation with Vibe (ORDER 72): the vibe engine; every engine said when it cannot take a
+# Debian's ktextaddons 2.3.0-2 with the edition's series (Debian testing moved from 2.1.2-8, on which
+# KDE PIM 4:26.08.2-3 now depends at >= 2.3.0~). KDE's text add-ons follow the Partners page
+# (partners-follow.patch). Dictation with Vibe: the vibe engine; every engine said when it cannot take a
 # dictation (an engine kept that this version lacks, Whisper without its Python side), the Vibe server
 # started at the press of the dictation button. The dictation catalogue patches follow their code. The Vibe engine sends
 # the language set in Vibe, or none, so the model chooses (never detect_language, which Vibe answers with an empty text).
 # Upstream's speech-to-text manager and exported settings dialog, which 2.1.2-8+stereo3d5 carried as backports, are
 # 2.3.0's own.
-# +stereo3d2 (row 1229, continuation 1): the libraries Break the builds of kdepim-addons, libksieve and pim-sieve-editor
+# +stereo3d2: the libraries Break the builds of kdepim-addons, libksieve and pim-sieve-editor
 # made against 2.1.2 (they allocate TextAutoGenerateManager and TextAutoGenerateQuickAskWidget at the old sizes or name
 # symbols 2.3.0 removed), so a partial upgrade takes their rebuilds; the data package that ships the Whisper and Kokoro
 # helpers Depends on python3-venv (their settings install each helper's Python environment); the mark for an engine a

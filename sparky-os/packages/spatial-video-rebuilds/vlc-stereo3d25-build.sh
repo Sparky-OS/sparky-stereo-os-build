@@ -1,11 +1,11 @@
-# Sparky Stereo OS, queue row 642 (continuation 4): vlc-stereo +stereo3d25, the +stereo3d24+lc1 source (accepted and staged by row 642) made plain again (repo/plain-from-lc.py), with 0048 to 0052 added at the end of the series: upstream's AV1 commits (Wassim Lalaoui's 903ff61665 and a73901c466, Thomas Guillem's b7519c87c4 and 9a22ccb72f) and the edition's 0052 (the hardware-only AV1 decoder built on Linux, taking a film a copy path decodes, and a film no GPU of the computer decodes said once in a session, libmedia-gpu-route 0.2.6), built through Lean Code. Runs as root inside a container of the published set (Debian testing, deb-multimedia and the edition's repository pinned at 1001); mounts: /in the +stereo3d24+lc1 source package, /toolkit sparky-os, /patches the hardware-decode VLC patches, /prev the +stereo3d24+lc1 .deb files for the link and start gate, /out. Created by Daniel Ramos (Capitain Jack) 2026/12/06
+# vlc-stereo +stereo3d25, the +stereo3d24+lc1 source (accepted and staged) made plain again (repo/plain-from-lc.py), with 0048 to 0052 added at the end of the series: upstream's AV1 commits (Wassim Lalaoui's 903ff61665 and a73901c466, Thomas Guillem's b7519c87c4 and 9a22ccb72f) and the edition's 0052 (the hardware-only AV1 decoder built on Linux, taking a film a copy path decodes, and a film no GPU of the computer decodes said once in a session, libmedia-gpu-route 0.2.6), built through Lean Code. Runs as root inside a container of the published set (Debian testing, deb-multimedia and the edition's repository pinned at 1001); mounts: /in the +stereo3d24+lc1 source package, /toolkit sparky-os, /patches the hardware-decode VLC patches, /prev the +stereo3d24+lc1 .deb files for the link and start gate, /out. Created by Daniel Ramos (Capitain Jack) 2026/12/06
 # Copyright 2026 under the GNU GPL3 License
 set -euo pipefail
 REPRO=/toolkit/repo/reproducible.py
 : "${SOURCE_DATE_EPOCH:?a source is dated by its recipe, never by the clock: export SOURCE_DATE_EPOCH (python3 sparky-os/repo/reproducible.py epoch RECIPE_DIR) or run through build-provenance.sh}"
 SOURCE_DATE_RFC2822=$(python3 "$REPRO" rfc2822 "$SOURCE_DATE_EPOCH")
 export SOURCE_DATE_EPOCH SOURCE_DATE_RFC2822
-# apt over HTTPS only (ORDER 400b, CVE-2026-109518): the container mounts the host's CA bundle at /run/host-ca.crt and
+# apt over HTTPS only (CVE-2026-109518): the container mounts the host's CA bundle at /run/host-ca.crt and
 # tools/https-only-apt.sh at /run/https-only-apt.sh (read-only); a missing helper stops the script
 sh /run/https-only-apt.sh || exit 1
 export DEBIAN_FRONTEND=noninteractive DEB_BUILD_OPTIONS=parallel=4 DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com

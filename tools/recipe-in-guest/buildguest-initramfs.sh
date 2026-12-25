@@ -1,5 +1,5 @@
 #!/bin/sh
-# The build guest's initramfs when no proof guest's is named (row 1012): busybox and the modules that reach the root
+# The build guest's initramfs when no proof guest's is named: busybox and the modules that reach the root
 # disk (virtio_blk, ext4 and what they need), as tests/sparky-stereo-hotspot/guest-build.sh makes it.
 # usage: buildguest-initramfs.sh ROOT KERNEL_RELEASE OUT.gz   (in TOOLS_IMAGE: busybox-static, cpio, kmod, xz-utils, zstd)
 set -eu

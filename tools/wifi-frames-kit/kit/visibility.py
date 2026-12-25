@@ -144,7 +144,7 @@ def freq_of(ch):
 
 def fill(cmd, ssid, freq):
     """Only {ssid} and {freq} are filled in; every other brace (an awk program, a shell group) is left as written
-    (row 1019, continuation 19: str.format raised KeyError on a caller's awk program)."""
+    (str.format raised KeyError on a caller's awk program)."""
     return cmd.replace("{ssid}", ssid).replace("{freq}", str(freq))
 
 

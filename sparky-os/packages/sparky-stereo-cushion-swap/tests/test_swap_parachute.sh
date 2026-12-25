@@ -14,7 +14,7 @@
 #   behavior on a malformed or missing /proc/meminfo.
 #
 # WHY:
-#   Daniel's spec requires the guard logic be verified WITHOUT touching
+#   The specification requires the guard logic be verified WITHOUT touching
 #   live swap state. All scenarios below run with --dry-run and read
 #   from throwaway fixture files under a private tmp dir, never from
 #   /proc/meminfo or /proc/swaps. Every number here is SYNTHETIC — this
@@ -29,7 +29,7 @@
 # USAGE: ./test_swap_parachute.sh   (exits 0 if all PASS, 1 if any FAIL)
 #
 # SPARKY STEREO OS (2026-10-10): run unchanged against the packaged daemon.
-# Only these lines differ from Daniel's original: the daemon path, the
+# Only these lines differ from the original: the daemon path, the
 # scratch directory, and the area/settings the fixtures stand for.
 set -u
 

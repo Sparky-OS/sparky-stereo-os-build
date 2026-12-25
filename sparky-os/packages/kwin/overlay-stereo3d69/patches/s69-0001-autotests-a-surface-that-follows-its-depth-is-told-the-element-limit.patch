@@ -13,7 +13,7 @@ the order of the group's events.
 
 The test's init() checks the manager's version against the protocol's, 7;
 it still expected 5 after version 6, so every function of the test failed
-at init (queue row 910).
+at init.
 
 Assisted-by: Claude Opus 5.5
 ---

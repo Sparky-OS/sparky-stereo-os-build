@@ -1,8 +1,8 @@
 Description: outputconfigurationstore: save the colour intensity at the protocol's step
- Row 687: the setting is kept as a float, so a value of 1.2 read back is 1.2000000476837158; the store saves it
+ the setting is kept as a float, so a value of 1.2 read back is 1.2000000476837158; the store saves it
  rounded to four decimals (the protocol's 10000 steps).
 Author: Daniel Campos Ramos
-Origin: other, Sparky-OS row 687 (lane bundle kwin-order687.bundle, commit 96695fd)
+Origin: other, Sparky Stereo OS (commit 96695fd)
 Forwarded: not-needed
 Last-Update: 2026-12-11
 ---

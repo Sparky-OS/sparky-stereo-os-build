@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Made by Claude Sonnet 5.5 for Daniel Ramos (Capitain Jack) 2026/11/09 (ORDER 456)
+# Made by Claude Sonnet 5.5 for Daniel Ramos (Capitain Jack) 2026/11/09
 # Copyright 2026 under the GNU GPL3 License
 # Makes the smaller sizes of a Plasma wallpaper package's picture, the sizes Plasma's Image wallpaper chooses from
 # (WallpaperPackage::findPreferredImageInPackage reads the width and height from the file names in contents/images).

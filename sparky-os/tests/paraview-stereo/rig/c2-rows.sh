@@ -1,5 +1,5 @@
 #!/bin/bash
-# Continuation 2 (row 50f): after c2-build.sh, the review images of the three successors and their rows.
+# after c2-build.sh, the review images of the three successors and their rows.
 set -u
 S=/var/lib/sparky-lanes/science-paraview-50f; cd $S
 export DOCKER_HOST=unix:///K3D/partners/queue/science-paraview-edition-build-and-vtk-draw-buffer-50f/docker.sock
@@ -35,7 +35,7 @@ GPU=nvidia run c2-oldsetting-x-nv $PV pv-case.sh "PV_SETTINGS=$OLD" QT_QPA_PLATF
 run c2-oldstate-x-amd $PV pv-case.sh PV_NODATA=1 PV_EXTRA=--state=/fixtures/anaglyph.pvsm QT_QPA_PLATFORM=xcb $EN
 GPU=nvidia run c2-oldstate-wl-nv $PV pv-case.sh PV_NODATA=1 PV_EXTRA=--state=/fixtures/anaglyph.pvsm $EN
 GPU=nvidia run c2-oldstate-x-nv $PV pv-case.sh PV_NODATA=1 PV_EXTRA=--state=/fixtures/anaglyph.pvsm QT_QPA_PLATFORM=xcb $EN
-# 4b. two of the translations lane's sentences on screen: the old-setting notice in German, the no-3D-areas notice in
+# 4b. two of the translated sentences on screen: the old-setting notice in German, the no-3D-areas notice in
 # Japanese
 run c2-oldsetting-wl-amd-de $PV pv-case.sh "PV_SETTINGS=$OLD" LANG=de_DE.UTF-8 LC_ALL=de_DE.UTF-8
 SESSION=pv-noareas-case.sh run c2-noareas-ja $PV none LANG=ja_JP.UTF-8 LC_ALL=ja_JP.UTF-8

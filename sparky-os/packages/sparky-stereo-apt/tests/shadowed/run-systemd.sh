@@ -1,9 +1,9 @@
 #!/bin/bash
-# ORDER 458b: the shadowed-by-dmo proofs of run.sh with systemd as PID 1, so the unit that the dpkg post-invoke hook starts really runs:
+# The shadowed-by-dmo proofs of run.sh with systemd as PID 1, so the unit that the dpkg post-invoke hook starts really runs:
 # run-systemd.sh MODE   (red | green | manual | needed | fresh)
 # The container is an amd64 forky image with systemd, systemd-sysv and dbus (SYSTEMD_IMAGE), booted unprivileged: --cgroupns=private and
 # --security-opt writable-cgroups=true give PID 1 a writable cgroup tree of its own, with no --privileged and no added capability. Docker's
-# --ulimit core=1 stays (HOUSE-RULES: a crash must not reach the host's coredump handler); systemd 262 refuses to start with a read-only
+# --ulimit core=1 stays (a crash must not reach the host's coredump handler); systemd 262 refuses to start with a read-only
 # cgroup tree and a core limit it cannot raise, so the image carries /etc/systemd/system.conf.d/core.conf (DefaultLimitCORE=0:0).
 # MODE bindings (bindings.sh) also needs MLT: the folder with the .debs of our MLT that has libmlt-perl and libmlt-ruby (+stereo3d6).
 # Paths come from the environment as in run.sh: NEW, CACHE, EVID, SYSTEMD_IMAGE; REPO (default /K3D/sparky-repo-r1107a), HELPER, PREFIX (the

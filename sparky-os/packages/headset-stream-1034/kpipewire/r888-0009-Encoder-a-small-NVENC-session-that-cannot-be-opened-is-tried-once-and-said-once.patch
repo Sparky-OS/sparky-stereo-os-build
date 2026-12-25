@@ -11,7 +11,7 @@ Description: Encoder: a small NVENC session that cannot be opened is tried once 
  The stream's own h264_nvenc open, refused after the small session opened (it took the card's last free session), was a
  debug line; it is a warning now, as hevc_nvenc's is.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
-Origin: vendor, Sparky Stereo OS (row 888)
+Origin: vendor, Sparky Stereo OS
 Forwarded: no
 Last-Update: 2026-12-22
 Assisted-by: Claude Opus 5.6

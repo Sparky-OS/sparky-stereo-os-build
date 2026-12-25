@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sparky Stereo OS: the orig tarball of libraw 0.23.0~git20261207.b94e53d, LibRaw's master at the pinned commit (queue row 642).
+# Sparky Stereo OS: the orig tarball of libraw 0.23.0~git20261207.b94e53d, LibRaw's master at the pinned commit.
 # Created by Daniel Ramos (Capitain Jack) 2026/12/07
 # Copyright 2026 under the GNU GPL3 License
 # LibRaw has published no release with the Nikon High Efficiency decoder (its newest tag is 0.22.3, its 0.22-stable branch ends

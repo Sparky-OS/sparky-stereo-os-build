@@ -1,5 +1,5 @@
 #!/bin/bash
-# a5.sh RESULTS PUB_IMAGE Q24_IMAGE -- row 863 part A5: the installer's slideshow in a window of its own, without the
+# a5.sh RESULTS PUB_IMAGE Q24_IMAGE -- Part A5: the installer's slideshow in a window of its own, without the
 # installer: Qt's qml tool runs slideshow-r863.qml, which loads the edition's branding (show.qml, StereoSlide.qml with
 # the stereo layer's StereoPicture) and Calamares' own calamares.slideshow module, both unpacked from their packages in
 # /opt/r863 of the image (Calamares itself is not installed). The wrapper logs the picture's place and runs the steps;

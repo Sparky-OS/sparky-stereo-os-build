@@ -1,5 +1,5 @@
 #!/bin/bash
-# (copied from lane 50e and adapted: several stage folders, the base image FROM, dbgsym left out, the frozen sources)
+# (copied: several stage folders, the base image FROM, dbgsym left out, the frozen sources)
 # usage: STAGE="DIR..." (or empty) PKGS="names" TAG=green-x [FROM=image] make-green.sh  -- sci50f-rig:TAG = FROM (default
 # sci50f-rig:1) plus the staged packages installed by apt from a flat repository of the stage (Origin "Sparky Stereo OS", so
 # the edition's pin applies as in a round), with the snapshot's Debian (the image's own sources: rig/prelude.sh) and the

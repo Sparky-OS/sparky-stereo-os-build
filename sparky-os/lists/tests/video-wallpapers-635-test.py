@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Created by Daniel Ramos (Capitain Jack) and Claude Opus 5.5 2026/12/06
 # Copyright 2026 under the GNU GPL3 License
-# Queue row 635: Jeromy Streets's 3D loop clips, the first video wallpapers, come on the image beside the video wallpaper
+# Jeromy Streets's 3D loop clips, the first video wallpapers, come on the image beside the video wallpaper
 # plugin that plays them. Their package is in image.list and in make-lists.py's image group (the list is generated: a
 # name only in the list is lost at the next run), the list is sorted and its header counts it, no list takes the package
 # out again, and make-meta.py puts image.list into sparky-stereo-desktop.

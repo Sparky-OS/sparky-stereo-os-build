@@ -162,12 +162,12 @@ if gpus:
         if laptop == "0":
             emit("action", "nvidia-runtime-pm")
         # The local partner engine's runner for these cards (Turing and newer run CUDA 13). The setup never installs it: the
-        # Partners page installs it with the engine, when the person turns the engine on (ORDER 70).
+        # Partners page installs it with the engine, when the person turns the engine on.
         say("partner", "partner-ollama", nvidia_ids, keep=("ollama-cuda",))
     elif all(listed(gpu, legacy) for gpu in gpus) and amd64:
-        # Two drivers give these cards different results, so both are the person's choice (Daniel, 2026-10-14: "where two
-        # paths appear differ, make sure it's a user option then and do both"). NVIDIA's runtime power management needs a
-        # Turing card or newer (NVIDIA's 580.196.07 README, Dynamic Power Management), so no RTD3 action here.
+        # Two drivers give these cards different results, so both are the person's
+        # choice. NVIDIA's runtime power management needs a Turing card or newer (NVIDIA's 580.196.07 README, Dynamic Power
+        # Management), so no RTD3 action here.
         emit("action", "nvidia-legacy-580xx")
         say("found", "nvidia-580", nvidia_ids)
         say("choice", "choice-580", keep=("nvidia-580",))
@@ -271,10 +271,10 @@ if new_facts:
             break
     emit("fact", f"cpu-level\tv{loader_level}")
     emit("fact", f"x86-64-v3\t{'yes' if loader_level >= 3 else 'no'}")
-    # The kernel built for the processor's level (ORDER 108; Daniel, 2026-10-05: "no optional, v3", automatic, "The baseline must
-    # always stay installed and bootable; optimised parts only add to it"). linux-image-sparky-stereo stays (the ISO installs it and
-    # nothing here removes it), so GRUB lists both; the v3 release sorts above the base release of the same build, so it boots first
-    # (tests/kernel-v3.sh). The person's own choice, --kernel base, is kept for the machine (the fact file kernel-choice).
+    # The kernel built for the processor's level (automatic; the baseline always stays installed and bootable, optimised parts only add to
+    # it). linux-image-sparky-stereo stays (the ISO installs it and nothing here removes it), so GRUB lists both; the v3
+    # release sorts above the base release of the same build, so it boots first (tests/kernel-v3.sh). The person's own
+    # choice, --kernel base, is kept for the machine (the fact file kernel-choice).
     if loader_level >= 3 and read("architecture").strip() == "amd64":
         choice = (read_optional("kernel-choice") or "").strip()
         if choice == "base":
@@ -299,10 +299,10 @@ usb_vendors = sorted({vendor.lower() for vendor, _ in re.findall(r"\bID ([0-9a-f
 if usb_vendors and new_facts:
     emit("fact", "usb-vendors\t" + " ".join(v + (f" ({USB_VENDOR_NAMES[v]})" if v in USB_VENDOR_NAMES else "") for v in usb_vendors))
 
-# LACT (ORDER 108, milestone 10; not in Debian, carried as the package lact) sets an AMD card's clocks, power limits and fan curve through the
+# LACT (not in Debian, carried as the package lact) sets an AMD card's clocks, power limits and fan curve through the
 # amdgpu driver. It is installed for a machine with an AMD display controller, and it owns the cards it is installed for: CoreCtrl (Debian's
 # tool for the same sysfs files) is not installed for them. A CoreCtrl, or a LACT made by upstream's makefile (/usr/local), that the person
-# installed is theirs (a hand-installed program is the person's, Daniel 2026-11-07): the package is not planned beside it, and the plan says so.
+# installed is theirs (a hand-installed program is the person's): the package is not planned beside it, and the plan says so.
 if amd_cards:
     has_corectrl = (read_optional("corectrl") or "").strip() == "yes"
     own_tool = has_corectrl or (read_optional("lact-local") or "").strip() == "yes"
@@ -311,7 +311,7 @@ if amd_cards:
         emit("fact", f"peripheral\tlact-not-planned\t{cards}")
         say("note", "personal-tool", "CoreCtrl" if has_corectrl else "LACT")
     else:
-        # the Graphics card entry by the clock comes with LACT (queue row 602): it reads LACT's own socket, nothing else
+        # the Graphics card entry by the clock comes with LACT: it reads LACT's own socket, nothing else
         match("lact", (cards,), "lact", "sparky-stereo-graphics-card")
         emit("fact", f"peripheral\tlact\t{cards}")
         for address in sorted(amd_slots):
@@ -319,16 +319,16 @@ if amd_cards:
         for card in sorted(set(amd_cards)):
             say("owner", "owner-not", "CoreCtrl", keep=(card, "lact"), after=("AMD graphics card",))
 
-# Lights and peripherals (ORDER 108, milestone 6). A device seen on USB leads to its tool, installed without a question, from the
+# Lights and peripherals. A device seen on USB leads to its tool, installed without a question, from the
 # tool's own list of the devices it drives (share/peripherals/*.ids, made by tools/make-peripheral-ids.py from the package's udev
 # rules or device files; the first lines of each say which package and version). One owner per device: OpenLinkHub, the edition's
-# package of upstream's program (milestone 7), is installed for Corsair hubs, coolers, lighting nodes and power supplies only
-# (share/peripherals/openlinkhub.ids; its keyboards, mice and headsets stay OpenRGB's: Daniel, 2026-11-17, "I agree with the corsair
-# plan - the user can always change it inside openrgb"). A device in that list that another tool opens too (share/peripherals/
+# package of upstream's program, is installed for Corsair hubs, coolers, lighting nodes and power supplies only
+# (share/peripherals/openlinkhub.ids; its keyboards, mice and headsets stay OpenRGB's, where the person can change
+# them). A device in that list that another tool opens too (share/peripherals/
 # owners.tsv) is OpenLinkHub's: the tools it keeps out are not installed for that device, and the udev rule
 # 62-sparky-stereo-peripheral-owner.rules takes their access away once OpenLinkHub is there. A copy of OpenLinkHub the person
 # installed with upstream's own scripts (the `openlinkhub-upstream` fact: /opt/OpenLinkHub or its unit in /etc) is theirs: the plan
-# does not install the package beside it (a hand-installed service is the person's, Daniel 2026-11-07), and says so. The image
+# does not install the package beside it (a hand-installed service is the person's), and says so. The image
 # already carries OpenRGB; the plan names it so a machine that lost it gets it back.
 def device_table(name):
     table = {}
@@ -345,11 +345,10 @@ usb_ids = sorted({f"{v.lower()}:{p.lower()}" for v, p in re.findall(r"\bID ([0-9
 logitech = logitech_devices(facts, data)
 if logitech:
     say("found", "logitech", ", ".join(logitech))
-    # OpenLogi is the edition's program for Logitech devices, installed by the plan through its app center entry (row 793; Daniel,
-    # 2026-12-17: "yes, include in our aptus, and enable auto install with the hardware setup"). Nothing is planned where it is
-    # already there. A Solaar that is installed stays (the person's own: Daniel, 2026-11-07: "If manually installed leave it"; or the
-    # one this plan installs for a Lenovo receiver, line 374): OpenLogi is not installed beside it (the main session's reading for
-    # this pair, not his words), it is only offered, one click away, and the plan says so
+    # OpenLogi is the edition's program for Logitech devices, installed by the plan through its app center
+    # entry. Nothing is planned where it is already there. A Solaar that is installed stays (the person's own, left alone; or
+    # the one this plan installs for a Lenovo receiver, line 374): OpenLogi is not installed beside it, it is only offered,
+    # one click away, and the plan says so
     if (read_optional("openlogi-present") or "").strip() != "yes":
         if (read_optional("solaar-present") or "").strip() == "yes":
             emit("offer", "openlogi\t" + " ".join(logitech))
@@ -361,7 +360,7 @@ for ident, row in device_table("owners.tsv").items():
     _, owner, kept_out, label = (row.split("\t") + [""] * 4)[:4]
     owned[ident] = (owner, set(kept_out.split(",")), label)
 openrgb_devices = []
-# OpenRGB comes with its Lights entry by the clock (queue row 602), which speaks only to OpenRGB's own SDK server
+# OpenRGB comes with its Lights entry by the clock, which speaks only to OpenRGB's own SDK server
 for tool, name, tool_packages in (("openrgb", "OpenRGB", ("openrgb", "sparky-stereo-lights")), ("solaar", "Solaar", ("solaar",)),
                                   ("ratbag", "libratbag with Piper", ("ratbagd", "piper")), ("liquidctl", "liquidctl", ("liquidctl",)),
                                   ("g810-led", "g810-led", ("g810-led",)), ("openrazer", "OpenRazer", ("openrazer-daemon", "openrazer-driver-dkms")),
@@ -393,7 +392,7 @@ for tool, name, tool_packages in (("openrgb", "OpenRGB", ("openrgb", "sparky-ste
         emit("fact", f"peripheral\t{tool}\t{' '.join(seen)}")
         if tool == "openrgb":
             openrgb_devices = seen
-# CoolerControl (ORDER 108, milestone 13; not in Debian, carried as the packages coolercontrold and coolercontrol) reads the temperatures and sets the fans and
+# CoolerControl (not in Debian, carried as the packages coolercontrold and coolercontrol) reads the temperatures and sets the fans and
 # pumps of a computer: the hwmon fan channels of the board (the kernel's pwm files), and the liquid coolers and fan controllers liquidctl drives. It is
 # installed for a machine that shows either, and for nothing else; what the facts can know is read, never probed: a USB device of liquidctl's list
 # (share/peripherals/liquidctl.ids, minus the lights-only controllers, which are OpenRGB's) and the hwmon folders that already hold a pwm channel
@@ -402,9 +401,9 @@ for tool, name, tool_packages in (("openrgb", "OpenRGB", ("openrgb", "sparky-ste
 # (owners.tsv keeps liquidctl, and so CoolerControl, out of them), an AMD card's fan is LACT's while LACT is planned for the card, the rest is
 # CoolerControl's; the person can change any of it inside CoolerControl. A CoolerControl made by upstream's makefile (the `coolercontrol-local` fact:
 # /usr/local/bin/coolercontrold or its unit in /usr/local or /etc) is theirs: the packages are not planned beside it.
-# What the person gets is the Cooling page of System Settings, sparky-stereo-cooling, with the service (row 790; Daniel, 2026-12-13: "I have
-# requested a kde config page, not a web interface"): the plan names coolercontrold and the page. Upstream's own window, the package
-# coolercontrol, is no longer planned (the main session's decision of 2026-12-13, told to Daniel); where it is installed it stays (nothing here
+# What the person gets is the Cooling page of System Settings, sparky-stereo-cooling, with the
+# service: the plan names coolercontrold and the page. Upstream's own window, the package
+# coolercontrol, is no longer planned; where it is installed it stays (nothing here
 # removes a package), and it can be installed by hand.
 cc_devices = []
 liquid_table = device_table("liquidctl.ids")
@@ -481,10 +480,10 @@ for line in read("lspci").splitlines() if new_facts else []:
     # "wl" in the driver column: no driver of our kernel drives this chip (BCM4360, BCM4352), so it is not "in our kernel"
     emit("fact", f"network-driver\t{pci_id} {driver}{'' if driver.startswith('wl') else ' (in our kernel)'} {note}")
     if package == "BROADCOM-WL":
-        # Daniel, 2026-10-05: Debian's unmodified broadcom-sta-dkms goes on the ISO and is
-        # installed only for a matching card, with its licence shown. This tool only plans: the
-        # candidate line stays, and a licence line names the file the action layer must show first
-        # (the package's own copyright file, Broadcom's Software License Agreement) and the card that needs it.
+        # Debian's unmodified broadcom-sta-dkms goes on the ISO and is installed only for a matching card, with its
+        # licence shown. This tool only plans: the candidate line stays, and a licence line names the file the action
+        # layer must show first (the package's own copyright file, Broadcom's Software License Agreement) and the card
+        # that needs it.
         say("candidate", "candidate-broadcom", pci_id, keep=("broadcom-sta-dkms",))
         emit("licence", f"broadcom-sta-dkms\t{pci_id}\tBroadcom Software License Agreement\tusr/share/doc/broadcom-sta-dkms/copyright")
         if driver.startswith("wl"):
@@ -497,7 +496,7 @@ for line in read("lspci").splitlines() if new_facts else []:
         else:
             # a card a free driver of our kernel drives and wl drives too (BCM4331 among them: Broadcom's README lists it,
             # Debian's broadcom-sta.ids comments it out for b43): the kernel's driver keeps it and nothing is installed;
-            # the action layer offers wl as the person's choice, with the way back (row 728)
+            # the action layer offers wl as the person's choice, with the way back
             emit("fact", f"network-two-drivers\t{pci_id} {driver}")
             if "broadcom-wl-swap" not in actions:
                 actions.append("broadcom-wl-swap")

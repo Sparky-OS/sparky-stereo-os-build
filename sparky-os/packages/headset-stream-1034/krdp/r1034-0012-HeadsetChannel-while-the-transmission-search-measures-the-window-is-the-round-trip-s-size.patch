@@ -12,7 +12,6 @@ carries. While KRdp's search measures, the window is the smoothed round trip's
 own size and one frame more (never more than 100 ms of frames); when the search
 settles or stops it starts again from its minimum and is judged as before.
 
-Row 1034, milestone 3.
 
 Assisted-by: Claude Opus 5.5
 ---
@@ -34,7 +33,7 @@ index 9a82daa8..d2244340 100644
 +
 +    void measuringIsTheRoundTripsOwnSize()
 +    {
-+        // row 1034, milestone 3: while the search measures, the round trip's own size and one frame more, from the start
++        // While the search measures, the round trip's own size and one frame more, from the start
 +        HeadsetWindow window;
 +        QCOMPARE(window.measuring(60), HeadsetWindow::Minimum + 1);
 +        for (int i = 0; i < 20; ++i) {
@@ -120,10 +119,10 @@ index cd96742f..336ba710 100644
          return m_allowance;
      }
  
-+    // Row 1034, milestone 3: while the transmission search measures a size, the window is the round trip's own size and one
++    // While the transmission search measures a size, the window is the round trip's own size and one
 +    // frame more, so the search measures the link and the phone rather than this window's growth from its minimum (a
-+    // window of two frames over a round trip of 35 ms holds a stream near 57 a second whatever the link carries). Ours, not
-+    // Daniel's words. Called once a second while it measures.
++    // window of two frames over a round trip of 35 ms holds a stream near 57 a second whatever the link carries).
++    // Called once a second while it measures.
 +    int measuring(double refreshHz)
 +    {
 +        refreshHz = std::max(1.0, refreshHz);

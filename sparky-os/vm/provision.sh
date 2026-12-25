@@ -11,7 +11,7 @@ export DEBIAN_FRONTEND=noninteractive
 APT=(apt-get -y -q -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold)
 echo "== start $(date -Is)"
 
-# apt policy of the edition: Recommends and Suggests (Daniel, 2026-10-02); i386 for Steam,
+# apt policy of the edition: Recommends and Suggests; i386 for Steam,
 # Wine and the 32-bit runtimes.
 dpkg --add-architecture i386
 cat >/etc/apt/apt.conf.d/90sparky-stereo <<CONF

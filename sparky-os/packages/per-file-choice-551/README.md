@@ -1,16 +1,16 @@
-# The per-file 3D choice as packages (ORDER 551, continuing ORDER 512)
+# The per-file 3D choice as packages (continuing ORDER 512)
 
 stereo-layer 1.18.0-1+lc1, kf6-kimageformats 6.30.0-1+stereo3d7+lc1, kio-extras 4:26.04.0-1+stereo3d5+lc1, dolphin 4:26.08.0-1+stereo3d7+lc1, ffmpegthumbs 4:26.04.0-1+stereo3d5+lc1 and gwenview 4:26.04.0-1+stereo3d10+lc1.
 
 A person's choice for one file (the input packing chosen by hand, Not 3D, the swap of the eyes) is kept once, in the stereo layer's store, and every program on the layer shows the file by it: Dolphin, its thumbnailers, the information panel and Gwenview.
 The file is never written unless the person chooses "Save the correction into the file".
 
-Design followed (Daniel's words, as recorded):
-- Never touch the user's file (2026-10-23): "never touch the user file, it's the same place where the continue playback is saved (as another indicator per file)"; "change it to offer the user to save to the file"; "when accepted, it's apply to the file and leave the option unmarked".
+Design followed:
+- The person's file is never touched: a choice for one file is kept in the program's state, beside the place where playback continues. The program offers to save it to the file; when the person accepts, the file carries it and the choice leaves the store.
 - Corrections for media, declared or not (2026-10-31): a program that shows media files offers the input packing and the swap for every file shown in 3D, because a declaration can be wrong.
-- The shared layer (2026-10-07): "Each viewer keeps only its view adapter and its 3D menu"; the menu itself is the layer's since ORDER 512.
-- Engine, not per program (2026-10-07): "as little code to devs as possible, intervene in the engine instead of per case".
-- Nothing fails silently (2026-11-01): "either it works or not and the user must know".
+- The shared layer: each viewer keeps only its view adapter, and the 3D menu is the layer's.
+- The engine is changed, not each program, so a program needs as little code as possible.
+- Nothing fails silently: it works, or the person is told.
 
 ## Files
 
@@ -20,7 +20,7 @@ Design followed (Daniel's words, as recorded):
 - `changelog/*.items`: the changelog items, one paragraph per item.
 - `retired-stereo-imports/PACKAGE`: the stereo functions the new version stops calling on purpose, each with its reason, installed as `debian/sparky-lean-retired-stereo-imports`. The swap moved from `Stereo::Picture::userSwapEyes()` and `setUserSwapEyes()` (the file attribute) to the layer's per-file store, and the link gate blocks a lost stereo import unless the source declares it (`lean/archive.md`).
 - `next-source.sh PACKAGE PUBLISHED.dsc OUT`: the next +lc1 source of dolphin, ffmpegthumbs or gwenview (`repo/lc-successor.py --in-place --overlay`): the published history stays a byte identical suffix of the new changelog, and nothing else of debian/ changes but the patches, the series, the layer's version in Build-Depends and the configure line of the rules.
-- `kimageformats-source.sh`: the +lc1 source of kf6-kimageformats +stereo3d7 from `../jps-descriptor` (ORDER 526), which no round had built.
+- `kimageformats-source.sh`: the +lc1 source of kf6-kimageformats +stereo3d7 from `../jps-descriptor`, which no round had built.
 - `round.sh WORK STEREO_LAYER_CLONE REV PUBLISHED_TREE ARCHIVE_DIR [STEP...]`: every build in order (the bootstrap of the policy library first), each through `../depth-source/build.sh` (Lean Code, the link and start gate, `lean.release check-debs`), collected in a flat repository with the edition's Origin for the next one.
 
 ## Order, and why
@@ -35,7 +35,7 @@ The policy library depends on neither, and that is where the round starts.
 2. stereo-layer 1.18.0-1+lc1 through the gate, with the plugin of step 1 present and the bootstrap debs removed, under `SPARKY_BUILD_PROFILES=nocheck`.
    The package build runs no tests in either case (`DEB_BUILD_OPTIONS=nocheck`); the layer's tests run in the review's own harness with the plugin of step 1.
 3. kio-extras +stereo3d5, dolphin, ffmpegthumbs and gwenview.
-   kio-extras carries ORDER 504's patch (the thumbnailers' versions) and no code change of this order: its thumbnail worker calls `Stereo::Picture::loadPair(path, size, {})`, so the layer applies the store. It is rebuilt because the +stereo3d5 that ORDER 504 staged has a changelog Lintian cannot parse (`syntax-error-in-debian-changelog`, a tag its published baseline has not), and so that it depends on the layer that holds the store.
+   kio-extras carries the patch (the thumbnailers' versions) and no code change of this order: its thumbnail worker calls `Stereo::Picture::loadPair(path, size, {})`, so the layer applies the store. It is rebuilt because the +stereo3d5 that the staged has a changelog Lintian cannot parse (`syntax-error-in-debian-changelog`, a tag its published baseline has not), and so that it depends on the layer that holds the store.
 
 ## The build stops on an older layer
 

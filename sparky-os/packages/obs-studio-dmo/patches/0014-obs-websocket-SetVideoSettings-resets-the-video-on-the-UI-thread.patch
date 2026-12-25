@@ -16,7 +16,7 @@ Description: obs-websocket: SetVideoSettings resets the video on the UI thread
  obs-websocket issue 1344 reports another fault through the same request (an inactive output's stale video pointer
  after the reset); this patch does not touch it.
 Author: Daniel Campos Ramos
-Origin: other, Sparky Stereo OS (ORDER 61, milestone 3, continuation 7)
+Origin: other, Sparky Stereo OS
 Forwarded: no, OBS asks for human-written submissions only (CONTRIBUTING.md, AI/Machine Learning Policy)
 Last-Update: 2026-11-23
 ---

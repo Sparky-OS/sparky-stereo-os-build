@@ -107,7 +107,7 @@ public:
         }
     }
 
-    // ORDER 70, what the compute drivers leave on the system: the KFD's topology (a processor node, then one node for
+    // What the compute drivers leave on the system: the KFD's topology (a processor node, then one node for
     // each AMD card listed by its render node's minor), NVIDIA's own file for each of its cards with the card's UUID,
     // and the Vulkan driver files the loader reads
     void addKfdNode(int node, quint64 gpuId, int renderMinor)
@@ -174,7 +174,7 @@ public:
         return {0, QStringLiteral("0000:00:02.0"), {}, 0x8086, 0x46a6, QStringLiteral("i915"), true, true,
                 {{QStringLiteral("eDP-1"), true, QStringLiteral("LP156WFC")}, {QStringLiteral("HDMI-A-1"), false, {}}}};
     }
-    // Daniel's field laptop: the iGPU drives every connector, the discrete R5 M430 has none
+    // An A10 laptop: the iGPU drives every connector, the discrete R5 M430 has none
     static QList<FixtureGpu> a10()
     {
         return {{0, QStringLiteral("0000:00:01.0"), {}, 0x1002, 0x9874, QStringLiteral("amdgpu"), true, true,

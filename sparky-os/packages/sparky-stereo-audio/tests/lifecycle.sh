@@ -3,7 +3,7 @@
 # Copyright 2026 under the GNU GPL3 License
 # The package's life on a system, with apt: install, a file of the person with the package's name, remove, purge, install again.
 # Run as root in a throwaway container with the staged package as a flat apt repository at /stage and the fake devices at
-# /opt/sa631/proc-asound (the lane's rig). Each check can fail; the exit status is the number of failures.
+# /opt/sa631/proc-asound (the rig). Each check can fail; the exit status is the number of failures.
 export SPARKY_STEREO_AUDIO_PROC=${SPARKY_STEREO_AUDIO_PROC:-/opt/sa631/proc-asound}
 export DEBIAN_FRONTEND=noninteractive
 FAILS=0

@@ -111,7 +111,7 @@ class C(unittest.TestCase):
         self.assertEqual(cpp(src).split(), cpp(mr).split())
 
     def test_line_number(self):
-        """From engine 0.1.20 (ORDER 334) __LINE__ follows the lean lines, the check names the file, and the
+        """From engine 0.1.20 __LINE__ follows the lean lines, the check names the file, and the
         resolver finds the authored line by its content."""
         from lean import locate
         src = '// prose one\n// prose two\n// prose three\nint n = __LINE__;\n'

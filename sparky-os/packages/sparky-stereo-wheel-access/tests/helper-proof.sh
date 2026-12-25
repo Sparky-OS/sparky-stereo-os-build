@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/04
 # Copyright 2026 under the GNU GPL3 License
-# ORDER 346f-1 (U27): the installed helper's own paths, in a container as root with the engine and the package installed:
+# The installed helper's own paths, in a container as root with the engine and the package installed:
 # the failure's text in the nine languages, Repair with the group back, Repair after the wheel is gone, an engine that
 # cannot keep (exit 1, said), removal of the package clearing its problems. Exit 0 only when all hold.
 set -u

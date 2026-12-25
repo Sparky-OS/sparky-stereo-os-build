@@ -1,16 +1,16 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/14
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, ORDER 551: builds the per-file 3D choice as packages, in the order their dependencies need, each through
+# Builds the per-file 3D choice as packages, in the order their dependencies need, each through
 # Lean Code with the link and start gate (../depth-source/build.sh), and collects them in a flat repository for the next one:
 #   0. a bootstrap of libstereo-policy1 and libstereo-policy-dev: a plain build of the layer's source, used for step 1 only.
 #      libstereo-layer1 depends on the KImageFormats plugin of step 1 (>= +stereo3d6), and that plugin is built against the
 #      layer's policy library, so neither passes the link gate before the other exists; the policy library depends on
 #      neither. The bootstrap debs leave the round's repository when step 1 is done and are never published.
-#   1. kf6-kimageformats 6.30.0-1+stereo3d7+lc1 (../jps-descriptor, ORDER 526) against the bootstrap libstereo-policy-dev
+#   1. kf6-kimageformats 6.30.0-1+stereo3d7+lc1 (../jps-descriptor) against the bootstrap libstereo-policy-dev
 #   2. stereo-layer 1.18.0-1+lc1 from the fork clone, with the plugin of step 1 in the round's repository
 #      (SPARKY_BUILD_PROFILES=nocheck: the package build runs no tests, and its test dependencies stay out of the build)
-#   3. kio-extras 4:26.04.0-1+stereo3d5+lc1 (ORDER 504's patch), dolphin 4:26.08.0-1+stereo3d7+lc1, ffmpegthumbs
+#   3. kio-extras 4:26.04.0-1+stereo3d5+lc1, dolphin 4:26.08.0-1+stereo3d7+lc1, ffmpegthumbs
 #      4:26.04.0-1+stereo3d5+lc1 and gwenview 4:26.04.0-1+stereo3d10+lc1 (next-source.sh), each built against
 #      libstereo-layer-dev 1.18.0
 # Usage: round.sh WORK STEREO_LAYER_CLONE REV PUBLISHED_TREE ARCHIVE_DIR [STEP...]

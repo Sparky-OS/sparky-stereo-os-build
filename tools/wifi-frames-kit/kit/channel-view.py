@@ -25,7 +25,7 @@ place the driver never reads:
    first read covers an unknown span and is not counted. The path is proved as timing-read.py proves it: MT_HW_CHIPID
    0x70010200 first and last; a wrong control refuses the MIB part ("path not proved", exit 3). regidx is put back.
 
-4. --enables (continuation 13): the registers mt792x_mac_init_band() writes to switch the airtime and duration
+4. --enables: the registers mt792x_mac_init_band() writes to switch the airtime and duration
    counters on (mt792x_mac.c:286-310, run once from mt7921_mac_init, mt7921/init.c:64-82), read at the start and the
    end on both hardware bands, decoded: MIB SCR1 (0x820ed004 / 0x820fd004: TXDUR_EN bit 8, RXDUR_EN bit 9,
    mt792x_regs.h:100-102), RMAC MIB_TIME0 (0x820e53c4 / 0x820f53c4) and MIB_AIRTIME0 (0x820e5380 / 0x820f5380)

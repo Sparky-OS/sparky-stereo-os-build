@@ -1,8 +1,8 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/19
 # Copyright 2026 under the GNU GPL3 License
-# +stereo3d28 from the one +26+lc1 source (the +27 of the first hand-back was never published), preserving its history and Lean Code toolkit.
-# ORDER 50c: a GL child of a window that is not on the screen yet is declared once the window is viewable (patch 0045), a
+# +stereo3d28 from the one +26+lc1 source (a +27 was never published), preserving its history and Lean Code toolkit.
+# A GL child of a window that is not on the screen yet is declared once the window is viewable (patch 0045), a
 # child whose window is unmapped or minimised and comes back is declared again (patch 0046), and libudev-dev and
 # libxcb-keysyms1-dev are declared build dependencies (debian-changes-stereo3d28.py).
 # Usage: next-source-stereo3d28.sh PREVIOUS.dsc OUT

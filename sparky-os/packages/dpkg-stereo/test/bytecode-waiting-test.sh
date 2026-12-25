@@ -1,5 +1,5 @@
 #!/bin/bash
-# Row 1024: a byte-compiled file of an interpreter that is not installed is not a failed refresh. dpkg-stereo 0.1.47
+# A byte-compiled file of an interpreter that is not installed is not a failed refresh. dpkg-stereo 0.1.47
 # kept it as the 'bytecode' problem with "Repair: dpkg-stereo --repair", and that repair exited 1 for ever (the station
 # kept cudatext's four cpython-310 files since 2026-11-24). This test, in a throwaway Debian container (root), runs the
 # older program to keep such a problem, then the newer one's post-invoke hook in a real dpkg run: the problem whose

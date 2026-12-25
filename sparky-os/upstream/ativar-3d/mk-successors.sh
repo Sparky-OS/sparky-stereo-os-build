@@ -1,6 +1,6 @@
 #!/bin/bash
 # Sparky Stereo OS: the next +lc1 sources of Dragon Player and Haruna, each the published source with one patch more
-# (ORDER 586: the 3D switch reads "Ativar 3D" in Brazilian Portuguese), made with repo/lc-successor.py --in-place --overlay.
+# (the 3D switch reads "Ativar 3D" in Brazilian Portuguese), made with repo/lc-successor.py --in-place --overlay.
 # Created by Daniel Ramos (Capitain Jack) 2026/11/15
 # Copyright 2026 under the GNU GPL3 License
 # Usage: mk-successors.sh OUT PUBLISHED_POOL

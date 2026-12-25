@@ -2,8 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Usage: SOURCE=krdp|krdc next-source.sh BASE_DIR OUT; SOURCE_DATE_EPOCH is the recipe's date.
-# KRdp: BASE_DIR holds the checksummed row 927 closure (krdp_6.7.4-1+stereo3d12).
-# KRDC: BASE_DIR holds the checksummed row 124 presentation closure (krdc_26.04.0-1+stereo3d5+lc1).
+# KRdp: BASE_DIR holds the checksummed source closure (krdp_6.7.4-1+stereo3d12).
+# KRDC: BASE_DIR holds the checksummed source closure (krdc_26.04.0-1+stereo3d5+lc1).
 set -euo pipefail
 here=$(cd -- "$(dirname -- "$0")" && pwd)
 toolkit=$(cd -- "$here/../.." && pwd)
@@ -13,7 +13,7 @@ case "${SOURCE:?Set SOURCE to krdp or krdc}" in
     krdp)
         dsc="$base/krdp_6.7.4-1+stereo3d12.dsc"
         sha=0b73315babe846ba1ec14284d7b7a44cffc7953358779254f3be55151af90ceb
-        # +13 and +14 are row 762's held stages; this successor of row 927's +12 takes the next free number.
+        # +13 and +14 are unpublished stages; this successor of +12 takes the next free number.
         version=6.7.4-1+stereo3d15
         patches=("$here/krdp-capability-decoder.patch" "$toolkit/translations/krdp-order124g.po.patch")
         item='Tell the person, in ten languages through sparky-stereo-problems, when a paired headset refuses a Throw it cannot decode; keep the bare Throw name in the no-picture notice (row 124).'

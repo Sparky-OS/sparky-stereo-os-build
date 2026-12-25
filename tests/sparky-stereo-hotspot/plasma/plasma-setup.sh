@@ -1,6 +1,6 @@
 #!/bin/bash
-# Row 1016, continuation 2: the air for the network applet's proof (the proof guest's radios and uplink), then the
-# command channel: the lane drops /results/cmd/NN.sh (its own scripts only) and this runs each once as root, writing
+# The air for the network applet's proof (the proof guest's radios and uplink), then the
+# command channel: the host drops /results/cmd/NN.sh (its own scripts only) and this runs each once as root, writing
 # NN.out and NN.rc beside it; the person's acts (clicks, keys) come from QEMU's own input, not from here.
 SCEN=plasma
 export SCEN

@@ -252,7 +252,7 @@ def load(marker, raw, package, version, arch):
 def dpkg_records(P):
     """dpkg's package records as dpkg reads them: the status file, then each entry of its journal
     (/var/lib/dpkg/updates: names of digits, in sorted order). dpkg folds the journal into the status file
-    only at a checkpoint, so inside a dpkg run the status file alone is out of date (ORDER 315)."""
+    only at a checkpoint, so inside a dpkg run the status file alone is out of date."""
     texts = [Path(P.real('/var/lib/dpkg/status')).read_text()]
     updates = Path(P.real('/var/lib/dpkg/updates'))
     if updates.is_dir():
@@ -419,7 +419,7 @@ def prepare(root, hr_root=None, *, documentation=False, preserve=None, retired=N
         for key in ('homepage', 'bugs'):
             if key in fields:
                 set_fields(hr / 'DEBIAN/control', {key.title(): fields[key]})
-        # an apt architecture variant's companion is the variant's (ORDER 108): check_debs pairs them by it
+        # an apt architecture variant's companion is the variant's: check_debs pairs them by it
         if 'architecture-variant' in fields:
             set_fields(hr / 'DEBIAN/control', {'Architecture-Variant': fields['architecture-variant']})
         copyright_file = root / f'usr/share/doc/{p}/copyright'

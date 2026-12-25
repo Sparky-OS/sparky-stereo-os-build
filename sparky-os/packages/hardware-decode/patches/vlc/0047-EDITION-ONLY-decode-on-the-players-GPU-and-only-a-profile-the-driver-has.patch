@@ -4,8 +4,8 @@ Subject: [PATCH] EDITION ONLY: VLC's own hardware modules decode on the GPU
  chosen for players, and only for a profile the driver has
 
 Three faults of the automatic decoder choice on a computer with two GPUs, measured
-in the edition's rig (queue row 642, 2026-12-06, KWin on an AMD Renoir, an
-NVIDIA RTX 3060 beside it):
+in the edition's rig on 2026-12-06 (KWin on an AMD Renoir, an NVIDIA RTX 3060
+beside it):
 
 - The OpenGL output's VA-API converter made its VA display from the window
   system (vaGetDisplayWl, vaGetDisplay), which is the compositor's GPU. With
@@ -34,9 +34,9 @@ NVIDIA RTX 3060 beside it):
   the AMD card, VLC decoded an MPEG-4 Part 2 film on the NVIDIA card and said
   nothing. Now the automatic choice takes VLC's VDPAU module only where
   libmedia-gpu-route names an NVIDIA GPU's decoder for the film, and says so
-  when that is not the GPU chosen for players (Daniel, 2026-11-02, the
-  Graphics page's "Decode on another GPU": "a video the players' GPU cannot
-  decode in hardware goes to the GPU that can, by default, and that is said").
+  when that is not the GPU chosen for players (the
+  Graphics page's "Decode on another GPU": a video the players' GPU cannot
+  decode in hardware goes to the GPU that can, by default, and that is said).
 
 - The interface read the decoder's "decoding-said" only when a video output
   appeared, and VLC's VDPAU module makes its output before the decoder says

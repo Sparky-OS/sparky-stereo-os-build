@@ -1,5 +1,5 @@
 #!/bin/bash
-# Queue row 705: the installed machine in the old state, made once and committed by run.sh as the rows' image. Inside a
+# The installed machine in the old state, made once and committed by run.sh as the rows' image. Inside a
 # Debian testing container (amd64), with the published tree at /repo (read-only) and the https-only helper.
 # What an edition installed from an image built before 2026-11-17 has (sparky-os/iso-build at that time):
 #   /etc/apt/sources.list     mmdebstrap's line, byte for byte (rootfs.sh: mmdebstrap ... testing $R https://deb.debian.org/debian),
@@ -38,7 +38,7 @@ printf 'path-exclude=/etc/apt/sources.list.d/sparky-stereo.sources\n' >/etc/dpkg
 old=$(ls /repo/pool/main/s/sparky-stereo-apt/sparky-stereo-apt_"${OLD_VERSION}"_all.deb)
 mkdir -p /tmp/old && dpkg-deb -x "$old" /tmp/old
 cp /tmp/old/etc/apt/preferences.d/sparky-stereo /tmp/old/etc/apt/preferences.d/sparky-stereo-only-ours /etc/apt/preferences.d/
-# deb-multimedia as apt-setup.sh wrote it before row 705
+# deb-multimedia as apt-setup.sh wrote it in earlier versions
 mkdir -p /etc/apt/keyrings
 dpkg-deb --fsys-tarfile /repo/pool/main/d/deb-multimedia-keyring/deb-multimedia-keyring_*_all.deb |
 	tar -xO ./usr/share/keyrings/deb-multimedia-keyring.pgp >/etc/apt/keyrings/deb-multimedia-keyring.pgp

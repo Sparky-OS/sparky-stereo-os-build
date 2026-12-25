@@ -1,4 +1,4 @@
-// slideshow-r863.qml -- row 863 part A5: the installer's slideshow (the edition's Calamares branding, show.qml, with
+// slideshow-r863.qml -- Part A5: the installer's slideshow (the edition's Calamares branding, show.qml, with
 // Calamares' own calamares.slideshow QML module) in a window of its own, without Calamares: nothing is installed or
 // changed. It plays the part r863-probe.so plays in a Qt Widgets program:
 //  - at every synchronization of the scene (run with QSG_RENDER_LOOP=basic, so it happens on this thread, before the

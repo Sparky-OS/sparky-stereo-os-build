@@ -1,5 +1,5 @@
 Description: outputconfigurationstore: a screen that declares no colours gets the profile the edition saved for it
- The second step of an output's first colour profile (Sparky Stereo OS row 688):
+ The second step of an output's first colour profile:
  when the EDID declares no real colours, the first record of the hardware layer
  that matches the screen (sparky-stereo-hardware/display-profiles/*.json in the
  configuration and data folders; format in src/utils/displayprofilerecords.h)
@@ -10,7 +10,7 @@ Description: outputconfigurationstore: a screen that declares no colours gets th
  profile the person then has ends both notices. Only the engine's library is
  called, since this runs at KWin's start.
 Author: Daniel Campos Ramos
-Origin: other, Sparky-OS row 688
+Origin: other, Sparky Stereo OS
 Forwarded: not-needed
 Last-Update: 2026-12-09
 ---

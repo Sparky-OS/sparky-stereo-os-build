@@ -26,7 +26,7 @@ cd t
 # sync_all_public_headers, syncqt -all, which scans every header of the source tree (the Android JNI headers and
 # qconfig-bootstrapped.h too) and writes each module header into the build tree; the module's own syncqt run writes the
 # same file and copies it to the staging folder that is installed. In +stereo3d13 the two ran at once and the staged QtCore
-# took the scan's includes (ORDER 308). The module syncs now finish first.
+# took the scan's includes. The module syncs now finish first.
 python3 - <<'RULES'
 from pathlib import Path
 p = Path('debian/rules')

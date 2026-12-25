@@ -8,7 +8,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 out=$(realpath -m "$1")
 input=$(realpath "$2")
 toolkit=$(realpath "$3")
-# ORDER 421b: the source's date is the recipe's, the date of its own changelog entry (as prepare-source-44.sh): no clock, zone,
+# The source's date is the recipe's, the date of its own changelog entry (as prepare-source-44.sh): no clock, zone,
 # umask or checkout time reaches the bytes; debian/ and its include-binaries are normalized before each dpkg-source -b.
 entry_date=$(sed -n 's/^ -- [^>]*>  //p' "$HERE/changelog-stereo3d42.txt" | head -1)
 SOURCE_DATE_EPOCH=$(date -u -d "$entry_date" +%s)

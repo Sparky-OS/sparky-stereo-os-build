@@ -2,7 +2,7 @@ Description: eglExportDMABUFImageMESA says so when the driver made no dma-buf
  dri2_export_dma_buf_image_mesa() ignored the result of the descriptor query:
  when the driver gave none (zink on NVIDIA's Vulkan driver) the call returned
  EGL_TRUE and wrote nothing into the caller's array, and GTK sent the
- uninitialised integers to the compositor, which ended the connection (ORDER 457).
+ uninitialised integers to the compositor, which ended the connection.
  .
  A failed query now closes the descriptors already made, leaves -1 in the array
  and returns EGL_FALSE with EGL_BAD_MATCH, so a caller can say that the image

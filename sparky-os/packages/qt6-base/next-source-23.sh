@@ -1,8 +1,8 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/15
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS: the next +lc1 source of qt6-base, +stereo3d23 (ORDER 583): the +stereo3d22+lc1 source
-# (next-source-22.sh; staged by ORDER 573) unpacked, the patches of patches/o583-*.patch appended to its series, the
+# Sparky Stereo OS: the next +lc1 source of qt6-base, +stereo3d23: the +stereo3d22+lc1 source
+# (next-source-22.sh; staged) unpacked, the patches of patches/o583-*.patch appended to its series, the
 # Wayland client's problem messages in the ten languages (lang/, replacing debian/lang: LOCAL5 is new), the manifest
 # of the patches that are ours made again with them, and the changelog entry of the plain version then the Lean Code
 # entry on top of that source's history (repo/lc-successor.py --in-place --overlay), so the old changelog stays a byte
@@ -32,7 +32,7 @@ for p in "$HERE"/patches/o583-*.patch; do
 	cp "$p" "$W/overlay/patches/"
 	echo "$name" >> "$W/overlay/patches/series"
 done
-# the Wayland client's problem messages (ORDER 574, LOCAL5 since ORDER 583), made into its journal catalogs at
+# the Wayland client's problem messages (LOCAL5), made into its journal catalogs at
 # package build time; every key of the previous catalogs stays, byte for byte
 [ -e "$W/previous/debian/lang/en" ] || { echo "the previous source has no debian/lang" >&2; exit 2; }
 for l in en pl pt_BR fr de es ja ko zh_CN zh_TW; do

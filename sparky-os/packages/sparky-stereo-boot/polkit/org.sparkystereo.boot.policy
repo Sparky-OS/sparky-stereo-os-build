@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
-<!-- Sparky Stereo OS (sparky-stereo-boot 0.1.17, row 190): Plasma's "Restart for anti-cheat games" asks GRUB to
+<!-- Sparky Stereo OS (sparky-stereo-boot 0.1.17): Plasma's "Restart for anti-cheat games" asks GRUB to
      start the anti-cheat entry once. Allowed for the active local session without a password, as logind allows
      a restart (org.freedesktop.login1.reboot); anyone else authenticates as an administrator. -->
 <policyconfig>

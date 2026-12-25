@@ -3,8 +3,8 @@
 # Copyright 2026 under the GNU GPL3 License
 # Runs this checkout's tests/detection.py and tests/nvidia-branches.py against a built sparky-stereo-hardware .deb (its
 # files unpacked into a debian:testing container's root, without its dependencies: the fixture mode needs python3 and the
-# tool's own files), so a test can be shown red on a published package and green on a new one (ORDER 354: on 0.1.16 a
-# Pascal card gets no driver offer). Usage: container-deb-detection.sh PACKAGE.deb   (IMAGE: an amd64 debian:testing image)
+# tool's own files), so a test can be shown red on a published package and green on a new one (on 0.1.16 a Pascal card gets no
+# driver offer). Usage: container-deb-detection.sh PACKAGE.deb   (IMAGE: an amd64 debian:testing image)
 # Last update 2026/11/02
 set -uo pipefail
 DEB=$(realpath "${1:?a sparky-stereo-hardware .deb}")

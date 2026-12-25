@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# frame-analyze.py CASE [MARGINS] -- row 863 part A4: for every capture of frame-case.sh, do Qt's frame and the window's
+# frame-analyze.py CASE [MARGINS] -- Part A4: for every capture of frame-case.sh, do Qt's frame and the window's
 # content agree? On the virtual output the desktop is black, so the window's extent is the bounding box of the pixels
 # that are not black; the content's extent is the bounding box of frame-check's magenta border. With Qt's own frame
 # (margins left, top, right, bottom; default 3,30,3,3, the frame's margins the probe reads in the program rows) they

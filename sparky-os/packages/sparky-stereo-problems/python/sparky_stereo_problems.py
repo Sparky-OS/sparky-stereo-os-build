@@ -135,7 +135,7 @@ def clear_all(package):
 
 class Steps:
     """The steps of a package, kept until they are repaired, with the commands the edition's packages had before the
-    one engine (ORDER 350): record, run, clear, say, pending, message, status, repair, dismiss and notify, and their
+    one engine: record, run, clear, say, pending, message, status, repair, dismiss and notify, and their
     command line. A STEP is the problem's key, a KEY (LOCALn) its message; the package's own words for status and
     repair are its messages named in WORDS (header, none, since, evidence, dismissed, repaired, failed_again, hidden,
     unknown, no_repair, migrate_failed). Dismiss is the engine's Hide: the person's own, kept listed, back when the

@@ -1,5 +1,5 @@
 #!/bin/bash
-# The edition's Mesa at x86-64-v3 installed by apt by the processor (ORDER 108, milestone 5 part B).
+# The edition's Mesa at x86-64-v3 installed by apt by the processor.
 # Usage: [KEY_PKG=… KEY_GLOB=… KEY_LIB=… INSTALL=… TAG=… NO_I386=1 MIN_EXTRA=…] mesa-apt.sh BASE_DIR V3_DIR I386_DIR|- WORK
 #   (the defaults are Mesa's; stereo-layer: KEY_PKG=libstereo-dibr1 KEY_GLOB='libstereo-dibr.so.*.*' KEY_LIB='libstereo-dibr.so.*.*' INSTALL=libstereo-dibr1 TAG=sl NO_I386=1)   (DOCKER_HOST set; IMAGE defaults to gr108-base:testing-20261027; STAGE_HW is the folder with
 #   sparky-stereo-hardware_*.deb for the guard; POOL is the published tree, /K3D/sparky-repo-r1114a by default)

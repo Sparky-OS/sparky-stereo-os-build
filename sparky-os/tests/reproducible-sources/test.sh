@@ -1,10 +1,10 @@
 #!/bin/bash
-# ORDER 421: a source package made from a recipe is the same bytes whatever the clock, the zone, the umask and the checkout time.
+# A source package made from a recipe is the same bytes whatever the clock, the zone, the umask and the checkout time.
 # Makes a small published +lc1 fixture source, then its successor (repo/lc-successor.py) three times under different time zones,
 # umasks, checkout times and (with faketime installed) clocks, and fails on any difference in the .dsc or the .debian.tar.xz.
 # Also: the recipe date comes from SOURCE_DATE_EPOCH or a committed recipe, never from the clock (repo/reproducible.py), and a
 # broken copy of the packer (no normalization) is caught, so this test can fail.
-# ORDER 421b: lean.debian_prepare stops without a date (red), sparky_provenance_init gives every build its recipe date and the
+# lean.debian_prepare stops without a date (red), sparky_provenance_init gives every build its recipe date and the
 # container arguments (repo/build-provenance.sh), and no script that writes a source reads the clock or packs an unnormalized
 # tree (check_producers.py, with a red copy).
 # (faketime moves stat() times too unless NO_FAKE_STAT=1; the test sets it, as the checkout times are real files.)
@@ -34,7 +34,7 @@ printf 'Source: fixture\nSection: misc\nPriority: optional\nMaintainer: Daniel R
 printf '#!/usr/bin/make -f\n%%:\n\tdh $@\n' > "$T/tree/debian/rules"; chmod +x "$T/tree/debian/rules"
 printf 'Files: *\nCopyright: 2026 Daniel Campos Ramos\nLicense: GPL-3+\n' > "$T/tree/debian/copyright"
 printf 'fixture (1.0-1) unstable; urgency=medium\n\n  * Fixture.\n\n -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Mon, 02 Nov 2026 12:00:00 +0000\n' > "$T/tree/debian/changelog"
-# red (ORDER 421b): without a date debian_prepare stops, says what to set, and touches nothing
+# red: without a date debian_prepare stops, says what to set, and touches nothing
 if (cd "$T/tree" && env -u SOURCE_DATE_EPOCH PYTHONPATH="$OS" python3 -m lean.debian_prepare "$T/tree" 1.0-1+lc1 --toolkit "$OS" >"$T/nodate.log" 2>&1); then
 	bad "debian_prepare ran without SOURCE_DATE_EPOCH"
 else
@@ -123,9 +123,9 @@ if run_three "$T/broken"; then
 else
 	cat "$T"/log-*; bad "red run failed to run"
 fi
-# ORDER 421b: the engine step. A build script that calls sparky_provenance_init gets its recipe's date (SOURCE_DATE_EPOCH, else the
+# The engine step. A build script that calls sparky_provenance_init gets its recipe's date (SOURCE_DATE_EPOCH, else the
 # last commit touching the script's folder, clean tree), the changelog date in UTC, and the container arguments carrying both and
-# reproducible.py; with no date it stops (return 1) and says why. The call also stops when its image is not on this machine (row 1367),
+# reproducible.py; with no date it stops (return 1) and says why. The call also stops when its image is not on this machine,
 # so a stand-in docker that holds one made-up image stands on PATH for this step: it runs the same with Docker, without it, and never asks it.
 E=$T/engine; mkdir -p "$T/stand-in" "$E/sparky-os/repo" "$E/sparky-os/packages/demo" "$E/sparky-os/packages/other"
 cp "$OS/repo/build-provenance.sh" "$OS/repo/reproducible.py" "$E/sparky-os/repo/"
@@ -181,7 +181,7 @@ PY
 then ok "release/provenance_args.py hands a Python driver the same date"; else bad "provenance_args"; fi
 PATH=$without
 
-# ORDER 421b: no script that writes a source reads the clock or packs an unnormalized tree; a broken copy is caught
+# No script that writes a source reads the clock or packs an unnormalized tree; a broken copy is caught
 ROOT=$(cd "$OS/.." && pwd)
 if git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1; then
 	prod=$(python3 "$OS/tests/reproducible-sources/check_producers.py" "$ROOT" 2>&1) && ok "producers: $(head -1 <<<"$prod")" || bad "producers: $prod"
@@ -192,13 +192,13 @@ else
 	echo "skip producers (the tree is not in a git checkout)"
 fi
 
-# ORDER 433: the transition route keeps the published source's Lean Code preserve plan
+# The transition route keeps the published source's Lean Code preserve plan
 bash "$OS/tests/reproducible-sources/transition-preserve.sh" "$OS" || fail=1
 
-# ORDER 435: every route through plain-from-lc.py keeps the plan; plain-from-lc.py is atomic
+# Every route through plain-from-lc.py keeps the plan; plain-from-lc.py is atomic
 bash "$OS/tests/reproducible-sources/plain-preserve.sh" "$OS" || fail=1
 
-# ORDER 768b: plain-from-lc.py undoes the kept-hook form, and the step on the plain tree gives the same +lc1 tree
+# plain-from-lc.py undoes the kept-hook form, and the step on the plain tree gives the same +lc1 tree
 bash "$OS/tests/reproducible-sources/plain-kept-hook.sh" "$OS" || fail=1
 
 [ $fail = 0 ] && echo "PASS reproducible sources" || echo "FAILED"

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""measure-m3.py OUT RIG: the rows of Kubabbar Glass 9 milestone 3's proof (queue row 147, with row 945) from
+"""measure-m3.py OUT RIG: the rows of Kubabbar Glass 9's proof of the bars and the greeter from
 rerun-m3.sh's cases in OUT/before and OUT/after (RIG: the stereo-proof-rig scripts, for mark_pns.py). One line per row,
 PASS or FAIL; a case not run gives no rows. A "red" row passes when the before image shows the fault this milestone
 removes, so the same check is known to be able to fail."""

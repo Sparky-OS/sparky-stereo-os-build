@@ -1,5 +1,5 @@
 #!/bin/bash
-# publish-tree.sh and the amd64v3 variant index (ORDER 108), on a throwaway tree in an amd64 debian:testing container; nothing touches a real tree or key.
+# publish-tree.sh and the amd64v3 variant index, on a throwaway tree in an amd64 debian:testing container; nothing touches a real tree or key.
 #   Run: run.sh WORK_FOLDER OLD_SPARKY_OS   (DOCKER_HOST set; IMAGE defaults to gr108-base:testing-20261027)
 # The real publish-tree.sh and the real tools it calls run; the three Lean Code gates that need lc1-marked archives (lean.release
 # check-selection and check-link) are replaced by no-ops in the test's COPY of lean/release.py, and the AppStream catalogues and the

@@ -1,4 +1,4 @@
-Description: WebGL camera route: one scene fit for every camera, read on the card without waiting (row 1207)
+Description: WebGL camera route: one scene fit for every camera, read on the card without waiting
  An orthographic camera (the default view of CAD viewers such as Onshape) gets its two views, a shear per eye about the
  screen plane. The scene fit is one, in the depth buffer's terms: P(d) = a d + b, the nearest thing at the popped limit and
  the farthest at the sunk limit; every recognised camera drawing into the target takes it through its own matrix (the first
@@ -317,7 +317,7 @@ index f0cb1af3..5199ba45 100644
  }
  
 -void WebGLContext::UploadStereoCameras(const float aShift) const {
-+// One eye's matrix of a recognised camera (row 1207, decision 2). The eyes
++// One eye's matrix of a recognised camera (decision 2). The eyes
 +// share the parallax, right eye minus left: the page's camera is the left eye
 +// (webgl.stereo-camera.left-eye-is-page-camera) or sits between them. Once the
 +// scene's depth was read every camera takes the one fit, P(d) = a d + b of the
@@ -439,7 +439,7 @@ index f0cb1af3..5199ba45 100644
 -      if (d > 0.0f) {
 -        distances.push_back(d);
 +// -
-+// The read of the scene's depth (row 1207, decision 1; WebGLContext.h).
++// The read of the scene's depth (decision 1; WebGLContext.h).
 +
 +// What a reduction touches, put back after it so that the page sees none of
 +// it: the program, the vertex array, texture unit 0's texture and sampler and
@@ -1358,7 +1358,7 @@ index f0cb1af3..5199ba45 100644
 +  }
 +}
 +
-+// The fit in the depth buffer's terms (row 1207, decision 2): the nearest
++// The fit in the depth buffer's terms (decision 2): the nearest
 +// thing at the popped limit, the farthest at the sunk limit, as shares of the
 +// view's width (limit / 1920 * view ratio), P(d) = a d + b with u = -d in
 +// webgl::FitStereoToLimits.
@@ -1464,7 +1464,7 @@ index f0cb1af3..5199ba45 100644
 +// The camera route at a present (webgl.stereo-camera.scene-plane): the target
 +// is the one this frame's recognised cameras drew into with depth, the canvas
 +// when they drew into it, else the page's framebuffer drawn per eye that they
-+// drew into most, never one kept from an earlier frame (row 1207, decision 2).
++// drew into most, never one kept from an earlier frame (decision 2).
 +// Its depth is read at the first four presents and then at the present of
 +// every frame whose matrices or target differ from those of the frame read
 +// last (a zoom, a pan, a turn, a fit to the view, another camera); the answer
@@ -1893,7 +1893,7 @@ index fbef9b6c..ef8f024b 100644
 +                                        StereoEye aEye, StereoFlat aFlat) const;
 +  void ReadStereoSceneAtPresent();
 +
-+  // The read of the scene's depth (row 1207, decision 1): resolved into a
++  // The read of the scene's depth (decision 1): resolved into a
 +  // depth texture, reduced on the card to a small picture of (nearest thing,
 +  // farthest thing, farthest value) and read into a pixel pack buffer with a
 +  // fence after it, which is never waited for: it is looked at by the next
@@ -1995,7 +1995,7 @@ index fbef9b6c..ef8f024b 100644
    float mStereoSunkPx = 0.0f;
    // 1 while the separation comes from the limits, 0 where none are known.
    float mStereoLimitShare = 0.0f;
-+  // The scene fit (row 1207, decision 2), one for every camera: the parallax
++  // The scene fit (decision 2), one for every camera: the parallax
 +  // of a point, right eye minus left as a share of the view's width, is
 +  // a * d + b in its depth buffer value d, the nearest thing read at the
 +  // popped limit and the farthest at the sunk limit (mStereoFitNear and Far,
@@ -2129,7 +2129,7 @@ index 22f11396..bf2829bf 100644
 +// those keep the page's own matrix. The right eye's draw samples the right
 +// eye's copies of the textures it reads. What each draw of a recognised
 +// camera did is kept for the frame's present, which reads the depth of the
-+// target the cameras drew into (row 1207, decision 2); a read on its way back
++// target the cameras drew into (decision 2); a read on its way back
 +// is looked at once, at the frame's first draw.
  void WebGLContext::DrawPerEye(const std::function<void()>& aDraw) {
 -  // The left eye's shift and the right eye's: the page's camera between the
@@ -2313,7 +2313,7 @@ index 7f53f90d..160461e8 100644
    }
  
 +  // The camera route: the canvas's depth as the page's cameras left it, read
-+  // before the page clears it (row 1207).
++  // before the page clears it.
 +  if ((mask & (LOCAL_GL_COLOR_BUFFER_BIT | LOCAL_GL_DEPTH_BUFFER_BIT)) &&
 +      !mBoundDrawFramebuffer) {
 +    ReadStereoSceneAtClear(mask);

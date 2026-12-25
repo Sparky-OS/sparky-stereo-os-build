@@ -23,7 +23,7 @@ Description: PipeWireSourceItem: show a pair in a declared layer, each view to i
  reason. A stream without the mark, and every recording client, get what
  they got before.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
-Origin: vendor, Sparky Stereo OS (row 1309)
+Origin: vendor, Sparky Stereo OS
 Forwarded: no
 Last-Update: 2026-12-20
 ---
@@ -35,7 +35,7 @@ index 5ed127e..082632c 100644
  find_package(Libdrm 2.4.62 REQUIRED)
  pkg_check_modules(LIBVA IMPORTED_TARGET libva REQUIRED)
  pkg_check_modules(LIBVA-drm IMPORTED_TARGET libva-drm REQUIRED)
-+# A stream of two views side by side is shown in a declared layer under the item's window (row 1309)
++# A stream of two views side by side is shown in a declared layer under the item's window
 +find_package(Wayland 1.15 REQUIRED COMPONENTS Client)
 +find_package(WaylandProtocols REQUIRED)
 +find_package(WaylandScanner REQUIRED)

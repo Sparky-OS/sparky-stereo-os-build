@@ -1,6 +1,6 @@
 plasma-wayland-protocols (1.21.0-1+stereo3d10) unstable; urgency=medium
 
-  * kde_output_device_v2 version 30 (s10-0001, the fork's c4a077f, ORDER 257):
+  * kde_output_device_v2 version 30 (s10-0001, the fork's c4a077f):
     the mode flag stereo_sequential_displayport (0x1000000) marks DisplayPort
     frame sequential stereo, where the source sends one eye per frame of the
     mode, left eye first, and tells the display which eye each frame carries

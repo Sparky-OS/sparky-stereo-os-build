@@ -2,7 +2,7 @@
 # Copyright 2026 Daniel Campos Ramos. SPDX-License-Identifier: MIT
 # The order the Graphics page's answer gives a list of GPUs, and what it answered, without any GPU: a fake
 # sparky-stereo-gpu-env answers. A page that fails, answers nothing or names a GPU that is not here is said, and the
-# order is left as it was (the caller then decodes on no other GPU; ORDER 346a). PATH holds only the fake, so a page
+# order is left as it was (the caller then decodes on no other GPU). PATH holds only the fake, so a page
 # installed on the build machine is never asked.
 # Usage: page-order.sh PATH-TO-page-order-test
 set -u

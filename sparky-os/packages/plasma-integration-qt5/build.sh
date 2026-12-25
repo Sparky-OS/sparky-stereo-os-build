@@ -2,9 +2,8 @@
 # Created by Daniel Ramos (Capitain Jack) 2026/11/23
 # Copyright 2026 under the GNU GPL3 License
 # Sparky Stereo OS: Plasma's platform theme for Qt 5 programs, so that a Qt 5 program follows the person's choices in
-# System Settings (Application Style, colours, fonts, icons, KDE's file dialog) as Qt 6 programs do (queue row 59; Daniel,
-# 2026-10-08: "with our defaults we are prone to make, at least most of the users, happy out of the box, and for the
-# other ... personalization is there"). Without it a Qt 5 program in a Plasma 6 session takes Qt 5's own KDE theme, which
+# System Settings (Application Style, colours, fonts, icons, KDE's file dialog) as Qt 6 programs
+# do. Without it a Qt 5 program in a Plasma 6 session takes Qt 5's own KDE theme, which
 # does not read Plasma 6's setting: with the Oxygen style for Qt 5 installed it keeps Oxygen after the person picks Fusion.
 # KDE still builds it: plasma/plasma-integration keeps option(BUILD_QT5 "Build for Qt5" ON) at v6.7.4. Debian's
 # plasma-integration 6.6.3-1 dropped it ("Drop Qt5/KF5 support", Aurélien Couderc); plasma5-integration 6.5.4-2 left

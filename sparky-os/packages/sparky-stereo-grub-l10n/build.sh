@@ -69,7 +69,7 @@ langs=${langs# }
 echo "$langs" | tr ' ' '\n' >"$S/languages"
 install -m 755 "$HERE/lib/merge-mo" "$D/usr/lib/$PKG/merge-mo"
 # the package's messages, word for word, as journal catalogs: the edition's one engine says and keeps a failed
-# update-grub of configure and of the trigger in the person's language (ORDER 350)
+# update-grub of configure and of the trigger in the person's language
 mkdir -p "$D/usr/lib/systemd/catalog"
 sparky-stereo-problems catalog $PKG "$HERE/lang" "$D/usr/lib/systemd/catalog" --subject LOCAL3
 
@@ -90,7 +90,7 @@ menu() {
 		if [ -e /.dockerenv ] || [ -e /run/.containerenv ] || [ ! -d /run/systemd/system ]; then return 0; fi
 	fi
 	# configure and the trigger: the edition's one engine runs update-grub, says a failure with its output and keeps
-	# it until update-grub works again (ORDER 350); the package's catalogs are installed, so it says it in the
+	# it until update-grub works again; the package's catalogs are installed, so it says it in the
 	# person's language. At remove and purge the package's catalogs are gone (and after the engine's own removal,
 	# the engine), so this script's own nine-language diagnostic and dpkg's failed state tell, with the output in
 	# the log below
@@ -160,11 +160,11 @@ if [ "$1" = "remove" ] || [ "$1" = "purge" ] || [ "$1" = "abort-install" ]; then
 		dpkg-divert --quiet --package $PKG --remove --rename --divert "$f.debian" "$f"
 	done
 fi
-# a problem of a package that is gone cannot be repaired by it (ORDER 350): the engine lets go of them first
+# a problem of a package that is gone cannot be repaired by it: the engine lets go of them first
 if [ "$1" = "remove" ] && command -v sparky-stereo-problems >/dev/null; then
 	sparky-stereo-problems clear --all $PKG || :
 fi
-# Debian's catalogues are back: GRUB's menu in their words at once (ORDER 298c)
+# Debian's catalogues are back: GRUB's menu in their words at once
 case "$1" in
 	remove|purge)
 		menu "$1"

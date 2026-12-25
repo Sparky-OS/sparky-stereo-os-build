@@ -4,7 +4,7 @@
  *  SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-// Touch and tablet mode, written only from what the edition ships and what was measured (ORDER 63/720 milestone 2):
+// Touch and tablet mode, written only from what the edition ships and what was measured:
 // - a tap opens a file or folder in Dolphin and on the desktop with KDE's double-click setting (its default here), where
 //   a mouse click only selects it; with single click both open (Dolphin's KItemListController::onRelease(), the
 //   desktop's FolderView.qml; measured with a fake touch screen beside the fake pointer). The task bar is not named:
@@ -13,8 +13,8 @@
 // - on a computer with a touch screen of its own, Plasma Keyboard is the on-screen keyboard in the session's language
 //   (sparky-stereo-hardware's has-tablet-mode) and shows in tablet mode (Stereo KWin's InputMethodTabletOnly);
 // - in tablet mode the panels hide and come back as they were (plasma-workspace, plasmarc [TabletMode] HidePanels).
-// The page's condition (Daniel, 2026-11-25: "Only with a touch screen"): shown only where the hardware layer found a touch
-// screen of the computer's own (sparky-stereo-welcome-touch.sh sets the flag); `show: true` would show it on every computer.
+// The page's condition: shown only where the hardware layer found a touch screen of the computer's own
+// (sparky-stereo-welcome-touch.sh sets the flag); `show: true` would show it on every computer.
 
 import QtQuick
 import QtQuick.Controls as QQC2

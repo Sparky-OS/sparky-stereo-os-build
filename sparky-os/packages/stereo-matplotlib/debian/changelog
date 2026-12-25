@@ -1,6 +1,6 @@
 stereo-matplotlib (0.1.2) unstable; urgency=medium
 
-  * The toolbar's "3D display settings..." runs kcmshell6 with KScreen's page (ORDER 50 step 5, continuation 2):
+  * The toolbar's "3D display settings..." runs kcmshell6 with KScreen's page:
     libkf6kcmutils-bin (kcmshell6), kscreen (kcm_kscreen) and kde-cli-tools are Depends.
   * The toolbar starts kcmshell6 without QT_QPA_PLATFORM, so KScreen's page follows the desktop session: with the
     figure's Qt on xcb inside a Wayland session the page had asked for the X11 backend, which aborts.
@@ -9,15 +9,15 @@ stereo-matplotlib (0.1.2) unstable; urgency=medium
 
 stereo-matplotlib (0.1.1) unstable; urgency=medium
 
-  * The module's sentences in the eight other languages (ORDER 46 row 50e, ORDER 50 step 5): po/ gains de, es,
+  * The module's sentences in the eight other languages : po/ gains de, es,
     fr, ja, ko, pl, zh_CN and zh_TW beside pt_BR, six sentences each; "Enable 3D" and "3D display settings..."
-    are the edition's words from KiCad's catalogue (row 50d).
+    are the edition's words from KiCad's catalogue.
 
  -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sat, 21 Nov 2026 10:30:00 -0300
 
 stereo-matplotlib (0.1.0) unstable; urgency=medium
 
-  * Initial package (ORDER 50 step 4): the stereo module of 2026-10-05 (build tree sparky-os/upstream/matplotlib,
+  * Initial package: the stereo module of 2026-10-05 (build tree sparky-os/upstream/matplotlib,
     mpl_parallel_stereo.py) made a package of its own, outside Matplotlib. The cameras' offset is fitted to the
     person's depth limits (the largest offset for which every point the figure draws stays inside them) in place
     of the old eye_separation and screen_distance; orthographic plots get the shear about the camera target;

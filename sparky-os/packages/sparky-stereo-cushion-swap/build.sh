@@ -39,7 +39,7 @@ install -Dm755 -t "$D/usr/share/initramfs-tools/hooks" "$HERE/share/initramfs-to
 install -Dm644 -t "$D/usr/lib/dracut/dracut.conf.d" "$HERE/lib/dracut/dracut.conf.d/50-cushion-swap.conf"
 install -Dm644 -t "$D/etc/logrotate.d" "$HERE/etc/logrotate.d/sparky-stereo-cushion-swap"
 # what is wrong, why and what to do, in the nine languages (0.3.1); the edition's one engine keeps each problem and
-# its session notifier shows it (ORDER 350), from these messages built word for word into journal catalogs
+# its session notifier shows it, from these messages built word for word into journal catalogs
 install -Dm644 -t "$D/usr/share/sparky/$PACKAGE" "$HERE"/lang/*
 python3 "$HERE/sbin/repair-swap" --feedback > "$D/usr/share/sparky/$PACKAGE/repair-feedback.json"
 sparky-stereo-problems catalog $PACKAGE "$HERE/lang" "$D/usr/lib/systemd/catalog" --subject LOCAL16
@@ -106,7 +106,7 @@ if [ "$1" = configure ] || [ "$1" = abort-upgrade ] || [ "$1" = abort-deconfigur
 			step deb-systemd-helper update-state "$unit"
 		fi
 	done
-	# 0.3.5 (ORDER 572): on a system installed before the installer handed its swap area over, the installer's own
+	# 0.3.5: on a system installed before the installer handed its swap area over, the installer's own
 	# always-on swap line (byte for byte what Calamares' fstab step prints) becomes the Cushion Swap area, and that
 	# is said; a line the person wrote or changed is left as they made it, and that is said too
 	if [ "$1" = configure ] && [ -n "$2" ] && dpkg --compare-versions "$2" lt 0.3.5; then
@@ -142,7 +142,7 @@ if [ "$1" = purge ] && [ -x /usr/bin/deb-systemd-helper ]; then
 	deb-systemd-helper purge cushion-swap.service cushion-swap-hibernate.service >/dev/null || true
 	deb-systemd-helper unmask cushion-swap.service cushion-swap-hibernate.service >/dev/null || true
 fi
-# a problem of a package that is gone cannot be repaired by it (ORDER 350): the engine lets go of them
+# a problem of a package that is gone cannot be repaired by it: the engine lets go of them
 if [ "$1" = remove ] && command -v sparky-stereo-problems >/dev/null; then
 	sparky-stereo-problems clear --all sparky-stereo-cushion-swap || :
 fi
@@ -262,7 +262,7 @@ clean:
 build:
 EOF
 chmod +x "$S/debian/rules"
-# A native package is dated by its own newest changelog entry (ORDER 421b); the tree is normalized so the checkout time and the umask stay out
+# A native package is dated by its own newest changelog entry; the tree is normalized so the checkout time and the umask stay out
 SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(python3 "$REPRO" changelog "$S/debian/changelog")}
 export SOURCE_DATE_EPOCH
 python3 "$REPRO" normalize "$SOURCE_DATE_EPOCH" "$S"

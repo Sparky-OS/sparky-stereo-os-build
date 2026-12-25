@@ -1,7 +1,7 @@
 #!/bin/sh
-# Reproduces the two FFmpeg 9.0.2 findings of the ArtCraft lane (2026-10-08) in docker, with deb-multimedia's FFmpeg and ours
-# (media-on-dmo lane). Needs: docker, the images mdmo-ff:dmo (deb-multimedia's ffmpeg 10:9.0.2-dmo1 on debian:testing) and
-# mdmo-ff:ours (ours, +stereo3d2, with python3), the lane's fixtures (${SPARKY_WORKSPACES}/artcraft-stereo/work/fixtures/video),
+# Reproduces the two FFmpeg 9.0.2 findings (2026-10-08) in docker, with deb-multimedia's FFmpeg and
+# ours. Needs: docker, the images mdmo-ff:dmo (deb-multimedia's ffmpeg 10:9.0.2-dmo1 on debian:testing) and
+# mdmo-ff:ours (ours, +stereo3d2, with python3), the fixtures (${SPARKY_WORKSPACES}/artcraft-stereo/work/fixtures/video),
 # mkvtoolnix on the host (mkvpropedit, to make the display-size variants), python3 on the host (boxes.py).
 # 1. vexu beside st3d: remux.sh remuxes every Matroska fixture to MP4 (-c copy, default strictness and -strict unofficial) and
 #    reads the result back; probe.sh reads the four probe files (the same MP4 with vexu or st3d hidden, and the boxes swapped).

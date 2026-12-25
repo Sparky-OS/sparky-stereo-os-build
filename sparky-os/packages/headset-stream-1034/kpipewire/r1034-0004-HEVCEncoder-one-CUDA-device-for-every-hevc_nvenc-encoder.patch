@@ -6,14 +6,14 @@ Description: HEVCEncoder: one CUDA device for every hevc_nvenc encoder of the pr
  to KRdp's first frame of the new size, a receiver gap of 262 to 327 ms.
  With one shared device (FFmpeg's nvenc takes the CUDA context of the
  codec context's hw_device_ctx), 82 to 125 ms and a receiver gap of 69 to
- 141 ms at the change (row 1034, four runs).
+ 141 ms at the change (four runs).
  .
  When CUDA cannot start the device is empty, the warning says so, and
  each encoder makes its own context as before.
  .
  Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
-Origin: other, Sparky-OS row 1034
+Origin: other, Sparky Stereo OS
 Forwarded: not-needed
 Last-Update: 2026-12-06
 ---

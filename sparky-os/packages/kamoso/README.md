@@ -15,7 +15,7 @@ With `BUILD_TESTING=ON`, CTest checks native eye sizes and pixels through GStrea
 
 Fresh stereo photos use the edition KImageFormats MPO and JPS writers, which call the layer's descriptor writers. MPO is the study's first/default choice; JPS is selectable. The original JPEG path remains with 3D off. The destination is committed only after the writer succeeds.
 
-Pass the checked declaration-library siblings through DECLARE as well as LAYER. +stereo3d2 entered its round with layer 1.23.2 and stereo-declare 1.12.2, +stereo3d3 is built against the published layer 1.24.0; layer source closure remains row 742b's matter.
+Pass the checked declaration-library siblings through DECLARE as well as LAYER. +stereo3d2 entered its round with layer 1.23.2 and stereo-declare 1.12.2, +stereo3d3 is built against the published layer 1.24.0; layer source closure remains the matter.
 
 The source-ordinal sequence pairing remains local pending row 839, which will provide shared pairing and AVStereo3D mapping in the layer. This recipe does not build row 839.
 
@@ -39,7 +39,7 @@ A missing or failed filter is named in the picker and viewfinder; the camera is 
 The picker retains failed stereo previews as named choices instead of silently removing them.
 No packing or output-format list is added.
 Native tests enumerate the QML list itself, probe each eye's unmodified input samples and dimensions, check history over three frames, and compare a spatial effect with independent per-eye controls.
-Camera sequence pairing still belongs to the future shared engine route, row 839.
+Camera sequence pairing still belongs to the future shared engine route.
 
 The processed pair is also published as a PipeWire Video/Source camera through pipewiresink, with media.role Camera, side-by-side mode, two views and no half-aspect or right-first flag.
 It keeps the native RGBA sample grid and clock timestamps.
@@ -121,7 +121,7 @@ The camera's own pipeline was not affected: camerabin's viewfinder bin converts 
 Upstream removed a row whose preview failed (in 2D) and our 3D route left its tile black without a word; a person lost the effect with nothing said.
 Now the row stays in 2D and 3D alike, the tile shows "No preview for this effect" with the effect's name, the reason goes to Kamoso's log once per effect, and the effect can still be chosen.
 When the chosen effect cannot start in the flat camera, the camera runs without it and the viewfinder says so; before, camerabin got a half-built description with only a debug line.
-This is the edition's reading of Daniel's rules ("nothing we do should silently fail"; "do not remove functionality!"), not upstream's.
+This follows the edition's rules (nothing fails silently, no functionality is removed), not upstream's.
 The two sentences come with translations in the nine languages Kamoso ships besides English; the translations are ours.
 `configgrid-test` adds a row whose element does not exist and checks, in 2D and 3D, that the row stays, says so, can be chosen and is logged once; its stand-in PipelineItem asks GStreamer's own parser, as the real item does.
 
@@ -138,7 +138,7 @@ The label's `visible` condition is removed, so the one label is shown always, wi
 The delegate also gets the same name as its accessible name, with the role of a button and a press action that chooses the effect as a click does (it had no accessible interface before).
 `configgrid-test` adds `nameShowsIn2DAnd3D`: for the 31 tiles, in 2D and 3D, a visible label holds the translated name and the tile's accessible name equals it; it passes with 0010 (both rows, in the package's build). Its failure without 0010 was not run as a test; the same check made live on the published 26.04.0-1+stereo3d3 by the rig's probe gave 0 of 31 names visible in 2D and no accessible name.
 
-## The move to Debian's 26.12.0-1 (row 873)
+## The move to Debian's 26.12.0-1
 
 Debian's packaging of 26.12.0-1 differs from 26.04.0-1 in its changelog only; upstream's code between the two tags differs in translations, the version number and one CMake line (`ecm_find_qmlmodule(org.freedesktop.gstreamer.Qt6GLVideoItem)`, which the package's `gstreamer1.0-qt6` build dependency already satisfies).
 Patches 0001 to 0009 apply to 26.12.0 without a failure; only 0002's last hunk in CMakeLists.txt moved by one line (the new `ecm_find_qmlmodule` line) and its line number is refreshed, so all ten apply with no offset and no fuzz.

@@ -1,6 +1,6 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-2.0-only
-# kernelvariables-proof.sh HEADERS_DEB [OUT]: red and green for series group 40 and kernel/lean/kernelvariables.sh (ORDER 311).
+# kernelvariables-proof.sh HEADERS_DEB [OUT]: red and green for series group 40 and kernel/lean/kernelvariables.sh.
 # In a fresh Debian testing container with what the headers depend on and no plain gcc command (gcc-16-for-host, make, kmod,
 # libelf1t64, libssl3t64, pahole, libc6-dev): a small external module, built with kbuild as DKMS builds it,
 #   red:   against the headers as the archive ships them (a package built before group 40): "gcc: not found";

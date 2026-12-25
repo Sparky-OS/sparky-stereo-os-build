@@ -5,7 +5,7 @@ Description: Support size requests
  KPipewire does not request an initial preferred size by default. This
  allows the host to pick a preferred size.
  .
- Row 1034: KPipeWire 6.7.4-1+stereo3d15 asks the stream for a size (the calls in createFormatsParams adapted to the edition's 6.7.4 by hand).
+ KPipeWire 6.7.4-1+stereo3d15 asks the stream for a size (the calls in createFormatsParams adapted to the edition's 6.7.4 by hand).
 Author: David Edmundson <kde@davidedmundson.co.uk>
 Origin: backport, https://invent.kde.org/plasma/kpipewire/-/commit/2706ba687495cb531b23a90c7af3e1861566d935
 Applied-Upstream: KPipeWire master, commit 2706ba687495cb531b23a90c7af3e1861566d935

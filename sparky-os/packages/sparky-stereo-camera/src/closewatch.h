@@ -10,9 +10,9 @@
 namespace Sparky::Camera
 {
 // The kernel's word that a descriptor of a camera's device node was closed (inotify, IN_CLOSE_WRITE and IN_CLOSE_NOWRITE),
-// for programs that open a camera themselves (row 682, continuation 2). A watch belongs to the node, not to its path: a
+// for programs that open a camera themselves. A watch belongs to the node, not to its path: a
 // camera unplugged and plugged in again gets a new node, often at the same path, and the watch on the old node ends with
-// IN_IGNORED. That watch is forgotten then, so the next follow() of the path watches the new node (row 682, continuation 6).
+// IN_IGNORED. That watch is forgotten then, so the next follow() of the path watches the new node.
 class CloseWatch
 {
 public:

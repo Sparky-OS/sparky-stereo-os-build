@@ -1,5 +1,5 @@
 #!/bin/bash
-# Row 681, in the guest as root: one kind of network folder through the action's own route, without the dialog's clicks:
+# In the guest as root: one kind of network folder through the action's own route, without the dialog's clicks:
 # the entry the dialog writes (kio-mountfolderrc), the unit it starts, then what a person does with the folder.
 #   kind-row.sh LABEL URL MOUNT_POINT SERVER_FOLDER [ROUTE [keep]]   (ROUTE rclone, the default, or admin)
 # Prints: the time from start to mounted, the unit's status text, a listing, a read, a write and where it landed on the

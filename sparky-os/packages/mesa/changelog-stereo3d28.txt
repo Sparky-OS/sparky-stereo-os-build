@@ -1,7 +1,7 @@
 mesa (26.1.6-1+stereo3d28) forky; urgency=medium
 
   * A stereo child window of a window that is not on the screen yet is
-    declared once the window is viewable (ORDER 50c, patch 0045). Tk creates
+    declared once the window is viewable (patch 0045). Tk creates
     the GL child of Netgen's drawing area and draws once while its top level
     is unmapped, and maps the top level about 0.7 s later. Stereo KWin can only
     take a child of a window that is on the screen, so the declaration made at
@@ -13,14 +13,14 @@ mesa (26.1.6-1+stereo3d28) forky; urgency=medium
     of a window mapped from the start are declared as before, and a child that
     is viewable and not taken is still told as before ("is shown flat").
   * A stereo child whose window is unmapped or minimised and comes back is a
-    pair again (ORDER 50c, patch 0046). The presents a child makes while its
+    pair again (patch 0046). The presents a child makes while its
     window is away complete as copies and took the declaration back, and a
     flat child never flips, so it stayed flat after the window returned. A
     present that completes as a copy while the window is not viewable is left
     out of the pair rule, and the first completion after the window is viewable
     again declares the child anew. Both GLX paths.
   * libudev-dev and libxcb-keysyms1-dev are declared build dependencies, on
-    every architecture (ORDER 50c). Debian's source lists neither, so meson
+    every architecture. Debian's source lists neither, so meson
     found them only when another build dependency installed them: the amd64
     build of +stereo3d26 had them and its i386 twin did not, and a build on a
     later day lost them without a message. libudev lets the Vulkan drivers'

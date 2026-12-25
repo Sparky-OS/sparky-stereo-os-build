@@ -1,5 +1,5 @@
 #!/bin/bash
-# proof (e), phase 2 (ORDER 428): the same system, on the edition's dpkg, upgraded to the round's tree (/cand) with
+# proof (e): the same system, on the edition's dpkg, upgraded to the round's tree (/cand) with
 # apt-get dist-upgrade, reading apt's Inst and Remv lines: a removal that is not in E_ALLOWED_REMV (a file in the proof folder,
 # one package name per line, default none), a package kept back, an upgrade that installs nothing, a person's planted
 # conffile edit that is lost, or a dpkg that is no longer the edition's, is a FAIL (exit 1 and verdict.txt).

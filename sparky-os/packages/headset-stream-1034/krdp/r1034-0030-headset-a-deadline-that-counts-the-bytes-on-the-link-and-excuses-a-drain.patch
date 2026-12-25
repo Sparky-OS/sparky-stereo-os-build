@@ -4,7 +4,7 @@ Date: Wed, 9 Dec 2026 19:41:12 -0300
 Subject: [PATCH 30/30] headset: a deadline that counts the bytes on the link
  and excuses a drain
 
-Row 1034, trap 69 (ours). After the first acknowledgement the headset
+Trap 69 (ours). After the first acknowledgement the headset
 channel's deadline is twice the time the unacknowledged bytes need at
 the link's measured rate, 1 to 5 s, and never less than that time and
 1 s more; it does not run while the encoder is held for a drain before
@@ -192,10 +192,10 @@ index a4ac7cb2..040c3504 100644
 -// acknowledgement (before it, the channel waits 5 s). Times are nanoseconds of the channel's clock.
 -// The rule of continuation 18 (ours): twice the time the unacknowledged bytes need at the rate the phone acknowledged
 -// bytes over the last second that had any, at least 1 s and at most 5 s; 1 s while no such second was measured.
-+// acknowledgement (before it, the channel waits 5 s). Times are nanoseconds of the channel's clock. Ours (row 1034,
-+// trap 69; continuation 18's rule was twice the unacknowledged bytes at the rate of the last second that had
-+// acknowledgements, 1 to 5 s, 1 s while no such second was measured: shorter than a first key frame that needs 1.5 s to
-+// cross 3 Mbit/s, and overstated by a burst of acknowledgements).
++// acknowledgement (before it, the channel waits 5 s). Times are nanoseconds of the channel's clock. The earlier rule was twice
++// the unacknowledged bytes at the rate of the last second that had acknowledgements, 1 to 5 s, 1 s while no such second was
++// measured: shorter than a first key frame that needs 1.5 s to cross 3 Mbit/s, and overstated by a burst of
++// acknowledgements).
 +//
 +// The link's rate is measured as TCP's BBR measures a delivery rate (Cheng, Cardwell, Yeganeh, Jacobson,
 +// draft-cheng-iccrg-delivery-rate-estimation): for each acknowledged frame, the bytes acknowledged since it was written
@@ -276,7 +276,7 @@ index a4ac7cb2..040c3504 100644
      }
  
      quint64 waitingBytes() const
-@@ -63,35 +91,80 @@ public:
+@@ -63,35 +91,81 @@ public:
          return waiting;
      }
  
@@ -361,12 +361,13 @@ index a4ac7cb2..040c3504 100644
 -// pipeline (H.264) and the headset channel (HEVC) count apart: a value read on another counter than the first, a counter
 -// that went back, is no measure.
 +// pipeline (H.264) and the headset channel (HEVC) count apart: a value read on another counter than the first, or a
-+// counter that went back, is no measure (row 1034, trap 69: after an H.264 fallback during the drain an unsigned
-+// difference below zero was taken for 6.4e19 bit/s).
++// counter that went back, is no measure (trap 69: after an H.264 fallback during the drain an unsigned difference below
++// zero was taken for 6.4e19
++// bit/s).
  struct DrainMeasure {
      int counter = -1;
      quint64 from = 0;
-@@ -104,7 +177,9 @@ struct DrainMeasure {
+@@ -104,7 +178,9 @@ struct DrainMeasure {
  
      std::optional<quint64> drained(int counterNow, quint64 value) const
      {

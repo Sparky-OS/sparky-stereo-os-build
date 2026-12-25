@@ -1,8 +1,8 @@
 #!/bin/bash
-# Row 1024: the two kinds of remedy a kept problem can have, against the installed sparky-stereo-problems, in a
+# The two kinds of remedy a kept problem can have, against the installed sparky-stereo-problems, in a
 # throwaway container as root. A repair the machine runs (--repair) and a place the person is taken to in their own
 # session (--action, with its own button text in the package's languages). Each check states what the engine must do;
-# 0.2.4 fails the checks marked "(row 1024)".
+# 0.2.4 fails the checks marked "".
 # Usage: remedy-tests.sh   (exit status: the number of failed checks)
 set -u
 fail=0

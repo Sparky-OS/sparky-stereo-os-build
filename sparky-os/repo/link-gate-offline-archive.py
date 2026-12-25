@@ -6,7 +6,7 @@ at /round and the output folder at /archive-out. Keeps the signed InRelease and 
 (deb.debian.org) and deb-multimedia from apt's lists, downloads what the given packages need with an empty status
 (apt-get --download-only), lays each download whose SHA-256 a signed index names into that archive's pool, and writes
 /archive-out/sources.json with file: sources (the published tree as file:/round) and the keyrings beside it.
-From row 78's m3b-offline-archive.py (a dated snapshot there); queue row 769.
+From m3b-offline-archive.py (a dated snapshot there).
 """
 from hashlib import sha256
 import json

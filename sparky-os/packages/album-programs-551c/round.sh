@@ -1,14 +1,14 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/15
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, ORDER 551c: builds the program's own "Enable 3D" of the album programs as packages, each through Lean
+# Builds the program's own "Enable 3D" of the album programs as packages, each through Lean
 # Code with the link and start gate (../depth-source/build.sh), and collects them in a flat repository for the next one:
 #   1. stereo-layer 1.19.2-1+lc1 from the fork clone (Stereo::Enable3DAction, Enable3DAction in QML)
 #   2. gwenview 4:26.04.0-1+stereo3d11+lc1 from the published +10
-#   3. koko 26.04.0-1+stereo3d3+lc1 and kphotoalbum 6.2.0-1+stereo3d3+lc1 from ORDER 551b's staged +2
-#   4. digikam 4:9.1.0-1+stereo3d5+lc1 from ORDER 551b's staged +4; the large one, last
-# The round follows two staged rounds: ORDER 551b (stereo-layer 1.19.0 and the three album programs, all rebuilt here) and
-# ORDER 576 (stereo-layer 1.18.1, rebuilt here as 1.19.2, and dolphin +8, which this round's repository starts with,
+#   3. koko 26.04.0-1+stereo3d3+lc1 and kphotoalbum 6.2.0-1+stereo3d3+lc1 from the staged +2
+#   4. digikam 4:9.1.0-1+stereo3d5+lc1 from the staged +4; the large one, last
+# The round follows two staged rounds: one (stereo-layer 1.19.0 and the three album programs, all rebuilt here) and
+# another (stereo-layer 1.18.1, rebuilt here as 1.19.2, and dolphin +8, which this round's repository starts with,
 # copied, so the installed proofs have it). The previous build the link gate compares with is the published one for every
 # source (edition-packaging lessons, "A round that follows a staged round").
 # Usage: round.sh WORK STEREO_LAYER_CLONE REV PUBLISHED_TREE ARCHIVE_DIR STAGE_551B STAGE_576 [STEP...]
@@ -56,7 +56,7 @@ open(os.path.join(new, 'Release'), 'w').write('Origin: Sparky Stereo OS\nLabel: 
 PY
 }
 if [ ! -f "$W/seed.done" ]; then
-	# dolphin +8 of ORDER 576; ORDER 551b's four sources and both stereo-layer builds are rebuilt by this round
+	# dolphin +8; the four sources and both stereo-layer builds are rebuilt by this round
 	cp --no-preserve=links "$STAGE_576"/dolphin/*.deb "$W/new/"
 	index
 	touch "$W/seed.done"
@@ -90,7 +90,7 @@ in_container() { # in_container NAME ARGS...: a recipe script inside the migrati
 for step in $STEPS; do
 	[ ! -f "$W/$step.done" ] || { echo "== $step: done before"; continue; }
 	echo "== $step"
-	# The date of a source is its own recipe's: a date exported for one step must not reach the next (ORDER 551)
+	# The date of a source is its own recipe's: a date exported for one step must not reach the next
 	if [ -n "$ROUND_EPOCH" ]; then export SOURCE_DATE_EPOCH=$ROUND_EPOCH; else unset SOURCE_DATE_EPOCH; fi
 	case $step in
 	layer)

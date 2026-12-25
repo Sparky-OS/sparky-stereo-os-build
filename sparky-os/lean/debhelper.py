@@ -16,7 +16,7 @@ from . import buildrecord, linkcheck, package, release, source_tree
 
 
 def link_gate(built):
-    """Link and start gate (ORDER 198): the build fails, and its archives are removed, unless every
+    """Link and start gate: the build fails, and its archives are removed, unless every
     rebuilt ELF resolves like its predecessor in SPARKY_LC_PREVIOUS_DIR (when set) and the programs
     of lean/smoke.tsv start. The runtime dependencies are installed in the build environment."""
     gated = [deb for deb in built if not deb.name.split('_')[0].endswith(('-dbgsym', '-lc-hr'))]
@@ -46,7 +46,7 @@ def payload_plans(root, names):
     """The source's payload preservation plans: {binary package: {installed pattern: reason}} in PAYLOAD_PLAN.
     Each binary package named keeps those payload files exactly as built, with the reason in its lc1 manifest
     (package.prepare). A Multi-Arch: same package whose file every architecture ships keeps it as authored there, so
-    dpkg compares the same bytes on every architecture (queue row 1119). Every named package must be built here."""
+    dpkg compares the same bytes on every architecture. Every named package must be built here."""
     path = root / PAYLOAD_PLAN
     if not path.exists():
         return {}

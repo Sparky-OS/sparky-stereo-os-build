@@ -1,5 +1,5 @@
 #!/bin/bash
-# Row 1016, continuation 5: apt's plan on the A10-like machine (a10like-build.sh): today's Debian testing, the edition's
+# apt's plan on the A10-like machine (a10like-build.sh): today's Debian testing, the edition's
 # published tree (/pub, its own key), the round's pool (/round, a flat index with the edition's origin) and the four
 # staged sources (/r), the edition's archives pinned at 1001 as an installed edition pins them.
 set -u

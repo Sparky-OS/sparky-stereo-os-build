@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write requirements.txt with a sha256 for every package the supply-chain tools need (ORDER 394b).
+"""Write requirements.txt with a sha256 for every package the supply-chain tools need.
 
 Run it inside the tools image's base (Python 3.14, network, no other tool):
     python3 make-requirements.py top-level.txt requirements.txt

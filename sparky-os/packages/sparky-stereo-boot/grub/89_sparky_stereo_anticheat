@@ -1,7 +1,7 @@
 #!/bin/sh
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/11/27
 # Copyright 2026 under the GNU GPL3 License
-# The anti-cheat start (sparky-stereo-boot 0.1.17, row 190): Debian's own 10_linux entry for the newest kernel once
+# The anti-cheat start (sparky-stereo-boot 0.1.17): Debian's own 10_linux entry for the newest kernel once
 # more, with kernel lockdown, kexec disabled from the kernel's start, hibernation off and the IOMMU on, under the id
 # gnulinux-sparky-stereo-anticheat, which Plasma's "Restart for anti-cheat games" starts once (grub-reboot). It comes
 # right before 90_sparky_stereo_start, so no entry of Debian's, of another system or of the person's 40_custom changes

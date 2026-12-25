@@ -1,6 +1,6 @@
 celluloid (0.29-3+stereo3d1) unstable; urgency=medium
 
-  * Sparky Stereo OS: 3D films in 3D (queue row 137, stereo3d-3d-films).
+  * Sparky Stereo OS: 3D films in 3D (stereo3d-3d-films).
     The video area is a stereo GtkGLArea for a film whose frames hold two
     views: each view is rendered once from libmpv (MPV_RENDER_PARAM_STEREO_VIEW,
     mpv-dmo +stereo3d12) at the size libmpv gives for it, and the area

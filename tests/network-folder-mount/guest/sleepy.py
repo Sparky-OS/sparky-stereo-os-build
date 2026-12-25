@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""Row 681: a sleeping NAS in front of the guest's servers.
+"""A sleeping NAS in front of the guest's servers.
 
 Listens on LISTEN_ADDR at each port and forwards to TARGET_ADDR at the same port. The connection is accepted at once and
 a greeting the server sends before any request passes (a sleeping NAS's network side and its programs are awake). The

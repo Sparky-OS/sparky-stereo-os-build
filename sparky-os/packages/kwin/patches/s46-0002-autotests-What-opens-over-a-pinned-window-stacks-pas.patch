@@ -60,7 +60,7 @@ new file mode 100644
 index 0000000..9827b88
 --- /dev/null
 +++ b/autotests/integration/stereo_depth_pinned_stack_test.cpp
-@@ -0,0 +1,406 @@
+@@ -0,0 +1,405 @@
 +/*
 +    SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 +
@@ -90,9 +90,8 @@ index 0000000..9827b88
 +/**
 + * What opens over a window kept above the others on a stereo output. The pinned window stays at
 + * the person's popped limit; its menus, sub-menus and the notifications and on-screen displays
-+ * shown over it stack further out, one step per layer, the layers sharing one more limit (Daniel,
-+ * 2026-11-07: "keep the poped max for pinned, anything inside it stacks even more far from the
-+ * screen"). Everything else keeps its level: the controls here are a pinned window alone, the
++ * shown over it stack further out, one step per layer, the layers sharing one more
++ * limit. Everything else keeps its level: the controls here are a pinned window alone, the
 + * menus of a window that is not pinned, a notification away from the pinned window, a pinned
 + * window on the output's edge and the person's own half limit. The depth is read from a capture
 + * of the output: the parallax of a box is the horizontal distance of its colour in the left

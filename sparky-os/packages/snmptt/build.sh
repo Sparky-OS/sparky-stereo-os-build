@@ -1,8 +1,8 @@
 #!/bin/bash
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/11/02
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS: Debian's snmptt 1.5-3 with the dependency its default needs (ORDER 346c, item 140: "Perl Net::IP
-# missing, a missing Depends"). snmptt.ini ships ipv6_enable = 1, snmptt's own default, and with it snmptt stops with
+# Sparky Stereo OS: Debian's snmptt 1.5-3 with the dependency its default needs (item 140: "Perl Net::IP missing, a missing
+# Depends"). snmptt.ini ships ipv6_enable = 1, snmptt's own default, and with it snmptt stops with
 # "Could not load the Perl module Net::IP!" unless libnet-ip-perl is installed; snmptt's documentation lists Net::IP
 # (deb: libnet-ip-perl) as required for IPv6. Debian's packaging stays as Debian has it; we add the Depends, our
 # changelog entry and the maintainer fields, then Lean Code at +lc1.

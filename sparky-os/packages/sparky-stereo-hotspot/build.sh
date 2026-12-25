@@ -1,8 +1,8 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/30
 # Copyright 2026 under the GNU GPL3 License
-# Builds sparky-stereo-hotspot (row 1016): the hotspot that comes up where devices can join it, shares the internet and
-# tells the person when it cannot. The core is Zig (cgm-zig, Daniel's Zig; ZIG names it, `zig` by default), built twice
+# Builds sparky-stereo-hotspot: the hotspot that comes up where devices can join it, shares the internet and
+# tells the person when it cannot. The core is Zig (cgm-zig; ZIG names it, `zig` by default), built twice
 # from the same source: the command and pkexec's restricted entry. Messages are the package's Sparky language files,
 # built into journal catalogs by the problems engine, which also renders them. Needs zig, libsystemd-dev,
 # sparky-stereo-problems (its library and header), dpkg-dev and python3.
@@ -27,7 +27,7 @@ mkdir -p "$WORK/bin" "$D/usr/bin" "$D/usr/libexec/$PACKAGE" "$D/usr/lib/NetworkM
 JOBS=${JOBS:-4}
 # the channel rule's own tests first: a build whose rule fails its measured cases is not made
 (cd "$HERE/src" && "$ZIG" test rule.zig -j"$JOBS") 2>&1 | grep -v '^info: threads'
-# -mcpu=baseline, as the problems engine: an older processor must run what a newer one built (ORDER 658);
+# -mcpu=baseline, as the problems engine: an older processor must run what a newer one built;
 # an explicit target, so Zig links its own glibc startup files and the program is the same whatever the build image
 # holds (a native target took libc6-dev's when it was installed: .init and .fini and another ABI tag, 320 bytes apart)
 for entry in main:$PACKAGE pkexec-hotspot:pkexec-hotspot; do
@@ -159,7 +159,7 @@ clean:
 build:
 EOS
 chmod +x "$S/debian/rules"
-# A native package is dated by its own newest changelog entry (ORDER 421b); the tree is normalized
+# A native package is dated by its own newest changelog entry; the tree is normalized
 SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(python3 "$REPRO" changelog "$S/debian/changelog")}
 export SOURCE_DATE_EPOCH
 python3 "$REPRO" normalize "$SOURCE_DATE_EPOCH" "$S"
@@ -167,6 +167,6 @@ python3 "$REPRO" normalize "$SOURCE_DATE_EPOCH" "$S"
 cp "$WORK/${PACKAGE}_${VERSION}.dsc" "$WORK/${PACKAGE}_${VERSION}.tar.xz" "$OUT/"
 
 "$HERE/../../repo/provenance.sh" --tree "$D"
-# Lean Code reads Zig with Zig's own tokenizer: the same compiler as the build (ORDER 352a)
+# Lean Code reads Zig with Zig's own tokenizer: the same compiler as the build
 LEAN_ZIG=${LEAN_ZIG:-$ZIG} PYTHONPATH="$HERE/../..${PYTHONPATH:+:$PYTHONPATH}" python3 -m lean.release build-tree "$D" "$OUT"
 sync

@@ -56,8 +56,8 @@ Description: FFmpeg video converter: the held mode first, passed through when a 
  that asked for none got that mode; and taken by setup_convert as the
  inside side's format, so a next program taking the held compressed mode
  got a converter set up between that mode and the old one, and PipeWire's
- data loop crashed. Measured on the real-driver rig's quick-restart rows
- (continuation 10). Upstream's converter keeps a cleared side's format in
+ data loop crashed. Measured on the real-driver rig's quick-restart
+ rows. Upstream's converter keeps a cleared side's format in
  1.6.12 and on master; dsp and control modes keep their fixed formats.
 Author: Daniel Campos Ramos
 Forwarded: no

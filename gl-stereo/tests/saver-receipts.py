@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""ORDER 146e: a saver the catalogue cannot offer is named with its reason; the receipts' packages are pinned;
+"""A saver the catalogue cannot offer is named with its reason; the receipts' packages are pinned;
 the publication gate refuses a round whose catalogue would drop savers. Needs no installed XScreenSaver: it
 builds a small repository of its own (each failing case is shown red, then the matching case green).
 Run from the gl-stereo folder: python3 tests/saver-receipts.py   (xvfb-run for the dialog part)"""

@@ -1,5 +1,5 @@
 #!/bin/sh
-# The KDE splash is ours by default, and the person's own choice stays (ORDER 472).
+# The KDE splash is ours by default, and the person's own choice stays.
 # Runs where libkf6config-bin is installed (kreadconfig6), in a container: KConfig reads /etc/xdg/ksplashrc below
 # the person's ~/.config/ksplashrc, key by key, exactly as startplasma reads [KSplash] Theme (default Breeze).
 # usage: ksplashrc.sh XDG_FILE    (the package's default/xdg/ksplashrc; "none" for the control without it)

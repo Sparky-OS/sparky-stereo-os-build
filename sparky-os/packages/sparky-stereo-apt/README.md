@@ -35,10 +35,10 @@ An upgrade run with -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--forc
 The first upgrade to 20261031.1~sparky9~0 or later does the same: its preinst compares each file with what the installed version shipped (its md5sums), sets the unchanged ones aside so dpkg installs the new ones without asking, and leaves a changed one where it is, so dpkg asks about it.
 A file you deleted before that first upgrade comes back once, since the older versions did not mark it as yours; after it, dpkg keeps a deleted conffile deleted.
 
-Plain HTTP was refused for a day, and is not any more (ORDER 400, 2026-11-04; ORDER 413, 2026-11-06):
+Plain HTTP was refused for a day (from 2026-11-04), and is not any more (since 2026-11-06):
 -------------
 CVE-2026-109518 (Debian DSA-6607-1, found by Max Justicz; APT's announcement https://lists.debian.org/deity/2026/11/msg00005.html): with Acquire::Retries set (apt's default since 2.3.2), redirects and transient HTTP server errors let an attacker on the network path make apt overwrite a verified .deb with a chosen payload, which runs as root. The fix is in apt 3.3.6, which is in Debian testing now.
-Daniel, 2026-11-04: "change them to https", then "block http sources for now". Versions 20261104.2 and 20261104.3 did both; the block was announced as temporary.
+Versions 20261104.2 and 20261104.3 did both; the block was announced as temporary.
 This version Depends on apt (>= 3.3.6) and removes the block:
 - /etc/apt/apt.conf.d/00sparky-block-plain-http (it set Acquire::http::Proxy to a name that cannot exist) is removed on upgrade with dpkg-maintscript-helper rm_conffile (dpkg-maintscript-helper(1): "If a conffile is completely removed, it should be removed from disk, unless the user has modified it. If there are local modifications, they should be preserved."). A copy you changed is kept as 00sparky-block-plain-http.dpkg-bak, which apt does not read; the screen says which of the two happened and why.
 - The change of http:// to https:// stays: on every install and upgrade the postinst turns plain http:// into https:// in /etc/apt/sources.list, /etc/apt/sources.list.d/*.list and /etc/apt/sources.list.d/*.sources, in the lines that are not comments. Each file it changes is copied first to /var/backups/sparky-stereo-apt/<UTC date and time>/<the file's path>, and the screen names the file and the copy. The edition's own files already use https and are not touched. This is a change to files other packages or you wrote (Debian Policy 10.7.4 gives a shared configuration file one owner); it is done because it was asked for, it is said every time, and the copy keeps your original.
@@ -59,11 +59,10 @@ A pin does not remove what is installed, so after an upgrade (and after any late
 To use one of them on purpose, name its version: apt-get install libmlt7-data=1:7.42.0-dmo1 (a pin of -1 stops apt from choosing the package, not you from naming it; measured with apt 3.3.6). It is then manual, and stays yours.
 Finding a new pair is find-shadowing.py in the build tree (the two repositories' Contents files; it exits 1 for a pair that apt/shadowed.py does not list); run it before a publication round.
 
-Debian's source in the deb822 format (20261211.705.1, queue row 705):
+Debian's source in the deb822 format (20261211.705.1):
 -------------
 apt 3.3.7 says "Some sources can be modernized. Run 'apt modernize-sources' to do so." at apt update, on a terminal, while a source in the old one-line format without signed-by is configured.
 An edition installed from an image built before 2026-11-17 has one: /etc/apt/sources.list, which the image's bootstrap wrote and no package owns, with Debian's line.
-Daniel, 2026-11-18: "also missing - debian is complaining some sources could be modernized - we should do it".
 At every install and upgrade the postinst runs /usr/lib/sparky-stereo-apt/debian-source migrate:
 - /etc/apt/sources.list holds exactly the bootstrap's line, `deb https://deb.debian.org/debian testing main contrib non-free non-free-firmware` (or the same with http://, images before 2026-11-04), comments and blank lines aside, and there is no /etc/apt/sources.list.d/debian.sources: the file is copied to /var/backups/sparky-stereo-apt/<UTC date and time>/etc/apt/sources.list, /etc/apt/sources.list.d/debian.sources is written with the same archive, suite and components and Debian's keyring (debian-source print shows it; it is the file every new image carries), apt must read its sources with it, and then /etc/apt/sources.list goes. One line says so in your language.
 - The same, with /etc/apt/sources.list.d/debian.sources already exactly the edition's file: only /etc/apt/sources.list goes, with its copy.
@@ -98,7 +97,7 @@ apt-cache policy krdc shows the priorities apt gives each version.
 Remove your file to go back to the edition's builds.
 Debian's and deb-multimedia's builds have none of the edition's stereo 3D changes.
 
-OpenLinkHub at 500, the one exception (20261213.766.1~sparky9~0, queue row 766):
+OpenLinkHub at 500, the one exception (20261213.766.1~sparky9~0):
 -------------
 OpenLinkHub's maker publishes .deb files of its own (its GitHub releases and its Launchpad PPA) under the same package name as the edition's build, with versions above the edition's since 0.9.5.
 At 1001, apt planned to downgrade a newer maker's package that a person had installed, and an unattended apt-get -y stopped the whole update for it: "E: Packages were downgraded and -y was used without --allow-downgrades.", every other package held back too.

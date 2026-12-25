@@ -5,8 +5,9 @@ add_custom_command(OUTPUT zkde-screencast-unstable-v1-client-protocol.h
     COMMAND wayland-scanner client-header ${XML} zkde-screencast-unstable-v1-client-protocol.h DEPENDS ${XML})
 add_custom_command(OUTPUT zkde-screencast-unstable-v1-protocol.c
     COMMAND wayland-scanner private-code ${XML} zkde-screencast-unstable-v1-protocol.c DEPENDS ${XML})
-# the network screen's 3D format and eye swap, read from KWin's output devices (row 888; the edition's protocol file carries
-# stereo_swap_eyes from plasma-wayland-protocols +stereo3d7 on, version 26; the mode flags are read by value)
+# the network screen's 3D format and eye swap, read from KWin's output devices (the edition's protocol file carries
+# stereo_swap_eyes from plasma-wayland-protocols +stereo3d7 on, version 26; the mode flags are read by
+# value)
 set(OUTPUT_XML /usr/share/plasma-wayland-protocols/kde-output-device-v2.xml)
 add_custom_command(OUTPUT kde-output-device-v2-client-protocol.h
     COMMAND wayland-scanner client-header ${OUTPUT_XML} kde-output-device-v2-client-protocol.h DEPENDS ${OUTPUT_XML})

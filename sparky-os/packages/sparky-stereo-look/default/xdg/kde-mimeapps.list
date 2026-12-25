@@ -1,9 +1,9 @@
-# Sparky Stereo OS: VLC Stereo is the default video player (Daniel Ramos, 2026-10-05). The types are the video
+# Sparky Stereo OS: VLC Stereo is the default video player. The types are the video
 # types of vlc-stereo.desktop. The file sits between a user's own ~/.config/mimeapps.list, which still wins,
 # and the KDE file of plasma-desktop (/usr/share/applications/kde-mimeapps.list), which names Haruna.
-# Sound files open in a program with a window that plays them (queue row 642, the main session's default of 2026-12-06):
+# Sound files open in a program with a window that plays them (the edition's default):
 # Elisa for the types it plays, Haruna for DSD, VLC Stereo for every other sound type (sound-defaults/).
-# Stereo pictures open in Gwenview, the edition's stereo photo viewer (Daniel Ramos, 2026-10-24). Their types come
+# Stereo pictures open in Gwenview, the edition's stereo photo viewer. Their types come
 # from kimageformats-stereo.xml and are sub-classes of JPEG or PNG, so without a line here KDE handed them to any
 # JPEG viewer (ImageMagick's display on the A10). Every other viewer stays in Open With.
 
@@ -210,12 +210,12 @@ video/x-ogm=vlc-stereo.desktop
 video/x-ogm+ogg=vlc-stereo.desktop
 video/x-theora=vlc-stereo.desktop
 video/x-theora+ogg=vlc-stereo.desktop
-# Films whose type is not under video/ (queue row 642, measured on a fresh image: MXF and RealMedia opened in mpv): the same
-# 2D default as every other film (Daniel, 2026-10-24: "default for 2D videos is ok", VLC Stereo).
+# Films whose type is not under video/ (measured on a fresh image: MXF and RealMedia opened in mpv): the same
+# 2D default as every other film (VLC Stereo).
 application/mxf=vlc-stereo.desktop
 application/vnd.rn-realmedia=vlc-stereo.desktop
 # .mk3d, the name the Matroska specification keeps for stereoscopic film (shared-mime-info's video/x-matroska-3d), opened in
-# Haruna; 3D film opens in Bino (Daniel, 2026-10-24: "we should default for 3D and 360/180 videos only to bino").
+# Haruna; 3D film opens in Bino.
 video/x-matroska-3d=org.bino3d.bino.desktop
 
 [Added Associations]

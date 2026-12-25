@@ -1,18 +1,17 @@
 digikam-models 9.1.0.2 (2026-12-13)
 
   * The licence text of YuNet (licences/MIT-YuNet.txt) keeps its copyright line's name and year without the author's
-    address (the main session, review of continuation 2 of queue row 748): a new version, since the package's content
-    changed; built again from main.
+    address: a new version, since the package's content changed; built again from main.
 
 digikam-models 9.1.0.1 (2026-12-12)
 
-  * The control file declares Sparky-Install-Download-Metered: hold (queue row 748, continuation 2): apt's notice and
+  * The control file declares Sparky-Install-Download-Metered: hold: apt's notice and
     Stereo APTus say before the installation that on a metered connection nothing is downloaded, instead of a
     download at set-up; needs sparky-stereo-apt 20261212.748.1~sparky9~0, the reader of the field. The postinst's
-    comment says the hold is this row's decision by the main session. The README has one sentence per line.
+    comment says why the package holds. The README has one sentence per line.
 
 digikam-models 9.1.0 (2026-12-12)
 
-  * First packages (queue row 748): digikam-models-faces, -aesthetics, -aitools and -autotags, digiKam 9.1.0's model
+  * First packages: digikam-models-faces, -aesthetics, -aitools and -autotags, digiKam 9.1.0's model
     files by feature, downloaded from KDE while installed through sparky-stereo-apt's model profiles; metered,
     offline and failed downloads kept by sparky-stereo-problems with a Repair; removal removes the files.

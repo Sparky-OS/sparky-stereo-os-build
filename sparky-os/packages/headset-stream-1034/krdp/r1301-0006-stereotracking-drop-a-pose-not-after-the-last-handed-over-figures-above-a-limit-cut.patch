@@ -1,12 +1,10 @@
 Description: Drop a pose mapped at or before the last one handed over; figures above a limit are cut
- Row 1301, continuation 4, after the relay judged by the readers' whole
- rule counted 7 of 7175 poses refused on +stereo3d34 (a link jittered 2
- to 40 ms each way), all "not newer than the last one", up to 12.141 ms
- back. Both pose readers (Plasma Stereo VR Home, the OpenXR runtime's RDP
- head target) take only a capture time strictly after the last one, as
- the protocol page says. When ClockSync's best exchange changes, every
- mapped time moves at once, and a move back mapped the next poses at or
- before the last one KRdp handed over.
+ After the relay judged by the readers' whole rule counted 7 of 7175 poses refused on +stereo3d34 (a
+ link jittered 2 to 40 ms each way), all "not newer than the last one", up to 12.141 ms back. Both
+ pose readers (Plasma Stereo VR Home, the OpenXR runtime's RDP head target) take only a capture time
+ strictly after the last one, as the protocol page says. When ClockSync's best exchange changes,
+ every mapped time moves at once, and a move back mapped the next poses at or before the last one
+ KRdp handed over.
  PoseState drops such a pose where the time rule is applied, counts it
  and the poses handed over, and keeps its state; the phone is told
  nothing. Channel says the first drop of a session in the journal (the
@@ -46,7 +44,7 @@ index 0e66d57..d9305df 100644
          "STEREO_CLOCK the phone's pose times are known only within 61.2 ms on this link, more than the 50 ms a pose reader accepts: head tracking is "
          "unavailable (TimingUnavailable) until they are known within 50 ms again";
 -    const bool ok = !unknown && !within && !plainActive && refused && *refused == expected && !stale && back
-+    // Row 1301 c4: a time just above the bound is never printed as the bound itself ("50.0 ms, more than the 50 ms").
++    // A time just above the bound is never printed as the bound itself ("50.0 ms, more than the 50 ms").
 +    TimingNote edge;
 +    const auto justAbove = edge.stateLogged(TrackingState::Unavailable, TrackingReason::TimingUnavailable, 50000001, std::nullopt);
 +    const bool edgeOk = justAbove && justAbove->find("known only within 50.000001 ms on this link, more than the 50 ms") != std::string::npos;
@@ -104,7 +102,7 @@ index d25d658..c8e9b57 100644
      }
      return 0;
  }
-+// Row 1301 c4: the readers take only a capture time strictly after the last one (the protocol page). When ClockSync's
++// The readers take only a capture time strictly after the last one (the protocol page). When ClockSync's
 +// best exchange changes, every mapped time moves at once; a move back maps the next poses at or before the last one
 +// handed over. They are dropped and counted; the state stays Active and the phone is told nothing.
 +namespace
@@ -356,8 +354,8 @@ index 31089ed..b14e970 100644
  #include "Protocol.h"
  namespace KRdp::StereoTracking
  {
-+// Poses dropped because their mapped capture time is not after the last one handed over in this session (row 1301,
-+// continuation 4): both pose readers refuse such a pose (the protocol page's "a capture time strictly after the last"),
++// Poses dropped because their mapped capture time is not after the last one handed over in this
++// session: both pose readers refuse such a pose (the protocol page's "a capture time strictly after the last"),
 +// and it happens when the best of ClockSync's exchanges changes and every mapped time moves back at once.
 +struct OrderDrops {
 +    uint64_t dropped = 0;
@@ -469,8 +467,8 @@ index b77f254..695a752 100644
  };
 +
 +// The journal's words when a pose is dropped because its mapped capture time is not after the last one handed over
-+// (PoseState, OrderDrops): once at the first drop of a session, and once at its end with the count (row 1301,
-+// continuation 4). Tracking goes on; the phone is told nothing.
++// (PoseState, OrderDrops): once at the first drop of a session, and once at its end with the
++// count. Tracking goes on; the phone is told nothing.
 +inline std::string orderDropFirstLine(uint64_t stepNs)
 +{
 +    char text[400];

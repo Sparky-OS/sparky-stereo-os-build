@@ -1,6 +1,6 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-2.0-only
-# dkms-nogcc-inner.sh RELEASE ORDER EXPECT MODE: DKMS with no plain gcc command (ORDER 361's finding, ORDER 364's proof).
+# dkms-nogcc-inner.sh RELEASE ORDER EXPECT MODE: DKMS with no plain gcc command.
 # Clean Debian testing amd64 container; /repo the edition's published repository (a local copy), /lrepo a flat folder with
 # build 15's images and headers. Everything is installed with --no-install-recommends, so dkms's Recommends (gcc) never comes;
 # the headers' Depends brings gcc-N-for-host. openssl is installed by name: DKMS signs with it, and every real system has it
@@ -13,7 +13,7 @@
 # EXPECT=green: every module is built, signed, with the release's vermagic, and no make.log says "gcc: not found".
 # EXPECT=red (the published 14.2 headers): DKMS fails, and its make logs say "gcc: not found".
 set -uo pipefail
-# apt over HTTPS only (ORDER 400b, CVE-2026-109518): the container mounts the host's CA bundle at /run/host-ca.crt and
+# apt over HTTPS only (CVE-2026-109518): the container mounts the host's CA bundle at /run/host-ca.crt and
 # tools/https-only-apt.sh at /run/https-only-apt.sh (read-only); a missing helper stops the script
 sh /run/https-only-apt.sh || exit 1
 REL=$1; ORDER=$2; EXPECT=$3; MODE=$4

@@ -1,7 +1,7 @@
 #!/usr/bin/python3 -I
 # Created by Daniel Ramos (Capitain Jack) 2026/12/13
 # Copyright 2026 under the GNU GPL3 License
-# The package's messages (queue row 766): every language file of debian/lang holds LOCAL1 to LOCAL11 with the English file's
+# The package's messages: every language file of debian/lang holds LOCAL1 to LOCAL11 with the English file's
 # number of %s, and the preinst, which runs before the package's catalogs exist on the machine and so carries LOCAL8 itself,
 # says each language's LOCAL8 word for word (the folder and the reason in its two %s). Exit 1 names every difference.
 # Usage: tests/messages.py [RECIPE_DIR]

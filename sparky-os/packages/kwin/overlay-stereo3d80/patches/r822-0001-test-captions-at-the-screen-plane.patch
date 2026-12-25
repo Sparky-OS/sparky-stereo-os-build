@@ -53,14 +53,14 @@ index 0000000..ed28d76
 +{
 +
 +/**
-+ * A caption or a subtitle shown over the desktop is one picture drawn the same in both eyes, with no depth of its own and no shift
-+ * (Daniel, 2026-11-22: "captions are subtitles, and thus, rendered the same on both eyes"). Kaption shows its captions in a layer
-+ * surface of the overlay layer, anchored to the bottom edge, that takes no keyboard, whose namespace is "kaption-overlay": a box of
-+ * part of the output's width, or the whole width when its two boxes are shown apart. The namespaces of such surfaces are the
-+ * person's [StereoDepth] CaptionScopes. Such a surface is at the screen and asleep, and it is no window of the pile: the active window
-+ * under it stays at the screen and the windows beneath step back as they do without it. A surface of the same shape with another
-+ * namespace keeps the role it had. The depth is read from a capture: the parallax of a colour is its horizontal distance from the left
-+ * eye's half to the right eye's half.
++ * A caption or a subtitle shown over the desktop is one picture drawn the same in both eyes, with no depth of its own and no
++ * shift. Kaption shows its captions in a layer surface of the overlay layer, anchored to the bottom edge,
++ * that takes no keyboard, whose namespace is "kaption-overlay": a box of part of the output's width, or the
++ * whole width when its two boxes are shown apart. The namespaces of such surfaces are the person's
++ * [StereoDepth] CaptionScopes. Such a surface is at the screen and asleep, and it is no window of the pile:
++ * the active window under it stays at the screen and the windows beneath step back as they do without it. A
++ * surface of the same shape with another namespace keeps the role it had. The depth is read from a capture:
++ * the parallax of a colour is its horizontal distance from the left eye's half to the right eye's half.
 + */
 +class StereoDepthCaptionsTest : public QObject
 +{

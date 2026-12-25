@@ -157,7 +157,7 @@ for r in rows:
 )
 
 # The version of this package, which the failure of a build is recorded with: a build that failed under an older version of the
-# helper is tried again by itself once the helper has changed, since the cause may have been the helper's (ORDER 462).
+# helper is tried again by itself once the helper has changed, since the cause may have been the helper's.
 helper_version() {
 	if [ -n "${SPARKY_FDK_HELPER_VERSION+x}" ]; then printf '%s' "$SPARKY_FDK_HELPER_VERSION"; return; fi
 	dpkg-query -W -f='${Version}' "$FDK_PACKAGE" 2>/dev/null

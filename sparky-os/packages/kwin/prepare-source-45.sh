@@ -8,7 +8,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 out=$(realpath -m "$1")
 input=$(realpath "$2")
 toolkit=$(realpath "$3")
-# ORDER 421: the source's date is the recipe's, the date of its own changelog entry: no clock, zone, umask or checkout time
+# The source's date is the recipe's, the date of its own changelog entry: no clock, zone, umask or checkout time
 # reaches the bytes (SOURCE_DATE_EPOCH for dpkg-source's tar times, debian/ and its include-binaries normalized before each dpkg-source -b).
 entry_date=$(sed -n 's/^ -- [^>]*>  //p' "$HERE/changelog-stereo3d45.txt" | head -1)
 SOURCE_DATE_EPOCH=$(date -u -d "$entry_date" +%s)
@@ -38,7 +38,7 @@ import sys
 p = Path('debian/changelog')
 old = p.read_text()
 assert old.startswith('kwin (4:6.7.4-2+stereo3d43) unstable;')
-# +stereo3d44 (ORDER 418) was never published on its own: this source carries its entry and its patches, then +stereo3d45
+# +stereo3d44 was never published on its own: this source carries its entry and its patches, then +stereo3d45
 entry44 = Path(sys.argv[1]).read_text()
 entry45 = Path(sys.argv[2]).read_text()
 assert entry44.startswith('kwin (4:6.7.4-2+stereo3d44) unstable;')

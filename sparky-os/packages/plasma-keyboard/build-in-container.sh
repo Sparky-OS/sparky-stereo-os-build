@@ -1,6 +1,6 @@
 #!/bin/bash
 # Sparky Stereo OS: plasma-keyboard 6.7.4-2+stereo3d2, Debian's 6.7.4-2 with Plasma Keyboard as the on-screen keyboard of
-# Fcitx 5 (row 71): +stereo3d1's patch 0001, then 0002 (a second touch on a focused field, the field kept in view, the told
+# Fcitx 5: +stereo3d1's patch 0001, then 0002 (a second touch on a focused field, the field kept in view, the told
 # sentence readable), built with Lean Code.
 # Created by Daniel Ramos (Capitain Jack) 2026/11/25
 # Copyright 2026 under the GNU GPL3 License

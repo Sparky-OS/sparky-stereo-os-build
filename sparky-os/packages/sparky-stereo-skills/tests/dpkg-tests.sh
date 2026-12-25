@@ -7,7 +7,7 @@
 # Inputs (mounted by run-dpkg-tests.sh): /debs holds the new .deb files, /published the published sparky-stereo-skills .deb.
 # yad is a dialog toolkit this container does not have; it is ignored for dependency purposes (the dialog is tested with a stub).
 # no pipefail: grep -q ends a pipe early and the program writing into it can then die of SIGPIPE, which pipefail turns into a
-# failed check at random (seen once in three runs of the same debs, ORDER 447); the grep decides what each check says
+# failed check at random (seen once in three runs of the same debs); the grep decides what each check says
 set -u
 NEW_HELPER=$(ls /debs/sparky-stereo-skills_*_all.deb)
 NEW_ENGINE=$(ls /debs/sparky-stereo-skills-engine_*_amd64.deb)
@@ -82,7 +82,7 @@ dpkg -r zz-skill-gated >/dev/null 2>&1; dpkg -r zz-skill-pkg >/dev/null 2>&1
 check "removing the package removes the skill" '! as_user sparky-stereo-skills list | grep -q "^zz-test: "'
 check "...and every other skill is still served" '[ "$(as_user sparky-stereo-skills list | wc -l)" -eq "$n_list" ]'
 
-# 3b. a package that names a skill set of its own in paths.d (queue row 808): served, linked at login, gone with the package
+# 3b. a package that names a skill set of its own in paths.d: served, linked at login, gone with the package
 d=/tmp/pkg-zz-set; rm -rf "$d"; mkdir -p "$d/DEBIAN" "$d/usr/share/zz-set/skills/zz-set-one" "$d/usr/share/agent-skills/paths.d"
 printf 'Package: zz-set\nVersion: 1\nArchitecture: all\nMaintainer: t <t@t>\nDescription: test\n' >"$d/DEBIAN/control"
 printf -- '---\nname: zz-set-one\ndescription: A skill of a set another package installs.\n---\n\n# One\n' >"$d/usr/share/zz-set/skills/zz-set-one/SKILL.md"

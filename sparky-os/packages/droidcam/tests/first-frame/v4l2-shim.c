@@ -1,4 +1,4 @@
-/* Created by Daniel Ramos (Capitain Jack) 2026/11/24 (count at every frame and SHIM_SIZE: 2026/11/24, after the main session's review copy)
+/* Created by Daniel Ramos (Capitain Jack) 2026/11/24 (count at every frame and SHIM_SIZE: 2026/11/24)
  * Copyright 2026 under the GNU GPL3 License
  * Sparky Stereo OS: a stand-in for a v4l2loopback device, loaded with LD_PRELOAD into droidcam-cli whose -dev is /dev/null: it answers
  * the client's V4L2 questions (640x480 YU12 on "platform:v4l2loopback-000") and counts the frames the client writes

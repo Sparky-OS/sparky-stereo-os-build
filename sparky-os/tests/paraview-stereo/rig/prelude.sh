@@ -1,4 +1,4 @@
-# Sourced as root inside a lane container: https-only apt, Debian testing from snapshot.debian.org at one instant
+# Sourced as root inside a test container: https-only apt, Debian testing from snapshot.debian.org at one instant
 # (SNAP, default 20261119T023717Z: see rig/SNAPSHOT.md), deb-multimedia from its frozen signed index under /dmo
 # ($S/frozen/dmo, mounted read-only), and the published edition tree r1118a at pin 1001 under /repo.
 set -e

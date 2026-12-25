@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sparky Stereo OS, queue row 50 step 4: openscad 2026.11~rc1-0+stereo3d1+lc1, upstream's tag openscad-2026.11-RC1
+# Openscad 2026.11~rc1-0+stereo3d1+lc1, upstream's tag openscad-2026.11-RC1
 # (orig tarball from prepare-source.sh), the packaging of debian/ (Debian's 2021.01-14 packaging as the base, on CMake),
 # the patches of patches/ (the stereo 3D view, fitted to the person's depth limits) and the ten-language sentences of
 # ../../translations/openscad-3d-view-stereo.po.patch, last in the series.

@@ -1,17 +1,15 @@
 Description: kcm: Color intensity beside Brightness, KWin's sRGB stretch beside the color profile
- Row 687: every screen whose compositor applies it (libkscreen's
- ColorIntensity capability) gets a Color intensity row below Brightness:
- a slider from 0 to 200 % in steps of 10, a spin box in steps of 5, 100 %
- the picture as it is, and a tooltip that names the graphics drivers' word,
- digital vibrance, once. KWin's own setting that stretches sRGB content
- towards the screen's gamut (sdrGamutWideness, upstream's "sRGB color
- intensity") stays, shown where it does something, beside the color
- profile, as "Stretch sRGB colors" with a tooltip that says what it does;
- only one control is called intensity. The value is saved with the
- configuration and, like the sRGB setting, needs no revert countdown.
+ every screen whose compositor applies it (libkscreen's ColorIntensity capability) gets a Color
+ intensity row below Brightness: a slider from 0 to 200 % in steps of 10, a spin box in steps of
+ 5, 100 % the picture as it is, and a tooltip that names the graphics drivers' word, digital
+ vibrance, once. KWin's own setting that stretches sRGB content towards the screen's gamut
+ (sdrGamutWideness, upstream's "sRGB color intensity") stays, shown where it does something,
+ beside the color profile, as "Stretch sRGB colors" with a tooltip that says what it does; only
+ one control is called intensity. The value is saved with the configuration and, like the sRGB
+ setting, needs no revert countdown.
  HAVE_KSCREEN_COLOR_INTENSITY is checked at configure time.
 Author: Daniel Campos Ramos
-Origin: other, Sparky-OS row 687
+Origin: other, Sparky Stereo OS
 Forwarded: not-needed
 Last-Update: 2026-12-11
 ---
@@ -142,7 +140,7 @@ diff -ruN a/kcm/output_model.h b/kcm/output_model.h
          TransmissionSizeIndexRole,
  #endif
 +#if HAVE_KSCREEN_COLOR_INTENSITY
-+        /** How intense the output's colours are: 1 as they are, 0 grey, up to 2 (row 687). */
++        /** How intense the output's colours are: 1 as they are, 0 grey, up to 2. */
 +        ColorIntensityRole,
 +#endif
  #if HAVE_KSCREEN_STEREO_SWAP_EYES
@@ -163,7 +161,7 @@ diff -ruN a/kcm/ui/OutputPanel.qml b/kcm/ui/OutputPanel.qml
 +        visible: root.hdrActive || (element.colorProfileSource != KScreen.Output.ColorProfileSource.sRGB)
 +        // KWin's own setting (sdrGamutWideness): sRGB content stretched towards the screen's own gamut. Kept where it does
 +        // something, beside the colour profile, under a name that says that; "Color intensity" is the row below
-+        // Brightness (Sparky Stereo OS row 687)
++        // Brightness
 +        Kirigami.FormData.label: i18nc("@label how far sRGB content is stretched towards the screen's own colors", "Stretch sRGB colors:")
 +        Kirigami.FormData.buddyFor: sdrGamutSlider
 +
@@ -274,7 +272,7 @@ diff -ruN a/kcm/ui/OutputPanel.qml b/kcm/ui/OutputPanel.qml
          }
      }
  
-+    // How intense the colours of everything on the screen are (Sparky Stereo OS row 687): applied by KWin once, after
++    // How intense the colours of everything on the screen are: applied by KWin once, after
 +    // composing, to each eye alike; 100 % shows the picture as it is
 +    RowLayout {
 +        id: colorIntensityRow

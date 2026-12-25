@@ -1,5 +1,5 @@
 #!/bin/bash
-# vtk9-s2-after.sh -- after the vtk9 +stereo3d2 build (continuation 3): the build's exit and record checked; its source closure
+# vtk9-s2-after.sh -- after the vtk9 +stereo3d2 build: the build's exit and record checked; its source closure
 # staged at stage/vtk9-9.6.2+ds-3+stereo3d2 and +stereo3d1 moved to ref/ with its sums; both compared file by file
 # (+stereo3d2 against +stereo3d1 and against Debian's 9.6.2+ds-3: paths, owners and modes, bytes, ELF NEEDED, SONAME and
 # defined dynamic symbols, control fields); the build tree measured and removed by its path; then the review images that

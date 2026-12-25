@@ -2,11 +2,11 @@
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/11/25
 # Copyright 2026 under the GNU GPL3 License
 # Builds sparky-stereo-welcome: the edition's pages in KDE's Welcome Center (Plasma Welcome), shown first, before
-# KDE's own pages (ORDER 63 and 720). Run by build.sh inside the build image (python3, python3-pil, gettext, dpkg-dev,
+# KDE's own pages. Run by build.sh inside the build image (python3, python3-pil, gettext, dpkg-dev,
 # debhelper, git and what lean.standalone needs: node-acorn to check the QML), with OUT and PYTHONPATH set and the
 # host's provenance facts in the environment.
-# Last update 2026/12/10 (the package as a source closure: the source is built again with dpkg-buildpackage and the
-# gate writes the build record, queue row 677)
+# Last update 2026/12/10 (the package as a source closure: the source is built again with dpkg-buildpackage and the gate
+# writes the build record)
 set -euo pipefail
 umask 022
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -123,7 +123,7 @@ printf '%s\n' /etc/xdg/plasma-workspace/env/sparky-stereo-welcome-touch.sh /etc/
 mkdir -p "$OUT"
 python3 -m lean.standalone "$D" "$OUT" --authoring "$HERE"
 # the source package built again with dpkg-buildpackage, which keeps its buildinfo and changes, then the gate that
-# writes the build record (ORDER 639): the stage takes the package as a source closure
+# writes the build record: the stage takes the package as a source closure
 python3 "$HERE/../../repo/rebuild-script-source.py" "$OUT/${PKG}_${VERSION}.dsc"
 (cd "$OUT" && python3 -m lean.release check-debs "./${PKG}_${VERSION}_all.deb" "./${PKG}-lc-hr_${VERSION}_all.deb")
 echo "built $OUT/${PKG}_${VERSION}_all.deb"

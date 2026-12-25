@@ -60,7 +60,7 @@ class A10(unittest.TestCase):
               '[   0.441][v][vo/gpu-next/wayland] transfer: min_luma=0.010000, max_luma=200.000000, ref_luma=200.000000\n')
 
     def test_dimmed_output_is_recognised(self):
-        # the A10's TV in the first ORDER 234 run: PowerDevil's 30% dimming gave 63 nits of 200
+        # the A10's TV in the first run: PowerDevil's 30% dimming gave 63 nits of 200
         environment=a10.output_environment(self.DIMMED)
         self.assertTrue(environment['dimmed'])
         self.assertTrue(environment['pq'])

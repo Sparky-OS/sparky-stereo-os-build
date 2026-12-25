@@ -3,7 +3,7 @@
 # Copyright 2026 under the GNU GPL3 License
 """Move a desktop still on Plasma's Image to the edition's Stereo Image, once per account, with its settings.
 
-Queue rows 676 and 677: Stereo Image (org.sparky.stereoimage) is the edition's wallpaper type; it draws a flat picture
+Stereo Image (org.sparky.stereoimage) is the edition's wallpaper type; it draws a flat picture
 as Plasma's Image does and a stereo pair in 3D on a 3D screen, its left view on a 2D one. The type is named once, in
 the global theme's defaults ([Desktop][org.kde.plasma.desktop] WallpaperPlugin), where Plasma's shell reads it for
 every desktop it creates; this move takes its target from there too. A desktop on Plasma's Image (org.kde.image) gets
@@ -13,13 +13,13 @@ left as it is. A new account has no desktop yet: Plasma gives the desktops it cr
 moved. Runs from /etc/xdg/plasma-workspace/env before plasmashell reads the file; a move that cannot be made is kept
 in sparky-stereo-problems, with Repair making it in the running session through Plasma's own scripting.
 
-The move keeps how the desktop looked (continuation 5 of the rows): Plasma's Image showed every picture whole, and the
+The move keeps how the desktop looked: Plasma's Image showed every picture whole, and the
 stereo layer, which Stereo Image draws through, makes a pair of a picture with no mark and no choice of the person's
 when its shape (2:1 to 3.6:1) or its colours (an anaglyph's) say so. A desktop whose own picture the layer would show
 as a pair only for those reasons (the layer's own decision, read with plasma-stereo-wallpaper's stereo-decision) is
 moved with that picture named in Stereo Image's KeepFlatPicture, so it shows the whole picture as before while it is
 the wallpaper; any later picture (the person's, Stereo Variety's) follows Stereo Image's "Enable 3D", so the
-slideshow's stereo pairs keep their depth (continuation 6), and the person's own "Enable 3D" stays theirs. A picture
+slideshow's stereo pairs keep their depth, and the person's own "Enable 3D" stays theirs. A picture
 with a mark of its own, or with the person's per-file choice, is moved with 3D on, and nothing is written into the
 per-file store or the picture.
 """

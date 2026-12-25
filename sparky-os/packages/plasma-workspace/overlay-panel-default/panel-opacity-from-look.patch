@@ -5,8 +5,8 @@ Description: shell: a panel whose opacity was never set takes the global theme's
  (else the shell package's [Desktop][Panel] Opacity), read by ShellCorona beside the wallpaper type of a desktop it
  creates; a theme that names none keeps Plasma's own default, and a value that is none of the three is logged and not
  used. A panel's own value, once set (by the person, a layout or a one-time update), always wins. Scripting's
- panel.opacity, read before the panel has a window, follows the same rule. The edition's looks name translucent
- (queue row 685).
+ panel.opacity, read before the panel has a window, follows the same rule. The edition's looks name
+ translucent.
 Author: Daniel Ramos (Capitain Jack)
 Forwarded: not-needed
 Last-Update: 2026-12-10

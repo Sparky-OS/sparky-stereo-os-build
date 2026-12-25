@@ -1,4 +1,4 @@
-"""dpkg-stereo --verify --deep on a healthy system (ORDER 398): what is information and what stays a counted problem.
+"""dpkg-stereo --verify --deep on a healthy system: what is information and what stays a counted problem.
 
 The program is read from DPKG_STEREO_BIN (default: this tree's), so the same file runs red on an older one.
 Each case builds a small root, then runs verify() with the database readers standing in for dpkg's files."""

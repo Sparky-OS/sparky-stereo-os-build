@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/16
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS: the next +lc1 source of qt6-declarative, +stereo3d4 (ORDER 583): the published +stereo3d3+lc1 source
+# Sparky Stereo OS: the next +lc1 source of qt6-declarative, +stereo3d4: the published +stereo3d3+lc1 source
 # unpacked, patch s4-0001 appended to its series, libqt6quick6's Depends given the libqt6waylandclient6 whose Wayland
 # EGL plugin draws the frame of a framed pair into both eyes (qt6-base +stereo3d23), and the changelog entry of the
 # plain version then the Lean Code entry on top of the published history (repo/lc-successor.py --in-place --overlay),
@@ -15,7 +15,7 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../../repo" && pwd)
 DSC=$(readlink -f "$1") OUT=$2
-# the date of this source is its recipe's: SOURCE_DATE_EPOCH, else the last commit touching this folder (ORDER 421b)
+# the date of this source is its recipe's: SOURCE_DATE_EPOCH, else the last commit touching this folder
 SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(python3 "$REPO/reproducible.py" epoch "$HERE")}
 export SOURCE_DATE_EPOCH
 export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com

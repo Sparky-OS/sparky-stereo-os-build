@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Created by Daniel Ramos (Capitain Jack) 2026/11/09
 # Copyright 2026 under the GNU GPL3 License
-# ORDER 446: journal exports of failed sleep attempts, for sleep-tests.sh (systemd-journal-remote turns each into a journal
+# Journal exports of failed sleep attempts, for sleep-tests.sh (systemd-journal-remote turns each into a journal
 # folder). The shapes are the real ones, captured from a guest whose hibernation a virtio-fs share refused
 # (fixtures/virtiofs-real.export): systemd-sleep's lines with SYSLOG_IDENTIFIER=systemd-sleep, its SLEEP_STOP message with
 # ERRNO=, the unit's lines with INVOCATION_ID, the kernel's with _TRANSPORT=kernel and _KERNEL_DEVICE. Each kernel text

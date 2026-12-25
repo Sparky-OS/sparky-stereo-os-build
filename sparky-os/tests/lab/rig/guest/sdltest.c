@@ -1,4 +1,4 @@
-/* sdltest.c (ORDER 22): what SDL3 (and so SDL2 through sdl2-compat) says about the guest's virtual joystick.
+/* sdltest.c: what SDL3 (and so SDL2 through sdl2-compat) says about the guest's virtual joystick.
  * Prints LAB|sdl|...|buttons=N|axes=N|hats=N|pressed=N. Needs the device from hidtest. */
 #include <SDL3/SDL.h>
 #include <stdio.h>

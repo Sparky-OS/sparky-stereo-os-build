@@ -1,21 +1,21 @@
 Description: outputs: a colour intensity for every output
  A per-output setting, colorIntensity (1 the picture as it is, 0 grey, up to 2
- more intense), kept in kwinoutputconfig.json with the output's other settings
- (Sparky Stereo OS row 687, milestone 1 probe). DrmOutput applies it once, when
- the shadow buffer is drawn into the scanout buffer: the chroma of each colour,
- in Oklab (Bjorn Ottosson, 2020), is scaled in the blending colour space, so
- lightness, hue and greys stay and the blending white (night light's too) stays
- white; above 1 the largest scale that keeps the colour inside the screen's
- range is taken instead of clipping a channel. It is applied to each eye before
- any 3D output filter (side by side, top and bottom, frame packing, anaglyph,
- rows, columns, checkerboard, line alternative, the picture of picture and
- depth; never to depth samples), in the ICC pass too. With a value other than 1
- the output uses its shadow buffer and its primary plane only, so the cursor and
- overlays go through it; at 1 nothing changes.
+ more intense), kept in kwinoutputconfig.json with the output's other
+ settings. DrmOutput applies it once, when the shadow buffer is drawn into the
+ scanout buffer: the chroma of each colour, in Oklab (Bjorn Ottosson, 2020), is
+ scaled in the blending colour space, so lightness, hue and greys stay and the
+ blending white (night light's too) stays white; above 1 the largest scale that
+ keeps the colour inside the screen's range is taken instead of clipping a
+ channel. It is applied to each eye before any 3D output filter (side by side,
+ top and bottom, frame packing, anaglyph, rows, columns, checkerboard, line
+ alternative, the picture of picture and depth; never to depth samples), in the
+ ICC pass too. With a value other than 1 the output uses its shadow buffer and
+ its primary plane only, so the cursor and overlays go through it; at 1 nothing
+ changes.
  .
  Assisted-by: Claude Opus 5.5
 Author: Daniel Campos Ramos
-Origin: other, Sparky-OS row 687 (lane bundle kwin-order687.bundle, commit 1916f4e)
+Origin: other, Sparky Stereo OS (commit 1916f4e)
 Forwarded: not-needed
 Last-Update: 2026-12-10
 ---
@@ -149,7 +149,7 @@ index f7101f9..82d2107 100644
      void setStereoSwapEyes(bool swap);
      void setIzed3dOptions(Ized3dMode mode, Ized3dTransfer transfer);
 +    /**
-+     * The output's colour intensity (row 687), applied in the blending colour space when the shadow
++     * The output's colour intensity, applied in the blending colour space when the shadow
 +     * buffer is drawn into the scanout buffer, in each eye alike; 1 leaves the picture as it is.
 +     */
 +    void setColorIntensity(double intensity);
@@ -175,7 +175,7 @@ index da577f9..1c47ba0 100644
 -    // the cursor is drawn into the desktop, which goes to both
 +    // the cursor is drawn into the desktop, which goes to both.
 +    // A colour intensity is applied when the shadow buffer is copied to the scanout buffer, so
-+    // the cursor and every other plane go through it too (row 687)
++    // the cursor and every other plane go through it too
      return m_desiredPresentationMode == PresentationMode::Async || m_desiredPresentationMode == PresentationMode::AdaptiveAsync
 -        || activeStereoLayout() != StereoLayout::None || replicatesEyes();
 +        || activeStereoLayout() != StereoLayout::None || replicatesEyes() || colorIntensity() != 1.0;
@@ -195,7 +195,7 @@ index da577f9..1c47ba0 100644
      const ColorProfileSource profileSource = hdr ? next.hdrColorProfileSource : next.colorProfileSource;
      const bool usesICC = profileSource == ColorProfileSource::ICC && iccProfile;
 -    if (next.colorPowerTradeoff == ColorPowerTradeoff::PreferAccuracy) {
-+    // row 687: the colour intensity is a chroma scale in Oklab, not a matrix: no CRTC pipeline
++    // The colour intensity is a chroma scale in Oklab, not a matrix: no CRTC pipeline
 +    // takes it, so the shadow buffer does it
 +    const bool intensity = next.colorIntensity != 1.0f;
 +    if (next.colorPowerTradeoff == ColorPowerTradeoff::PreferAccuracy || intensity) {
@@ -281,7 +281,7 @@ index bb37db0..dcf65c7 100644
          HeadsetView headsetView;
          QSize transmissionSize;
          bool automaticMode = false;
-+        // row 687: a float, in the tail padding after automaticMode, so State keeps its size
++        // A float, in the tail padding after automaticMode, so State keeps its size
 +        float colorIntensity = 1.0f;
      };
  
@@ -294,7 +294,7 @@ index fc45a2f..d5a3494 100644
      // Row 1034: the size a split-eye panel's picture is sent at (empty: automatic), and automatic mode
      std::optional<QSize> transmissionSize;
      std::optional<bool> automaticMode;
-+    // row 687: how intense the output's colours are, 1 as they are
++    // How intense the output's colours are, 1 as they are
 +    std::optional<double> colorIntensity;
  };
  
@@ -319,7 +319,7 @@ index d0a87e0..3505855 100644
      return color;
  }
  
-+// Row 687: an output's colour intensity, set only by the output pass (outputIntensityEnabled is 0 everywhere else).
++// An output's colour intensity, set only by the output pass (outputIntensityEnabled is 0 everywhere else).
 +// The colour's chroma in Oklab (Bjorn Ottosson, 2020) is scaled by outputIntensity, its lightness and hue kept; the
 +// blending space's white is Oklab's neutral (outputIntensityToLms makes it equal LMS), so greys stay as they are.
 +// Above 1 the largest scale that keeps the colour inside the screen's range is taken, never a clipped channel.
@@ -428,7 +428,7 @@ index de149b4..d20b8af 100644
          if (data.value("automaticMode").isBool()) {
              state.automaticMode = data.value("automaticMode").toBool();
          }
-+        // row 687: kept only inside the range the setting has
++        // Kept only inside the range the setting has
 +        if (const auto it = data.find("colorIntensity"); it != data.end() && it->isDouble() && it->toDouble() >= 0 && it->toDouble() <= 2) {
 +            state.colorIntensity = it->toDouble();
 +        }
@@ -453,7 +453,7 @@ index 59b3e90..15a4f98 100644
          // Row 1034: a split-eye panel's automatic mode and the size its picture is sent at (empty: automatic)
          std::optional<bool> automaticMode;
          std::optional<QSize> transmissionSize;
-+        // row 687: the output's colour intensity, 1 when never set
++        // The output's colour intensity, 1 when never set
 +        std::optional<double> colorIntensity;
      };
      struct SetupState

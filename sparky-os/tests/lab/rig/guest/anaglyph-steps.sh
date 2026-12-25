@@ -1,9 +1,9 @@
 #!/bin/bash
-# Runs in the root's chroot as root (the lab's anaglyph diagnosis, queue row 733). The same compositor start as the vkms bench's
+# Runs in the root's chroot as root (the lab's anaglyph diagnosis). The same compositor start as the vkms bench's
 # kwin-steps.sh. The declared test client (left view red, right view green, blue 2D window) is shown under four ways of asking for
 # an anaglyph output, each in a fresh KWin start, and the scanned-out frame of each is grabbed:
 #   plain     nothing asked: the control, the area is the left view alone (red)
-#   file      the stored "anaglyph": true on the output in kwinoutputconfig.json and nothing else (what the first milestone tried)
+#   file      the stored "anaglyph": true on the output in kwinoutputconfig.json and nothing else (what was tried first)
 #   filemode  that and the stored mode of the output with the anaglyph modern layout (VirtualStereo 0x20000 + 0x200) in its flags
 #   doctor    no file: kscreen-doctor output.NAME.anaglyph.enable, then the output's mode "(virtual-3D:5)" by its id
 # Each variant also records kscreen-doctor -o (the mode list and the current mode) and the output's anaglyph line.

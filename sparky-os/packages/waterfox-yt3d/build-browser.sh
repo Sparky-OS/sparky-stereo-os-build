@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sparky Stereo OS: sparky-stereo-browser 6.7.5-0+stereo3d6+lc1 through Lean Code, stating its true source (ORDER 193, 6a-2).
+# Sparky Stereo OS: sparky-stereo-browser 6.7.5-0+stereo3d6+lc1 through Lean Code, stating its true source.
 # Created by Daniel Ramos (Capitain Jack) 2026/11/05
 # Copyright 2026 under the GNU GPL3 License
 # The published stereo3d5+lc1 source package supplies the unchanged orig tarball (so no pool conflict); this recipe adds the quilt

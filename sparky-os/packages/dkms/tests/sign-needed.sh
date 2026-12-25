@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/25
 # Copyright 2026 under the GNU GPL2 License
-# dkms-sign-unsigned builds only where a module without a signature can be refused (ORDER 666). Fake firmware trees
+# dkms-sign-unsigned builds only where a module without a signature can be refused. Fake firmware trees
 # (SPARKY_DKMS_EFI), a fake sig_enforce, one installed DKMS module without a signature, a dkms and a modinfo that only
 # record and mark; the edition's real engine keeps and clears. Run as root in a throwaway container, never on a host.
 #   sign-needed.sh PATH/TO/dkms-recipe [PATH/TO/dkms-sign-unsigned]

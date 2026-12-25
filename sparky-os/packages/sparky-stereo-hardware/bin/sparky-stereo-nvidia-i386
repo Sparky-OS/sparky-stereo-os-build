@@ -4,9 +4,8 @@
 # Last update 2026/11/25
 # NVIDIA's i386 libraries for 32-bit programs (Steam, Wine and 32-bit games): nvidia-driver-libs:i386 and libcuda1:i386
 # at the version of NVIDIA's driver installed for amd64. Hardware Setup installs them with the driver where dpkg has i386;
-# this covers i386 enabled later (ORDER 363), and installs them by themselves after the apt run that needs them (ORDER
-# 363b; Daniel, 2026-10-23: "user has not to configure, out of the box full experience, including the drivers needed to";
-# 2026-11-01: "either it works or not and the user must know").
+# this covers i386 enabled later, and installs them by themselves after the apt run that needs
+# them.
 #   check    after every dpkg run (dpkg's post-invoke hook, /etc/dpkg/dpkg.cfg.d/sparky-stereo-hardware), among them
 #            dpkg --add-architecture i386. Where they are missing:
 #            - inside an apt run (apt holds dpkg's frontend lock for its whole run and says so to dpkg with
@@ -29,7 +28,7 @@
 #            person's own.
 #   install  installs them at the driver's version, after apt-get update (the i386 indices arrive with it after
 #            dpkg --add-architecture), then checks again (sparky-stereo-hardware --nvidia-i386 runs this)
-# Since 0.1.43 (ORDER 675) every step asks for an NVIDIA graphics card first: on a machine without one nothing is
+# Since 0.1.43 every step asks for an NVIDIA graphics card first: on a machine without one nothing is
 # kept, started or installed, and a problem kept before is cleared (the driver itself leaves such a machine,
 # /usr/lib/sparky-stereo-hardware/nvidia-card). A PCI bus that cannot be read is not "no card": the steps go on.
 set -uo pipefail

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs the real plymouth-set-default-theme on every shape of /etc/plymouth/plymouthd.conf the person can have
-# and on the commands around it (ORDER 718). Plymouth's own script, only its folders redirected by the
+# and on the commands around it. Plymouth's own script, only its folders redirected by the
 # PLYMOUTH_* variables it reads; `id` is a stand-in so the script runs as root's check without root.
 #   set-default-theme.sh SCRIPT [TABLE]
 # SCRIPT is plymouth-set-default-theme (installed, or Plymouth's scripts/plymouth-set-default-theme.in);

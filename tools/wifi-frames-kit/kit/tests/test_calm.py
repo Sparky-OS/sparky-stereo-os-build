@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The calm step (row 1019, continuation 22) in this process: nl80211probe.occupancy_lines and coverage on synthetic
+"""The calm step in this process: nl80211probe.occupancy_lines and coverage on synthetic
 scans (an 80 MHz block over 36 to 48, a 40 MHz pair, a network on 157's block, a no-IR channel, every channel
 covered), calm-step.py with a stand-in station (its six parts, the listen share, the phone's minutes, nothing private
 in the file, the end step), and its stop when the profile's secret cannot be read (peer-join.sh's refusal of --hold

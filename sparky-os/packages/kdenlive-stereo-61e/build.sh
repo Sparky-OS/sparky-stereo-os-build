@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/21
 # Copyright 2026 under the GNU GPL3 License
-# ORDER 61e, 61f and 61g: builds MLT 7.40.0-1+stereo3d12+lc1 and then Kdenlive 26.08.1-1+stereo3d13+lc1 (amd64) from the sources
+# Builds MLT 7.40.0-1+stereo3d12+lc1 and then Kdenlive 26.08.1-1+stereo3d13+lc1 (amd64) from the sources
 # make-sources.sh makes, each with the link and start gate (release/build-from-lc-dsc.sh): MLT's gate compares with the published
 # +stereo3d6, and Kdenlive's takes the new MLT as an edition sibling, since its Depends names it. Both build against the stereo
 # layer 1.23.2 the round carries (stereo_policy_input_format_at, Stereo::Picture for stills), not published yet: its packages are

@@ -10,7 +10,7 @@
 #include <QVariantList>
 #include <QVariantMap>
 
-// The Problems page of System Settings (ORDER 468): every problem sparky-stereo-problems keeps, the current ones and
+// The Problems page of System Settings: every problem sparky-stereo-problems keeps, the current ones and
 // the ones the person dismissed, with Repair, Dismiss and Bring back. Dismiss and Bring back are the engine's hide
 // and show, so the notifier and this page always agree. The page follows the stores: a problem that appears or ends
 // is listed or goes at once.

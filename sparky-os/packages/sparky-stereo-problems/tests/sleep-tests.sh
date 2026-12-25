@@ -1,10 +1,10 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/09
 # Copyright 2026 under the GNU GPL3 License
-# ORDER 446: a failed hibernation says why. The installed sparky-stereo-problems reads failed sleep attempts from journals
+# A failed hibernation says why. The installed sparky-stereo-problems reads failed sleep attempts from journals
 # built out of fixtures (sleep-fixtures.py, and fixtures/virtiofs-real.export captured from a guest whose hibernation a
 # virtio-fs share refused) through systemd-journal-remote, as root in a throwaway container with no systemd running. Each
-# check states what the engine must say; the engine before ORDER 446 only says the service failed, and fails them.
+# check states what the engine must say; the engine in earlier versions only says the service failed, and fails them.
 # Usage: sleep-tests.sh   (exit status: the number of failed checks)
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)

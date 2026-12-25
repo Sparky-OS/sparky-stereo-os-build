@@ -215,7 +215,7 @@ void SettingsTest::copyBackReadsKConfigBooleans()
 QTEST_GUILESS_MAIN(SettingsTest)
 void SettingsTest::partnersCardIsOneMoreChoice()
 {
-    // ORDER 70: the card the partners compute on is [Render] Partners, Automatic by default, and the processor alone is a
+    // The card the partners compute on is [Render] Partners, Automatic by default, and the processor alone is a
     // choice of that key only
     QVERIFY(!allCategories().contains(Category::Partners));
     QVERIFY(renderCategories().contains(Category::Partners));

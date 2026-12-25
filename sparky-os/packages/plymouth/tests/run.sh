@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs set-default-theme.sh on one script in a throwaway container, as a plain user, with no network (ORDER 718).
+# Runs set-default-theme.sh on one script in a throwaway container, as a plain user, with no network.
 #   DOCKER_HOST=... IMAGE=debian:testing run.sh SCRIPT [TABLE]
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")

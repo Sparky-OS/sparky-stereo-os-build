@@ -43,7 +43,7 @@ def main(root, version):
         raise ValueError('Source is already integrated')
     saved.write_text(original)
     path.write_text('#!/usr/bin/make -f\n%:\n\tdh $@\n')
-    # the lean entry is dated by this recipe, never by the clock (ORDER 421b)
+    # the lean entry is dated by this recipe, never by the clock
     os.environ['SOURCE_DATE_EPOCH'] = str(reproducible.recipe_epoch([HERE]))
     try:
         prepare(root, version, HERE.parents[1], preserve_sources=[

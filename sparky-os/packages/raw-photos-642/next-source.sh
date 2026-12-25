@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/07
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, queue row 642: the next +lc1 source of kf6-kimageformats or libkdcraw, built against the edition's libraw27
+# The next +lc1 source of kf6-kimageformats or libkdcraw, built against the edition's libraw27
 # (LibRaw's master, ../libraw), so a Nikon High Efficiency raw file opens and gets its thumbnail. No code change: the published
 # (kf6-kimageformats) or staged (libkdcraw) +lc1 source unpacked; its one libraw-dev Build-Depends raised to the version that has
 # the decoder; the plain entry, then the Lean Code entry, on top of its history (repo/lc-successor.py --in-place --depends), so the
@@ -12,7 +12,7 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../../repo" && pwd)
 PKG=$1 DSC=$(readlink -f "$2") OUT=$3
-# the date of this source is its recipe's: SOURCE_DATE_EPOCH, else the last commit touching this folder (ORDER 421b)
+# the date of this source is its recipe's: SOURCE_DATE_EPOCH, else the last commit touching this folder
 SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(python3 "$REPO/reproducible.py" epoch "$HERE")}
 export SOURCE_DATE_EPOCH
 export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com

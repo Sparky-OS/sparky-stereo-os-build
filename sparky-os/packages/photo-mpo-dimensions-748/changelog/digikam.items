@@ -3,5 +3,6 @@ that carries no Exif, IPTC, XMP or comment when ExifTool is installed (it comes 
 the edition's Align and stereo layer write, and many JPEG files. Exiv2 had read the picture's size, found no metadata
 and handed the file to ExifTool, whose answer is a container of metadata only (EXV); loading it replaced the size with
 0x0 and the type with image/x-exv. Loading such a container now keeps the size and type read from the picture, as the
-sidecar merge always did, and each load starts from no size, so nothing read from an earlier file stays (row 748;
-patch digikam-keep-picture-size-after-exiftool.patch, before the translation catalogue in the series).
+sidecar merge always did, and each load starts from no size, so nothing read from an earlier file stays (patch
+digikam-keep-picture-size-after-exiftool.patch, before the translation catalogue in the
+series).

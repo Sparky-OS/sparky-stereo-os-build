@@ -1,13 +1,13 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/13
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, row 747: builds the two sources of the row as packages, each through Lean Code with the link and start
+# Builds the two sources of the row as packages, each through Lean Code with the link and start
 # gate (../depth-source/build.sh), and collects them in a flat repository for the next one:
 #   1. stereo-layer 1.25.0-1+lc1 from the fork clone (an unmarked picture given side by side or top and bottom by the person
 #      shows its views at their right shape: half size views by the guess, the person's word in the menu)
-#   2. gwenview 4:26.04.0-1+stereo3d13+lc1 from row 746's staged +stereo3d12+lc1 (the stereo view takes the size one view is
+#   2. gwenview 4:26.04.0-1+stereo3d13+lc1 from the staged +stereo3d12+lc1 (the stereo view takes the size one view is
 #      shown at), built against 1.25.0
-# The base is the newest accepted generation, row 746's stage (stereo-layer 1.24.1-1+lc1, gwenview +stereo3d12+lc1), not the
+# The base is the newest accepted generation, the stage (stereo-layer 1.24.1-1+lc1, gwenview +stereo3d12+lc1), not the
 # published round: Gwenview's source is made from that stage's. The link gate compares with the published builds (stereo-layer
 # 1.24.0-1+lc1, gwenview +stereo3d11+lc1, round r1212a): its previous side is qualified against the published snapshot, which
 # holds an older build of the same sources, so a staged predecessor gives "conflicting supplied package: libstereo-av1" (skill
@@ -15,7 +15,7 @@
 # Usage: round.sh WORK STEREO_LAYER_CLONE REV PUBLISHED_TREE BASE_STAGE [STEP...]
 #   WORK: the round's folder; a step that left its .done file is not run again
 #   PUBLISHED_TREE: the signed published tree (read only), where the build dependencies come from
-#   BASE_STAGE: row 746's stage (read only), with stereo-layer/ and gwenview/ folders
+#   BASE_STAGE: the stage (read only), with stereo-layer/ and gwenview/ folders
 #   STEP: layer gwenview (both, in that order, when none is named)
 # Environment: BUILD_NAME_PREFIX (container names, default uh747-build), THREADS (default 4), BUILD_WORK (a folder on a disk
 #   with room for each source's build folder; the packages are still collected in WORK)
@@ -72,7 +72,7 @@ build() { # build SOURCE SOURCE_DIR [PROFILES]
 	local name=${1:?}
 	index
 	rm -rf "${BW:?}/${name}-work"
-	# no flat repository while it holds no package (an empty folder gave the pattern itself to the link gate, row 746)
+	# no flat repository while it holds no package (an empty folder gave the pattern itself to the link gate)
 	local new=
 	! compgen -G "$W/new/*.deb" >/dev/null || new=$W/new
 	ROUND_SOURCES=$ROUND SPARKY_BUILD_PROFILES=${3:-} "$DEPTH/build.sh" "$name" "$BW/$name-work" "$2" "$(previous "$name")" "$TREE" "$W/archive" "$new" "$W/siblings.txt" \
@@ -90,13 +90,13 @@ in_container() { # in_container NAME ARGS...: a recipe script inside the migrati
 for step in $STEPS; do
 	[ ! -f "$W/$step.done" ] || { echo "== $step: done before"; continue; }
 	echo "== $step"
-	# The date of a source is its own recipe's: a date exported for one step must not reach the next (ORDER 551)
+	# The date of a source is its own recipe's: a date exported for one step must not reach the next
 	if [ -n "$ROUND_EPOCH" ]; then export SOURCE_DATE_EPOCH=$ROUND_EPOCH; else unset SOURCE_DATE_EPOCH; fi
 	case $step in
 	layer)
 		rm -rf "${W:?}/stereo-layer-src"; mkdir -p "$W/stereo-layer-src"
 		# stereo-layer's tests need the KImageFormats plugin, which needs the layer's policy library: nocheck here, the
-		# whole suite is run on the same commit outside the package build (the lane's layer-test.sh)
+		# whole suite is run on the same commit outside the package build (layer-test.sh)
 		SOURCE_NAME=${BUILD_NAME_PREFIX}-source-stereo-layer "$DEPTH/stereo-layer-source.sh" "$FORK" "$REV" "$W/stereo-layer-src" | tail -3
 		build stereo-layer "$W/stereo-layer-src" nocheck
 		;;

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Row 1016, continuation 5: apt's plan on a machine like the station and the A10 (Steam's 32-bit set, so libnm0:i386
+# apt's plan on a machine like the station and the A10 (Steam's 32-bit set, so libnm0:i386
 # from Debian), with the edition's NetworkManager offered at the edition's pin (1001), as an installed edition ranks
 # its own packages. /r is a flat repository (tools/flat-repo.py) of the packages under test, its files at /r/pool.
 # Prints the plan of an update (full-upgrade) and of "install network-manager", Inst, Remv and kept-back lines.

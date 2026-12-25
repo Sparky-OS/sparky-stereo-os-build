@@ -1,11 +1,11 @@
 Description: backends/drm: offer the colour intensity where OpenGL draws the output; one value for a stereo pair
- Row 687: a DRM output has the ColorIntensity capability unless the software (QPainter) renderer draws it, since
+ a DRM output has the ColorIntensity capability unless the software (QPainter) renderer draws it, since
  the step is the OpenGL pass from the shadow buffer to the scanout buffer; the outputs that exist when the renderer
  is set are told again. The two outputs of a stereo pair (two outputs of one eye each, or iZ3D's back and front
  panels) keep one value, so each eye is changed alike: a value changed on one is set on both, and two values that
  differ otherwise take the left or back output's.
 Author: Daniel Campos Ramos
-Origin: other, Sparky-OS row 687 (lane bundle kwin-order687.bundle, commit 466ae34)
+Origin: other, Sparky Stereo OS (commit 466ae34)
 Forwarded: not-needed
 Last-Update: 2026-12-11
 ---
@@ -23,7 +23,7 @@ index 93d42c6..b8ead5e 100644
  void DrmBackend::setRenderBackend(DrmRenderBackend *backend)
  {
      m_renderBackend = backend;
-+    // the outputs that exist already say what this renderer draws (row 687: the colour intensity)
++    // the outputs that exist already say what this renderer draws (the colour intensity)
 +    for (DrmAbstractOutput *output : std::as_const(m_outputs)) {
 +        if (auto drmOutput = qobject_cast<DrmOutput *>(output)) {
 +            drmOutput->updateCapabilities();
@@ -64,7 +64,7 @@ index 1c47ba0..1436134 100644
      if (m_connector->overscan.isValid() || m_connector->underscan.isValid()) {
          capabilities |= Capability::Overscan;
      }
-+    // row 687: the colour intensity is drawn in the OpenGL pass from the shadow buffer to the scanout buffer; the
++    // The colour intensity is drawn in the OpenGL pass from the shadow buffer to the scanout buffer; the
 +    // software (QPainter) renderer has no such pass, so an output drawn by it does not offer it
 +    if (!dynamic_cast<DrmQPainterBackend *>(m_gpu->platform()->renderBackend())) {
 +        capabilities |= Capability::ColorIntensity;
@@ -82,7 +82,7 @@ index 1474cae..a4f08e4 100644
      void updateConnectorProperties();
 +    /**
 +     * The capabilities again, for a change of renderer: the colour intensity is drawn by the OpenGL output
-+     * pass only (row 687).
++     * pass only.
 +     */
 +    void updateCapabilities();
  
@@ -96,7 +96,7 @@ index 9464489..c42c780 100644
              return OutputConfigurationError::Unknown;
          }
      }
-+    // row 687: the two outputs of a stereo pair show one colour intensity, so each eye is changed alike: a value changed
++    // The two outputs of a stereo pair show one colour intensity, so each eye is changed alike: a value changed
 +    // on one is set on both; two values that differ otherwise take the left or back output's
 +    for (BackendOutput *output : outputs) {
 +        const auto change = config.changeSet(output);

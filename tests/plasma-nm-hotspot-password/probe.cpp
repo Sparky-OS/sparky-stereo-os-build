@@ -1,4 +1,4 @@
-// Row 1016, continuation 7: plasma-nm's hotspot password as two of its instances see it (the network applet in
+// plasma-nm's hotspot password as two of its instances see it (the network applet in
 // plasmashell, the Connections page's dialog in System Settings), through the real libplasmanm_editor. Prints only
 // short SHA-256 prefixes, never a password.
 //   probe applet SECONDS   reads the password as the button's start does, runs SECONDS (its configuration watcher

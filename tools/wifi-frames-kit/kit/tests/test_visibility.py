@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""visibility.py in this process (row 1019, continuation 18): stand-in watchers (fresh, stale, another frequency, a
+"""visibility.py in this process: stand-in watchers (fresh, stale, another frequency, a
 list with nothing fresh, ages with either decimal mark), the A10's ssid-seen output, and whole runs with a stand-in
 NetworkManager, registers and clock: verdicts per read, the card's own transmit time beside every read (beacons on
 5 GHz, none counted on 2.4 GHz, "sent nothing" at zero), a counter that is not there said so, no network name and no

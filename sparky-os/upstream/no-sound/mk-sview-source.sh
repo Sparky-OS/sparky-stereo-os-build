@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sparky Stereo OS: the +lc1 source of sview 26.9+stereo3d6 (ORDER 579) from the commit of the sView fork that carries
+# Sparky Stereo OS: the +lc1 source of sview 26.9+stereo3d6 from the commit of the sView fork that carries
 # debian/changelog's 26.9+stereo3d6 entry; the same steps as packages/sview/build-in-container.sh, on the host (no package is built).
 # Created by Daniel Ramos (Capitain Jack) 2026/11/15
 # Copyright 2026 under the GNU GPL3 License

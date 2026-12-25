@@ -1,4 +1,4 @@
-// Row 1016's two-daemon proof: a second real KDE Connect daemon (kdeconnectcore's Daemon with its LAN link provider,
+// The two-daemon proof: a second real KDE Connect daemon (kdeconnectcore's Daemon with its LAN link provider,
 // the same core kdeconnectd runs) that plays the phone's part on a real link. A person pairs it (it asks; the person on
 // the computer accepts), then it asks for a link with kdeconnect.hotspot.request as the phone's app does, and its test
 // plugin (askerplugin.cpp) keeps the computer's answers. Built inside a copy of KDE Connect's tree, never installed.

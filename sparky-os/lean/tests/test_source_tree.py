@@ -192,7 +192,7 @@ class SourceBuildTests(unittest.TestCase):
 
 
 class GeneratedOutputs(unittest.TestCase):
-    """ORDER 352b part 4 (lane 161): Zig's install step writes every *test.zig as an empty placeholder (build.zig
+    """Zig's install step writes every *test.zig as an empty placeholder (build.zig
     blank_extensions = {"test.zig"}, lib/std/Build/Step/InstallDir.zig), so a mapped installed copy of a projected
     source is legitimately not that source. A recipe declares such outputs; nothing else is accepted."""
 
@@ -203,7 +203,7 @@ class GeneratedOutputs(unittest.TestCase):
     PROJECTED = b'test "example" {}\n'
 
     def tree(self, folder, generated=None):
-        """lane 161's reproducer (tools/reproduce-generated-test.py), with a second mapped source beside it."""
+        """The reproducer (tools/reproduce-generated-test.py), with a second mapped source beside it."""
         root = Path(folder)
         records = {}
         for name in (self.SOURCE, self.OTHER):

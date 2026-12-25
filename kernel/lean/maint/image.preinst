@@ -2,8 +2,8 @@
 
 set -e
 
-# Maintainer scripts of the image package, as Debian's linux-image-7.2.11+deb14-amd64 writes them
-# (ORDER 222): linux-base's linux-run-hooks runs the hooks of /etc/kernel and /usr/share/kernel and stops
+# Maintainer scripts of the image package, as Debian's linux-image-7.2.11+deb14-amd64 writes
+# them: linux-base's linux-run-hooks runs the hooks of /etc/kernel and /usr/share/kernel and stops
 # at the first failure, linux-update-symlinks keeps /vmlinuz, /initrd.img and their .old links, and
 # linux-check-removal asks before the running kernel is removed. kernel/lean/stage.sh puts the
 # release in place of @RELEASE@ and debhelper adds the module dependency map (depmod) at #DEBHELPER#.

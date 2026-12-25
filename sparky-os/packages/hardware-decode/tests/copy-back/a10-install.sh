@@ -1,7 +1,7 @@
 #!/bin/bash
 # Copyright 2026 Daniel Campos Ramos. SPDX-License-Identifier: GPL-3.0-or-later
-# Installs the ORDER 234 cohort from its kit directory on the machine under
-# test (the main session runs it on the A10): the packages it needs, and
+# Installs the cohort from its kit directory on the machine under
+# test (an A10 laptop): the packages it needs, and
 # every other package of the kit that is already installed, so nothing new
 # arrives besides them. Checks the kit's SHA256SUMS first and prints the
 # installed versions and the GPU capabilities afterwards. Needs sudo -n.

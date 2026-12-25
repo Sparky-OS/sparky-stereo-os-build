@@ -149,7 +149,7 @@ def drop_relation(value, name):
     """The relation list without the entries naming `name`. NVIDIA's nvidia-kernel-support Provides, Conflicts and Replaces
     nvidia-detect because NVIDIA's own nvidia-detect is an empty transitional package; on Debian nvidia-detect is the real
     detector (/usr/bin/nvidia-detect, which Hardware Setup runs), shares no file with nvidia-kernel-support, and must stay:
-    with the Provides, apt 3.3's dist-upgrade replaced it with this package, which has no such command (ORDER 390)."""
+    with the Provides, apt 3.3's dist-upgrade replaced it with this package, which has no such command."""
     kept = [entry for entry in (e.strip() for e in value.split(',')) if entry and entry.split(' ')[0].split(':')[0] != name]
     return ', '.join(kept)
 

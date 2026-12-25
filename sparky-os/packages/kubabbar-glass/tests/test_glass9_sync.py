@@ -87,7 +87,7 @@ check("look applied, Charcoal missing: the bold free fallback and the lavender t
 check("cascade without own fonts gives the look's font", read(h, "kdeglobals", "General", "font") == font,
       {"cascaded": read(h, "kdeglobals", "General", "font")})
 
-# 3. the person's own fonts (Daniel's kind of settings) stay untouched and win
+# 3. the person's own fonts stay untouched and win
 h = home(False)
 (h / ".config/kdeglobals").write_text(DANIEL_LIKE)
 before = sha(h / ".config/kdeglobals")

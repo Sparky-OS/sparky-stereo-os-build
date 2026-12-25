@@ -6,7 +6,7 @@ the order it is first seen across the inputs. A dynamic probe's byte array of si
 address too and gets the same name as its colon form. The mapping lives in memory only: it is never printed or written, so
 an output names which frames went to the same peer without saying who the peer is.
 
-A record message the probe mt1019_mcusend captured (continuation 11) is rewritten into its decoded fields (rec=1 a
+A record message the probe mt1019_mcusend captured is rewritten into its decoded fields (rec=1 a
 station record, rec=2 a BSS record, then wcid, phy_type, legacy ... as read-trace.py's mcu_record() names them, and
 the peer or BSSID it holds as an address that the pass above renames): no byte of the message reaches the output.
 

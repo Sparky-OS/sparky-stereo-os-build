@@ -8,7 +8,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 out=$(realpath -m "$1")
 input=$(realpath "$2")
 toolkit=$(realpath "$3")
-# ORDER 421: the source's date is the recipe's, the date of its own changelog entry: no clock, zone, umask or checkout time
+# The source's date is the recipe's, the date of its own changelog entry: no clock, zone, umask or checkout time
 # reaches the bytes (SOURCE_DATE_EPOCH for dpkg-source's tar times, debian/ and its include-binaries normalized before each dpkg-source -b).
 entry_date=$(sed -n 's/^ -- [^>]*>  //p' "$HERE/changelog-stereo3d46.txt" | head -1)
 SOURCE_DATE_EPOCH=$(date -u -d "$entry_date" +%s)
@@ -31,7 +31,7 @@ for patch in "$HERE"/patches/s44-*.patch "$HERE"/patches/s45-*.patch "$HERE"/pat
     cp "$patch" "debian/patches/$name"
     printf '%s\n' "$name" >> debian/patches/series
 done
-# ORDER 451: the patches of ours, for the copyright file (provenance.sh): read from each patch's header, a carried upstream
+# The patches of ours, for the copyright file (provenance.sh): read from each patch's header, a carried upstream
 # commit (s41-0001) stays its author's
 python3 "$toolkit/repo/provenance-files.py" . 's??-????-*.patch'
 dpkg-source --before-build .
@@ -41,7 +41,7 @@ import sys
 p = Path('debian/changelog')
 old = p.read_text()
 assert old.startswith('kwin (4:6.7.4-2+stereo3d43) unstable;')
-# +stereo3d44 (ORDER 418) and +stereo3d45 (ORDER 424) were never published on their own: this source carries their entries and patches, then +stereo3d46
+# +stereo3d44 and +stereo3d45 were never published on their own: this source carries their entries and patches, then +stereo3d46
 entry44 = Path(sys.argv[1]).read_text()
 entry45 = Path(sys.argv[2]).read_text()
 entry46 = Path(sys.argv[3]).read_text()

@@ -1,7 +1,7 @@
-"""C-family files are qualified in the mode their consumer reads them in (ORDER 352a): assembler sources and
+"""C-family files are qualified in the mode their consumer reads them in: assembler sources and
 headers the assembler preprocessor reads (GCC -x assembler-with-cpp), and files whose directives this host's
 GCC checks or runs in conditional groups only other targets take, where the token and directive stream every
-consumer reads is proved by clang's raw lexer. Two reproducers from lanes 161 and 346d are below in miniature:
+consumer reads is proved by clang's raw lexer. Two reproducers are below in miniature:
 glibc's aarch64 sysdep.h (assembler immediates `#3` in macros GCC refuses as C) and OpenZFS's
 vdev_raidz_math_powerpc_altivec.c (a `#pragma GCC target("altivec")` amd64 GCC runs even inside
 `#if defined(__powerpc__)`)."""

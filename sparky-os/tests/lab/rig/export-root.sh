@@ -1,6 +1,6 @@
 #!/bin/bash
 # export-root.sh IMAGE DIR: unpacks an image's file system into DIR (the guest shares it read only over 9p).
-# Needs DOCKER_HOST (the lane socket). The temporary container is lab22-export-root, removed after.
+# Needs DOCKER_HOST (the container socket). The temporary container is lab22-export-root, removed after.
 set -euo pipefail
 IMG=$1 DIR=$2
 : "${DOCKER_HOST:?set DOCKER_HOST}"

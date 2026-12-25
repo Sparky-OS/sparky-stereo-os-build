@@ -4,13 +4,13 @@
 # Builds the edition's ktextaddons for amd64 with no network, in the image builder.sh made (Debian's build dependencies,
 # the edition's tree pinned first, the Lean Code tools): build.sh as an ordinary user, then its release gate, whose link
 # gate reads a local signed archive (sparky-os/repo/link-gate-offline-archive.py's layout: sources.json with file:
-# sources, the edition's published tree as file:/round) (row 1229, after kamoso's build-amd64.sh).
+# sources, the edition's published tree as file:/round) (after kamoso's build-amd64.sh).
 # Usage: build-amd64.sh WORK SOURCE_DIR ARCHIVE
 #   WORK        a new folder; the stage lands in WORK/out (the source closure, the build record, SHA256SUMS), the logs in WORK
 #   SOURCE_DIR  the folder holding Debian's ktextaddons_2.3.0-2.dsc and its archives (build.sh checks the sum)
 #   ARCHIVE     the link gate's offline archive: sources.json, its keyrings and the file: archives it names
 # IMAGE (required): the builder image. SPARKY_EDITION_REPO (required): the edition's published tree, mounted at /round.
-# SPARKY_BUILD_CONTAINER (the container's name; a lane gives its prefix), SPARKY_CONTAINER_IDS (optional): a file that
+# SPARKY_BUILD_CONTAINER (the container's name; a caller gives its prefix), SPARKY_CONTAINER_IDS (optional): a file that
 # receives the container's full ID before it is removed. JOBS (default 4).
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd -P)

@@ -49,7 +49,7 @@ sys.path.insert(0, str(HERE))
 from lean import debian_prepare  # noqa: E402
 import reproducible  # noqa: E402
 
-STAMP = None  # the source's date (ORDER 421): SOURCE_DATE_EPOCH or --source-date-epoch, set in main()
+STAMP = None  # the source's date: SOURCE_DATE_EPOCH or --source-date-epoch, set in main()
 
 NAME = 'Daniel Ramos (Capitain Jack)'
 MAIL = 'Capitain_Jack@yahoo.com'
@@ -60,7 +60,7 @@ def parse(root, field):
 
 
 def entry(name, version, items):
-    # the date is the recipe's (STAMP), UTC; never the clock (ORDER 421)
+    # the date is the recipe's (STAMP), UTC; never the clock
     # whole words only: a name such as dpkg-stereo or a long path is never split across lines
     body = '\n'.join(textwrap.fill(i, width=79, initial_indent='  * ', subsequent_indent='    ',
                                    break_on_hyphens=False, break_long_words=False) for i in items)

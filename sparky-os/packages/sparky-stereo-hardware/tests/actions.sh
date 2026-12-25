@@ -115,7 +115,7 @@ refute() { if "$@"; then echo "FAIL: $*"; exit 1; fi; }
 line_of() { grep -nFx "$1" "$calls" | head -n1 | cut -d: -f1; }
 no_hand_files() { [[ ! -e "$ROOT/etc/apt/sources.list.d/sparky-stereo-cuda.sources" && ! -e "$ROOT/etc/apt/preferences.d/91sparky-stereo-cuda" && ! -e "$ROOT/etc/apt/keyrings/sparky-stereo-cuda.gpg" ]]; }
 # fails_with PATTERN COMMAND...: the command returns non-zero, prints an ERROR line matching PATTERN, and says nothing of a
-# fallback (since 0.1.16 none exists: Daniel, 2026-11-01, "nothing we do should silently fail or have a fall back")
+# fallback (since 0.1.16 none exists)
 fails_with() {
 	local pattern=$1; shift
 	if "$@" >"$T/out"; then echo "FAIL: $* succeeded"; cat "$T/out"; exit 1; fi
@@ -213,7 +213,7 @@ done
 module_version=615.71.09-2+stereo3d4
 echo 'PASS NVIDIA driver version follows the module (a new version, a Lean Code build); a module without our suffix stops the setup and says so'
 # a transaction that fails: "half done" only when dpkg really stopped part way; a download that failed, and a run that
-# stopped before installing anything, are said as what they are (ORDER 675, continuation 3)
+# stopped before installing anything, are said as what they are
 fail_install=1 audit='The following packages are only half configured, probably due to problems configuring them'
 fails_with 'NVIDIA: the driver.s installation stopped part way' setup_nvidia
 audit='' fetch_fail=1
@@ -252,11 +252,11 @@ cmp "$T/expected-runtime-rules" "$ROOT/etc/udev/rules.d/80-sparky-stereo-nvidia-
 [[ $(grep -c '^ACTION=="unbind"' "$T/expected-runtime-rules") == 2 ]]
 echo 'PASS laptop RTD3 requires a successful driver transaction and repeats without duplicating rules'
 
-# NVIDIA's 580 driver for Maxwell, Pascal and Volta (ORDER 354): its own lock first, in a transaction of its own, then the
+# NVIDIA's 580 driver for Maxwell, Pascal and Volta: its own lock first, in a transaction of its own, then the
 # index, the preflight and the exact driver, downgrades allowed (the image's 615 user space goes back to 580); the CUDA
 # repository package comes with the lock (NVIDIA's EGL platform libraries, which the 580 driver needs at NVIDIA's epoch, are
-# there; milestone 2), and no RTD3 (it needs Turing or newer), even with the plan's laptop line still there from the case above.
-# The edition carries NVIDIA's 580 user space at the module's own version (milestone 2), so the driver is named at it.
+# there), and no RTD3 (it needs Turing or newer), even with the plan's laptop line still there from the case above.
+# The edition carries NVIDIA's 580 user space at the module's own version, so the driver is named at it.
 LEGACY_V=580.196.07-1+sparky2+lc1
 LEGACY_LINE="DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-suggests install --allow-downgrades nvidia-driver=$LEGACY_V $LEGACY_MODULE libnvcuvid1=$LEGACY_V nvidia-vaapi-driver"
 LEGACY_SIMULATE="DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-suggests --allow-downgrades --simulate install nvidia-driver=$LEGACY_V $LEGACY_MODULE libnvcuvid1=$LEGACY_V nvidia-vaapi-driver"

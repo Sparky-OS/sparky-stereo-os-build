@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/18
 # Copyright 2026 under the GNU GPL3 License
-# The notice of upstream's own copy through the problems engine (ORDER 108 milestone 14), on the packages as built. Inside a plain container as root (no systemd, so no
+# The notice of upstream's own copy through the problems engine, on the packages as built. Inside a plain container as root (no systemd, so no
 # service is ever started and nothing reaches a device); run like systemd-proof.sh: /new the folder of the 5.1.2-2 build output, /old the folder of the 5.1.2-1 debs
 # (the red side), /engine the folder with sparky-stereo-problems_*.deb, /pkg this package's tests folder's parent (for notice-lang.py). The copy of upstream is a
 # plain file where upstream's makefile puts its daemon.

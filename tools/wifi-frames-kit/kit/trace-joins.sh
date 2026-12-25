@@ -115,8 +115,8 @@ wanted=(
 #   abortroc, roctimer, rocwork, rocabortsync: the ROC's ends; hwscan, cancelscan, schedscan: scans in the firmware;
 #   addbss, adddev, staupdate: the BSS, device and station records; drvown, fwown: low-power hand-overs
 #   txdone  the firmware's TX_DONE event's own fields (pid, status, tx count, rate, power, reason, delay): for a
-#           frame that succeeded the record words passed to mt7921_mac_add_txs can be all zero (row 1019, second
-#           continuation), so the result is read here
+#           frame that succeeded the record words passed to mt7921_mac_add_txs can be all zero, so
+#           the result is read here
 #   rx      every received beacon and probe response: frequency, band, signal and the two chains' levels
 #   efuse   the firmware's answer to the driver's efuse read (MCU_EXT_QUERY(EFUSE_ACCESS), 0x101ed, at
 #           mt7921_mcu_parse_response()'s entry: the payload after the 36-byte struct mt76_connac2_mcu_rxd is
@@ -169,7 +169,7 @@ probe_filter() {
 	mt1019_mcusend) echo '(cmd == 131075 && stag == 0) || (cmd == 131074 && (btag == 0 || btag == 2))' ;;
 	esac
 }
-# The records the driver sends the firmware about the peer, with their content (row 1019, continuation 7):
+# The records the driver sends the firmware about the peer, with their content:
 #   starec  every station record (mt76_connac_mcu_sta_cmd, mt76_connac_mcu.c:1094): the station entry's index, enable,
 #           the state (0 none, 1 auth, 2 assoc, 3 port secure: enum mt76_sta_info_state), newly, and the peer's
 #           address from struct ieee80211_sta (addr at offset 0; mt7921 passes the sta itself, mt7921/mcu.c:1080-1095;
@@ -180,7 +180,7 @@ probe_filter() {
 #           interface type (2 station, 3 access point), the BSSID (vif->bss_conf.bssid, :1692) and the channel's
 #           frequency from the channel context (ctxfreq; 0 when there is none) and the radio's (phyfreq)
 #   The addresses print as {0x2,0x0,...}: maskmap.py names them like every other address ("card", "addr-N").
-#   mcusend the records' own bytes as the firmware gets them (continuation 11): every unified BSS_INFO_UPDATE
+#   mcusend the records' own bytes as the firmware gets them: every unified BSS_INFO_UPDATE
 #           (0x20002) and STA_REC_UPDATE (0x20003) message entering mt76_mcu_skb_send_and_get_msg (mt76/mcu.c:72), its
 #           length and its first 256 bytes; read-trace.py decodes the station record's PHY, rate and state TLVs and the
 #           BSS record's basic and RLM TLVs (PHY type, basic rates, legacy rates, PHY mode, non-HT basic PHY, band,
@@ -189,7 +189,7 @@ probe_filter() {
 #           TLV, so a key (mt76_connac_mcu_add_key: the key TLV first) or a beacon's content is never captured; and
 #           maskmap.py rewrites each captured message into its decoded fields before anything is written, so no raw
 #           byte of it reaches an output
-#   mcucmd  every command the driver sends the firmware (row 1019, continuation 19), the same function as mcusend but
+#   mcucmd  every command the driver sends the firmware, the same function as mcusend but
 #           without a filter and without a byte of the message: its id (cmd), length, whether the driver waits for an
 #           answer, and the two words where a unified BSS record (offset 4) or station record (offset 8) has its first
 #           TLV tag, so a beacon template upload (BSS_INFO_UPDATE, tag 7) shows as a tag and its content is never

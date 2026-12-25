@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/09, last update 2026/11/14
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS: the next +lc1 source of mesa, +stereo3d22 (ORDER 561): the +stereo3d21+lc1 source unpacked, patch 0038
+# Sparky Stereo OS: the next +lc1 source of mesa, +stereo3d22: the +stereo3d21+lc1 source unpacked, patch 0038
 # appended to its series, the glx-pair-copied test added to debian/tests, the two problems' messages (lang/) as debian/lang,
 # debian/control, control.in and rules changed for sparky-stereo-problems (debian-changes.py: build dependency, dependency
 # and journal catalogs on amd64, the meson option on every architecture), a postrm that ends the package's problems, and the

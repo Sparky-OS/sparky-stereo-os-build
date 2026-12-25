@@ -71,10 +71,9 @@ bool Resolver::holdsPartnersModel(const Gpu &gpu)
 
 Resolution Resolver::resolvePartnersAutomatic() const
 {
-    // ORDER 70, the main session's ruling of 2026-11-21: a record measured on the machine decides (the A10: the Carrizo,
-    // 3.73 tokens a second against the Hainan's 3.17 and the processor's 3.43, the whole model in its memory against 12%);
-    // on a machine without one, a card whose own memory cannot hold the model the page proposes is not Automatic's pick.
-    // The order below is the lane's reading for Daniel to read, not his words.
+    // A record measured on the machine decides (the A10, 2026-11-21: the Carrizo, 3.73 tokens a second against the
+    // Hainan's 3.17 and the processor's 3.43, the whole model in its memory against 12%); on a machine without one, a
+    // card whose own memory cannot hold the model the page proposes is not Automatic's pick.
     const int measured = partnersMeasuredIndex();
     if (measured >= 0) {
         return make(measured, u"measured"_s);
@@ -135,7 +134,7 @@ int Resolver::presentingIndex() const
         return measured;
     }
     // Not measured here: the discrete GPU, which libplacebo also prefers, and which drew 3D film with far
-    // fewer dropped frames than the integrated GPU that drives the screens on the A10 (ORDER 234)
+    // fewer dropped frames than the integrated GPU that drives the screens on the A10
     const int discrete = firstOfKind(GpuKind::Discrete);
     return discrete >= 0 ? discrete : mainIndex();
 }
@@ -249,10 +248,10 @@ int Resolver::firstOfKind(GpuKind kind) const
 
 QString Resolver::automaticTarget(Category category, PowerProfile profile, bool stereo)
 {
-    // Daniel, 2026-10-24, split by kind: players, games and any program while it presents 3D draw on the GPU
+    // Split by kind: players, games and any program while it presents 3D draw on the GPU
     // measured best on the machine whatever the power profile, battery included; browsers follow the power
-    // profile; other programs stay on the GPU that draws the desktop. The person's choice wins over it
-    // ORDER 70: the partners' card is Automatic as players and games are, the measured best card (the accepted Partners
+    // profile; other programs stay on the GPU that draws the desktop. The person's choice wins over it.
+    // The partners' card is Automatic as players and games are, the measured best card (the accepted Partners
     // page design, 2026-11-21)
     if (category == Category::Players || category == Category::Games || category == Category::Partners || stereo) {
         return u"measured"_s;
@@ -344,9 +343,9 @@ Resolution Resolver::resolveGpu(const QString &choice) const
 Resolution Resolver::resolveChoice(const QString &choice, Category category, bool stereo) const
 {
     // The person's own GPU, by its id or its kind, is kept or said to be unusable, also when one GPU or none is left: another
-    // GPU is only ever an explicit choice of theirs (Daniel, 2026-11-01)
+    // GPU is only ever an explicit choice of theirs
     if (choice == u"cpu"_s) {
-        // the partners' card set to the processor only (ORDER 70): no GPU, and nothing missing
+        // the partners' card set to the processor only: no GPU, and nothing missing
         Resolution resolution;
         resolution.reason = u"cpu"_s;
         resolution.isMain = false;

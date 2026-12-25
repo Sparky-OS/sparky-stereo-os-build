@@ -1,7 +1,7 @@
-# Candidate patch for the upstream study (media-on-dmo lane, 2026-10-08). Against FFmpeg 9.0.2, libavformat/mov.c (the reader half).
+# Candidate patch for the upstream study (2026-10-08). Against FFmpeg 9.0.2, libavformat/mov.c (the reader half).
 # STATUS: compiled in a minimal FFmpeg 9.0.2 (demuxers mov and matroska, muxers mp4/matroska/null, ffmpeg, ffprobe; tiny-build/)
 #   and run on the four probe files and on 15 Matroska fixtures remuxed to MP4: tiny-build/test-result.txt. FATE (fate-mov*) was NOT run.
-#   Not submitted anywhere (Daniel, 2026-10-08: new upstream submissions are held). Not in our FFmpeg patch set.
+#   Not submitted anywhere (new upstream submissions are held). Not in our FFmpeg patch set.
 #
 # Subject: avformat/mov: keep the st3d packing when vexu/eyes is read, in either order
 #

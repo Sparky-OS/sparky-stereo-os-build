@@ -19,7 +19,7 @@ with a side effect on read). No module load, no restart.
 Output: FILE with one line per 16 bytes, "ADDRESS  bytes...", and a last line counting the non-zero words. Any place
 the card's own address (its permanent one, from sysfs) would appear is blanked.
 
-The path is proved in every run before anything else is read (continuation 6: three runs of the first form returned
+The path is proved in every run before anything else is read (three runs of the first form returned
 only zeros, the whole 0x7c050000 page included, and a zeros-only read proves nothing). Two control words, read through
 the same regidx/regval path and the same L1 remap, first and again last:
   MT_HW_CHIPID 0x70010200 (mt792x_regs.h:429): the driver reads it at probe through the L1 window for its

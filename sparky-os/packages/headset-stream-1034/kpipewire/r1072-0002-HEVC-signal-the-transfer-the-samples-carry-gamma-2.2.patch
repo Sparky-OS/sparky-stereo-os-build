@@ -4,9 +4,9 @@ Description: HEVC: signal the transfer the samples carry, gamma 2.2
  stream's VUI said BT.709. Signal gamma 2.2 (ITU-T H.273 table 3,
  TransferCharacteristics 4), so a receiver that manages colour reads the
  samples as what they are; a receiver that shows the samples as they are is
- unchanged. Row 1072; the label is the lane's reading, not a recorded design.
+ unchanged.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
-Origin: vendor, Sparky Stereo OS (row 1072)
+Origin: vendor, Sparky Stereo OS
 Forwarded: no
 Last-Update: 2026-12-05
 Assisted-by: Claude Opus 5.5

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sparky Stereo OS: the +stereo3d13+lc1 source of plasma-wayland-protocols (queue row 121) from the published +stereo3d12+lc1
+# Sparky Stereo OS: the +stereo3d13+lc1 source of plasma-wayland-protocols from the published +stereo3d12+lc1
 # source: overlay-stereo3d13 adds s13-0001 (kde_stereo_content_v1 version 7, the element_limit event).
 # Created by Daniel Ramos (Capitain Jack) 2026/11/26. Copyright 2026 under the GNU GPL3 License.
 # Usage: prepare-source-13.sh INPUT_DIR OUT_DIR TOOLKIT   (INPUT_DIR holds the +12+lc1 .dsc and its files; TOOLKIT is sparky-os)

@@ -37,7 +37,7 @@ if [ "$(locale charmap 2>/dev/null)" != UTF-8 ]; then
 	echo "PJeOffice Pro: the locale in effect (${LC_ALL:-${LANG:-C}}) is not a UTF-8 locale the system has; the program runs with C.UTF-8" >> "$STATE/signer.log"
 	export LC_ALL=C.UTF-8
 fi
-# The token's software (row 498): the PKCS#11 library the hardware layer decided for the token connected, or last used, is handed to
+# The token's software: the PKCS#11 library the hardware layer decided for the token connected, or last used, is handed to
 # the signer through signer4j's own PKCS11_DRIVER (a folder holding pkcs11.so), so a token module that the signer's built-in list
 # does not name (Dexon's DXSafe) is found without a path set by hand, and a token's software removed later is no longer handed over.
 # The person's own list.a3 in the signer's settings is never touched. p11-kit's proxy is not handed over: its trust module would

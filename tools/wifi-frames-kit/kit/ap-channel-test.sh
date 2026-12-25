@@ -2,8 +2,8 @@
 # ap-channel-test.sh --iface IF [--role ROLES] [--channels "149 36 44 1"] [--joins N] [--timeout S] [--deadline S]
 #                    [--lock-wait S] [--security wpa2|transition] [--out DIR] [--no-probes]
 #                    [--peer-cmd 'COMMAND'] [--mirror-cmd 'COMMAND'] [--profile NAME --ap LABEL=BSSID ...]
-# The card's 5 GHz fault, told apart per channel and per role, for one module set, in one command (row 1019,
-# continuation 4). ROLES is a comma list of:
+# The card's 5 GHz fault, told apart per channel and per role, for one module set, in one
+# command. ROLES is a comma list of:
 #   ap      the card as access point on each channel (ap-test.sh), the A10 joining it (--peer-cmd: peer-join.sh on
 #           the A10, which takes the A10's bench lock); the record (trace-joins.sh) runs around each channel, the
 #           card's counters and power table are read while the access point is up, before the first join and after

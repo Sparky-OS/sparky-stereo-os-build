@@ -5,7 +5,7 @@ set -euo pipefail
 unset DISPLAY WAYLAND_DISPLAY XAUTHORITY DBUS_SESSION_BUS_ADDRESS
 export DEBIAN_FRONTEND=noninteractive
 # The caller mounts /etc/ssl/certs/ca-certificates.crt at /run/host-ca.crt and tools/https-only-apt.sh at /run/https-only-apt.sh, both
-# read-only (ORDER 400, CVE-2026-109518); without them this stops here with the helper's own message.
+# read-only (CVE-2026-109518); without them this stops here with the helper's own message.
 sh /run/https-only-apt.sh
 case "$PHASE" in before|after|publication) ;; *) echo 'unknown install phase' >&2; exit 2;; esac
 trap 'chown -R 1000:1000 /w' EXIT

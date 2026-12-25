@@ -1,9 +1,9 @@
 Description: kscreen-doctor: the colorIntensity verb and line
- Row 687: output.NAME.colorIntensity.PERCENT (0 to 200, 100 as the colours
+ output.NAME.colorIntensity.PERCENT (0 to 200, 100 as the colours
  are) for an output with the capability, and the line Color intensity: N%
  in the output list.
 Author: Daniel Campos Ramos
-Origin: other, Sparky-OS row 687
+Origin: other, Sparky Stereo OS
 Forwarded: not-needed
 Last-Update: 2026-12-11
 ---
@@ -15,7 +15,7 @@ diff -ruN a/src/doctor/doctor.cpp b/src/doctor/doctor.cpp
                      output->setTransmissionSize(size);
                      m_changed = true;
 +                } else if (ops.count() == 4 && subcmd == "colorIntensity") {
-+                    // row 687: how intense the output's colours are, in percent: 100 as they are, 0 grey, up to 200
++                    // How intense the output's colours are, in percent: 100 as they are, 0 grey, up to 200
 +                    bool ok = false;
 +                    const uint percent = ops[3].toUInt(&ok);
 +                    if (!ok || percent > 200) {

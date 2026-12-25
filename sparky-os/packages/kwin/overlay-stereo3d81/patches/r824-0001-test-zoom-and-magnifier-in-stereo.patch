@@ -50,8 +50,8 @@ index 0000000..67255ae
 +{
 +
 +/**
-+ * Zoom and the Magnifier on a stereo output (Daniel, 2026-10-11: "Zoom: a magnifier mode ("Lupa", "Bring up") whose area comes
-+ * toward the viewer; plain zoom keeps constant parallax").
++ * Zoom and the Magnifier on a stereo output: the magnifier's area comes toward the viewer, and plain zoom keeps a constant
++ * parallax.
 + *
 + * Plain Zoom enlarges the picture and keeps every level as far apart between the eyes as at 1x: a window a layer behind the screen,
 + * the active window at the screen and a menu at the popped limit have the same parallax at 1x, 2x and 4x, while their pictures grow
@@ -387,7 +387,7 @@ index 0000000..67255ae
 +    QVERIFY2(std::abs(active->parallax()) <= rounding, qPrintable(QStringLiteral("active window %1, expected 0").arg(active->parallax())));
 +    QVERIFY2(std::abs(menu->parallax() - s_popped) <= rounding, qPrintable(QStringLiteral("menu %1, expected %2").arg(menu->parallax()).arg(s_popped)));
 +    // exactly as at 1x: the eye would have to be drawn at the zoomed resolution, which the zoom's pattern upscaler and pixel grid
-+    // (they read the picture at the output's resolution) cannot take; row 824 leaves it open
++    // (they read the picture at the output's resolution) cannot take; that stays open
 +    if (zoom > 1) {
 +        QEXPECT_FAIL("", "a level's shift is rounded to a whole pixel of the picture the zoom enlarges (row 824, open)", Continue);
 +    }

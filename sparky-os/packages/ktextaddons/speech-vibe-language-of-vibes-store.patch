@@ -3,8 +3,8 @@ Description: Vibe engine: the language Vibe names, or the model's own choice
  (or "automatic"). Vibe 3.3.5's server passes that field to its whisper-rs engine, whose
  full() detects the language and returns before any decoding when detect_language is
  set (server/crates/whisper-rs/src/full.rs), so every such dictation was answered with
- an empty text and said as "Vibe heard no speech in the recording.". Measured by the
- main session on a test machine with the real model: the same recording gave the right
+ an empty text and said as "Vibe heard no speech in the recording.". Measured
+ on a test machine with the real model: the same recording gave the right
  text with language=en and with neither field, and {"text":""} with detect_language=true.
  .
  The engine now sends a language only when Vibe's settings name one; with none, or
@@ -17,7 +17,7 @@ Description: Vibe engine: the language Vibe names, or the model's own choice
  plugin test reads the language from Vibe's store through the plugin interface: none,
  automatic, and Portuguese as the control.
  .
- Ported to 2.3.0 (row 1229): applies unchanged.
+ Ported to 2.3.0: applies unchanged.
 Author: Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
 Forwarded: no
 Last-Update: 2026-12-13

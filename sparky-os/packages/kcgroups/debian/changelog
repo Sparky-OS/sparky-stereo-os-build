@@ -10,10 +10,10 @@ kcgroups (5.73.0+git20260320.d106f1c-2) unstable; urgency=medium
   * No-change rebuild of 5.73.0+git20260320.d106f1c-1 for the Lean Code toolkit
     0.1.20 of build-repo main 29f2ebc: C and C++ files lose their comment-only
     lines, with no #line directive and no empty line where a comment was; dpkg-
-    stereo --resolve finds a lean line's authored line by its content (ORDER
-    334).
+    stereo --resolve finds a lean line's authored line by its
+    content.
   * Built fresh from this source: its C and C++ sources projected again before
-    compilation and its payload sealed by toolkit 0.1.20 (ORDER 311).
+    compilation and its payload sealed by toolkit 0.1.20.
 
  -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sun, 01 Nov 2026 04:49:07 -0300
 

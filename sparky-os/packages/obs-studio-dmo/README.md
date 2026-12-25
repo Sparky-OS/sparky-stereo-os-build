@@ -4,7 +4,7 @@ deb-multimedia's `obs-studio-dmo` 1:33.0.3-dmo2 (Christian Marillat; OBS 33.0.3,
 On 33.0.1-dmo2, `+stereo3d1` carried 0001 to 0007, `+stereo3d2` 0001 to 0013 and `+stereo3d3` 0001 to 0014.
 deb-multimedia's source is named by its sums in `sources.sha256` (the `.dsc` and its three files); `inner.sh` checks them before it unpacks anything.
 
-Moved to 33.0.3 in queue row 1062, because the published `1:33.0.1-dmo2+stereo3d1` depends on libdatachannel0.24, which deb-multimedia replaced by libdatachannel0.25 and no archive carries any more:
+Moved to 33.0.3, because the published `1:33.0.1-dmo2+stereo3d1` depends on libdatachannel0.24, which deb-multimedia replaced by libdatachannel0.25 and no archive carries any more:
 
 - deb-multimedia's packaging is taken whole (the libdatachannel 0.25 build dependency, `-DENABLE_AJA=OFF`, the AJA lines of `obs-plugins.install.amd64` moved).
 - Thirteen patches apply as they are, without fuzz (0009 at offsets of one to three lines, after OBS 33.0.3's `gs_load_indexbuffer` lines in the preview).
@@ -24,7 +24,7 @@ libobs carries the main canvas's stereo layout (`obs_set_video_stereo3d()`, `obs
 Not marked, and told by `sparky-stereo-obs`: Quick Sync (no payload route written yet), OpenH264, AV1 encoders (AV1 has no frame packing message; the container still carries its mark).
 On a 2D canvas nothing changes.
 
-From `+stereo3d2` (milestone 3) a side by side canvas is drawn once per eye, and OBS's own views of it can be 3D areas:
+From `+stereo3d2` a side by side canvas is drawn once per eye, and OBS's own views of it can be 3D areas:
 
 | Patch | What it does |
 |---|---|
@@ -36,7 +36,7 @@ From `+stereo3d2` (milestone 3) a side by side canvas is drawn once per eye, and
 | 0013 | obs-ffmpeg: the custom FFmpeg output's raw callbacks and its stop share a lock on the encoder's data; a frame still being encoded after the stop met a freed encoder (SIGSEGV at the stop). Red without it: 2 crashes in 100 starts and stops with the edition's x264, 6 in 100 with deb-multimedia's; green with it: 0 in 100 with each, every file complete. obs-studio issue 14153 reports the same race seen from its other side (a frame of the previous recording in the next one) |
 | 0014 | obs-websocket: `SetVideoSettings` runs the frontend's video reset (`obs_frontend_reset_video()`, which resizes the preview and the program view) on the UI thread, by 0012's technique. Red without it: each of three requests ran `OBSBasic::ResetVideo` on "Thread (pooled)" under gdb; green with it: 4 of 4 resets on OBS's main thread. Every other request handler of obs-websocket 5.7.6 was read: the frontend or the handler already queues its widget work, or it reaches no widget |
 
-OBS's own screenshots of a 3D canvas stay one picture until the stereo layer writes a marked PNG from pixels (queue row 798).
+OBS's own screenshots of a 3D canvas stay one picture until the stereo layer writes a marked PNG from pixels.
 The module `sparky-stereo-obs` sets the layout (its "Enable 3D", on by itself when the desktop is in 3D).
 Nothing of this goes to OBS: its contribution rules ask for human-written submissions only.
 

@@ -18,7 +18,7 @@ Signed-off-by: Hijae Song <hijae@naver.com>
 (cherry picked from commit ef764a9fb91f2eefc7a07a4d14aa12e1ce37e984)
 
 OGC-tag: NOT-FOR-UPSTREAM
-[ORDER 606: ported to v7.3.7: stable a7f0b47d4e ("ALSA: hda/realtek: Fix internal mic on Minisforum V3 and V3 SE", Jared Wuerzburger, upstream 72107104d4f5, v7.3.5) wrote the Minisforum V3 (SE) quirk just above the Air 1S line on two lines with a new fixup; only that context line changed, the added lines are the original ones in the same places.]
+[ported to v7.3.7: stable a7f0b47d4e ("ALSA: hda/realtek: Fix internal mic on Minisforum V3 and V3 SE", Jared Wuerzburger, upstream 72107104d4f5, v7.3.5) wrote the Minisforum V3 (SE) quirk just above the Air 1S line on two lines with a new fixup; only that context line changed, the added lines are the original ones in the same places.]
 ---
  sound/hda/codecs/realtek/alc269.c | 10 ++++++++++
  1 file changed, 10 insertions(+)

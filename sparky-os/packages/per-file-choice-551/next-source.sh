@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/14
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, ORDER 551: the next +lc1 source of dolphin, ffmpegthumbs, gwenview or kio-extras with the per-file 3D choice
+# The next +lc1 source of dolphin, ffmpegthumbs, gwenview or kio-extras with the per-file 3D choice
 # (the stereo layer's shared menu and store), after the way of ../depth-source/next-source.sh: the published +lc1 source
 # unpacked; this folder's patches appended to its series; the dependency texts and the rules line the new version
 # changes; and the plain entry, then the Lean Code entry, on top of the published history (repo/lc-successor.py
@@ -12,14 +12,14 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../../repo" && pwd)
 PKG=$1 DSC=$(readlink -f "$2") OUT=$3
-# the date of this source is its recipe's: SOURCE_DATE_EPOCH, else the last commit touching this folder (ORDER 421b)
+# the date of this source is its recipe's: SOURCE_DATE_EPOCH, else the last commit touching this folder
 SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(python3 "$REPO/reproducible.py" epoch "$HERE")}
 export SOURCE_DATE_EPOCH
 export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com
 PUBLISHED_VERSION=$(sed -n 's/^Version: //p' "$DSC")
 # Every one of the three is built against the layer that holds the store and the menu, and stops when it is older:
 # without the version in Build-Depends and CMake's own switch in the rules, an older libstereo-layer-dev is "not found",
-# CMake prints no error and the program is built without stereo (ORDER 512 found it).
+# CMake prints no error and the program is built without stereo.
 REQUIRE='-DCMAKE_REQUIRE_FIND_PACKAGE_StereoLayer=ON'
 rules=()
 case $PKG in
@@ -38,7 +38,7 @@ ffmpegthumbs)
 	rules=($'%:\n\tdh $@\n' $'%:\n\tdh $@\n\noverride_dh_auto_configure:\n\tdh_auto_configure -- '"$REQUIRE"$'\n')
 	;;
 kio-extras)
-	# +stereo3d5 (ORDER 504: the thumbnailers' versions go up) was staged and never published, with a changelog Lintian could not
+	# +stereo3d5 (the thumbnailers' versions go up) was staged and never published, with a changelog Lintian could not
 	# parse; this is the same patch on the published +stereo3d4, built against the layer that holds the per-file store
 	[ "${PUBLISHED_VERSION#*:}" = '26.04.0-1+stereo3d4+lc1' ] || { echo "kio-extras: the successor is made from +stereo3d4+lc1, not $PUBLISHED_VERSION" >&2; exit 2; }
 	NEXT=4:26.04.0-1+stereo3d5
@@ -48,7 +48,7 @@ kio-extras)
 	rules=('	dh_auto_configure -Skf6 -- -DBUILD_TESTING=OFF -DCMAKE_POLICY_VERSION_MINIMUM=3.5' "	dh_auto_configure -Skf6 -- -DBUILD_TESTING=OFF -DCMAKE_POLICY_VERSION_MINIMUM=3.5 $REQUIRE")
 	;;
 gwenview)
-	# +stereo3d9 (ORDER 504: the picture area's opaque background) was staged and never published; +stereo3d10 carries its patch too
+	# +stereo3d9 (the picture area's opaque background) was staged and never published; +stereo3d10 carries its patch too
 	[ "${PUBLISHED_VERSION#*:}" = '26.04.0-1+stereo3d8+lc1' ] || { echo "gwenview: the successor is made from +stereo3d8+lc1, not $PUBLISHED_VERSION" >&2; exit 2; }
 	NEXT=4:26.04.0-1+stereo3d10
 	PATCHES=(../viewers-504/patches/stereo-opaque-picture-background.patch gwenview-shared-per-file-choice.patch)

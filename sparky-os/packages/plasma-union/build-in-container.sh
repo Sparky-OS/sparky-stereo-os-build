@@ -1,6 +1,6 @@
 #!/bin/bash
 # Sparky Stereo OS: plasma-union 6.8.80~git20261022.2163195c-0+stereo3d2, Union master with Debian's packaging and patches/s1-*, built with Lean Code.
-# +stereo3d2 (queue row 753): s1-0013, the depth limits of a window's screen from Stereo KWin; its entry stacks on +stereo3d1's.
+# +stereo3d2: s1-0013, the depth limits of a window's screen from Stereo KWin; its entry stacks on +stereo3d1's.
 # Created by Daniel Ramos (Capitain Jack) 2026/10/23
 # Copyright 2026 under the GNU GPL3 License
 # Runs inside the Lean Code migration container; build.sh starts it. /work is the job folder, /fork the Union clone,

@@ -1,4 +1,4 @@
-"""Rows 629/802: the startup files bash reads by name are shell wherever they are installed, as /etc/skel/.bashrc was;
+"""The startup files bash reads by name are shell wherever they are installed, as /etc/skel/.bashrc was;
 sparky-stereo-console's /etc/skel/.bash_aliases is projected and keeps its authored text in the -lc-hr companion."""
 
 from pathlib import Path

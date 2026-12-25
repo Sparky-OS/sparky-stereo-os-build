@@ -9,7 +9,7 @@
 # it; never the program, the maker's scripts, rules and unit copy, the page's files or a log. /opt is only read.
 # The postinst carries them into /var/lib/openlinkhub (/usr/libexec/openlinkhub/maker-leftovers). All or nothing: when a
 # copy fails, the staging folder goes, the upgrade stops here with the reason in the person's language, and the maker's
-# package stays installed with every file, so nothing is lost; the next update tries again (queue row 766).
+# package stays installed with every file, so nothing is lost; the next update tries again.
 set -e
 #DEBHELPER#
 OPT=/opt/OpenLinkHub

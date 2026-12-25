@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A program a task only suggests (suggests.tsv) is installed by nothing on the image: it is in no list, no role row of
-roles.tsv and no integration, so it can never reach a Depends or Recommends (ORDER 575; Daniel, 2026-11-14: "keep it off by default")."""
+roles.tsv and no integration, so it can never reach a Depends or Recommends."""
 import glob
 import os
 import sys

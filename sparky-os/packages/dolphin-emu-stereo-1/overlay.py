@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Created by Daniel Ramos (Capitain Jack) 2026/11/19
 # Copyright 2026 under the GNU GPL3 License
-"""Sparky Stereo OS, ORDER 39: the changes to Debian's own debian/ of dolphin-emu 2609.b+dfsg-1: the build declares the
+"""The changes to Debian's own debian/ of dolphin-emu 2609.b+dfsg-1: the build declares the
 pair through libstereo-declare, the copyright file credits our additions after Debian's paragraphs, and Lean Code is told
 where the data package's files come from. Run in the
 unpacked source. Every replace states what it expects and stops when Debian's file is not the one this was written for."""

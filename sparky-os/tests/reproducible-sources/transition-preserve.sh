@@ -1,10 +1,10 @@
 #!/bin/bash
-# ORDER 433: a transition rebuild keeps the published source's Lean Code preserve plan (debian/sparky-lean-preserve.json), or stops.
-# ORDER 427 found packages/transition-rebuilds/build-in-container.sh writing a +stereo3d2+lc1 source without the plan the published
+# A transition rebuild keeps the published source's Lean Code preserve plan (debian/sparky-lean-preserve.json), or stops.
+# Before, packages/transition-rebuilds/build-in-container.sh was writing a +stereo3d2+lc1 source without the plan the published
 # +stereo3d1+lc1 source had: plain-from-lc.py removes the plan whatever its option, and the route never gave it back.
 # Runs packages/transition-rebuilds/prepare-lc-source.sh (the route's source half) on a small fixture: a published +lc1 source with a
 # two-pattern plan, one without a plan, and one whose plan is not in the form lean.debian_prepare writes. A copy of the script with the
-# carrying removed (--drop-plan, no --preserve-plan: what the route did before ORDER 433) must fail the same checks, so this test can fail.
+# carrying removed (--drop-plan, no --preserve-plan: what the route did in earlier versions) must fail the same checks, so this test can fail.
 # Needs dpkg-dev, devscripts (dch), python3, xz; run it in a container, not on the desktop.
 # Usage: bash transition-preserve.sh [SPARKY_OS_DIR]
 set -uo pipefail

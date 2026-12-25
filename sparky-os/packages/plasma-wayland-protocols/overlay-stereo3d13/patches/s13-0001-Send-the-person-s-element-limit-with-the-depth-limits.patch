@@ -3,7 +3,7 @@ Subject: [PATCH] Carry stereo content protocol version 7: the person's element l
 
 kde_stereo_depth_v1 gains the event element_limit at version 7: how far an
 element drawn inside a surface may lie in front of or behind what it lies on,
-in pixels of a view 1920 wide, the user's element limit (queue row 121). It
+in pixels of a view 1920 wide, the user's element limit. It
 is sent before output_width and depth_limits, which ends the group. Keep every
 request and event of the earlier versions. The contract test follows:
 version 7, the new event's form, and the events' order, which is their

@@ -117,7 +117,7 @@ QString GraphicsKcm::reasonTextOf(const QString &reason) const
         return i18nc("@info", "not measured on this computer yet");
     }
     if (reason == u"unmeasured-memory"_s) {
-        // ORDER 70: the partners' Automatic left out a card too small for the model; the Partners page says that part
+        // The partners' Automatic left out a card too small for the model; the Partners page says that part
         return i18nc("@info", "not measured on this computer yet");
     }
     return i18nc("@info", "your choice");
@@ -237,12 +237,12 @@ QVariantList GraphicsKcm::problems() const
     for (const Problem &problem : liveProblems(m_settings)) {
         add(problem);
     }
-    // the engine's records the page lists as they are kept: the video memory step, and (ORDER 467) a program that stopped
+    // the engine's records the page lists as they are kept: the video memory step, and a program that stopped
     // right after it started on its GPU, with the engine's own labels and commands
     QJsonArray kept = Problems::records({u"sparky-stereo-vram-boost"_s});
     for (const QJsonValue &value : Problems::records({u"sparky-stereo-graphics"_s})) {
         const QString key = value.toObject().value(u"key"_s).toString();
-        // (ORDER 518) and painting on the graphics card that cannot be used for a program
+        // and painting on the graphics card that cannot be used for a program
         if (key.startsWith(u"died-"_s) || key.startsWith(u"paint-"_s)) {
             kept.append(value);
         }
@@ -334,7 +334,7 @@ void GraphicsKcm::save()
     if (!m_settings.save() || !m_paint.save()) {
         m_errorText = i18nc("@info", "The graphics settings could not be saved.");
     } else if (paintChanged) {
-        // a way of painting the person changed ends what was kept about the old one (ORDER 518): the next start says
+        // a way of painting the person changed ends what was kept about the old one: the next start says
         // again what still cannot be had. An Apply that changes nothing about painting keeps what is kept
         for (const QJsonValue &value : Problems::records({u"sparky-stereo-graphics"_s})) {
             const QString key = value.toObject().value(u"key"_s).toString();
@@ -565,7 +565,7 @@ QVariantList GraphicsKcm::categories() const
 
 QVariantMap GraphicsKcm::partners() const
 {
-    // ORDER 70: the card the edition's partners compute on, one choice with the Partners page (the same key, [Render]
+    // The card the edition's partners compute on, one choice with the Partners page (the same key, [Render]
     // Partners). Automatic is the card measured best for this computer, as for players and games; Processor only is a
     // choice of this row alone. Shown with one GPU too
     const Resolver r = resolver();
@@ -668,8 +668,8 @@ QString GraphicsKcm::measuredText() const
 
 bool GraphicsKcm::copyBack() const
 {
-    // on unless the person turns it off, or the machine's record measured it worse than software there
-    // (Daniel, 2026-12-06: "if a10 can do it, so do any latter hardware"); libmedia-gpu-route 0.2.4 reads it the same way
+    // on unless the person turns it off, or the machine's record measured it worse than software
+    // there; libmedia-gpu-route 0.2.4 reads it the same way
     return m_settings.copyBack().value_or(m_record.copyBack.value_or(true));
 }
 
@@ -812,9 +812,8 @@ void GraphicsKcm::setAppPreference(const QString &id, int preference)
     }
 }
 
-// Paint windows (ORDER 518). The three ways stay the person's choice (Daniel, 2026-11-12: "keep as a option"); Automatic is
-// the way measured for that kind of program on this machine (Daniel, 2026-10-23: "our measured defaults out of the box,
-// every choice the user's"), and the processor where nothing was measured, which is how every Qt paints
+// Paint windows. The three ways stay the person's choice; Automatic is the way measured for that kind of program on this
+// machine, and the processor where nothing was measured, which is how every Qt paints
 QString GraphicsKcm::wayLabel(PaintWay way) const
 {
     switch (way) {
@@ -852,11 +851,11 @@ QString GraphicsKcm::paintNowText(const PaintResolution &resolution) const
     if (resolution.chosen) {
         return i18nc("@info %1 is a way of painting windows, %2 the reason", "Now: %1, %2", wayLabel(resolution.way), i18nc("@info", "your choice"));
     }
-    // Automatic for a kind is each program's own (Daniel, 2026-11-13: "I want the automatic per program for sure")
+    // Automatic for a kind is each program's own
     return i18nc("@info", "Now: each program as it was measured on this hardware. A program not measured here is painted by the processor.");
 }
 
-// Why a program's windows are painted the way they are, said for each program (ORDER 554)
+// Why a program's windows are painted the way they are, said for each program
 QString GraphicsKcm::paintWhyText(const PaintResolution &resolution) const
 {
     if (!resolution.problem.isEmpty()) {

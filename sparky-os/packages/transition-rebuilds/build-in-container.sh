@@ -8,7 +8,7 @@
 # tree's sparky-os folder, /repo the edition's published tree (read only) and /archive the link gate's sources.json with
 # the public keyrings it names. DSC names the published .dsc, DSC_SHA256 its checksum, PLAIN_OPTIONS the
 # plain-from-lc.py option the source's shape needs (empty, --edition-entry, --lc-successor or --no-build-depends). The source's
-# preparation (plain source, entry, +lc1 source, the published Lean Code preserve plan carried over) is prepare-lc-source.sh (ORDER 433).
+# preparation (plain source, entry, +lc1 source, the published Lean Code preserve plan carried over) is prepare-lc-source.sh.
 trap 'chown -R 1000:1000 /work' EXIT
 set -euo pipefail
 : "${SOURCE_DATE_EPOCH:?a source is dated by its recipe, never by the clock: run this through build-provenance.sh (sparky_provenance_init) or export SOURCE_DATE_EPOCH}" "${SOURCE_DATE_RFC2822:?see SOURCE_DATE_EPOCH}"

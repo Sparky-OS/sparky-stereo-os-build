@@ -3,14 +3,14 @@
 # Copyright 2026 under the GNU GPL3 License
 # Tests the installed drop-ins and sparky-stereo-service-defaults with fakes for ip, systemctl and journalctl; each
 # check can fail. Run as root in a throwaway container with the package installed (never on a real system: the cases
-# put fake programs first on PATH). Each ORDER 346c case fails on 0.1.2+lc1.
+# put fake programs first on PATH). Each such case fails on 0.1.2+lc1.
 # Last update 2026/11/02
 FAILS=0
 SD=${SD:-/usr/lib/systemd/system}
 LANGDIR=${SPARKY_SERVICE_DEFAULTS_LANGDIR:-/usr/share/sparky/sparky-stereo-service-defaults}
 T=${T:-sparky-stereo-service-defaults}
 ok() { if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; FAILS=$((FAILS + 1)); fi; }
-# the problems are kept by the engine (sparky-stereo-problems, ORDER 350) under a root of the case's own
+# the problems are kept by the engine (sparky-stereo-problems) under a root of the case's own
 fresh() { SPARKY_STEREO_ROOT=$(mktemp -d); export SPARKY_STEREO_ROOT; }
 rec() { echo "$SPARKY_STEREO_ROOT/var/lib/sparky-stereo-problems/sparky-stereo-service-defaults_$1.json"; }
 kept() { [ -s "$(rec "$1")" ] && grep -q "\"message\":\"$2\"" "$(rec "$1")"; }
@@ -92,7 +92,7 @@ printf "couldn't open library: /usr/lib/softhsm/libsofthsm2.so: cannot open shar
 out=$(PATH=$F:$PATH LANG=C $T record pkcs11-daemon.service 2>&1)
 ok "U15 pkcs11-daemon: said with the library, where it is set and what to do" 'echo "$out" | grep -q "The token service (pkcs11-daemon) could not start: couldn.t open library: /usr/lib/softhsm/libsofthsm2.so: cannot open shared object file: No such file or directory. Its PKCS#11 library is /usr/lib/softhsm/libsofthsm2.so (PKCS11_LIB in /etc/default/pkcs11-daemon)"'
 ok "U15 pkcs11-daemon: kept" 'kept pkcs11-daemon.service LOCAL3'
-# with sparky-stereo-hardware's drop-in (row 498): the library the daemon was started with, and how it was chosen
+# with sparky-stereo-hardware's drop-in: the library the daemon was started with, and how it was chosen
 fresh; mkdir -p "$R/usr/lib/systemd/system/pkcs11-daemon.service.d" "$R/run/sparky-stereo-hardware"
 : >"$R/usr/lib/systemd/system/pkcs11-daemon.service.d/60-sparky-stereo-hardware.conf"
 printf 'PKCS11_LIB=/usr/lib/softhsm/libsofthsm2.so\n' >"$R/etc/default/pkcs11-daemon"

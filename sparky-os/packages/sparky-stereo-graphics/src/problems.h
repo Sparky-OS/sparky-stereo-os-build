@@ -20,7 +20,7 @@ struct Alternative {
 };
 
 // A saved choice that cannot be used, or a step of the package that failed: what failed, why and what to do, kept with
-// its evidence until it is repaired, by the edition's one engine (sparky-stereo-problems, ORDER 350): the person's own
+// its evidence until it is repaired, by the edition's one engine (sparky-stereo-problems): the person's own
 // in $XDG_STATE_HOME/sparky-stereo-problems, the machine's in /var/lib/sparky-stereo-problems; the engine's session
 // notifier shows each at login and when it is kept, with "Use NAME" for each GPU that can draw, and the Graphics page too.
 struct Problem {
@@ -28,9 +28,9 @@ struct Problem {
     // "other"), the partners' card ("partners"), or a step of the machine ("machine-record", "systemd-reload")
     QString key;
     // "gpu-missing", "gpu-no-driver" (on the PCI bus with no graphics device), "gpu-cannot-render", "gpu-not-allowed",
-    // "kind-missing", "profile-unreadable", "record-write", "systemd-reload"; "card-no-compute" (ORDER 70: the partners'
-    // card has no compute driver); and (ORDER 467) "app-died": a program sent to
-    // a GPU stopped right after it started (key "died-NAME", NAME of its desktop entry)
+    // "kind-missing", "profile-unreadable", "record-write", "systemd-reload"; "card-no-compute" (the partners' card has no
+    // compute driver); and "app-died": a program sent to a GPU stopped right after it started (key "died-NAME", NAME of
+    // its desktop entry)
     QString kind;
     QString requested; // the choice: a GPU id, "integrated", "discrete", "auto" or "profile"
     QString gpu; // the name of the GPU asked for, when it is here
@@ -48,9 +48,9 @@ struct Problem {
     bool isEmpty() const;
     // One GPU choice of the person's (main GPU or a kind of program): the page and the notification offer the others
     bool isChoice() const;
-    // A program that stopped right after it started on its GPU (ORDER 467), not a saved choice that cannot be used
+    // A program that stopped right after it started on its GPU, not a saved choice that cannot be used
     bool isDeath() const;
-    // Painting on the graphics card that cannot be used for a program or a kind of program (ORDER 518): kind "paint",
+    // Painting on the graphics card that cannot be used for a program or a kind of program: kind "paint",
     // detail the reason ("no-gpu", "qt", and what the program itself told: "no-opengl", "software", "library",
     // "context"), extra the reason's own words (a renderer, an error), app the program's name (empty for a kind,
     // whose words come from the key), requested the way asked for, command the program's ID or the kind, for
@@ -76,7 +76,7 @@ QString userDir();
 // The problem of a resolution of a saved choice (key: "main-gpu" or a kind), with what the computer has now
 Problem fromResolution(const QString &key, const Resolution &resolution, const QList<Gpu> &gpus, const QString &root,
                        const ProfileReading &profile = ProfileReading());
-// ORDER 70: the card chosen for partners is here but no compute driver reaches it (Compute::forGpu's "card-no-compute");
+// The card chosen for partners is here but no compute driver reaches it (Compute::forGpu's "card-no-compute");
 // driver is its kernel driver. The other cards and the processor are offered, only as the person's choice
 Problem fromCompute(const QString &key, int index, const QList<Gpu> &gpus, const QString &driver);
 // A program the Graphics page sent to a GPU and that stopped right after it started: how it ended is `how` ("crash":
@@ -84,7 +84,7 @@ Problem fromCompute(const QString &key, int index, const QList<Gpu> &gpus, const
 // are only those its desktop entry can name (the desktop's GPU, or the discrete one), and only as the person's choice
 Problem fromDeath(const QString &appName, const QString &appId, const QString &app, const QString &how, int number, const QString &word,
                   const QString &output, int gpuIndex, const QList<Gpu> &gpus, const QList<int> &instead);
-// Painting on the graphics card cannot be used (ORDER 518). key: Paint::problemKey() or Paint::runKey(); target: the
+// Painting on the graphics card cannot be used. key: Paint::problemKey() or Paint::runKey(); target: the
 // program's desktop ID, or the kind ("other") when no program is known; app: the program's name, empty for a kind
 Problem fromPaint(const QString &key, const QString &target, const QString &app, const QString &way, const QString &reason, const QString &words);
 // The profile's reading as words, for the messages: "power-profiles-daemon is not running", ...

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/25
 # Copyright 2026 under the GNU GPL3 License
-# Queue row 96: one more patch on a predecessor's +lc1 source, the link to System Settings' Screensavers page.
+# One more patch on a predecessor's +lc1 source, the link to System Settings' Screensavers page.
 # The same job for kscreen, kscreenlocker, powerdevil and plasma-workspace; jobs.tsv names, for each, the predecessor's .dsc
 # and its SHA-256, the successor's version, the binary package that gains the dependency on the page, and the changelog line.
 # The shape is plasma-workspace/build-job-tray-menu.sh's (skill edition-packaging, one patch on a staged predecessor).

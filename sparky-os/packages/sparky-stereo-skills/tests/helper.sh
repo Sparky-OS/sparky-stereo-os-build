@@ -124,7 +124,7 @@ check "a held package opens its gate" '[ -L "$HOME/.agents/skills/zz-held" ]'
 check "a package removed with its configuration kept does not" '[ ! -e "$HOME/.agents/skills/zz-config" ]'
 "$HELPER" unlink >/dev/null
 
-# A second skill set (queue row 808): another package names its folder in paths.d; at login it is linked with nothing asked
+# A second skill set: another package names its folder in paths.d; at login it is linked with nothing asked
 # into the folders of the partner programs found, the person's own skill of a name wins in every folder, a skill the
 # person's Claude account synced keeps its name in ~/.claude/skills, unlink --source keeps it away, a removed set's links go
 A=$T/second
@@ -186,7 +186,7 @@ REF=$(dirname "$SYSTEM")
 check "find ranks the skill for a symptom first, with the context command to run next" 'out=$(SPARKY_STEREO_REFERENCE=$REF "$HELPER" find --limit 1 an apt pin that ignores i386 2>&1); grep -q "^1\. edition-packaging " <<<"$out" && grep -q "Next: sparky-stereo-skills context edition-packaging" <<<"$out" && ! grep -q "^2\. " <<<"$out"'
 check "find without words is refused" '! SPARKY_STEREO_REFERENCE=$REF "$HELPER" find >/dev/null 2>&1'
 check "the help names find in all ten languages" '(for l in en_US pl_PL pt_BR fr_FR de_DE es_ES ja_JP ko_KR zh_CN zh_TW; do out=$(LANG=$l.UTF-8 "$HELPER" --help); grep -q "^  find \[--limit N\] " <<<"$out" || exit 1; done)'
-# reviewed wording (ORDER 447): the same approval setting has one word inside a language, and a Japanese help line that reads
+# reviewed wording: the same approval setting has one word inside a language, and a Japanese help line that reads
 STRINGS=${SPARKY_STEREO_SKILLS_STRINGS:-/usr/share/sparky/sparky-stereo-skills}
 # shellcheck disable=SC2329 # called through check's eval
 word_in() { local code=$1 word=$2 a b; a=$(. "$STRINGS/$code"; printf '%s' "$LOCAL30"); b=$(. "$STRINGS/$code"; printf '%s' "$LOCAL32"); grep -q -- "$word" <<<"$a" && grep -q -- "$word" <<<"$b"; }

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sparky Stereo OS: build kscreen 6.7.4-1+stereo3d17+lc1 through Lean Code, inside build-17.sh's container (queue row 1034).
+# Sparky Stereo OS: build kscreen 6.7.4-1+stereo3d17+lc1 through Lean Code, inside build-17.sh's container.
 # Created by Daniel Ramos (Capitain Jack) 2026/11/26. Copyright 2026 under the GNU GPL3 License.
 # /src holds the +17 source prepare-source-17.sh made; /prev the published binaries it replaces; /extra the edition packages it builds on
 # that are not published yet (installed first, offered to the link gate); /repo, /toolkit as build-17.sh says.

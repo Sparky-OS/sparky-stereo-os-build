@@ -43,7 +43,7 @@ Build with OUT=/scratch/output APTUS_SOURCE=/path/to/the/fork bash build.sh insi
 The default source is the build repository's APTus submodule.
 The recipe uses the shared Lean Code standalone pipeline and retains the authored payload in its source package.
 
-An entry that is not installed shows, beside its button, the install-time downloads it brings: the packages apt would install for it whose control file declares Sparky-Install-Download-Size and Sparky-Install-Download-Source, with the size and the source, on a metered connection (NetworkManager says yes or guess-yes) and, said, when NetworkManager cannot be read (ORDER 399b; Daniel, 2026-11-04: "warn the user with current size on stereo aptus interface or apt depending from where the user came").
+An entry that is not installed shows, beside its button, the install-time downloads it brings: the packages apt would install for it whose control file declares Sparky-Install-Download-Size and Sparky-Install-Download-Source, with the size and the source, on a metered connection (NetworkManager says yes or guess-yes) and, said, when NetworkManager cannot be read.
 The declaration, the metered test, the setting Sparky::Install-Downloads::Announce and the nine languages belong to sparky-stereo-apt (its reader, /usr/lib/sparky-stereo-apt/sparky_install_downloads.py), which apt's own notice uses too: one declaration, one reader, two front ends. This package depends on the version that has it.
 FlightGear is an entry since 0.1.4; its data downloader, flightgear-data-installer, declares 1.75 GiB from SourceForge.
 
@@ -61,8 +61,7 @@ This package supplies the maintained reader's Spanish catalogue in a locale over
 The same installed reader still owns metered detection, settings, formatting and messages; no detector or second message set is implemented here.
 An explicit SPARKY_INSTALL_DOWNLOADS_LANG override remains respected.
 
-An entry's tools (ORDER 565).
-Daniel, 2026-11-14: "only when someone install vinci - same for anything that needs this sort of dependancy".
+An entry's tools.
 A program an entry offers may need packages to run (Vinci: podman, distrobox, fuse3 and bsdextrautils; KamLynk: fuse3; a Flatpak entry: flatpak).
 The entry declares them (`tools` in its row, or its kind's list in tools.py), and this package never depends on them.
 Before the person installs, the entry's page says which tools are missing, how many packages apt would install for them and their download and disk sizes, read from `apt-get -s`; on a metered connection they join the program's own download in the shared notice.
@@ -70,11 +69,11 @@ The action refuses, with apt's reason, a tool that cannot be installed, before a
 Tools already installed are not reinstalled, upgraded or mentioned; one that apt had installed automatically is marked manual while the entry is installed, so apt's autoremove cannot take it from under the program.
 Removing the entry removes no tool: those the entry brought or marked are marked as automatically installed unless another installed entry declares them, and apt decides from there.
 
-DisplayCAL (0.1.10): an entry of Tools and utilities that is offered and not installed by default, with the sentence that it requires calibrator hardware and apt's sizes before the button; `actions/entry status ID` answers for one entry, which the Info Centre's Stereo 3D and Deep Colour page uses to offer "Install DisplayCAL" (ORDER 575).
+DisplayCAL (0.1.10): an entry of Tools and utilities that is offered and not installed by default, with the sentence that it requires calibrator hardware and apt's sizes before the button; `actions/entry status ID` answers for one entry, which the Info Centre's Stereo 3D and Deep Colour page uses to offer "Install DisplayCAL".
 
-Vinci (0.1.11): the entry pins Vinci 0.4.9, its release address, its size and its SHA-256; the download is refused and said when the bytes do not match (ORDER 589).
+Vinci (0.1.11): the entry pins Vinci 0.4.9, its release address, its size and its SHA-256; the download is refused and said when the bytes do not match.
 
-A program its maker publishes only as binaries (ORDER 40, 0.1.19).
+A program its maker publishes only as binaries (0.1.19).
 SenseCom (SenseGlove's program that finds and connects their haptic gloves) and the SenseGlove API's two libraries are entries of the kind "tree": no source exists that the edition could build, so nothing of theirs is in this package, rebuilt or mirrored.
 The row carries the address of a pinned file list (stereo/vendor/NAME.json: the maker's repository at one commit, and for each file its size, SHA-256 and mode) and that list's own SHA-256.
 The action fetches the licence first and shows it, then every different file from the maker (the Unity player that the maker's tree holds twice is fetched once), checks each file against the list, installs the tools the entry declares, and only then puts the folder in place at once, with a link and a menu entry.

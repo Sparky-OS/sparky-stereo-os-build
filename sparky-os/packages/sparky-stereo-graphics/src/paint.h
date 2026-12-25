@@ -15,9 +15,9 @@
 namespace SparkyGraphics
 {
 
-// ORDER 518. How a program made with Qt Widgets paints its windows: on the processor (Qt's raster engine, as every
+// How a program made with Qt Widgets paints its windows: on the processor (Qt's raster engine, as every
 // Qt does), on the graphics card in a few draw calls ("batch"), or on the graphics card by Qt's OpenGL paint engine
-// ("opengl"). All three stay the person's choice (Daniel, 2026-11-12: "keep as a option"); the edition's qt6-base
+// ("opengl"). All three stay the person's choice; the edition's qt6-base
 // reads the way from QT_WIDGETS_GPU_PAINT, which this page's resolver hands to the launcher with the GPU variables.
 enum class PaintWay {
     Processor,
@@ -54,9 +54,9 @@ private:
     QMap<QString, QString> m_programs;
 };
 
-// ORDER 554. What was measured: the processor a program takes for the same work on each way of painting, on one
-// graphics card of one machine. Automatic follows it for each program (Daniel, 2026-11-13: "I want the automatic per
-// program for sure"); a program with no row, or on a card with no row, stays on the processor.
+// What was measured: the processor a program takes for the same work on each way of painting, on one
+// graphics card of one machine. Automatic follows it for each program; a program with no row, or on a card with no
+// row, stays on the processor.
 // In sparky-stereo-graphicsrc of the system folders (the machine record sparky-stereo-gpu-record writes), one group
 // for each program and card:
 //   [MeasuredPaintPrograms][org.kde.konsole.desktop][1002:1638]

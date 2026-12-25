@@ -4,12 +4,12 @@ Date: Wed, 9 Dec 2026 19:38:03 -0300
 Subject: [PATCH 29/30] headset: the acknowledgement deadline as a model, with
  the measured cases (red)
 
-Row 1034, trap 69 (ours). The headset channel's deadline after the first
+Trap 69 (ours). The headset channel's deadline after the first
 acknowledgement moves, unchanged, into HeadsetAckDeadline
 (HeadsetDeadline_p.h), and the search's drain reads its acknowledged
 bytes through DrainMeasure; the channel is told when the encoder is held
-for a drain. HeadsetDeadlineTest holds the cases measured in
-continuation 23's rows: the first key frame that needs 1.5 s to cross
+for a drain. HeadsetDeadlineTest holds the measured
+cases: the first key frame that needs 1.5 s to cross
 3 Mbit/s against a deadline of 1.0 s (KRdp +stereo3d25), a drain of
 2318 ms against 1.5 s after a burst of acknowledgements (+stereo3d27),
 the drained bytes read across a codec change, and a phone that stops.
@@ -53,7 +53,7 @@ index 00000000..167cda61
 +using KRdp::DrainMeasure;
 +using KRdp::HeadsetAckDeadline;
 +
-+// Row 1034, trap 69: the cases measured in continuation 23's rows, on the link they ran on (3 Mbit/s, 375 bytes a ms).
++// The measured cases, on the link they ran on (3 Mbit/s, 375 bytes a ms).
 +namespace
 +{
 +constexpr qint64 ms = 1000000; // nanoseconds
@@ -182,7 +182,7 @@ index e065440d..df6cc57c 100644
 -    const qint64 laterDeadlineMs = acknowledgementDeadlineMs();
 -    if ((m_state == Offered && m_deadline.elapsed() > 5000) || (m_state == Streaming && (m_first || m_sent != m_acked) && m_deadline.elapsed() > (m_acked == 0 ? 5000 : laterDeadlineMs))) {
 +    // After the first acknowledgement the deadline is HeadsetAckDeadline's (HeadsetDeadline_p.h), told when the encoder
-+    // is held for a drain before a new size (row 1034, trap 69).
++    // is held for a drain before a new size (trap 69).
 +    const qint64 checkedAt = m_state == Streaming ? m_clock.nsecsElapsed() : 0;
 +    if (m_state == Streaming) {
 +        const bool held = m_drainHeld.load(std::memory_order_relaxed);
@@ -264,7 +264,7 @@ index c9ee6c15..0deb5f97 100644
      // While the transmission search measures, the window is the round trip's own size (HeadsetWindow::measuring); when it
      // ends, the window starts again from its minimum.
      void setMeasuring(bool measuring);
-+    // Row 1034, trap 69: while the encoder is held for a drain before a new size, the phone's silence is the drain's, not a
++    // While the encoder is held for a drain before a new size, the phone's silence is the drain's, not a
 +    // phone that stopped (HeadsetAckDeadline::setDrainHeld).
 +    void setDrainHeld(bool held);
  Q_SIGNALS:

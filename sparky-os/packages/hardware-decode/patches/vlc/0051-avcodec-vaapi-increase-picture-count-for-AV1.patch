@@ -8,7 +8,7 @@ Last-Update: 2026-12-06
 Ten extra pictures avoid a deadlock of the AV1 hardware decoder when playing
 and seeking (upstream's commit message holds the threads' backtraces).
 
-Backported to VLC 3.0.24 for VLC Stereo (queue row 642): VLC 4's VA module
+Backported to VLC 3.0.24 for VLC Stereo: VLC 4's VA module
 adds them through its configuration (cfg->extra_pictures); in 3.0 the picture
 pool is made by lavc_UpdateVideoFormat before the VA module opens, so the
 decoder adds the ten pictures for an AV1 film's VA-API format there, and takes

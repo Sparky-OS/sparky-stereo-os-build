@@ -1,6 +1,6 @@
 # debian/copyright of DisplayXR
 
-The `debian/copyright` of Sparky-OS/displayxr-packaging is made from the source trees' own SPDX tags (ORDER 58).
+The `debian/copyright` of Sparky-OS/displayxr-packaging is made from the source trees' own SPDX tags.
 
 1. Unpack the release tag and the two components (`displayxr-mcp`, `displayxr-common`) as `build.sh` does, into `WORK/t/displayxr-runtime-VERSION`, `WORK/dep-mcp` and `WORK/dep-common`.
 2. In a Debian testing container with Debian's `reuse`, write `reuse lint --json` of each tree to `WORK/reuse-lint.json`, `WORK/dep-mcp-lint.json` and `WORK/dep-common-lint.json`.

@@ -13,12 +13,12 @@ Description: V4L2 source: offer the mode the device holds first
  .
  Sparky Stereo OS sets the mode a person chose for a camera (or the camera's
  best mode) on the device at plug-in and again when the camera is released, so a
- PipeWire program that asks for no mode follows that choice (queue row 682).
+ PipeWire program that asks for no mode follows that choice.
  The principle is upstream's own (3b1857f3, "offer the frame size a source
  natively produces": "A client that expresses no size of its own gets the
  default"); upstream issue 32 asks for a better default than the smallest mode.
 Author: Daniel Campos Ramos
-Origin: vendor, row 682 of Sparky Stereo OS
+Origin: vendor, Sparky Stereo OS
 Bug: https://gitlab.freedesktop.org/pipewire/pipewire/-/issues/32
 Forwarded: no
 Last-Update: 2026-12-10

@@ -14,8 +14,8 @@
 # PipeWire's own build does): the edition's published tree, mounted read only at /repo. Since PipeWire +stereo3d5 the
 # amd64 libspa-0.2-modules links the edition's FFmpeg, which only that tree carries, and the codec's exact Depends brings
 # libspa-0.2-modules into the closure the gate installs.
-# SPARKY_BUILD_IMAGE (default debian:testing, amd64) is the build container's image, as in ../pipewire-stereo-61 (a lane
-# names its own tag of the same image); SPARKY_BUILD_CONTAINER names the build container (a lane gives its own prefix);
+# SPARKY_BUILD_IMAGE (default debian:testing, amd64) is the build container's image, as in ../pipewire-stereo-61 (a caller
+# names its own tag of the same image); SPARKY_BUILD_CONTAINER names the build container (a caller gives its own prefix);
 # SPARKY_CONTAINER_IDS (optional) is a file that receives the container's full ID before it is removed.
 # SPARKY_LC_ARCHIVE_DIR (required) is the link gate's folder, mounted at /archive: sources.json naming Debian forky's main
 # and non-free and deb-multimedia's forky main and non-free, with the public keyrings it names (sparky-os/lean/archive.md),

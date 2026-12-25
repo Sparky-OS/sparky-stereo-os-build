@@ -1,9 +1,9 @@
   Version 0.1.20+stereo3d2 (2026-12-22)
 
-  * When the EFI system partition named in the target's /etc/fstab cannot be mounted, the line in the root terminal says so ("could not be mounted", no longer "was not found"), with the partition and mount's own reason under it (queue row 1287)
+  * When the EFI system partition named in the target's /etc/fstab cannot be mounted, the line in the root terminal says so ("could not be mounted", no longer "was not found"), with the partition and mount's own reason under it
   * The sentence is LOCAL30 of the language files, in English, Brazilian Portuguese, Spanish, French, German, Polish and Japanese; the other languages of Chrooter still show it in English
   * Korean and both Chinese: the program's whole set of texts, and the choice of these files in the program and in its help window
 
   Version 0.1.20+stereo3d1 (2026-12-18)
 
-  * On a UEFI Live session the chroot gets the target's EFI system partition at /boot/efi (the one the target's /etc/fstab names) and the firmware's variables (efivarfs), so grub-install and efibootmgr write the boot entry from the shell; one English line when the fstab names a partition that cannot be mounted; both mounts are unmounted when Chrooter closes; a BIOS Live session changes nothing (queue row 890)
+  * On a UEFI Live session the chroot gets the target's EFI system partition at /boot/efi (the one the target's /etc/fstab names) and the firmware's variables (efivarfs), so grub-install and efibootmgr write the boot entry from the shell; one English line when the fstab names a partition that cannot be mounted; both mounts are unmounted when Chrooter closes; a BIOS Live session changes nothing

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/22
-# The first edition build of a Debian source with patches of ours (queue row 77 milestone 2), shared by
+# The first edition build of a Debian source with patches of ours, shared by
 # packages/plasma-integration and packages/kf6-kirigami: Debian's .dsc pinned by its SHA-256, the recipe's patches
 # appended to the series, its control edits, its changelog entry, provenance, Lean Code, amd64.
 # Copyright 2026 under the GNU GPL3 License

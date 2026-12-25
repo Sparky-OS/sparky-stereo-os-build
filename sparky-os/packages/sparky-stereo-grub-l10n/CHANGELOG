@@ -1,7 +1,7 @@
 -------------------------------------------------------------------------------
   Version 0.1.5 (2026-11-14)
 -------------------------------------------------------------------------------
-  * ORDER 572: update-grub no longer fails on a Korean system that lists another system. GRUB's shell scripts print
+  * update-grub no longer fails on a Korean system that lists another system. GRUB's shell scripts print
     their messages with the shell's printf (gettext_printf, /bin/sh), which has no reordered arguments; the Korean
     translations of "Found %s on %s" and "Found %s on %s (%s)" use them (%2$s), so /etc/grub.d/30_os-prober stopped
     with "printf: %2$: invalid directive" and the menu was not written (found in the fresh-install rig: a Korean
@@ -15,7 +15,7 @@
 -------------------------------------------------------------------------------
   Version 0.1.3 (2026-11-01)
 -------------------------------------------------------------------------------
-  * ORDER 350: a failed update-grub at configure and at grub2-common's trigger is run, said and kept by the
+  * A failed update-grub at configure and at grub2-common's trigger is run, said and kept by the
     edition's one engine, sparky-stereo-problems, with its output, until update-grub works again, and shown by
     its session notifier; the messages, word for word, are built into journal catalogs (LOCAL3, their title,
     in the nine languages). At remove and purge the package's catalogs are gone, so its own nine-language
@@ -25,14 +25,14 @@
 -------------------------------------------------------------------------------
   Version 0.1.2 (2026-10-30)
 -------------------------------------------------------------------------------
-  * Removal too (ORDER 298c): on remove and purge, once Debian's catalogues are back, GRUB's menu is written
+  * Removal too: on remove and purge, once Debian's catalogues are back, GRUB's menu is written
     again (update-grub, where /boot/grub/grub.cfg exists, under the same guard), so it says Debian's words at
     once instead of keeping the merged translations until the next update-grub
 -------------------------------------------------------------------------------
   Version 0.1.1 (2026-10-30)
 -------------------------------------------------------------------------------
   * GRUB's menu is written again (update-grub) right after the messages are merged, at install and whenever
-    grub2-common updates its catalogues (ORDER 298b): the translated entries reach the menu at once instead of
+    grub2-common updates its catalogues: the translated entries reach the menu at once instead of
     at the next update-grub of another package. Not in a live session, a chroot or a container, as
     sparky-stereo-boot's kernel keeping; only where /boot/grub/grub.cfg exists
 -------------------------------------------------------------------------------

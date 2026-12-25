@@ -2,7 +2,7 @@
 # Created by Daniel Ramos (Capitain Jack) 2026/11/16
 # Copyright 2026 under the GNU GPL3 License
 # +stereo3d25 from the one +24+lc1 source, preserving its history and Lean Code toolkit.
-# ORDER 623: the Vulkan stereo layer gives an X11 window its pair where the X server has no DRI3 (patch 0041); the
+# The Vulkan stereo layer gives an X11 window its pair where the X server has no DRI3 (patch 0041); the
 # layer's catalogs take its own messages (debian/lang-layer: LOCAL1 and LOCAL2 from lang/, LOCAL3 and LOCAL4 from
 # lang-layer/; debian-stereo3d25.py changes the layer's catalog line in debian/rules), and upstream's c963b6c8 (patch 0042)
 # so the d3d12 video encoder builds against DirectX-Headers 1.620.

@@ -1,11 +1,11 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-only
-# carried-present.sh SOURCE_DIR [PATCH...]: is each carried fix in a kernel source tree? (ORDER 636)
+# carried-present.sh SOURCE_DIR [PATCH...]: is each carried fix in a kernel source tree?
 #
-# For every patch (default: the files that series.txt lists from a *-security-beyond-* group, the security fixes no 7.3.y release
-# has: group 47 in build 18, none since build 19, ORDER 606), "present" when the patch
-# applies in reverse on SOURCE_DIR (its change is there), "MISSING" when it applies forward (its change is not), "UNCLEAR"
-# when neither (the tree has other code there). Reads the tree only (git apply --check), builds nothing.
+# For every patch (default: the files that series.txt lists from a *-security-beyond-* group, the security fixes no 7.3.y release has:
+# group 47 in build 18, none since build 19), "present" when the patch applies in reverse on SOURCE_DIR (its change is
+# there), "MISSING" when it applies forward (its change is not), "UNCLEAR" when neither (the tree has other code there).
+# Reads the tree only (git apply --check), builds nothing.
 # A patch that builds on an earlier one of the list (build 19's 0004 on 0003, 0012 on 0011, 0015 on 0014) cannot be tested
 # alone: when the test alone says neither, it is tested in a throwaway copy of the files the list touches: "present" when it
 # reverses after every later patch is reversed there, "MISSING" when it applies after every earlier one is applied there.

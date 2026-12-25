@@ -19,9 +19,11 @@ Description: fate/hevc: cover deferred multilayer access unit boundaries
  Assisted-by: GPT-6 via Codex
  .
  Port to 9.0.2: tests/api/Makefile: the line is added before api-seek, 9.0.2 has no api-movenc and api-movtext entries.
+ .
+ The same change stands on branch hevc-parser-au-split of code.ffmpeg.org/danielcamposramos/FFmpeg.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Origin: other, https://code.ffmpeg.org/danielcamposramos/FFmpeg/commit/b9fdfdb4ac5416cdc41f2a95eb22854ee9f63864
-Forwarded: no, held by Daniel 2026-11-03 (fork branch hevc-parser-au-split on code.ffmpeg.org/danielcamposramos/FFmpeg)
+Forwarded: no
 Last-Update: 2026-11-03
 
 diff --git a/tests/api/Makefile b/tests/api/Makefile

@@ -8,7 +8,7 @@ just return void.
 
 Signed-off-by: Thadeu Lima de Souza Cascardo <cascardo@igalia.com>
 
-[ORDER 417: carried from amd-gfx, not merged upstream yet (the series was posted on 2026-09-29; amd-staging-drm-next on 2026-11-04 and torvalds/linux master on 2026-11-03 still have the leak).
+[carried from amd-gfx, not merged upstream yet (the series was posted on 2026-09-29; amd-staging-drm-next on 2026-11-04 and torvalds/linux master on 2026-11-03 still have the leak).
 Link: https://lore.kernel.org/amd-gfx/20260929-amdgpu_vm_update_funcs_abort-v1-1-a8072140a7db@igalia.com/
 Adapted to v7.3.1 only in its hunks: the series was written on a tree where amdgpu_vm_update_range is split into amdgpu_vm_map_range and amdgpu_vm_unmap_range and the struct is in amdgpu_vm_internal.h; here the struct is in amdgpu_vm.h, the map path is still amdgpu_vm_update_range, and amdgpu_vm_handle_fault has no commit call, so those hunks have no counterpart. The changed lines are the same.
 Drop this group when the series, or Benjamin Cheng's 2026-11-05 "free pte update job on error", reaches the release this kernel moves to.]

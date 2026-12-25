@@ -1,5 +1,5 @@
 #!/bin/bash
-# ORDER 458 proofs, inside a clean amd64 forky container that run.sh started (the published tree r1107a at /repo, deb-multimedia over
+# Proofs, inside a clean amd64 forky container that run.sh started (the published tree r1107a at /repo, deb-multimedia over
 # https, the new package at /new). Usage: inside.sh red|green|manual|needed|fresh
 #   red      the published 20261106.1 again as the "new" package: the removal must not happen, every end check fails (exit 1)
 #   green    the new package over it: apt installed libmlt7-data by itself (automatic), nothing needs it: removed, ours owns the files again
@@ -77,7 +77,7 @@ if [ "$MODE" != fresh ]; then
 	check "the hook told that it settles it after the apt run" grep -q "sparky-stereo-apt: libmlt7-data from deb-multimedia ships files of the edition's packages under another name" /tmp/new-install.log
 	UNIT=sparky-stereo-apt-shadowed.service
 	# the unit's turn: SYSTEMD=1 (run-systemd.sh: PID 1 is systemd) waits for the unit the hook started and reads its journal; without it (run.sh,
-	# no systemd in the container) the unit's command runs by hand, which is all ORDER 458 could prove
+	# no systemd in the container) the unit's command runs by hand, which proves less
 	settle() {
 		if [ -n "${SYSTEMD:-}" ]; then
 			local i st

@@ -2,7 +2,7 @@ Description: breeze: Declare the depths its shadows do not say
  .
  Breeze's buttons, combo boxes and cards are raised by their own shadows,
  and a pressed, flat or disabled button has none, so it lies flat. A new
- depth.css, imported last, declares the rest of Daniel's rules: what is
+ depth.css, imported last, declares the rest of the edition's depth rules: what is
  toggled or selected is sunk (checked buttons, the current tab, selected
  rows, but not the current item of a menu or a list), disabled controls
  lie at the screen, a tool button that is not flat is raised as Qt raises
@@ -48,7 +48,7 @@ index 41c7de1a..2de8dd88 100644
 +        using S = Element::State;
 +        const auto none = QStringList{};
 +
-+        // Daniel's rules (2026-10-07, ORDER 208 answers 1A and 4A): enabled and unpressed is
++        // The depth of a control follows its state: enabled and unpressed is
 +        // raised, by the button's own shadow; pressed is flat; toggled or selected is sunk;
 +        // disabled is at the screen; hovering moves nothing but a flat tool button; the current
 +        // item of a menu or a list stays where it is.

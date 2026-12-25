@@ -1,5 +1,5 @@
 #!/bin/bash
-# Row 681, in the guest as root: candidate options of the kernel routes against the sleeping NAS (DELAY s to wake) and
+# In the guest as root: candidate options of the kernel routes against the sleeping NAS (DELAY s to wake) and
 # against a server that is away (packets dropped): the mount, a read after the NAS fell asleep again, a read while away.
 #   kernel-patience.sh DELAY KIND OPTIONS...   (KIND nfs or cifs; each OPTIONS is one candidate, tried in turn)
 set -u

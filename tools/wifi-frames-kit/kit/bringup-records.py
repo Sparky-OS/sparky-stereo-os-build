@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """One bring-up's record, reduced to what the driver told the firmware and what came back, and two records compared to
-their first difference (row 1019, continuation 19).
+their first difference.
 
 usage: bringup-records.py reduce TRACE.txt [--out RECORD.txt]
        bringup-records.py compare RECORD_A RECORD_B [--label-a seen --label-b unseen]

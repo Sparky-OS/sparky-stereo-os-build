@@ -1,8 +1,8 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/14
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS: the next +lc1 source of qt6-base, +stereo3d21 (ORDER 556, two views on Qt's Vulkan path):
-# the +stereo3d20+lc1 source (next-source-20.sh; staged by ORDER 554) unpacked, the patch of patches/o556-*.patch
+# Sparky Stereo OS: the next +lc1 source of qt6-base, +stereo3d21 (two views on Qt's Vulkan path):
+# the +stereo3d20+lc1 source (next-source-20.sh; staged) unpacked, the patch of patches/o556-*.patch
 # appended to its series, the manifest of the patches that are ours made again with it, and the changelog entry of
 # the plain version then the Lean Code entry on top of that source's history (repo/lc-successor.py --in-place
 # --overlay), so the old changelog stays a byte identical suffix.

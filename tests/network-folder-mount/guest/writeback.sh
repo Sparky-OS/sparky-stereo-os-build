@@ -1,5 +1,5 @@
 #!/bin/bash
-# Row 681, in the guest as root: what rclone does with a file saved while the server is away, in the launcher's mode
+# In the guest as root: what rclone does with a file saved while the server is away, in the launcher's mode
 # (the options are read from the work build's kio-mount-folder: same cache mode, cache folder rule and timeouts).
 # usage: writeback.sh LABEL unmount-first|return-first
 # Prints each step with its UTC time, the result each program got, the files rclone marks as waiting, and what reached

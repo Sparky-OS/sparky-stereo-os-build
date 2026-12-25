@@ -10,7 +10,7 @@
 # linux-headers-common per version). initramfs-tools writes their boot images; update-grub writes GRUB's menu, with a
 # stub for GRUB's device probe, which finds no disk in a container. The running kernel comes from
 # SPARKY_STEREO_KERNEL_KEEP_RUNNING; SPARKY_STEREO_KERNEL_KEEP_TEST=1 lifts the container guard, except in "guard".
-# From 0.1.5 (ORDER 345): a failed boot image rebuild after the purge, a failed purge and a cleanup that cannot be
+# From 0.1.5: a failed boot image rebuild after the purge, a failed purge and a cleanup that cannot be
 # queued are said and kept (by the engine, /var/lib/sparky-stereo-problems/sparky-stereo-boot_kernel-cleanup.json) and the service fails.
 import fcntl, glob, json, os, subprocess, sys, tempfile, time
 

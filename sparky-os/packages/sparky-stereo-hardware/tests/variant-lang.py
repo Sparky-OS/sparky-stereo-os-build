@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-# The notice of the mismatch guard (ORDER 108) in the ten languages: LOCAL84 (the title) and LOCAL85 (the text, two %s: the packages, the
+# The notice of the mismatch guard in the ten languages: LOCAL84 (the title) and LOCAL85 (the text, two %s: the packages, the
 # processor's level) exist in every problems-lang file, with the same placeholders and the command the Repair runs.
 import pathlib, re
 here = pathlib.Path(__file__).resolve().parent.parent / 'problems-lang'

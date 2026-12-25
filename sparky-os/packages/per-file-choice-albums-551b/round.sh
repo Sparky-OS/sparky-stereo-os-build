@@ -1,18 +1,18 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/14
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, ORDER 551b: builds the per-file 3D choice of the album programs as packages, each through Lean Code
+# Builds the per-file 3D choice of the album programs as packages, each through Lean Code
 # with the link and start gate (../depth-source/build.sh), and collects them in a flat repository for the next one:
 #   1. stereo-layer 1.19.0-1+lc1 from the fork clone (the QML form of the per-file menu), against the KImageFormats
-#      plugin +stereo3d7 that ORDER 551 staged (SPARKY_BUILD_PROFILES=nocheck, as there)
+#      plugin +stereo3d7 that the staged (SPARKY_BUILD_PROFILES=nocheck, as there)
 #   2. koko 26.04.0-1+stereo3d2+lc1 and kphotoalbum 6.2.0-1+stereo3d2+lc1 (next-source.sh), against libstereo-layer-dev 1.19.0
 #   3. digikam 4:9.1.0-1+stereo3d4+lc1 (next-source.sh), the same; the large one, last
-# The round's repository starts with ORDER 551's staged packages except its stereo-layer 1.18.0, which 1.19.0 replaces:
+# The round's repository starts with the staged packages except its stereo-layer 1.18.0, which 1.19.0 replaces:
 # the plugin the layer depends on, and the programs of that round, are what the edition holds when these are published.
 # Usage: round.sh WORK STEREO_LAYER_CLONE REV PUBLISHED_TREE ARCHIVE_DIR STAGE_551 [STEP...]
 #   WORK: the round's folder; a step that left its .done file is not run again
 #   PUBLISHED_TREE: the signed published tree (read only); ARCHIVE_DIR: the link gate's folder (sources.json, keyrings)
-#   STAGE_551: ORDER 551's stage folder (read only; copied, never linked)
+#   STAGE_551: the stage folder (read only; copied, never linked)
 #   STEP: layer koko kphotoalbum digikam (all, in that order, when none is named)
 # Environment: BUILD_NAME_PREFIX (container names, default pf-551b-build), THREADS (default 4)
 set -euo pipefail
@@ -25,7 +25,7 @@ STEPS=${*:-layer koko kphotoalbum digikam}
 ROUND_EPOCH=${SOURCE_DATE_EPOCH:-}
 export BUILD_NAME_PREFIX=${BUILD_NAME_PREFIX:-pf-551b-build} THREADS=${THREADS:-4}
 IMAGE=sparky-lc-migration:20261020
-# the sources of ORDER 551's round: their published binaries leave the candidate's siblings, their staged ones are in /new
+# the sources of the round: their published binaries leave the candidate's siblings, their staged ones are in /new
 ROUND_551='stereo-layer kf6-kimageformats kio-extras dolphin ffmpegthumbs gwenview'
 mkdir -p "$W/new"
 # the published edition's .deb files as the build container sees them: what the publisher supplies as the destination pool
@@ -62,7 +62,7 @@ collect() { # collect WORK_DIR: the debs of a finished build into the round's re
 }
 previous() { # previous SOURCE: the published +lc1 debs of a source, for the link gate
 	# The published build, for stereo-layer too (1.17.1): the gate qualifies the previous build against the previous
-	# edition's snapshot, which is the published tree, and ORDER 551's staged 1.18.0 beside the published 1.17.1 there is
+	# edition's snapshot, which is the published tree, and the staged 1.18.0 beside the published 1.17.1 there is
 	# "conflicting supplied package: libstereo-av1; provide one authoritative edition snapshot".
 	local dir=$W/$1-prev
 	mkdir -p "$dir"
@@ -87,7 +87,7 @@ in_container() { # in_container NAME SCRIPT ARGS...: a recipe script inside the 
 for step in $STEPS; do
 	[ ! -f "$W/$step.done" ] || { echo "== $step: done before"; continue; }
 	echo "== $step"
-	# The date of a source is its own recipe's: a date exported for one step must not reach the next (ORDER 551)
+	# The date of a source is its own recipe's: a date exported for one step must not reach the next
 	if [ -n "$ROUND_EPOCH" ]; then export SOURCE_DATE_EPOCH=$ROUND_EPOCH; else unset SOURCE_DATE_EPOCH; fi
 	case $step in
 	layer)

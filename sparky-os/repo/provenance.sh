@@ -1,16 +1,16 @@
 #!/bin/bash
-# Sets the provenance of our packages the Sparky way (Daniel, 2026-10-02), on .deb files
-# already built (the builders get the same identity for their next builds):
+# Sets the provenance of our packages the Sparky way, on .deb files already built (the builders get the same identity
+# for their next builds):
 #   Maintainer: Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
 #   Homepage: https://sparkylinux.org
-#   Bugs: https://github.com/Sparky-OS/sparky-stereo-os/issues   (the edition's tracker: a problem in our build
-#         never goes to the maintainer of the package we modified; Daniel, 2026-10-08)
+#   Bugs: https://github.com/Sparky-OS/sparky-stereo-os/issues   (the edition's tracker: a problem in our build never
+#                        goes to the maintainer of the package we modified)
 #   Original-Maintainer: whoever maintained the package we modified (Debian Qt/KDE, NVIDIA),
 #                        the Debian-derivative convention
 # and signs the latest changelog entry with the same identity when a build container left
 # root@<container> there, and credits the edition in each copyright file: Sparky Stereo OS,
-# Daniel Ramos's edition of SparkyLinux (by Paweł "pavroo" Pijanowski), in
-# Daniel's wording of 2026-10-07; the Copyright holders stay as they were.
+# Daniel Ramos's edition of SparkyLinux (by Paweł "pavroo"
+# Pijanowski); the Copyright holders stay as they were.
 # Usage: provenance.sh file.deb...   (rewrites them in place)
 # Workstation paths come from the local configuration: sparky-os/config/build.conf.example.
 set -euo pipefail
@@ -22,7 +22,7 @@ BUGS_URL=https://github.com/Sparky-OS/sparky-stereo-os/issues
 MARK='Sparky Stereo OS packaging'
 PAWEL='Paweł "pavroo" Pijanowski'
 PAWEL_NAME='Paweł "pavroo" Pijanowski'
-# The edition is Daniel's, on Paweł's SparkyLinux (Daniel, 2026-10-07).
+# The edition is Daniel Ramos's, on Paweł's SparkyLinux.
 STANZA="Files: debian/*
 Comment: $MARK. Sparky Stereo OS, Daniel Ramos's edition of SparkyLinux (by $PAWEL_NAME).
 Copyright: 2026 $PAWEL
@@ -212,7 +212,7 @@ for deb in "$@"; do
 	w=$(mktemp -d ${SPARKY_SCRATCH:?}/sparky-os/prov.XXXXXX)
 	dpkg-deb -R "$deb" "$w"
 	stamp_tree "$w"
-	# written beside and renamed over, so that whoever reads the repository at that moment (another lane's build, apt) never
+	# written beside and renamed over, so that whoever reads the repository at that moment (another build, apt) never
 	# sees a half-written package
 	dpkg-deb --root-owner-group -Zxz -b "$w" "$deb.stamping" >/dev/null
 	mv -f "$deb.stamping" "$deb"

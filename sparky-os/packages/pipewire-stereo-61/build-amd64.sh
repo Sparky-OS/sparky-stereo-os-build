@@ -9,7 +9,7 @@
 #                 (apt-get download PKG:amd64=VERSION, so apt checks them against the signed index)
 # SPARKY_LC_ARCHIVE_DIR (required): the link gate's sources.json and keyrings, mounted at /archive (sparky-os/lean/archive.md).
 # SOURCE_INPUT (optional): a folder with Debian's .dsc and archives instead of the deb-src index.
-# SPARKY_BUILD_IMAGE (default debian:testing, amd64), SPARKY_BUILD_CONTAINER (the container's name; a lane gives its prefix),
+# SPARKY_BUILD_IMAGE (default debian:testing, amd64), SPARKY_BUILD_CONTAINER (the container's name; a caller gives its prefix),
 # SPARKY_CONTAINER_IDS (optional): a file that receives the container's full ID before it is removed.
 # The i386 twins come from this build's +lc1 .dsc: build-i386.sh.
 set -euo pipefail

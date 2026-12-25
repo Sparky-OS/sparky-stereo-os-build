@@ -23,7 +23,7 @@ Its patch carries Santiago Vila's existing discovery fix and updates removed uni
 Both native carries use +0stereo3d1+lc1 so they sort above their Debian base and below a native +nmu1 upload as well as the next maintainer version.
 
 `build.sh SOURCE WORK IMAGE PUBLISHED_TREE ARCHIVE_DIR` combines the source preparation and binary build.
-Set DOCKER_HOST to the lane's socket and SPARKY_CONTAINER_PREFIX to its owned prefix.
+Set DOCKER_HOST to the container socket and SPARKY_CONTAINER_PREFIX to its owned prefix.
 Use an empty work directory with the pinned Debian source files in WORK/SOURCE and a freshly updated testing image containing Debian's build dependencies plus gcc, node-acorn, nodejs, perl, python3, python3-yaml and bubblewrap.
 The signed archive configuration and public keys live in ARCHIVE_DIR; its edition source refers to file:/repo.
 The launcher supplies the host build facts, resolves the published-tree alias, runs as the invoking user, and refuses to overwrite earlier outputs.

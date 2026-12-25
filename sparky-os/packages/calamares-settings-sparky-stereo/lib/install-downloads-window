@@ -1,13 +1,13 @@
 #!/usr/bin/python3
 # Created by Daniel Ramos (Capitain Jack) 2026/12/12
 # Copyright 2026 under the GNU GPL3 License
-"""Installs the edition's default downloads into the target, saying their size while they download (queue row 748).
+"""Installs the edition's default downloads into the target, saying their size while they download.
 
 The packages' own setup downloads their files, and holds them on a metered connection with a kept problem and a Repair;
 the target has no system bus of its own, so the live system's bus is bound into it for this one installation, and the
 packages read NetworkManager as the person's installed system will. When the packages themselves cannot be installed
 (no network, no repository, no declaration) the person is told, with the command that installs them; a later full
-upgrade does not bring them on such a machine, since its desktop meta already recommends them (measured, row 748)."""
+upgrade does not bring them on such a machine, since its desktop meta already recommends them (measured)."""
 import os
 from pathlib import Path
 import subprocess

@@ -63,7 +63,7 @@ invalid['machines'][0]['match'] = {'device_command': ['anything']}
 assert 'invalid machine match' in run(fixture, invalid, False)
 print('PASS unsupported correction and unknown match fields fail visibly')
 
-# row 728: the MacBookPro9,2 with its BCM4331 is in the table with a reference the Wi-Fi offer reads (no correction written)
+# The MacBookPro9,2 with its BCM4331 is in the table with a reference the Wi-Fi offer reads (no correction written)
 mac = ('P: /devices/virtual/dmi/id\nE: SUBSYSTEM=dmi\nA: product_name=MacBookPro9,2\n\n'
        'P: /devices/pci0000:00/0000:00:1c.1/0000:03:00.0\nE: SUBSYSTEM=pci\nA: vendor=0x14e4\nA: device=0x4331\n')
 result = run(mac)

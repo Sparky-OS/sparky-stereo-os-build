@@ -1,5 +1,5 @@
 #!/bin/bash
-# Run one capture case in a proof image (Claude Sonnet, qtbase lane, 2026-10-07).
+# Run one capture case in a proof image.
 # usage: [IMG=qtbase-proof:ours] [SOFT=1] [PLAT=wayland|xcb] [SIZE=1280x800] [WAIT=5] [CSD=1] [NODECO=1] drun.sh <case> <client...>
 #   SOFT=1  software GL for the client (KWin stays on the GPU); CSD=1 leaves Qt's client decorations enabled;
 #   NODECO=1 KWin loads no decoration plugin (the compositor draws none, so Qt falls back to its own with CSD=1).

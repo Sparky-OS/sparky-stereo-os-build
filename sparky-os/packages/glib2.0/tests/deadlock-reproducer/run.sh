@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright 2026 Daniel Campos Ramos
 # usage: run.sh OUT [RUNS]  - run in a throwaway container (started with --ulimit core=1) where the GLib under test is
-# installed with libglib2.0-dev, pkgconf and gcc at the same version (ORDER 768).
+# installed with libglib2.0-dev, pkgconf and gcc at the same version.
 # Builds repro.c (what geoclue 2.8.2 does at start: can_reach_async(), then g_file_new_for_path() on the main thread) and
 # slowproxy.c (a proxy resolver module that makes a GFile while GIO holds default_modules_lock, as libproxy's
 # config-sysconfig plugin does), runs repro RUNS times (default 10) under a 20 s guard, writes OUT/runs.tsv (run, exit

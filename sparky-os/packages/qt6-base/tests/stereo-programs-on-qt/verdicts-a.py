@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# verdicts-a.py RESULTS... -- row 863 part A: the verdicts of the program cases (analyze-prog.py's JSON files), Qt's
+# verdicts-a.py RESULTS... -- Part A: the verdicts of the program cases (analyze-prog.py's JSON files), Qt's
 # frame row (frame-analyze.py's) and the known bad cases, found in the RESULTS folders.
 #
 # A program is judged as a pair of runs, NAME-pub (the published set) and NAME-q24 (the same image with the staged Qt):

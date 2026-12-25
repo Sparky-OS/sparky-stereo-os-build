@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/11/06
 # Copyright 2026 under the GNU GPL3 License
-# Builds sparky-stereo-housekeeping: BleachBit's "System mail" cleaner (ORDER 415) and, in time, the edition's other
+# Builds sparky-stereo-housekeeping: BleachBit's "System mail" cleaner and, in time, the edition's other
 # cleaners. Needs dpkg-deb, python3 and sparky-stereo-problems (its catalog command).
 # Last update 2026/11/06
 # Workstation paths come from the local configuration: sparky-os/config/build.conf.example.
@@ -16,7 +16,7 @@ trap 'rm -rf "$W"' EXIT
 D=$W/$PKG
 mkdir -p "$D/DEBIAN" "$D/usr/lib/$PKG" "$D/usr/share/$PKG/po" "$D/usr/share/doc/$PKG" "$D/usr/bin" \
 	"$D/usr/share/sparky/$PKG" "$D/usr/lib/systemd/catalog"
-# the package's own messages, word for word, as journal catalogs the engine reads in the person's language (ORDER 350)
+# the package's own messages, word for word, as journal catalogs the engine reads in the person's language
 sparky-stereo-problems catalog $PKG "$HERE/lang" "$D/usr/lib/systemd/catalog" --subject LOCAL11
 find "$D/usr/lib/systemd" -type d -exec chmod 755 {} + && find "$D/usr/lib/systemd" -type f -exec chmod 644 {} +
 install -m 755 "$HERE/bin/sparky-stereo-housekeeping" "$D/usr/bin/"
@@ -26,8 +26,8 @@ install -m 644 "$HERE/share/system_mail.xml.in" "$D/usr/share/$PKG/system_mail.x
 install -m 644 "$HERE"/po/*.po "$D/usr/share/$PKG/po/"
 install -m 644 "$HERE"/lang/* "$D/usr/share/sparky/$PKG/"
 install -m 644 "$HERE/README.md" "$D/usr/share/doc/$PKG/README.md"
-# Daniel's safe BleachBit presets (ORDER item b, 2026-10-23; his 2026-10-14 "my default settings apply for root and
-# for the user - safe non removing languages"): a new person gets theirs from /etc/skel, root's is written once at
+# Safe BleachBit
+# presets: a new person gets theirs from /etc/skel, root's is written once at
 # the first install, only when root has none. An existing bleachbit.ini is never written.
 install -D -m 644 "$HERE/share/bleachbit-user.ini" "$D/etc/skel/.config/bleachbit/bleachbit.ini"
 install -m 644 "$HERE/share/bleachbit-root.ini" "$D/usr/share/$PKG/bleachbit-root.ini"
@@ -97,7 +97,7 @@ EOS
 cat >"$D/DEBIAN/postrm" <<'EOS'
 #!/bin/sh
 set -e
-# a problem of a package that is gone cannot be repaired by it (ORDER 350)
+# a problem of a package that is gone cannot be repaired by it
 if [ "$1" = remove ] && command -v sparky-stereo-problems >/dev/null; then
 	sparky-stereo-problems clear --all sparky-stereo-housekeeping || :
 fi

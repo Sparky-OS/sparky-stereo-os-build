@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""Row 681: is the desktop still answering? Run as the person, in their session's bus.
+"""Is the desktop still answering? Run as the person, in their session's bus.
 
   probe.py SECONDS OUT.tsv [TARGET...]     TARGET: dolphin, plasmashell, kded (default: all three)
 

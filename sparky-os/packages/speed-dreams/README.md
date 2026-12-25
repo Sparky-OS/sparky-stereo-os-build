@@ -1,11 +1,11 @@
-# speed-dreams (queue row 706)
+# speed-dreams
 
 Speed Dreams `2.4.2+git20261122.15454c9-0+stereo3d1+lc1`: upstream's main (forge.a-lec.org, speed-dreams-code `15454c90c`, 2026-11-22) with the two submodules that commit pins (speed-dreams-data `d0096d94`, freesolid `2c007192`), packaged for the edition with the stereo work of Sparky-OS/speed-dreams-code (branch `order706-stereo`) and a data patch.
 
 ## Why this source
 
-Daniel, 2026-11-18: "that font issue is known and I think it was solved. keep the game original settings, we keep the package only up until they accept our upstream, if not accepted, then it ours to change the fonts".
-The held 2.4.2-1+stereo3d1 (row 16, 2026-10-15) carried ten GLF font textures; five (Droid Sans bold and normal, Jura normal, Liberation Sans bold and normal) had no record of the fonts they were made from.
+The game's original font settings are kept, and the package stays until the upstream project takes the stereo patches.
+The held 2.4.2-1+stereo3d1 (2026-10-15) carried ten GLF font textures; five (Droid Sans bold and normal, Jura normal, Liberation Sans bold and normal) had no record of the fonts they were made from.
 Upstream answered it in its own tree: data commits `3f25099`, `69a169f` and `2576822` (2025-11-17) add Droid Sans, Jura and Liberation Sans as TrueType fonts with their licence files, code commit `76dc8890` draws the text with SDL_ttf, and data commit `c1c9e02` (2025-11-18) removes all ten textures.
 No release carries it yet (v2.4.2 is the newest tag), so the source is main at a pinned commit.
 The game's fonts and settings are upstream's; nothing of the game's art or defaults is replaced.
@@ -34,9 +34,9 @@ The game's fonts and settings are upstream's; nothing of the game's art or defau
 
 ## Design followed
 
-- A stereo program the edition ships starts in stereo; Enable 3D in its own options is the off switch (Daniel, 2026-11-18).
-- With no saved choice a game takes the screen's current mode, full screen; a saved choice is kept (Daniel, 2026-11-18).
-- One separation, in one place, the person's (Daniel, 2026-11-19); for a scene where we add the cameras, the largest offset for which every pixel stays inside the limits (Daniel, 2026-11-18). Upstream Speed Dreams draws no pair of its own (its stereo check is hard-coded off, no menu offers it, no code sets OpenSceneGraph's stereo), so the edition asks OpenSceneGraph for the pair and fits it; with the screen plane free too, the largest offset puts the nearest pixel on the popped limit and the farthest (or the sky) on the sunk limit.
+- A stereo program the edition ships starts in stereo; Enable 3D in its own options is the off switch.
+- With no saved choice a game takes the screen's current mode, full screen; a saved choice is kept.
+- One separation, in one place, the person's; for a scene where we add the cameras, the largest offset for which every pixel stays inside the limits. Upstream Speed Dreams draws no pair of its own (its stereo check is hard-coded off, no menu offers it, no code sets OpenSceneGraph's stereo), so the edition asks OpenSceneGraph for the pair and fits it; with the screen plane free too, the largest offset puts the nearest pixel on the popped limit and the farthest (or the sky) on the sunk limit.
 - Speed Dreams' NOAI.md strictly rejects genAI/LLM-generated contributions: nothing of this goes to the project.
 
 ## Build

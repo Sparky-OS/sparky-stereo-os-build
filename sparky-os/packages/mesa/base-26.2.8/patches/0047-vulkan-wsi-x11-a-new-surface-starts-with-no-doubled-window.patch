@@ -13,7 +13,7 @@ Xcb, minImageExtent, maxImageExtent, and currentExtent must always equal the
 window size" (VK_KHR_xcb_surface; the same for Xlib). A stereo swapchain made at
 that size is never told it is out of date (the suboptimal check is skipped for a
 stereo chain), so its program drew each eye at half the window's width for good:
-the Dolphin emulator on Vulkan, 4 of 10 and 4 of 8 fresh sessions (ORDER 39).
+the Dolphin emulator on Vulkan, 4 of 10 and 4 of 8 fresh sessions.
 Both create functions now set the three fields.
 
 Assisted-by: Claude:claude-opus-5-5

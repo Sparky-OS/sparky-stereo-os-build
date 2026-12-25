@@ -13,7 +13,7 @@ Description: Follow the Partners page when the person set up no instance
  service on the card the person chose, not started by a program behind that
  switch. Without sparky-stereo-partners nothing changes.
  .
- Ported to 2.3.0 (row 1229): the instances manager keeps upstream's new helper for
+ Ported to 2.3.0: the instances manager keeps upstream's new helper for
  each program's current instance beside ours; the Ollama plugin's action keeps
  upstream's if-with-initializer form; the Ollama settings keys (Name, ServerUrl,
  CurrentModel) are unchanged in 2.3.0.

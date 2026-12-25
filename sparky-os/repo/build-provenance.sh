@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/04
 # Copyright 2026 under the GNU GPL3 License
-# The facts of a package build that only the host knows, passed into the build container (ORDER 394b).
+# The facts of a package build that only the host knows, passed into the build container.
 # A build script sources this file and, right before its `docker run`, calls
 #     sparky_provenance_init IMAGE
 # then adds "${SPARKY_PROV_ARGS[@]}" to the docker run line. The container's `lean.release check-debs` writes the build
@@ -9,15 +9,15 @@
 # Facts: the build repository's commit (and whether sparky-os differs from it), the image's id, an invocation id,
 # the moment the script started. A fact that cannot be read is said on stderr and left out; the record then lists it
 # as unrecorded and the statement reports the gap. SPARKY_PROVENANCE_REQUIRED=1 stops the script instead.
-# Row 1367: an image that is not on this machine stops the call (return 1) and is named, and SPARKY_PROV_ARGS carries --pull=never:
+# An image that is not on this machine stops the call (return 1) and is named, and SPARKY_PROV_ARGS carries --pull=never:
 # Docker would otherwise ask a registry for it, and before that the person's credential helper, which may open a passphrase window.
-# ORDER 421b: the same call gives the build its source date. The date of a source package belongs to its recipe, never to
-# the clock (repo/reproducible.py, ORDER 421): SOURCE_DATE_EPOCH as the caller set it, else the committer date of the last
+# The same call gives the build its source date. The date of a source package belongs to its recipe, never to
+# the clock (repo/reproducible.py): SOURCE_DATE_EPOCH as the caller set it, else the committer date of the last
 # commit touching the calling script's folder (a clean tree is required). The call then exports SOURCE_DATE_EPOCH and
 # SOURCE_DATE_RFC2822 (the changelog trailer date, UTC), and SPARKY_PROV_ARGS carries both into the container with
 # reproducible.py mounted at /run/reproducible.py (inner scripts normalize debian/ with it before dpkg-source -b).
 # There is no clock fallback: a recipe with no date stops the call (return 1) and says why and what to set.
-# ORDER 1358: SPARKY_PROV_ARGS also declares the container to the programs inside it (container=docker, the variable systemd's
+# SPARKY_PROV_ARGS also declares the container to the programs inside it (container=docker, the variable systemd's
 # container interface defines; Docker sets none). Debian's procps reads it from process 1: without it, its trigger runs
 # `sysctl --system` during a dependency install, and on 2026-12-23 that changed the build host's kernel.core_pattern.
 # Usage: . build-provenance.sh; sparky_provenance_init IMAGE [RECIPE_DIR]   (RECIPE_DIR defaults to the caller script's folder)
@@ -70,7 +70,7 @@ sparky_provenance_init() {
 	[ -z "$id" ] || SPARKY_PROV_ARGS+=(-e "SPARKY_BUILD_IMAGE_ID=$id" -e "SPARKY_BUILD_IMAGE_REPO_DIGESTS=$digests")
 }
 
-# Root and the open system paths, apart (row 1358). The Lean Code gate's bubblewrap mounts its own /proc, which the kernel
+# Root and the open system paths, apart. The Lean Code gate's bubblewrap mounts its own /proc, which the kernel
 # refuses while Docker's read-only and masked paths lie over the container's; with those paths open, root in the container
 # writes the build host's kernel settings (/proc/sys, /proc/sysrq-trigger). So no container ever has both:
 #   - a container that is never root (docker run --user) takes "${SPARKY_OPEN_ARGS[@]}"; a launcher that gives it the starter's
@@ -234,7 +234,7 @@ sparky_build_step() {  # sets status, made and user of sparky_build_user_run
 	fi
 	[ "$cpus" = 0 ] || limits+=(--cpus "$(printf '%d.%09d' $((cpus / 1000000000)) $((cpus % 1000000000)))")
 	[ -z "$cpuset" ] || limits+=(--cpuset-cpus "$cpuset")
-	# --init: Docker's own small process 1 takes in the processes whose parent has ended, as the recipe's shell did before row 1358
+	# --init: Docker's own small process 1 takes in the processes whose parent has ended, as the recipe's shell did in earlier versions
 	user=$(docker create --pull=never --init --ulimit core=1 --name "${name#/}-user-$1" --volumes-from "$from" --network "container:$from" \
 		--memory "$memory" --shm-size "$shm" "${limits[@]}" --user "$2:$3" "${SPARKY_OPEN_ARGS[@]}" \
 		--entrypoint "" "$image" bash /run/as-build-user.sh --enter "$1") && [ -n "$user" ] ||

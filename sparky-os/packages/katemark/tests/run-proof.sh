@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/20
 # Copyright 2026 under the GNU GPL3 License
-# Runs inside the proof image (ORDER 51): a virtual Stereo KWin session with no network, Kate opened on proof.md, the plugin looked for,
+# Runs inside the proof image: a virtual Stereo KWin session with no network, Kate opened on proof.md, the plugin looked for,
 # the preview opened with Ctrl+Shift+M, the editor moved to the end, a plain PNG captured after each step.
 # Usage (in the container, as a user with a passwd entry): run-proof.sh OUT SKILL_SCRIPTS FIXTURE [ENABLE] [STEPS]
 #   ENABLE=1 writes katerc so Kate loads the plugin; STEPS is a file of lines "inp STEP...", "cap NAME" or "wait SECONDS"

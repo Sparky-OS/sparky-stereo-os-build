@@ -4,7 +4,7 @@ Description: zink makes the image of a dma-buf export with a modifier the driver
  for the format without the colour attachment blend feature that a render
  target needs, so the image could not be made, eglExportDMABUFImageMESA had no
  descriptor to give, and GTK's GtkGraphicsOffload around a GtkGLArea on the
- edition's default zink died with EBADF (ORDER 457).
+ edition's default zink died with EBADF.
  .
  Linear is still the choice when its features are the best the driver lists.
  Otherwise the driver is offered the single plane modifiers with the best

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Row 681, from the host: a real second login in the guest. The person's session is ended, SDDM's greeter comes back,
+# From the host: a real second login in the guest. The person's session is ended, SDDM's greeter comes back,
 # the password is typed as a person types it, and guest/login-watch.sh records when the session started, when the
 # desktop was usable and what each "Mount again at login" unit did; captures at 10, 30, 60 and 120 s after Enter.
 #   login-row.sh LABEL SECONDS EVIDENCE_DIR

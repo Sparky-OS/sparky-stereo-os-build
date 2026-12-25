@@ -84,7 +84,7 @@ install -m 644 "$SRC"/idesk/* "$D/usr/share/sparkybackup/idesk/"
 install -m 644 "$SRC"/lang-inst/* "$D/usr/share/sparky/sparky-advanced-installer/"
 install -m 644 "$SRC"/lang-core/* "$D/usr/share/sparky/sparky-backup-core/"
 install -m 644 "$SRC"/xdg/* "$D/etc/xdg/autostart/"
-# Sparky SetXKB is for a live session: the unit systemd makes from its autostart entry is skipped elsewhere (ORDER 755)
+# Sparky SetXKB is for a live session: the unit systemd makes from its autostart entry is skipped elsewhere
 mkdir -p "$D/usr/lib/systemd/user/app-sparky\x2dsetxkb@.service.d"
 install -m 644 "$SRC/systemd-user/10-live-only.conf" "$D/usr/lib/systemd/user/app-sparky\x2dsetxkb@.service.d/"
 install -m 644 "$SRC/copyright" "$D/usr/share/doc/$PKG/copyright"

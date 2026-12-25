@@ -6,7 +6,7 @@ Subject: [PATCH] RateSteering: the encoder's bit rate follows what the phone
 
 A headset's encoder ran at the panel's ceiling, lowered at most once by one RDP
 auto-detect sample, so on a slow link every transmission size sent the same bits
-a second (row 1034). RateSteering takes, once a second, the bytes the target
+a second. RateSteering takes, once a second, the bytes the target
 acknowledged, their delay from writing to acknowledgement and the share of the
 second the stream held the encoder back: two late reports lower the target to
 0.9 of what the link delivered, three in time with the encoder using the target
@@ -251,9 +251,9 @@ index 00000000..2a1aed1b
 +    double pausedShare = 0; // the share of the report the stream held the encoder back (its window or queue full)
 +};
 +
-+// The steering inside a transmission resolution (row 1034, milestone 3; Daniel, 2026-11-30: "the transmission codec,
-+// it's too conservative, can be more adaptive pending to high quality preserving latency"; 2026-12-04: "every
-+// transmission res must be adaptive inside it's range", "10% compression artifacts max (prefer drop a frame)").
++// The steering inside a transmission resolution: every resolution adapts its bit rate within its own range, with at
++// most 10 % of compression artifacts, and a frame is dropped rather than coded worse than that; high quality is kept
++// and the latency stays low.
 +// The encoder's bit rate follows what the target acknowledges: it starts at the panel's ceiling and is lowered to what the
 +// link delivered when the stream holds the encoder back or the acknowledgements come later than the link's own delay, and
 +// raised again while they come in time and nothing is held back. (A link congested from the first second never shows its
@@ -261,7 +261,7 @@ index 00000000..2a1aed1b
 +// The picture is never degraded past the line for this: the encoder runs variable bit rate under the target with the
 +// line's quantiser as its ceiling (KPipeWire's setMaximumQuantizer), so a picture that needs more bits than the target at
 +// that quantiser is sent whole, the link backs up, and the stream pauses the encoder: that frame is dropped, never encoded.
-+// Ours, not his words: every change is a judged try (the encoder restarts at a key frame, so a change that does not pay is
++// Every change is a judged try (the encoder restarts at a key frame, so a change that does not pay is
 +// undone); a lowered target is kept when the pictures acknowledged rose or the delay fell; a raised one when no delay came.
 +class RateSteering
 +{
@@ -327,7 +327,7 @@ index 00000000..2a1aed1b
 +    static constexpr double HeldBackClear = 0.02;
 +    // Late: the acknowledgements come later than the link's own delay; or the encoder was held back and they come at least
 +    // a little late. Held back with no delay at all is the sender's own window (it restarts from two frames when the search
-+    // settles), not the link: lowering the bits would buy nothing (row c17-t2).
++    // settles), not the link: lowering the bits would buy nothing.
 +    static bool queued(double ageMs, double baseMs, double pausedShare = 0)
 +    {
 +        if (ageMs < 0 || baseMs < 0) {

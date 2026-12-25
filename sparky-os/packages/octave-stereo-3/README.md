@@ -13,11 +13,11 @@ Debian testing and unstable carry `octave 11.3.0-1` (binNMU `+b1`), the same bas
 - **Told once, in ten languages:** the depth limits not offered, not delivered, not readable; the depth not readable; a figure that got no stereo buffers on a desktop that offers them; a desktop without stereo buffers only when the person turned Enable 3D on themselves. The sentences live in `sparky_stereo_text.m`; the C++ side hands a key to `sparky_stereo_tell` through the interpreter's event queue.
 - **Qt's private ABI.** The figure reads the window system's handles through Qt's private `QPlatformNativeInterface`, so `octave` depends on `qt6-base-private-abi (= the Qt it was built with)`, as OpenSCAD's recipe does: the overlay's `debian/rules` is the published one with that substitution beside the `octave-abi` Provides, and `--depends` adds `${qt6:private-abi}` to the package's Depends.
 - **Octave's own Wayland display code is built.** `libstereo-declare-dev` brings `wayland-client.h`, so Octave's configure turns on `cdisplay.c`'s Wayland path, which Debian's build leaves off: in a session without X11 Octave reads the screen from Wayland and draws figures, where the published build has no graphics toolkit.
-- **The welcome** (Daniel, 2026-10-10: "Octave: opens with a nice 3D example as an invitation, with an "Open empty" option"), as in +stereo3d2, now in ten languages and following Enable 3D and the fitted depth.
+- **The welcome** (Octave opens with a 3D example, with an "Open empty" option), as in +stereo3d2, now in ten languages and following Enable 3D and the fitted depth.
 
 ## Build
 
-From the lane's scratch (row 50 step 5): `tools/run-octave-package.sh` runs `prepare-source-stereo3d3.sh` (the published `.dsc`, its sha256 checked) and `build-stereo3d3.sh` in a builder image with the source's build dependencies and `qt6-base-private-dev`, then `lean.release check-debs`, which writes the build record.
+From the scratch: `tools/run-octave-package.sh` runs `prepare-source-stereo3d3.sh` (the published `.dsc`, its sha256 checked) and `build-stereo3d3.sh` in a builder image with the source's build dependencies and `qt6-base-private-dev`, then `lean.release check-debs`, which writes the build record.
 `DEB_BUILD_OPTIONS=parallel=4 nocheck`, as the edition's other recipes of this row.
 
 ## Credits

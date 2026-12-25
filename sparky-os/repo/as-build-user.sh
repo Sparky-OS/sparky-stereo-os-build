@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/23
 # Copyright 2026 under the GNU GPL3 License
-# Runs one command of a build container as the build user, in a second container whose system paths are open (row 1358).
+# Runs one command of a build container as the build user, in a second container whose system paths are open.
 # The Lean Code gate starts programs under bubblewrap, which can mount its own /proc only where Docker's read-only and masked
 # paths are not laid over the container's. Root in such a container writes the build host's kernel settings, so root never gets
 # one: the recipe's own container keeps Docker's default rights, and its launcher (sparky_build_serve in

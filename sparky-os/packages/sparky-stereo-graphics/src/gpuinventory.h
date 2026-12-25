@@ -36,7 +36,7 @@ struct Gpu {
     bool accessible = true; // the person's account may open the render node
     GpuKind kind = GpuKind::Discrete;
     QList<Connector> connectors;
-    // The card's own memory in bytes, 0 when it is not known (ORDER 70: the Partners page proposes a model by it). amdgpu
+    // The card's own memory in bytes, 0 when it is not known (the Partners page proposes a model by it). amdgpu
     // gives it in sysfs (mem_info_vram_total; for an integrated card the part of the computer's memory set aside for it);
     // NVIDIA's driver only through NVML, which readMemory() asks
     quint64 memory = 0;

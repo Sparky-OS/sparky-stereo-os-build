@@ -1,6 +1,6 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/05. Copyright 2026 under the GNU GPL3 License.
-# plasma-stereo-vr-home (queue row 1092), a conventional debhelper source made the edition's way, as sparky-stereo-camera's
+# plasma-stereo-vr-home, a conventional debhelper source made the edition's way, as sparky-stereo-camera's
 # build.sh: the committed recipe is copied, lean.debian_prepare adds the Lean Code stages and the +lc1 entry,
 # dpkg-buildpackage builds the source package, the runtime archive and its HR companion. The home is built against the
 # KWin the edition installs, +stereo3d82 (0.2.0 was built against +stereo3d71), which is staged and not published yet: KWIN

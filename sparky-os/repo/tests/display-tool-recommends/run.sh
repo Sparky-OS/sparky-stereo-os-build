@@ -1,5 +1,5 @@
 #!/bin/bash
-# build-sparky-display-tool.py's recommendsFirst (row 933): without the field the upstream Recommends is kept as it is;
+# build-sparky-display-tool.py's recommendsFirst: without the field the upstream Recommends is kept as it is;
 # with it the edition's provider leads the alternatives and every upstream one stays; a name already listed, or a
 # control with no Recommends line, is refused with the reason and nothing is built.
 # Runs the real builder on a small fixture tool, in a Lean Code build image (dpkg-dev, git, the lean toolkit's needs).

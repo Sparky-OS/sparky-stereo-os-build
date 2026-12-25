@@ -1,5 +1,5 @@
 #!/bin/bash
-# Row 1016, continuation 5: the A10-like machine with the edition's KDE Connect and network applet as the round's set has
+# The A10-like machine with the edition's KDE Connect and network applet as the round's set has
 # them (the published tree and the round's pool at the edition's pin, deb-multimedia beside Debian as on the image), so the plan of the four staged sources reads as
 # it would on the A10 and the station. The stage's own repository is not a source here.
 set -eu

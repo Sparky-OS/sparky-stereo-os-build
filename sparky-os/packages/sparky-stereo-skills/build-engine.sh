@@ -1,8 +1,8 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/06
 # Copyright 2026 under the GNU GPL3 License
-# Builds sparky-stereo-skills-engine (ORDER 430): the program behind `sparky-stereo-skills find|list|context|sections|
-# commands|run|mcp|serve`, written in cgm-zig (Daniel's Zig, the `cgm-zig` package; ZIG names it, `zig` by default),
+# Builds sparky-stereo-skills-engine: the program behind `sparky-stereo-skills find|list|context|sections|
+# commands|run|mcp|serve`, written in cgm-zig (the Zig of Daniel Ramos, the `cgm-zig` package; ZIG names it, `zig` by default),
 # static, for amd64 only. Its source is sparky-os/skills-mcp, copied as engine-src/ into the source package.
 # Usage: OUT=dir ./build-engine.sh        Needs zig, dpkg-dev, binutils and python3.
 set -euo pipefail

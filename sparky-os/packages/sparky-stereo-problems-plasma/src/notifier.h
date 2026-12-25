@@ -14,7 +14,7 @@
 
 class KNotification;
 
-// The session's side of sparky-stereo-problems (ORDER 350): every kept problem of the machine, of this boot and of
+// The session's side of sparky-stereo-problems: every kept problem of the machine, of this boot and of
 // the person, as a KDE notification (sparky-stereo-problems.notifyrc). At login one notification per open problem, or
 // one summary when several are open; then one for each new or changed problem. A failed problem is Critical and stays
 // until it is closed; a degraded one or a notice is Normal. Each offers Show details (the evidence), Repair (pkexec

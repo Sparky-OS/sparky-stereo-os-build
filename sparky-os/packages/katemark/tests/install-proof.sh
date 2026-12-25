@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/20
 # Copyright 2026 under the GNU GPL3 License
-# The staged package installed by apt in a clean debian:testing container with the edition's published round at pin 1001 (ORDER 51):
+# The staged package installed by apt in a clean debian:testing container with the edition's published round at pin 1001:
 # apt's plan (Inst and Remv lines), the real install, the files, the plugin's libraries, Kate finding the plugin, purge, nothing left.
 # Usage: install-proof.sh BASE_IMAGE REPO STAGE OUTDIR   (apt downloads over https; Kate runs offscreen with no network is not needed here: see proof.sh)
 set -euo pipefail

@@ -381,7 +381,7 @@ index a7674f6..e1e2353 100644
 +}
 +
 +/* A program asked for two views where the layer cannot give them: the person
-+ * is told through sparky-stereo-problems, once per device (ORDER 573's shape). */
++ * is told through sparky-stereo-problems, once per device. */
 +static void
 +one_view_problem(struct device_data *data, struct surface_data *surface, const char *why)
 +{

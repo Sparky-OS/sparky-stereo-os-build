@@ -1,20 +1,20 @@
 #!/bin/bash
-# Row 1016, continuation 4: the staged sources installed with apt in the Plasma guest of the round's set (the published
+# The staged sources installed with apt in the Plasma guest of the round's set (the published
 # tree and the round's pool r1129a installed, no network): apt sees only the stage's repository (/stage/repo, its
 # Release with the edition's origin, so the guest's 1001 pin ranks it as the edition's) and what is installed, so
 # anything the four sources need that the round's set lacks shows as an error. Steps, one per call (gcmd.sh, as root):
-#   hotspot-up   the engine from the stage, a hotspot started by it, a phone joined and pinging (continuation 5)
-#   nm-upgrade   network-manager and libnm0 only, while the hotspot is up (item 2): what restarts, the hotspot after
+#   hotspot-up   the engine from the stage, a hotspot started by it, a phone joined and pinging
+#   nm-upgrade   network-manager and libnm0 only, while the hotspot is up: what restarts, the hotspot after
 #   after-upgrade  30 s later: the phone still joined, the longest gap in its pings, the hotspot's life
-#   all          the four sources together (item 4): sparky-stereo-hotspot, plasma-nm, network-manager, kdeconnect
+#   all          the four sources together: sparky-stereo-hotspot, plasma-nm, network-manager, kdeconnect
 #   session      plasmashell and the person's kdeconnectd started again on the new packages
-#   nm-restart   (continuation 6) with the hotspot the applet's button started, NetworkManager restarted as its upgrade
+#   nm-restart   with the hotspot the applet's button started, NetworkManager restarted as its upgrade
 #                does: the hotspot back by itself, its sentence kept, the applet following it (seen in a capture)
 #   SCEN=plasma/together bash /kit/guest/together.sh STEP
 set -u
 SCEN=${SCEN:-plasma/together}
 export SCEN
-# the versions the stage holds (continuation 6: the engine 0.1.5 and plasma-nm +stereo3d4)
+# the versions the stage holds (the engine 0.1.5 and plasma-nm +stereo3d4)
 WANT_ENGINE=${WANT_ENGINE:-0.1.5}
 WANT_PNM=${WANT_PNM:-+stereo3d4}
 . /kit/guest/lib.sh
@@ -36,7 +36,7 @@ nm_state() { # nm_state LABEL: NetworkManager's process, the access point, the h
 }
 case ${1:?step} in
 hotspot-up)
-	# continuation 5: the engine from the stage's repository, a hotspot as the applet's button starts it (the start program
+	# The engine from the stage's repository, a hotspot as the applet's button starts it (the start program
 	# as root, name and password on its standard input), a phone joined and pinging the internet every half second
 	stage_repo up
 	DEBIAN_FRONTEND=noninteractive apt-get "${APT[@]}" -y install sparky-stereo-hotspot >"$R/engine-install.txt" 2>&1
@@ -105,7 +105,7 @@ all)
 	check "dpkg --audit finds nothing half installed" test ! -s "$R/audit.txt"
 	;;
 four)
-	# continuation 7: the four sources with a chosen plasma-nm (PNM_VERSION, e.g. 4:6.7.4-2+stereo3d4+lc1 for the red)
+	# The four sources with a chosen plasma-nm (PNM_VERSION, e.g. 4:6.7.4-2+stereo3d4+lc1 for the red)
 	stage_repo four
 	DEBIAN_FRONTEND=noninteractive apt-get "${APT[@]}" -y install sparky-stereo-hotspot plasma-nm="${PNM_VERSION:?}" network-manager kdeconnect \
 		sparky-stereo-problems-plasma kdialog wl-clipboard >"$R/install-four.txt" 2>&1

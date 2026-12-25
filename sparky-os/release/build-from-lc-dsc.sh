@@ -3,7 +3,7 @@
 # Copyright 2026 under the GNU GPL3 License
 # Builds one architecture of a +lc1 source package from its published .dsc, in a throwaway container, with the Lean Code
 # link and start gate and lean.release check-debs: every architecture comes from the one source package, so the
-# Multi-Arch: same packages carry the same version and the same files under /usr/share (HOUSE-RULES, ORDER 333 and 436).
+# Multi-Arch: same packages carry the same version and the same files under /usr/share.
 # The .dsc is the one release/build-dh-lean.sh (or a recipe's make-source) made; nothing here prepares a source.
 #
 # Usage: build-from-lc-dsc.sh DSC ARCH IMAGE REPO OUT
@@ -43,7 +43,7 @@ if [ -n "${SPARKY_LC_SIBLINGS_DIR:-}" ]; then
 fi
 [ ! -e "$OUT" ] || [ -z "$(ls -A "$OUT")" ] || { echo "$OUT is not empty" >&2; exit 2; }
 mkdir -p "$OUT"
-# a source is dated by its own newest changelog entry, never by the clock (ORDER 421b)
+# a source is dated by its own newest changelog entry, never by the clock
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 tar -xJOf "${DSC%.dsc}.debian.tar.xz" debian/changelog > "$tmp/changelog"
 SOURCE_DATE_EPOCH=$(python3 "$HERE/../repo/reproducible.py" changelog "$tmp/changelog")

@@ -42,7 +42,7 @@ index dfa986f00c..5f6eef84a0 100644
 +{
 +    // This test verifies that a declared child is shown only where X shows it: inside its X11
 +    // window, and without the viewable windows stacked over it, cut by their bounding shapes, also
-+    // those that appear, move or are restacked after the child (ORDER 160). The redirected child's
++    // those that appear, move or are restacked after the child. The redirected child's
 +    // buffer is whole, so the scene cuts the item the way the X server cuts a child.
 +
 +    Test::XcbConnectionPtr c = Test::createX11Connection();
@@ -175,8 +175,8 @@ index dfa986f00c..5f6eef84a0 100644
 +
 +void X11WindowTest::testStereoChildWindowClipAncestor()
 +{
-+    // This test verifies that a child inside a window of its own is clipped to that window as well
-+    // (ORDER 160), and that a sibling stacked over the window between covers the child.
++    // This test verifies that a child inside a window of its own is clipped to that window as
++    // well, and that a sibling stacked over the window between covers the child.
 +
 +    Test::XcbConnectionPtr c = Test::createX11Connection();
 +    QVERIFY(!xcb_connection_has_error(c.get()));

@@ -4,7 +4,7 @@ Date: Mon, 7 Dec 2026 02:16:21 -0300
 Subject: xdgshellwindow: our own size request and the shell surface's
  gravities over upstream's new geometry code
 
-The edition's +stereo3d49 change (s49-0001, ORDER 459) made only a configure that asks for a size hold the
+The edition's +stereo3d49 change (s49-0001) made only a configure that asks for a size hold the
 committed geometry back, so a window that resized itself while a configure that only changes its states was
 scheduled kept its size. Upstream's 287299af11 removed maybeUpdateMoveResizeGeometry(), where that change lived,
 and c28e4338ee put the gate into XdgToplevelWindow::handleRoleCommit() and XXPipV1Window::handleRoleCommit().
@@ -13,7 +13,7 @@ cleared by sendConfigure(). A configure already sent and not yet acknowledged ho
 upstream's 287299af11 has it.
 
 Upstream's acd1262777 (plasma shell surfaces only on xdg-toplevel surfaces) is not carried: it removes the
-xdg-popup path that the edition's popup border (s44-0001, ORDER 418) extends. So 1073df28's gravity reset
+xdg-popup path that the edition's popup border (s44-0001) extends. So 1073df28's gravity reset
 goes into installPlasmaShellSurface() where 6.7.4 has it, XdgSurfaceWindow; both of XdgToplevelWindow's
 preferred gravities answer bottom-right there, since the surface has a set position.
 

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Sparky Stereo OS: the next +lc1 sources of Bino, Haruna, Dragon Player and Plank Player, each the published source with one
-# patch more (ORDER 579: a film with a picture and no audio track says so), made with repo/lc-successor.py --in-place --overlay.
+# patch more (a film with a picture and no audio track says so), made with repo/lc-successor.py --in-place --overlay.
 # Created by Daniel Ramos (Capitain Jack) 2026/11/15
 # Copyright 2026 under the GNU GPL3 License
 # Usage: mk-successors.sh OUT PUBLISHED_POOL LAYER_VERSION

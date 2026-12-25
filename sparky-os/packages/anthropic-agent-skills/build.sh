@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/14
 # Copyright 2026 under the GNU GPL3 License
-# Builds anthropic-agent-skills (queue row 808): Anthropic's public Agent Skills (https://github.com/anthropics/skills) at the
+# Builds anthropic-agent-skills: Anthropic's public Agent Skills (https://github.com/anthropics/skills) at the
 # commit debian/pin names, unchanged, after the licence table in debian/skills.tsv.
 # Step 1, with the network: the repository is cloned over HTTPS, the commit and its tree are checked against the pin (any
 # other is refused), every skill folder's tree against debian/skills.tsv, and the original tarball is the commit's own

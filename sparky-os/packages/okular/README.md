@@ -1,6 +1,6 @@
 # okular (the edition's build)
 
-Okular as Debian testing ships it (4:26.08.2-1), with one change: on a stereo output the desk around the pages lies one step of depth behind the window and the paper at the window's plane (queue row 121).
+Okular as Debian testing ships it (4:26.08.2-1), with one change: on a stereo output the desk around the pages lies one step of depth behind the window and the paper at the window's plane.
 
 - **What the patch does:** `0001-pageview-paper-depth.patch` adds `PageView::updateStereoPaperDepth()`, which declares the page view's rectangles to the toolkit as the viewport's dynamic property `_q_stereo_depth_rects`: the whole view at -1 (the desk), each visible page with its outline at 0 (the paper). The page's text, pictures, annotations, forms and selection ride with the paper; its shadow lies on the desk. The rectangles are said again before the pages are painted whenever they move: after a relayout, a scroll and a resize.
 - **Who draws it:** the edition's Qt Widgets (qt6-base +stereo3d25, patch o121-0002), per eye, in steps of the person's element limit, which Stereo KWin hands out (+stereo3d69, version 7 of `kde_stereo_content_v1`). Okular gives no pixels of its own. The `okular` package depends on that Qt.

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Milestone 3 checks without a compositor: the minimise helper in eight languages, the Look and Feel's strings and name text, the licence of every file."""
+"""Checks without a compositor: the minimise helper in eight languages, the Look and Feel's strings and name text, the licence of every file."""
 import json
 import os
 import shutil

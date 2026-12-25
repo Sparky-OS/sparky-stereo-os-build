@@ -21,13 +21,13 @@ Final qualification uses the installed archives, without diagnostic library or p
 
 ## mpv's next source
 
-`mpv-next-recipe.sh PUBLISHED.dsc NEXT GPU_ROUTE_FLOOR WORK OUT PATCH... -- ITEM...` makes mpv-dmo's next source the way every recipe makes its next version (ORDER 311): the published +lc1 source unpacked, its plain `debian/` (`repo/plain-from-lc.py`) with the new patches from `patches/mpv-dmo` appended to the series, the libmedia-gpu-route floors raised and the new changelog entry (`changelog-entry.py`), handed to `repo/lc-successor.py --recipe`, which adds this tree's Lean Code toolkit at NEXT+lc1 next to the same orig tarball and stops on any change beyond `debian/`.
+`mpv-next-recipe.sh PUBLISHED.dsc NEXT GPU_ROUTE_FLOOR WORK OUT PATCH... -- ITEM...` makes mpv-dmo's next source the way every recipe makes its next version: the published +lc1 source unpacked, its plain `debian/` (`repo/plain-from-lc.py`) with the new patches from `patches/mpv-dmo` appended to the series, the libmedia-gpu-route floors raised and the new changelog entry (`changelog-entry.py`), handed to `repo/lc-successor.py --recipe`, which adds this tree's Lean Code toolkit at NEXT+lc1 next to the same orig tarball and stops on any change beyond `debian/`.
 ORDER 346a made 1:0.41.0-dmo9+stereo3d9+lc1 with it from the published +stereo3d8+lc1 and patch 0060.
 
 ## Main session's A10 bench
 
-The A10 is the main session's bench, not a lane endpoint.
-The script is prepared here and is never executed on the A10 by this lane.
+The A10 is a test bench.
+The script is prepared here and is not executed on the A10 from the recipe.
 `a10-matrix.py --phase before --dry-run` prints the whole matrix and performs no subprocess, file write, package installation or screen change.
 It has 216 film cases per phase, so the full before/after run is long.
 Use `--select REGEXP` and a new `--output` for bounded batches while retaining the same before/after cases.
@@ -51,25 +51,25 @@ The source stream/frame declarations, mpv logs, IPC decoder/drop/stereo counters
 KWin's per-frame logs are copied alongside monotonic-clock `marks.csv` windows.
 Those logs supply physical presentation statistics; IPC source frame rate is not measured presentation FPS.
 
-Before starting the bench, the main session enables `KWIN_LOG_PERFORMANCE_DATA=1` in its own KWin bench service and gives it a writable working directory.
+Before starting the bench, enable `KWIN_LOG_PERFORMANCE_DATA=1` in the KWin bench service and give it a writable working directory.
 The script requires that directory as `--kwin-log-dir`, checks both CSV headers and checks that the active output's log grows during playback.
 It never restarts KWin or edits a service drop-in.
-Use the existing bench drop-in rather than altering Daniel's ordinary session from a lane.
+Use the existing bench drop-in rather than altering the person's ordinary session.
 The exact modes are those in the reference A10 matrix, including the laptop anaglyph mode and the TV frame packing mode.
 Missing modes stop execution rather than selecting a different raster.
 The original enabled outputs, modes, positions, scales, priorities and mirror relationships are restored on normal exit, errors, Ctrl-C and SIGTERM.
 A forced kill or machine failure cannot run cleanup; `outputs-original.json` retains the snapshot.
 
-The main session installs the published cohort for `before`, then the new cohort for `after`, using the matching version manifest supplied with the staged results.
+Install the published cohort for `before`, then the new cohort for `after`, using the matching version manifest supplied with the staged results.
 Install the whole dependency cohort together; do not mix one new codec or engine with older companions.
 For a manual dependency sequence, use the shared routing runtime first, libplacebo next, the complete FFmpeg set including any installed i386 twin next, then mpv/libmpv, MLT, Qt Multimedia, Kdenlive, VLC and hardware support.
 Install the corresponding development packages when compiling the test clients; HR companions are optional for playback and stay available beside the runtime archives.
 The new engine dependencies enforce the FFmpeg cleanup and routing runtime floors, and Kdenlive enforces the new MLT floor.
-For a before downgrade, the main session uses the retained published packages with APT's explicit `--allow-downgrades`; it checks the simulated transaction first.
+For a before downgrade, use the retained published packages with APT's explicit `--allow-downgrades` and check the simulated transaction first.
 This script never performs those installations itself.
 The ISO input list is a build input, not an A10 package installation.
 
-After copying the script, manifests and package cohort to the A10, the main session can run it locally or send the same script from the host:
+After copying the script, manifests and package cohort to the A10, run it locally or send the same script from the host:
 
 ```sh
 python3 a10-matrix.py --phase before --host A10 --dry-run
@@ -80,17 +80,17 @@ python3 a10-matrix.py --phase before --host A10 --execute \
   --coyote '/path/to/Coyote Falls.mkv'
 ```
 
-Repeat the same selected cases with `--phase after` after the main session installs the candidate cohort.
+Repeat the same selected cases with `--phase after` after installing the candidate cohort.
 All paths in the executed command are A10 paths.
 Use the A10 desktop account; the runner supplies its normal runtime directory, user bus and wayland-0 socket when SSH has not exported them, and refuses missing sockets.
-Keep the kernel and KWin build the same in both package phases, and announce the screen changes to Daniel before the main session runs the bench.
-`--host` uses the main session's existing SSH alias and sends this one script over stdin.
+Keep the kernel and KWin build the same in both package phases, and announce the screen changes to the person at the screen before running the bench.
+`--host` uses an existing SSH alias and sends this one script over stdin.
 No host name, account or credential is stored in the machinery.
 Execution refuses a machine that is not the Lenovo A10 topology.
 
 `a10-runtime-packages.json` lists the exact runtime companions to install together, including the FFmpeg libraries, Qt QML plugin, MLT data, Kdenlive data and VLC PipeWire plugin.
 It excludes source, development, HR, documentation and debug archives from the playback transaction.
-The main session first makes the reviewed repository copy available to APT, retains the edition pin and signed deb-multimedia source, and checks the transaction as root on its bench:
+First make the reviewed repository copy available to APT, retain the edition pin and signed deb-multimedia source, and check the transaction as root on the bench:
 
 ```sh
 phase=after
@@ -103,7 +103,7 @@ PYTHON
 apt-get -s --allow-downgrades install "${cohort[@]}"
 ```
 
-For its authorized bench installation, the main session repeats that exact transaction without `-s` after checking the simulation.
+For the bench installation, repeat that exact transaction without `-s` after checking the simulation.
 For the before phase, use `phase=before` with the retained published packages available, then the same script and film selections.
 APT installs the dependency graph in order; the manual sequence above names the same layers.
 The runtime list does not change the kernel, KWin or GPU drivers during the before/after player comparison.

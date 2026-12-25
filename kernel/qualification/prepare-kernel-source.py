@@ -6,7 +6,7 @@
 Without --source-dir the tree named by the manifest is exported from the kernel-soul repository (build 9).
 With it, DIR is the already patched export (tag plus the manifest's patches, no .git) and is copied as it is.
 --min-free-gb is the space SPARKY_MIGRATION_WORK must have free: by default what one flavour's build needs there, 23 GiB
-(build 18 v3's job at its peak, 22.1 GiB with its link gate's 0.7 GiB, ORDER 638), plus the house floor of its disk.
+(build 18 v3's job at its peak, 22.1 GiB with its link gate's 0.7 GiB), plus the house floor of its disk.
 SPARKY_MIGRATION_WORK may be on any local solid-state disk (scratch_disk.py).
 --smoke prepares the same source as lean/prepare.py's packaging fixture (tinyconfig): for a smoke run of run-kernel-build.py
 with a counter of its own (99), never to publish.
@@ -72,14 +72,14 @@ manifest['packaging_status'] = 'Kernel Lean Code recipe under qualification; exa
 manifest['version'] = version
 manifest['configuration_sha256'] = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (kit / 'config').iterdir() if p.is_file()}
 (source / 'SOURCE.edition.json').write_text(json.dumps(manifest, indent=2) + '\n')
-# the source is dated by its recipe, never by the clock (ORDER 421b): SOURCE_DATE_EPOCH, else the last commit touching kernel/lean;
+# the source is dated by its recipe, never by the clock: SOURCE_DATE_EPOCH, else the last commit touching kernel/lean;
 # lean/prepare.py reads the same value, and debian/ is normalized before dpkg-source -b
 stamp = reproducible.recipe_epoch([kit / 'lean'])
 subprocess.run(['python3', str(kit / 'lean/prepare.py'), str(source), str(kit), '--counter', args.counter]
                + (['--packaging-revision', args.packaging_revision] if args.packaging_revision else [])
                + (['--smoke'] if args.smoke else []), check=True, env={**os.environ, 'SOURCE_DATE_EPOCH': str(stamp)})
 archive = work / f'linux-stereo-{flavour}_{upstream_version}.orig.tar.xz'
-# the same tree gives the same orig, whatever its file times, owners or write order (ORDER 636; orig_archive.py)
+# the same tree gives the same orig, whatever its file times, owners or write order (orig_archive.py)
 orig_archive.pack(source, archive, 'linux-stereo-' + flavour + '-' + upstream_version, stamp)
 reproducible.normalize_tree(source, stamp)
 subprocess.run(['dpkg-source', '-b', str(source)], cwd=work, check=True, env={**os.environ, 'SOURCE_DATE_EPOCH': str(stamp)})

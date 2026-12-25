@@ -1,5 +1,5 @@
 #!/bin/bash
-# Row 681, in the guest as root: the checked target swapped for a link to another folder between the check and the
+# In the guest as root: the checked target swapped for a link to another folder between the check and the
 # move. The helper (the shipped binary, unchanged) runs under gdb, stopped at move_mount; at that moment the person
 # renames the checked folder away and puts a link to another of their folders in its place; then the helper goes on.
 #   race-row.sh HELPER

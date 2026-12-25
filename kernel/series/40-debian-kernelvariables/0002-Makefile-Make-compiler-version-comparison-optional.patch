@@ -19,7 +19,7 @@ is non-empty.
 Forwarded: not-needed
 Bug-Debian: https://bugs.debian.org/1019749
 Debian-patch: debian/patches/debian/makefile-make-compiler-version-comparison-optional.patch (salsa.debian.org/kernel-team/linux branch debian/latest)
-[ORDER 311: carried as Debian has it; its hunk applies to v7.3.1's Makefile at offset +100, regenerated here with that context.]
+[carried as Debian has it; its hunk applies to v7.3.1's Makefile at offset +100, regenerated here with that context.]
 ---
 --- a/Makefile
 +++ b/Makefile

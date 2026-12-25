@@ -1,4 +1,4 @@
-"""Go (ORDER 108 milestone 9): each rule of lang_go, the consumer check catching a broken adapter, a red case for every
+"""Go: each rule of lang_go, the consumer check catching a broken adapter, a red case for every
 kind of comment that is data, programs whose build and output are the same, and the position of every line kept.
 The compiler cases need go (LEAN_GO names it, or `go` on PATH); the cgo case also needs gcc, the section case objcopy."""
 

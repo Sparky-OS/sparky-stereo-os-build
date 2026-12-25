@@ -60,10 +60,9 @@ check 'UHD laptop saved at 3840x2160: 46 px font' "$(mkroot eDP-1 /tmp/uhd-panel
 	'3840x2160,1920x1080,1280x720,1024x768,auto' keep "$CMD" 'sparky-46.pf2'
 check 'UHD laptop saved at 1920x1080: 24 px font' "$(mkroot eDP-1 /tmp/uhd-panel.edid '' 'SPARKY_STEREO_GFXMODE=1920x1080\nSPARKY_STEREO_CONNECTOR=eDP-1\n')" '' \
 	'1920x1080,1280x720,1024x768,auto' keep "$CMD" 'sparky-24.pf2'
-# 0.1.7: one text height for every screen, at a desk (Daniel, 2026-11-02: "I sit at 50cm from the screen, I use it as
-# a monitor, and people installing sparky will be installing on a PC, not in a television"). A 43 inch UHD screen
-# (941 x 529 mm) reports a television's size: 4.2 mm is 17 px there, GRUB's own font (0.1.6 made it 38 px, for 1.3 m);
-# a 27 inch UHD monitor (597 x 336 mm) keeps 28 px; the person's GRUB_STEREO_TEXT_MM and GRUB_FONT still decide.
+# 0.1.7: one text height for every screen, at a desk. A 43 inch UHD screen (941 x 529 mm) reports a television's size:
+# 4.2 mm is 17 px there, GRUB's own font (0.1.6 made it 38 px, for 1.3 m); a 27 inch UHD monitor (597 x 336 mm) keeps
+# 28 px; the person's GRUB_STEREO_TEXT_MM and GRUB_FONT still decide.
 edid() {     # edid FILE WIDTH HEIGHT WIDTH_MM HEIGHT_MM
 	python3 - "$FIX/hx855.edid" "$@" <<'PY'
 import sys
@@ -139,7 +138,7 @@ open(sys.argv[2], 'wb').write(bytes(e))
 PY2
 told 'a projector with no physical size: said, not kept (nothing to repair)' "$(mkroot HDMI-A-1 /tmp/nosize.edid)" '' '' \
 	'1920x1080,1280x720,1024x768,auto|' 'the screen card0-HDMI-A-1 gave no physical size in its EDID' -grub-display 'SOURCE=native'
-# 0.1.10 (ORDER 572): the screen's size from both EDID fields. A 13.3 inch full HD panel whose screen size field says
+# 0.1.10: the screen's size from both EDID fields. A 13.3 inch full HD panel whose screen size field says
 # 29 x 17 cm (right) and whose first timing says 344 x 193 mm (a 15.5 inch panel): the screen size field decides
 # (VESA E-EDID 3.6.2: "The host (source) is expected to use this data to get a rough idea of the image size to generate
 # properly scaled text and icons"), 4.2 mm is 28 px there (the timing's size gave 24), and update-grub says so.

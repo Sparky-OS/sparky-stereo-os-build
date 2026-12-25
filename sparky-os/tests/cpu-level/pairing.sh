@@ -1,5 +1,5 @@
 #!/bin/bash
-# lean.release check-debs with a variant and its -lc-hr companion (ORDER 108). The real published lc1 archives libstereo-av-dev,
+# lean.release check-debs with a variant and its -lc-hr companion. The real published lc1 archives libstereo-av-dev,
 # libstereo-av-dev-lc-hr and libstereo-av1 stand for a baseline set; the variant set is the same three repacked with
 # Architecture-Variant: amd64v3 in their control files and named _amd64v3.deb (what a variant build leaves, apart from the code).
 # Usage: pairing.sh PUBLISHED_TREE OLD_SPARKY_OS WORK   (DOCKER_HOST set; IMAGE defaults to gr108-base:testing-20261027)

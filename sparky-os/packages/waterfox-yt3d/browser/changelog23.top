@@ -1,6 +1,6 @@
 sparky-stereo-browser (@DEBVERSION@) UNRELEASED; urgency=medium
 
-  * WebGPU on by default (row 820): the package's defaults turn on
+  * WebGPU on by default: the package's defaults turn on
     dom.webgpu.enabled, so a page gets navigator.gpu and a device on the
     edition's drivers; a person's own value in about:config or in a
     profile wins over it.

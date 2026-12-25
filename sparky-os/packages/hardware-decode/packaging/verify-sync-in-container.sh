@@ -2,7 +2,7 @@
 # Copyright 2026 Daniel Campos Ramos; GPL-3.0-or-later.
 # Mount the candidate at /copy, its matching live baseline at /baseline,
 # the release toolkit at /toolkit, and owned output at /w. Also, read-only, the host's /etc/ssl/certs/ca-certificates.crt
-# at /run/host-ca.crt and tools/https-only-apt.sh at /run/https-only-apt.sh (ORDER 400, CVE-2026-109518).
+# at /run/host-ca.crt and tools/https-only-apt.sh at /run/https-only-apt.sh (CVE-2026-109518).
 set -euo pipefail
 test -f /.dockerenv
 unset DISPLAY WAYLAND_DISPLAY XAUTHORITY DBUS_SESSION_BUS_ADDRESS

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/01
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS: Stereo Werkkzeug 0.9 (row 1012) built through the Lean Code toolkit's dh route: the upstream
+# Sparky Stereo OS: Stereo Werkkzeug 0.9 built through the Lean Code toolkit's dh route: the upstream
 # tarballs by make-orig.sh (fr_public at its pinned commit, and the eight font libraries as Debian's source packages
 # unpack them; checked against origs.sha256), debian/ the tracked one at PACKAGING_COMMIT of CLONE, the preserve plan
 # lean-preserve.json for the files read as text by the tree's own generators and checks.

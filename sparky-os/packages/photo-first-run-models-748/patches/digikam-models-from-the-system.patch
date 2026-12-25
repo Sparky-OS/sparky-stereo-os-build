@@ -1,4 +1,4 @@
-Description: take the model files from the system and stop asking for them at start (row 748)
+Description: take the model files from the system and stop asking for them at start
  The edition installs digiKam's model files with four packages (digikam-models-faces, -aesthetics, -aitools and
  -autotags) that download them from KDE while they are installed, so digiKam and Showfoto no longer open the download
  dialog at every start of an account. Each model file is looked up first in the account's own folder (facesEnginePath,
@@ -29,7 +29,7 @@ Last-Update: 2026-12-12
 -
 -        delete floader;
 -    }
-+    // Sparky Stereo OS (queue row 748): the model files come from the edition's packages (digikam-models-faces,
++    // Sparky Stereo OS: the model files come from the edition's packages (digikam-models-faces,
 +    // -aesthetics, -aitools and -autotags), downloaded from KDE while they are installed, so the program does not ask
 +    // for them at start. A feature used without its files says which package brings them (FilesDownloader::
 +    // notifyMissingFiles()); the settings' "Open Download Dialog..." stays.
@@ -116,7 +116,7 @@ Last-Update: 2026-12-12
 -
 -        delete floader;
 -    }
-+    // Sparky Stereo OS (queue row 748): the model files come from the edition's packages (digikam-models-faces,
++    // Sparky Stereo OS: the model files come from the edition's packages (digikam-models-faces,
 +    // -aesthetics, -aitools and -autotags), downloaded from KDE while they are installed, so the program does not ask
 +    // for them at start. A feature used without its files says which package brings them (FilesDownloader::
 +    // notifyMissingFiles()); the settings' "Open Download Dialog..." stays.
@@ -196,7 +196,7 @@ Last-Update: 2026-12-12
 +
 +void FilesDownloader::notifyMissingFiles(DNNModelUsage usage)
 +{
-+    // Sparky Stereo OS (queue row 748): the edition's package of each feature, named as the package archive names it.
++    // Sparky Stereo OS: the edition's package of each feature, named as the package archive names it.
 +
 +    QString package;
 +    int     feature = 0;
@@ -293,7 +293,7 @@ Last-Update: 2026-12-12
                                 "and automatic tag assignment. You have the option to select the specific features you want to "
                                 "enable.</p><p><b>Note:</b> The red-eye removal tool requires face management model files.</p>"));
  
-+    // Sparky Stereo OS (queue row 748): digiKam does not ask again at its next start, so that sentence is left out.
++    // Sparky Stereo OS: digiKam does not ask again at its next start, so that sentence is left out.
 +
      d->loadLabel->setText(i18n("<p>Some required files are missing. Click “Download” to start installing the necessary model files. "
 -                               "If you close this dialog you will be prompted again the next time you launch digiKam. The "

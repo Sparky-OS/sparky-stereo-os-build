@@ -1,7 +1,7 @@
 -------------------------------------------------------------------------------
   Version 0.1.3 (2026-11-29)
 -------------------------------------------------------------------------------
-  * power-profiles-daemon is restarted as few times as can be (queue row 994): a restart ends every profile hold and
+  * power-profiles-daemon is restarted as few times as can be: a restart ends every profile hold and
     makes the desktop read its profiles again. It is restarted only when the running daemon's own command line
     (/proc/PID/cmdline) differs from the one wanted; changes of who holds the processor within 5 seconds of each other
     give one restart, and none when they end where they began; and when this service is itself restarted (its
@@ -43,8 +43,8 @@
 -------------------------------------------------------------------------------
   Version 0.1.0 (2026-11-27)
 -------------------------------------------------------------------------------
-  * First version (queue rows 168 and 601; Daniel, 2026-10-17, on CoreCtrl: "maybe integrate and make it run in the
-    background (today it request a root password at every boot)").
+  * First version: CoreCtrl runs in the background without asking for the root password at every
+    boot.
   * CoreCtrl's helper starts without a password for an administrator (group sudo) at a local, active session: the rule of
     CoreCtrl's setup guide, as a vendor rule in /usr/share/polkit-1/rules.d. A rule made by hand with the same code at
     /etc/polkit-1/rules.d/90-corectrl.rules is set aside (kept, put back at removal) and said; another rule there stays.

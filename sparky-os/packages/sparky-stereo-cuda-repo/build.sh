@@ -3,8 +3,8 @@
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/11/01
 # Copyright 2026 under the GNU GPL3 License
 # Builds sparky-stereo-cuda-repo: NVIDIA's CUDA repository for Sparky Stereo OS, with the edition's pins. NVIDIA's
-# repository may update compute (CUDA), never the display driver, which is the edition's, with HDMI 3D (Daniel,
-# 2026-10-11), and NVIDIA's rebuilds of Debian's own tools do not replace Debian's (ORDER 338). It installs
+# repository may update compute (CUDA), never the display driver, which is the edition's, with HDMI
+# 3D, and NVIDIA's rebuilds of Debian's own tools do not replace Debian's. It installs
 #   /usr/share/sparky-stereo-cuda-repo/sparky-stereo-cuda.sources   (deb822: the flat repository for Debian 13, amd64
 #                                                      only, Signed-By NVIDIA's key), which the postinst writes to
 #                                                      /etc/apt/sources.list.d only when no other source names the

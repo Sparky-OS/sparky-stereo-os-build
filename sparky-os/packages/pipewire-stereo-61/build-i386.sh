@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright 2026 Daniel Campos Ramos
-# Builds the edition's PipeWire for i386 from the amd64 build's +lc1 source package (row 935).
+# Builds the edition's PipeWire for i386 from the amd64 build's +lc1 source package.
 # libpipewire-0.3-0t64, libspa-0.2-modules and the other libraries are Multi-Arch: same, and Steam's and Wine's 32-bit
 # sets install them for i386, so an amd64 build alone is kept back on those systems or takes their i386 set out. Every
 # architecture comes from the one source package (dpkg-buildpackage -B on the same .dsc, so the changelog and the

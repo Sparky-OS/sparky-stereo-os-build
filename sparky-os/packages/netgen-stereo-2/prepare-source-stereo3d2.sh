@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/23. Copyright 2026 under the GNU GPL3 License.
-# Sparky Stereo OS, row 50 step 5: the source of netgen 6.2.2606+dfsg1-3+stereo3d2+lc1, the successor of the staged
-# 6.2.2606+dfsg1-3+stereo3d1+lc1 (row 50 step 2, in the accepted pool of row 794): its debian/ kept, overlay-stereo3d2/
+# The source of netgen 6.2.2606+dfsg1-3+stereo3d2+lc1, the successor of the staged
+# 6.2.2606+dfsg1-3+stereo3d1+lc1 (in the accepted pool): its debian/ kept, overlay-stereo3d2/
 # adds patch 0004 (the drawing area fitted to the person's depth limits, Enable 3D), the whole series and the list of our
 # files for the copyright file; --depends adds libstereo-declare-dev and pkgconf to Build-Depends, in the alphabetical
 # place, and changes nothing else of debian/control.

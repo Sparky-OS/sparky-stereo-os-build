@@ -21,7 +21,7 @@ for unit in dmemcg-booster-user plasma-foreground-booster; do
 	install -Dm644 "$HERE/share/systemd/user.conf" "$D/usr/lib/systemd/user/$unit.service.d/sparky-stereo-vram-boost.conf"
 done
 install -Dm644 "$HERE/share/default/sparky-stereo-vram-boost" "$D/etc/default/sparky-stereo-vram-boost"
-# what cannot work where it should is kept by the edition's one engine (ORDER 346f-1): the messages as journal catalogs
+# what cannot work where it should is kept by the edition's one engine: the messages as journal catalogs
 sparky-stereo-problems catalog "$PACKAGE" "$HERE/lang" "$D/usr/lib/systemd/catalog" --subject LOCAL1
 install -m644 "$HERE/copyright" "$D/usr/share/doc/$PACKAGE/copyright"
 install -m644 "$HERE/README.md" "$D/usr/share/doc/$PACKAGE/README.md"
@@ -44,7 +44,7 @@ Description: Decide at every boot whether the window in front gets VRAM protecti
   What cannot work where it should is kept by sparky-stereo-problems and shown in the session.
 CONTROL
 echo /etc/default/sparky-stereo-vram-boost >"$D/DEBIAN/conffiles"
-# a problem of a package that is gone cannot be repaired by it: the engine lets go of them (ORDER 350)
+# a problem of a package that is gone cannot be repaired by it: the engine lets go of them
 cat >"$D/DEBIAN/postrm" <<'EOS'
 #!/bin/sh
 if [ "$1" = remove ] && command -v sparky-stereo-problems >/dev/null 2>&1; then

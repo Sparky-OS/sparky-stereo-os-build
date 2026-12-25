@@ -1,11 +1,11 @@
 Description: autotests: a phone's modes, automatic mode and transmission size
- Row 1034: the mode list, automatic mode with the saved mode and with a
+ the mode list, automatic mode with the saved mode and with a
  replica, the transmission size kept per device, the stream at the person's
  size and at the plain mode's automatic size with a declared pair's 24 pixel
  separation kept in the desktop's pixels at two sizes; the existing tests
  choose the plain mode as a person does.
 Author: Daniel Campos Ramos
-Origin: other, Sparky-OS row 1034
+Origin: other, Sparky Stereo OS
 Forwarded: not-needed
 Last-Update: 2026-12-06
 ---
@@ -30,7 +30,7 @@ index 7cf68b2..00184d7 100644
      QVERIFY(!kwinApp()->outputBackend()->findOutput(QStringLiteral("Virtual-native-phone")));
  }
  
-+// Row 1034: a phone's screen is sent at its transmission size, each eye fitted by one factor into its half: the size the
++// A phone's screen is sent at its transmission size, each eye fitted by one factor into its half: the size the
 +// person chose, automatically the picture's own size within the panel (the plain mode's two whole desktops scaled down
 +// to fit), and the output itself is never resized; the size sent is what the output device says.
 +void ScreencastingTest::testPanelTransmissionSize()
@@ -157,7 +157,7 @@ index 7cf68b2..00184d7 100644
          OutputConfiguration configuration;
          configuration.source = OutputConfiguration::Source::User;
          configuration.changeSet(panel)->replicationSource = source->backendOutput()->uuid();
-+        // row 1034: the replica's views are measured at the panel's own size, as a person keeps it by choosing it; in
++        // The replica's views are measured at the panel's own size, as a person keeps it by choosing it; in
 +        // automatic mode the Fit view would take the replica's own size (testVirtualOutputProperties)
 +        configuration.changeSet(panel)->automaticMode = false;
          configuration.changeSet(panel)->stereoSwapEyes = swapEyes;
@@ -172,7 +172,7 @@ index 0a7fd72..08c934b 100644
          auto &device = *devices.outputs.front();
          QTRY_VERIFY(device.doneCount > 0);
 -        QCOMPARE(device.modes.size(), 2u);
-+        // row 1034: each size split-eye and plain (the panel's own per eye, 1280x720, the computer's screens), and the
++        // Each size split-eye and plain (the panel's own per eye, 1280x720, the computer's screens), and the
 +        // panel's whole size as a plain mode
 +        QCOMPARE(device.modes.size(), size_t(output->modes().size()));
 +        QVERIFY(device.modes.size() >= 5u);
@@ -197,7 +197,7 @@ index 6ed3ab7..706f655 100644
 -    void requestedModeOverridesSavedMode()
 +    void automaticModeAndTheSavedMode()
      {
-+        // Row 1034: a phone's screen comes in automatic mode (its native split-eye mode); a mode the person chose ends
++        // A phone's screen comes in automatic mode (its native split-eye mode); a mode the person chose ends
 +        // automatic mode and comes back at the next connection, as every screen's settings do; automatic mode chosen
 +        // again gives the native mode back
          QTemporaryDir configHome;
@@ -264,7 +264,7 @@ index 6ed3ab7..706f655 100644
  
 +    void splitEyePanelModeList()
 +    {
-+        // Row 1034: each size twice, split-eye and plain: the panel's own per eye, 1280x720, the computer's screens;
++        // Each size twice, split-eye and plain: the panel's own per eye, 1280x720, the computer's screens;
 +        // the panel's whole size as a plain mode stays; one refresh; nothing doubled
 +        using Flag = OutputModeline::Flag;
 +        VirtualBackend backend;
@@ -308,7 +308,7 @@ index 6ed3ab7..706f655 100644
 +
 +    void automaticModeFollowsTheReplica()
 +    {
-+        // Row 1034: in automatic mode a phone's screen takes the replicated screen's size per eye, and its own again when
++        // In automatic mode a phone's screen takes the replicated screen's size per eye, and its own again when
 +        // the replica ends; a mode the person chose stays whatever the screen shows
 +        VirtualBackend backend;
 +        auto monitor = backend.createVirtualOutput(QStringLiteral("monitor"), QString(), QSize(1280, 720), 1);
@@ -367,7 +367,7 @@ index 6ed3ab7..706f655 100644
 +
 +    void transmissionSizePersists()
 +    {
-+        // Row 1034: the size a phone's screen is sent at is kept for that phone as its other settings are
++        // The size a phone's screen is sent at is kept for that phone as its other settings are
 +        QTemporaryDir configHome;
 +        QVERIFY(configHome.isValid());
 +        qputenv("XDG_CONFIG_HOME", configHome.path().toUtf8());
@@ -417,7 +417,7 @@ index 6ed3ab7..706f655 100644
              output->applyChanges(rotated);
              logical.copyInfoFrom(output);
              QCOMPARE(logical.geometryF().size(), QSizeF(864, 960));
-+            // the plain mode of the panel's size, chosen by the person (row 1034: a mode given ends automatic mode)
++            // the plain mode of the panel's size, chosen by the person (a mode given ends automatic mode)
              OutputConfiguration mono;
 -            mono.changeSet(output)->currentMode = output->modes().back()->modeline();
 +            mono.changeSet(output)->currentMode = OutputModeline(QSize(2400, 1080), 59940, OutputModeline::Flag::Preferred);

@@ -1,4 +1,4 @@
-Description: The 3D viewer turns only by what the stereo layer did not already turn (rows 1316 and 1318)
+Description: The 3D viewer turns only by what the stereo layer did not already turn
  The viewer hands the stereo layer the file and turned what came back by the database's angle. That angle holds the file's
  EXIF orientation (DB::FileInfo::orientationToAngle()) and the person's own rotations, relative to the picture as this
  program loads it itself: a turn that only the file's format holds (a JPEG XL's, a HEIF's) is not in it. Since stereo-layer
@@ -11,7 +11,7 @@ Description: The 3D viewer turns only by what the stereo layer did not already t
  own flat view until the person turns it; and a wide picture that is no pair, turned by its format alone, is shown whole from
  the layer's picture, since this program loads it on its side.
  After a rotation in the album, the 3D view and the album's own flat picture of a file turned by its format alone stay the
- format's turn apart, as before this patch: this program loads such a file as it is stored (queue row 1338).
+ format's turn apart, as before this patch: this program loads such a file as it is stored.
  StereoLayer 1.26.3 is required for the new call; its libstereo-layer1 Breaks a kphotoalbum without this patch.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Forwarded: not-needed

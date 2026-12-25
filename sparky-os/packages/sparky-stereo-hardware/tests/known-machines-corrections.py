@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 # Created by Daniel Ramos (Capitain Jack) 2026/11/25
 # Copyright 2026 under the GNU GPL3 License
-"""The two corrections of the known-machines table (ORDER 665, 669), on DMI fixtures: the model, its sibling and an
+"""The two corrections of the known-machines table, on DMI fixtures: the model, its sibling and an
 unrelated machine. Needs iasl; update-initramfs and update-grub are doubles that do what the package's hook and boot
 option file do (the real ones are run in the guest proof). Run in a container: known-machines-corrections.py [REFERENCE.asl]"""
 import json

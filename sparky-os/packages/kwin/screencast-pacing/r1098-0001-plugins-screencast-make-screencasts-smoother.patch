@@ -4,7 +4,7 @@ Description: plugins/screencast: make screencasts smoother
  says: make the relevant calculations use nanoseconds and improve precision for
  the maxFramerate parameter passed to PipeWire.)
  .
- Backported to the edition's KWin 6.7.4 (row 1098): the edition's patch
+ Backported to the edition's KWin 6.7.4: the edition's patch
  "screencast: render native panel eyes and preserve fractional refresh" had
  already made the interval nanoseconds with a precise QChronoTimer, offered the
  maximum frame rate as millihertz over 1000 and made framerate() a fraction, so
@@ -12,12 +12,12 @@ Description: plugins/screencast: make screencasts smoother
  deadline less now in nanoseconds, where upstream rounds it up to whole
  milliseconds for its QTimer.
  .
- Measured in row 1034's rig, 1920x1080 at 60 Hz: without it KWin delivers 54.7
+ Measured in the rig, 1920x1080 at 60 Hz: without it KWin delivers 54.7
  (HEVC) and 56.45 (H.264) frames a second to the stream, a frame two
  refreshes after the one before 161 and 106 times in 30 s.
  .
  Carried after cf504925 ("screencast: Timestamp frames at capture time", David
- Weber), which upstream has before it: with the deadline alone, row 1034's rig
+ Weber), which upstream has before it: with the deadline alone, the rig
  took 54.5 (HEVC) and 46.4 (H.264) pictures a second, a frame recorded before
  the output presented it keeping the previous presentation's time; with both,
  HEVC took 60.0 a second and KWin delivered 59.96.

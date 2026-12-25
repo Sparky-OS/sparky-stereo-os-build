@@ -1,7 +1,7 @@
 # sparky-stereo-problems
 
-One engine for the whole edition: when a step cannot do what it is for, it says what failed, why and what to do, and the problem stays kept until it is repaired (Daniel, 2026-11-01: "either it works or not and the user must know").
-A package hands its failure to the engine; it keeps no store, status, repair or notifier of its own (Daniel, 2026-11-02: "Why machinery to keep a failure for each?").
+One engine for the whole edition: when a step cannot do what it is for, it says what failed, why and what to do, and the problem stays kept until it is repaired.
+A package hands its failure to the engine; it keeps no store, status, repair or notifier of its own.
 
 ## Where problems are kept
 
@@ -38,13 +38,13 @@ Each message's MESSAGE_ID is the name-based UUID (version 5, URL namespace) of `
 ## The person
 
 `sparky-stereo-problems list` shows every problem; the session's notifier (sparky-stereo-problems-plasma) shows each as a notification, with Show details, Repair, the record's own actions and Dismiss, and the Problems page of System Settings lists the current and the dismissed ones.
-Dismiss is the engine's `hide` and Bring back its `show` (ORDER 468), the person's own: the problem stays kept and listed with its evidence, and comes back when its message changes or a repair fails; `show` undoes it.
+Dismiss is the engine's `hide` and Bring back its `show`, the person's own: the problem stays kept and listed with its evidence, and comes back when its message changes or a repair fails; `show` undoes it.
 The mark (`$XDG_STATE_HOME/sparky-stereo-problems/.hidden/`) holds a copy of the record and its fingerprint, the message and its arguments.
 A problem of this boot, such as a failed service, is a new record at every boot; there the same fingerprint carries the dismissal to the new record, so the same service stays dismissed however it fails (its unit is the fingerprint; for every other problem the message and its arguments), and a repair that failed since shows it again.
 `list --over` (C: `ssp_list_over_json`) also lists the dismissed problems of this boot's kind that are not happening now (`"over": true`), which is how the page shows them and how Bring back ends their mark.
 Repairing the machine's problems runs through `pkexec` and the polkit action `org.sparkylinux.sparkystereo.problems.repair`, which runs only `repair` of what root kept.
 
-## Two kinds of remedy (0.2.5, row 1024)
+## Two kinds of remedy (0.2.5)
 
 A kept problem names what ends it, and the person must be able to finish that: a button that runs and keeps the problem again tells the person the wrong thing to do.
 
@@ -60,7 +60,7 @@ A record kept again with another remedy drops a failed repair that is no longer 
 `/usr/lib/systemd/system/service.d/50-sparky-stereo-problems.conf` names `sparky-stereo-problems-failed@%N.service` in `OnFailure=` for every service (systemd.unit(5), "Top level drop-ins with template units"; the handler's own instances have the drop-in masked).
 The handler keeps the failure for this boot with the service's last lines and `systemctl restart` as its repair; the problem is over when systemd no longer has the unit as failed.
 
-## A failed hibernation says why (0.2.1, ORDER 446)
+## A failed hibernation says why (0.2.1)
 
 systemd-hibernate, systemd-suspend-then-hibernate and systemd-hybrid-sleep are failed services like any other, but "it stopped with exit status 1, Repair starts it again" is wrong for them: Repair hibernates again, and a device that cannot freeze refuses every time.
 For these three units the handler reads the attempt's own journal and keeps `The computer could not hibernate: REASON.` with what to do.

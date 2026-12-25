@@ -15,7 +15,7 @@ Fixes: 4540aed51b12 ("bpf: Enforce expected_attach_type for tailcall compatibili
 Signed-off-by: Alexei Starovoitov
 Link: https://patch.msgid.link/20261125032938.670542-7-alexei.starovoitov@gmail.com
 Signed-off-by: Sasha Levin
-[ORDER 606: stable-rc linux-7.3.y 3db46faf40 (v7.3.8-rc1, upstream 3d6d222bb979), in no 7.3.y release on 2026-12-04 (kernel.org: latest stable 7.3.7); carried because it completes the fix of CVE-2025-40123 (its Fixes: names 4540aed51b12, that CVE's fix, which v7.3.7 has). Stable's own diff and message; the header and trailers name people without their addresses (the house rule for carried headers); applies strictly on v7.3.7 + groups 01-50 in this order. Drop it when the release this kernel moves to has it.]
+[stable-rc linux-7.3.y 3db46faf40 (v7.3.8-rc1, upstream 3d6d222bb979), in no 7.3.y release on 2026-12-04 (kernel.org: latest stable 7.3.7); carried because it completes the fix of CVE-2025-40123 (its Fixes: names 4540aed51b12, that CVE's fix, which v7.3.7 has). Stable's own diff and message; the header and trailers name people without their addresses (the house rule for carried headers); applies strictly on v7.3.7 + groups 01-50 in this order. Drop it when the release this kernel moves to has it.]
 ---
  kernel/bpf/core.c | 8 ++++++--
  1 file changed, 6 insertions(+), 2 deletions(-)

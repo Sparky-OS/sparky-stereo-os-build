@@ -1,10 +1,10 @@
 Description: Output: how intense a screen's colours are
- Row 687: the colour intensity, a factor on the chroma of everything the
+ the colour intensity, a factor on the chroma of everything the
  output shows (1 as the colours are, 0 grey, up to 2), with its capability
  (the protocol's color_intensity, 0x2000000), kept by clone, apply and the
  serializer (the backend launcher's D-Bus path), with a test.
 Author: Daniel Campos Ramos
-Origin: other, Sparky-OS row 687
+Origin: other, Sparky Stereo OS
 Forwarded: not-needed
 Last-Update: 2026-12-11
 ---
@@ -17,7 +17,7 @@ diff -ruN a/autotests/testconfigserializer.cpp b/autotests/testconfigserializer.
  
 +    void testSerializeColorIntensity()
 +    {
-+        // row 687: how intense the output's colours are (Capability::ColorIntensity, the protocol's color_intensity
++        // How intense the output's colours are (Capability::ColorIntensity, the protocol's color_intensity
 +        // 0x2000000): 1 by default, kept by the clone, the serializer and apply(); through the property system, so the
 +        // test builds against a library without it and fails there
 +        KScreen::OutputPtr output(new KScreen::Output);
@@ -135,7 +135,7 @@ diff -ruN a/src/output.h b/src/output.h
 +     * How intense the output's colours are (Capability::ColorIntensity), as a factor on their chroma: 1 shows them
 +     * as they are, 0 grey, up to 2, twice the chroma; lightness and hue stay. The compositor applies it once to the
 +     * output's whole picture, each eye of a 3D output alike, and gives the two outputs of a stereo pair one value.
-+     * @since 6.7.4 (Sparky Stereo OS row 687)
++     * @since 6.7.4
 +     */
 +    double colorIntensity() const;
 +    void setColorIntensity(double intensity);

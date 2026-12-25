@@ -1,7 +1,7 @@
 #!/bin/bash
-# NVIDIA's open kernel modules with our patches, for Sparky Stereo OS (Daniel, 2026-10-02:
-# NVIDIA has not answered, so we fork and ship). debian/patches holds the commits of our fork's
-# branch stereo3d (github.com/danielcamposramos/open-gpu-kernel-modules) over the NVIDIA version:
+# NVIDIA's open kernel modules with our patches, for Sparky Stereo OS (NVIDIA has not answered, so we fork and
+# ship). debian/patches holds the commits of our fork's branch stereo3d
+# (github.com/danielcamposramos/open-gpu-kernel-modules) over the NVIDIA version:
 #   0001 nvidia-modeset: raise default max_output_color_depth to 12   (deep colour, PR #1386)
 #   0002 nvidia-drm: admit and synthesize HDMI VSDB stereo modes        (HDMI 3D, issue #1382)
 #   0003 nvtiming: add the integer-rate twin of 1000/1001-rate CTA VICs

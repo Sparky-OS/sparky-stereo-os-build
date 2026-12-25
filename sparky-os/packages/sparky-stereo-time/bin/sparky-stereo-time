@@ -5,7 +5,7 @@
 # Sets chrony's time sources from the timezone: the country's official service (with NTS where
 # it offers it), or its country pool where the country has none. The zone comes from /etc/localtime,
 # the country from zone.tab, then zone1970.tab (as sparky-ntp-server does), then tzdata.zi links.
-# Nothing fails silently (Daniel, 2026-11-01): a catalogue or timezone that cannot be read, sources
+# Nothing fails silently: a catalogue or timezone that cannot be read, sources
 # that cannot be written, a chrony that does not take them and servers that do not answer are said,
 # kept by sparky-stereo-problems (lib/problems.py) and shown in the session; the
 # sources in use are then left as they were, never replaced by another choice.
@@ -81,7 +81,7 @@ while [ $# -gt 0 ]; do
 	shift
 done
 
-# dismiss is the engine's Hide, the person's own (ORDER 350): no administrator
+# dismiss is the engine's Hide, the person's own: no administrator
 [ "$ACTION" = dismiss ] && exec python3 "$PROBLEMS" dismiss "$STEP"
 # a root check, unless nothing is written to the system
 if [ "$PRINT" = 0 ] && [ -z "${SPARKY_TIME_OUT:-}" ] && [ "$(id -u)" -ne 0 ]; then

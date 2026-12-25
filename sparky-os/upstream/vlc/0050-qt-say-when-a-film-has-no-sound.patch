@@ -1,6 +1,6 @@
 Description: qt: a film with a picture and no audio track says so: the tooltip of the volume control and, a moment after the picture starts, a message of its own on the picture for five seconds, with the sentence in the ten languages of the edition. The streams are counted without the Disable entry every kind carries, and counted again when the picture is there. The volume control stays usable. The rule is the stereo layer's Stereo::NoSound::applies.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
-Origin: other, Sparky Stereo OS (ORDER 579)
+Origin: other, Sparky Stereo OS
 Forwarded: not-needed
 Last-Update: 2026-11-15
 Assisted-by: Claude Sonnet 5.5 via Claude Code
@@ -15,7 +15,7 @@ Assisted-by: Claude Sonnet 5.5 via Claude Code
 +    connect( THEMIM->getIM(), &InputManager::noSoundChanged, this, &SoundWidget::updateNoSound );
 +}
 +
-+/* A film with a picture and no audio track: the control stays usable and says so (ORDER 579) */
++/* A film with a picture and no audio track: the control stays usable and says so */
 +void SoundWidget::updateNoSound( bool b_none )
 +{
 +    b_no_sound = b_none;
@@ -129,7 +129,7 @@ Assisted-by: Claude Sonnet 5.5 via Claude Code
      free( pp_vout );
 +}
 +
-+/* The real elementary streams of a kind: the choices of its variable, without the "Disable" entry (-1) the input adds to each (ORDER 579) */
++/* The real elementary streams of a kind: the choices of its variable, without the "Disable" entry (-1) the input adds to each */
 +static int CountEs( input_thread_t *p_input, const char *psz_var )
 +{
 +    vlc_value_t val, text;
@@ -143,13 +143,13 @@ Assisted-by: Claude Sonnet 5.5 via Claude Code
 +    return i_count;
 +}
 +
-+/* The film has a picture and no audio track now (the rule of Stereo::NoSound::applies, ORDER 579) */
++/* The film has a picture and no audio track now (the rule of Stereo::NoSound::applies) */
 +bool InputManager::NoSoundNow()
 +{
 +    return hasInput() && CountEs( p_input, "video-es" ) > 0 && CountEs( p_input, "audio-es" ) == 0;
 +}
 +
-+/* A film with a picture and no audio track says so (ORDER 579): the volume control's tooltip, and the picture's own
++/* A film with a picture and no audio track says so: the volume control's tooltip, and the picture's own
 + * message once. The rule is the one of Stereo::NoSound::applies in the edition's stereo layer: the tracks are known, there
 + * is a picture and no audio track. The volume control stays usable. */
 +void InputManager::UpdateNoSound()
@@ -164,7 +164,7 @@ Assisted-by: Claude Sonnet 5.5 via Claude Code
 +    UpdateVout();
 +}
 +
-+/* The message of a film without sound, on a subpicture channel of its own, for five seconds (ORDER 579) */
++/* The message of a film without sound, on a subpicture channel of its own, for five seconds */
 +void InputManager::ShowNoSoundNotice()
 +{
 +    if( !NoSoundNow() )

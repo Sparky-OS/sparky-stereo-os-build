@@ -11,7 +11,7 @@ that was not the person's main screen until the mouse moved. Workspace::
 firstOutput() is the screen marked main in Display Settings (priority 1, set
 through kde_output_management_v2 set_priority), the front of the output order;
 the active output starts there, comes back to it when the active output goes
-away, and the pointer starts on its centre (Daniel, 2026-11-08). With no
+away, and the pointer starts on its centre. With no
 output marked, the front of the order is used, as before. KWin master and
 Plasma/6.7 still use m_outputs[0] there.
 

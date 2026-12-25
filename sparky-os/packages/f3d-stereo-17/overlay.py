@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Created by Daniel Ramos (Capitain Jack) 2026/11/17
 # Copyright 2026 under the GNU GPL3 License
-"""Sparky Stereo OS, ORDER 17: the changes to Debian's own debian/ of f3d 3.5.0+dfsg-3 that make libf3d shared (libf3d3,
+"""The changes to Debian's own debian/ of f3d 3.5.0+dfsg-3 that make libf3d shared (libf3d3,
 libf3d-dev), draw a model as a stereo pair for the file manager, and enable 3D by default.
 Run in the unpacked source: overlay.py DEBIAN_ADD_DIR
 Every replace states what it expects and stops when Debian's file is not the one this was written for."""

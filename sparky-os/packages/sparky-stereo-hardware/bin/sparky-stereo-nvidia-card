@@ -1,11 +1,9 @@
 #!/bin/bash
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/11/25
 # Copyright 2026 under the GNU GPL3 License
-# NVIDIA's driver only where an NVIDIA graphics card is (ORDER 675; Daniel, 2026-11-18: "I agree on removing nvidia
-# from macs that do not have it"). The image carries NVIDIA's driver so that a live session and an installed system
-# with such a card work at once (Daniel, 2026-10-23: "user has not to configure, out of the box full experience,
-# including the drivers needed to"). On a machine without the card it is installed for nothing, its kernel module is
-# built for nothing at every kernel update, and the first start of a MacBookPro9,2 signed it for 13 minutes (ORDER 666).
+# NVIDIA's driver only where an NVIDIA graphics card is. The image carries NVIDIA's driver so that a live session and an
+# installed system with such a card work at once. On a machine without the card it is installed for nothing, its kernel
+# module is built for nothing at every kernel update, and the first start of a MacBookPro9,2 signed it for 13 minutes.
 #   present  prints each NVIDIA display controller of the PCI bus ("ADDRESS 10de:DEVICE"); exit status 0 with one,
 #            1 with none, 2 when the bus cannot be read (nothing is ever decided on a bus that cannot be read)
 #   auto     the unit's step (sparky-stereo-hardware-nvidia-card.service: at every start, when the package is
@@ -82,7 +80,7 @@ planned() { sed -n 's/^\(Remv\|Purg\) \([^ ]*\).*/\2/p' | sort -u; }
 # what a plan would install, each with its architecture: apt names a package of a foreign architecture NAME:ARCH and gives
 # every Inst line its architecture last, "(VERSION ORIGIN [ARCH])". A purge plan with an Inst line is not a removal: on a
 # machine with i386 enabled, purging nvidia-installer-cleanup installs its i386 copy in its place, because glx-diversions
-# (Debian's, of an NVIDIA driver once installed) pre-depends on it and it is Multi-Arch: foreign (found on an A10, ORDER 675)
+# (Debian's, of an NVIDIA driver once installed) pre-depends on it and it is Multi-Arch: foreign (found on an A10)
 installs() { awk '$1 == "Inst" {n = $2; a = $NF; gsub(/[][()]/, "", a); if (n !~ /:/) n = n ":" a; print n}' | sort -u; }
 # the installed packages, as dpkg names them (NAME, or NAME:ARCH for a foreign or Multi-Arch: same one)
 installed_list() { dpkg-query -W -f '${binary:Package}\t${db:Status-Abbrev}\n' 2>/dev/null | awk -F '\t' '$2 ~ /^ii/ {print $1}' | sort -u; }

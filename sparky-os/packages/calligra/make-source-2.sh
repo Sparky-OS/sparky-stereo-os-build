@@ -1,6 +1,6 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/07. Copyright 2026 under the GNU GPL3 License.
-# Sparky Stereo OS: calligra 1:26.08.0+dfsg-1+stereo3d2+lc1, the successor of the published +stereo3d1+lc1 (queue row 1121).
+# Sparky Stereo OS: calligra 1:26.08.0+dfsg-1+stereo3d2+lc1, the successor of the published +stereo3d1+lc1.
 # Debian testing replaced libpoppler162 with libpoppler166 (poppler 26.11.0-3) and rebuilt its calligra as the binNMU
 # 1:26.08.0+dfsg-1+b2; the source is unchanged (calligra_26.08.0+dfsg-1, named by source.sha256), so this is the published
 # source with one changelog entry, made by repo/lc-successor.py --in-place, and built against today's poppler.

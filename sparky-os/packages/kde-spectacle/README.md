@@ -1,6 +1,6 @@
 # Spectacle stereo screenshots
 
-Build `4:6.7.4-1+stereo3d3+lc1` from the exact published +stereo3d2 source. The recipe retains all three published patches, adds the accepted ORDER 180/772 capture changes from Sparky-OS/spectacle commit 49ac1e4f05a336f2ad1196ced19f0fda2248cf7e, then the accepted and new translations. Binary branding assets are retained in source-files with their upstream/edition source provenance.
+Build `4:6.7.4-1+stereo3d3+lc1` from the exact published +stereo3d2 source. The recipe retains all three published patches, adds the accepted capture changes from Sparky-OS/spectacle commit 49ac1e4f05a336f2ad1196ced19f0fda2248cf7e, then the accepted and new translations. Binary branding assets are retained in source-files with their upstream/edition source provenance.
 
 `prepare-source-3.sh PUBLISHED_2_DIR OUT TOOLKIT` makes the descriptor. Set SOURCE_DATE_EPOCH from this recipe's clean commit. It never reads an uncommitted application checkout. The overlay contains the capture patch, both accepted translation patches and the new ten-language catalog changes. The preserve plan retains headers for moc/qmltyperegistrar; QML is outside the native C/C++ projection walk.
 

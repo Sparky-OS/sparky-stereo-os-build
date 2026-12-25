@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sparky Stereo OS: builds plasma-keyboard 6.7.4-2+stereo3d2+lc1 from Debian's 6.7.4-2 source package (row 71).
+# Sparky Stereo OS: builds plasma-keyboard 6.7.4-2+stereo3d2+lc1 from Debian's 6.7.4-2 source package.
 # Created by Daniel Ramos (Capitain Jack) 2026/11/25
 # Copyright 2026 under the GNU GPL3 License
 # Source package once (the patch after Debian's own, the changelog entry), then the Lean Code source, then the build with

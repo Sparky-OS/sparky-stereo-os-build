@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/22
-# Builds kf6-kiconthemes 6.32.0-1+stereo3dSTEP+lc1 with build-job-stereo3dSTEP.sh: STEP 3 (queue row 77 milestone 2,
-# the default) from the staged +stereo3d2, or STEP 2 (milestone 1) from the round's +stereo3d1.
+# Builds kf6-kiconthemes 6.32.0-1+stereo3dSTEP+lc1 with build-job-stereo3dSTEP.sh: STEP 3 (the
+# default) from the staged +stereo3d2, or STEP 2 from the round's +stereo3d1.
 # usage: build.sh WORK PREDECESSOR_DIR PUBLISHED_TREE ARCHIVE_DIR
 #   WORK            empty scratch folder for the build
 #   PREDECESSOR_DIR folder holding the predecessor's .dsc and its files (+stereo3d2 for STEP 3, +stereo3d1 for STEP 2)

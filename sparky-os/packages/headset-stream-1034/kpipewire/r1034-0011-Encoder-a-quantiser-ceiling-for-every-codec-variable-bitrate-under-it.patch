@@ -38,7 +38,7 @@ index 5e4ba17..bf79a53 100644
          qInfo() << "NVENC device initialization available:" << available;
      }
  
-+    // Row 1034, milestone 3: with a quantiser ceiling the hardware encoders run variable bitrate under the target, so a
++    // With a quantiser ceiling the hardware encoders run variable bitrate under the target, so a
 +    // picture that needs fewer bits sends fewer instead of being padded to the target; without one they keep constant
 +    // bitrate as before.
 +    void testCeilingRunsVariableRate()

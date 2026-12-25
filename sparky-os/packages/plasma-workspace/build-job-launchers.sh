@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/10
 # Copyright 2026 under the GNU GPL3 License
-# Builds the successor of the published +stereo3d14 with the two patches of overlay-stereo3d15 (rows 679 and 680), then
+# Builds the successor of the published +stereo3d14 with the two patches of overlay-stereo3d15, then
 # builds libtaskmanager's tests from the same patched tree (Debian's build turns tests off) and runs tasksmodeltest.
 set -euo pipefail
 trap 'chown -R 1000:1000 /work' EXIT

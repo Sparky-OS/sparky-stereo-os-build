@@ -53,8 +53,8 @@ echo "Kernel build (bindeb-pkg): $((SECONDS - started)) s with $jobs jobs"
 test "$(cat "$obj/include/config/kernel.release")" = "$RELEASE"
 cp "$obj/.config" debian/built.config
 
-# The userspace API headers of this tree, as linux-libc-dev (ORDER 222), and Debian's linux-libc-dev-ARCH-cross
-# packages from the same files (ORDER 256). Built from the base flavour only: the UAPI is the same in every
+# The userspace API headers of this tree, as linux-libc-dev, and Debian's linux-libc-dev-ARCH-cross
+# packages from the same files. Built from the base flavour only: the UAPI is the same in every
 # flavour and the package names are one. The kernel's own headers_install runs for every architecture Debian's
 # package covers, in separate output directories (the tree itself stays clean).
 if [ "$FLAVOUR" = base ]; then

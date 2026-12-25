@@ -1,5 +1,5 @@
 #!/bin/bash
-# Row 681: build the mountfolder targets of a kio-extras work tree and run their unit test, for the guest rows.
+# Build the mountfolder targets of a kio-extras work tree and run their unit test, for the guest rows.
 # The build image mf681-build:forky (Debian testing, the edition's published tree pinned first, kio-extras' build
 # dependencies from the published .dsc) is made when missing. The tree is copied without .git: ECM's commit hook writes
 # into .git, and the source stays the person's.

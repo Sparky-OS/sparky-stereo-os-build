@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/04
 # Copyright 2026 under the GNU GPL3 License
-# ORDER 346f-3 (U41): stereo-display-info says when a probe could not run, timed out or failed, apart from the real answer "not
+# stereo-display-info says when a probe could not run, timed out or failed, apart from the real answer "not
 # announced"; the normal answers are unchanged. Fake probe tools in a private PATH; the script reads the real /sys (no card needed).
 # Usage: probe-proof.sh STEREO_DISPLAY_INFO LANGDIR      exit 0 only when every case matches (LANGDIR: the lang/ folder; English is read)
 set -u

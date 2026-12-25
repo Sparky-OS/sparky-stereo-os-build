@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/25
 # Copyright 2026 under the GNU GPL3 License
-# Queue row 96: builds one of the four packages that gain the link to the Screensavers page (build-job.sh, jobs.tsv).
+# Builds one of the four packages that gain the link to the Screensavers page (build-job.sh, jobs.tsv).
 # Usage: IMAGE=BUILDER SPARKY_LC_ARCHIVE_DIR=DIR REPO=PUBLISHED_TREE build.sh PROJECT WORK PREDECESSOR_DIR SIBLINGS_DIR PREVIOUS_DIR
 #   PREDECESSOR_DIR  the folder holding the predecessor's +lc1 .dsc with every file it names and its +lc1 .deb files
 #   SIBLINGS_DIR     the staged sparky-stereo-screensavers and gl-stereo packages (the new Depends, not published yet)

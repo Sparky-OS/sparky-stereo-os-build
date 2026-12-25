@@ -51,7 +51,7 @@ if [ "$1" = configure ]; then
     else
         deb-systemd-helper update-state "$unit" >/dev/null
     fi
-    # ORDER 358 keeps activation failures while completing configuration.
+    # Keeps activation failures while completing configuration.
     # debhelper 14.5 autoscripts/postinst-systemd-restart uses:
     # systemctl --system daemon-reload >/dev/null || true
     # We show and retain the error; this is not a Policy 6 exception.

@@ -8,7 +8,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 out=$(realpath -m "$1")
 input=$(realpath "$2")
 toolkit=$(realpath "$3")
-# ORDER 421b: the source's date is the recipe's, the date of its own changelog entry (as prepare-source-44.sh): no clock, zone,
+# The source's date is the recipe's, the date of its own changelog entry (as prepare-source-44.sh): no clock, zone,
 # umask or checkout time reaches the bytes; debian/ and its include-binaries are normalized before each dpkg-source -b.
 entry_date=$(sed -n 's/^ -- [^>]*>  //p' "$HERE/changelog-stereo3d43.txt" | head -1)
 SOURCE_DATE_EPOCH=$(date -u -d "$entry_date" +%s)
@@ -42,7 +42,7 @@ entry = Path(sys.argv[1]).read_text()
 assert entry.startswith('kwin (4:6.7.4-2+stereo3d43) unstable;')
 p.write_text(entry.rstrip('\n') + '\n\n' + old)
 assert 'plasma-wayland-protocols (>= 1.21.0-1+stereo3d10~)' in Path('debian/control').read_text()
-# the depth of a display comes from libstereo-policy, one source for the desktop and the browser (ORDER 414)
+# the depth of a display comes from libstereo-policy, one source for the desktop and the browser
 control = Path('debian/control')
 text = control.read_text()
 assert 'libstereo-policy-dev' not in text

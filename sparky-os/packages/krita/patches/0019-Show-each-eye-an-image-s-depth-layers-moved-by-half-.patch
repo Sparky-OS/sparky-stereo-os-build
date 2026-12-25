@@ -19,7 +19,7 @@ composited as KisLayerProjectionPlane composites a layer. A group whose
 layers are all at one depth moves as one picture; a group holding depth
 layers at other depths is composited again from its layers.
 
-The pictures feed milestone 1's per-eye texture sets and reach Stereo
+The pictures feed the canvas's per-eye texture sets and reach Stereo
 KWin as the one declared side-by-side pair; a change is made again as far
 as the largest depth reaches now or reached before. With eye layers, each
 eye's own layer lies under the depth layers; a packed picture keeps its

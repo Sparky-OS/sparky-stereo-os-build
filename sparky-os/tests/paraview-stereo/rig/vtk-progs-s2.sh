@@ -1,8 +1,8 @@
 #!/bin/bash
-# vtk-progs-s2.sh PREFIX -- the brief's rows for a shared library, on vtk9 +stereo3d2: every edition program that loads vtk9
-# starts and draws (F3D first, on both cards; the Plasma theme studio; FreeCAD; the model viewer and F3D +stereo3d5 of row
-# 750b's stage when that stage still exists). Images, made FROM sci50f-rig:green-vtk (the edition's vtk9 in stage/), each
-# under its tag, kept until the hand-back's clean-up: sci50f-rig:progs3 and sci50f-rig:staged3. Runs PREFIX-prog-*;
+# vtk-progs-s2.sh PREFIX -- the rows for a shared library, on vtk9 +stereo3d2: every edition program that loads vtk9
+# starts and draws (F3D first, on both cards; the Plasma theme studio; FreeCAD; the model viewer and F3D +stereo3d5 of the
+# stage when that stage still exists). Images, made FROM sci50f-rig:green-vtk (the edition's vtk9 in stage/), each
+# under its tag, kept until removed by hand: sci50f-rig:progs3 and sci50f-rig:staged3. Runs PREFIX-prog-*;
 # summary runs/PREFIX-prog-summary.txt (prog_analyze.py). The build container, if running, is paused meanwhile.
 set -u
 S=/var/lib/sparky-lanes/science-paraview-50f; cd $S

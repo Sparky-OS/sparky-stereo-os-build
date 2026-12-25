@@ -1,6 +1,6 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/07. Copyright 2026 under the GNU GPL3 License.
-# Sparky Stereo OS: MLT 7.42.0-1+stereo3d2+lc1 (queue row 1121, continuation 2), the successor of the staged
+# Sparky Stereo OS: MLT 7.42.0-1+stereo3d2+lc1, the successor of the staged
 # 7.42.0-1+stereo3d1+lc1 with one change: libmlt7's floor on the edition's FFmpeg. Built against FFmpeg 9.1,
 # ${shlibs:Depends} gives libavcodec63 (>= 10:9.1), and dpkg-gencontrol keeps only the stronger of two relations on one
 # package, so the control's libavcodec63 (>= 10:9.0.2-dmo1+stereo3d6+lc1) left +stereo3d1's Depends and deb-multimedia's

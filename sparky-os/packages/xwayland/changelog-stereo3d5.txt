@@ -8,7 +8,7 @@ xwayland (2:24.1.13-1+stereo3d5) unstable; urgency=medium
     surface whole (0010). Before, it was copied into the one eye wide window,
     which keeps the left eye: an OpenGL quad buffer program showed half of
     its left eye to each eye, and a stereo child window with its own surface
-    showed a right eye that never changed (ORDER 560).
+    showed a right eye that never changed.
   * The damage of such a flip covers both eyes: a compositor reads only the
     damaged part of a wl_shm buffer, and the right eye kept an old frame
     (0011).

@@ -19,7 +19,7 @@ runner tests and kde-ci-local run separately before handback.
 The build produces the source package and all Debian binary packages, including
 `plasma-runners-addons` and its exactly versioned `kdeplasma-addons-data` dependency.
 Apply the edition's existing `sparky-os/repo/provenance.sh` before staging the
-binary packages to record Daniel and Debian's original maintainer.
+binary packages to record the edition's maintainer and Debian's original maintainer.
 
 The lane exports a clean Debian base filesystem and extracts it as the invoking
 user. Its imported Docker image has files writable by that user. Fakeroot
@@ -41,7 +41,7 @@ Set `SIBLINGS_DIR` to the local sibling packages grouped in directories named af
 For the weather applet build, the isolated currency test needs iproute2 in the builder or its Debian archives in `IP_FIXTURE_DIR`.
 The build records the committed recipe and leaves the descriptor, source files, binary packages, changes, buildinfo and build record in `WORK`.
 
-## The place from this computer's location (queue row 769, +stereo3d5)
+## The place from this computer's location (+stereo3d5)
 
 On the published `4:6.7.4-1+stereo3d3+lc1`, which already carries the icon patches, the cohort build adds, after them:
 
@@ -59,9 +59,9 @@ The build runs with no network (the currency test refuses a default route), so t
 `IMAGE=BUILDER bash sparky-os/repo/build-weather-offline-archive.sh ARCHIVE PREVIOUS PUBLISHED` (signed indexes and the predecessor's dependencies fetched in a networked container, then the gate run offline on the predecessor round after round, each missing package fetched by the signed index's SHA-256, until it passes).
 `build-weather-cohort.sh` refuses an archive whose `sources.json` names an online source when the build has no network.
 
-## Space weather over the place (queue row 857, +stereo3d7)
+## Space weather over the place (+stereo3d7)
 
-On the published `4:6.7.4-1+stereo3d5+lc1`, the cohort build adds `weather-aurora-from-space-weather.patch` after row 769's patches.
+On the published `4:6.7.4-1+stereo3d5+lc1`, the cohort build adds `weather-aurora-from-space-weather.patch` after the patches.
 The widget makes one `SpaceWeather` item of `org.sparky.spaceweather` (package sparky-stereo-spaceweather) from the station's coordinates and the current condition's icon name.
 While the item's `replaced` is true, the compact icon takes `iconFor(name)` after the panel's symbolic step, and the expanded view's top icon takes `iconName`.
 The aurora replaces any dark clear condition. The Sun's state replaces only `weather-clear` in the Sparky Stereo Real Weather look.

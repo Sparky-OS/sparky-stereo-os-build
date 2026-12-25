@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sparky Stereo OS, ORDER 50 step 5: vtk9 9.6.2+ds-3+stereo3d2+lc1, Debian testing's own source plus patches/ (0001: VTK's
+# vtk9 9.6.2+ds-3+stereo3d2+lc1, Debian testing's own source plus patches/ (0001: VTK's
 # Qt windows set the draw buffer of their blit through vtkOpenGLState, so a quad-buffered window's right eye no longer leaves
 # the state cache stale; 0002: the colour sizes of a missing colour attachment are not queried, so a flat Qt view on
 # Wayland no longer warns). The source and the architecture-dependent packages are built (--build=source,any): vtk9-doc and

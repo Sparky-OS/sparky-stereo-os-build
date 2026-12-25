@@ -1,5 +1,5 @@
-# Unresolved includes of Qt 6.11.2's own installed private headers, the same in Debian's qt6-base 6.11.2+dfsg-5 (measured
-# with test.sh debian, ORDER 308): check-headers.py reports these as KNOWN and fails on any other.
+# Unresolved includes of Qt 6.11.2's own installed private headers, the same in Debian's qt6-base 6.11.2+dfsg-5 (measured with test.sh
+# debian): check-headers.py reports these as KNOWN and fails on any other.
 # Each line: the including header (below /usr/include/<multiarch>/qt6), a tab, the include as written (or #error for a header
 # that stops on its own #error and that no installed header includes), a tab, the reason.
 QtCore/6.11.2/QtCore/private/qcborcommon_p.h	cbor.h	Qt's bundled TinyCBOR (src/3rdparty/tinycbor), not installed

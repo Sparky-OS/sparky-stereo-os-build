@@ -4,7 +4,7 @@ Description: PipeWireBaseEncodedStream: Apply a requested size set before starti
  before starting the stream was lost and the stream kept the producer's
  default size.
  .
- Row 1034: KPipeWire 6.7.4-1+stereo3d15 asks the stream for a size.
+ KPipeWire 6.7.4-1+stereo3d15 asks the stream for a size.
 Author: Zhongli Wu <wuzhonglijz@gmail.com>
 Origin: backport, https://invent.kde.org/plasma/kpipewire/-/commit/72b3776ac15793bc6394569974f48cfc9e586835
 Applied-Upstream: KPipeWire master, commit 72b3776ac15793bc6394569974f48cfc9e586835

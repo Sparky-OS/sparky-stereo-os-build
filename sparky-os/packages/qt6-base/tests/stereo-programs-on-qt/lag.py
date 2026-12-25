@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-# lag.py STDERR [JSON] -- row 863 part A: reads the stderr of one program run made with WAYLAND_DEBUG=client and the
+# lag.py STDERR [JSON] -- Part A: reads the stderr of one program run made with WAYLAND_DEBUG=client and the
 # r863 probe (or the slideshow's wrapper) and says, for each commit of the stereo windows' parent surface, whether each
 # stereo window stood where its widget is in the picture that commit carries.
-# (tests/stereo-widget-move/lag.py of row 863, copied so this folder runs on its own, with these additions for
+# (tests/stereo-widget-move/lag.py, copied so this folder runs on its own, with these additions for
 # programs other than the small test:)
 #   - A stereo window is a surface declared through kde_stereo_content_manager_v1 (Mesa's create(new id, wl_surface));
 #     its place is the place of its subsurface role, made by get_subsurface for that surface on its parent. Places are

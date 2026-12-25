@@ -3,7 +3,7 @@
 # Copyright 2026 under the GNU GPL3 License
 """problems-only.py PODIR OUTDIR: copies of the page's catalogues holding only what the problems engine shows for this package:
 the sentences the command keeps (keep(NAME, CONTEXT, TEXT, ...)), the action's label and the notification's title. The journal
-catalogue is made from these, so a page sentence still waiting for the translations lane (po/pending-translation.txt) never
+catalogue is made from these, so a page sentence still waiting for its translation (po/pending-translation.txt) never
 stops the build, and a kept problem's sentence missing from a language still does."""
 import re
 import subprocess

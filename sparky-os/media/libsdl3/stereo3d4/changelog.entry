@@ -6,7 +6,7 @@ libsdl3 (@VERSION@) unstable; urgency=medium
     EV_BTN event (kernel series group 44 of the edition, "Input: New EV_BTN
     event for generic buttons") reports every button the device has, so 128
     buttons arrive as 128 (without it Linux joysticks stop at 80 buttons, and
-    SDL at 79). ORDER 15.
+    SDL at 79).
   * 0003: the pull request falls back to "#define EVIOCGBTNCNT 0" when the
     build headers lack EV_BTN, and ioctl(fd, 0, ...) always fails, so a library
     built before the headers carry EV_BTN never used the event. The real

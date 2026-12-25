@@ -8,7 +8,7 @@ sparky-stereo-hardware (0.1.25) unstable; urgency=medium
     that is up, BR/EDR capable and reports no SCO buffers (the CSR clone
     0a12:0001 with HCI revision 0x0810: the kernel's fake-CSR rule leaves it
     SCO MTU 48:0 and every voice connection is refused). The notice is in the
-    nine languages and is cleared when the adapter is unplugged. ORDER 133.
+    nine languages and is cleared when the adapter is unplugged.
   * A newly connected headset or speaker takes the sound and hands it back
     when it leaves: a WirePlumber hook (scripts/sparky-stereo-new-output.lua,
     wanted by wireplumber.conf.d/50-sparky-stereo-new-output.conf) selects the
@@ -18,7 +18,7 @@ sparky-stereo-hardware (0.1.25) unstable; urgency=medium
     boot) are not new and do not move it. The setting
     sparky.new-output-takes-the-sound turns it off. The script is wanted, not
     required, by a small virtual component: if it ever fails to load
-    WirePlumber logs it and the sound is unaffected. ORDER 129.
+    WirePlumber logs it and the sound is unaffected.
 
  -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sat, 07 Nov 2026 16:30:00 -0300
 
@@ -30,7 +30,7 @@ sparky-stereo-hardware (0.1.21) unstable; urgency=medium
     which waits until that run has ended (DPkg::Lock::Timeout=-1), then
     installs nvidia-driver-libs:i386 and libcuda1:i386 at the driver's
     version under the edition's engine and tells the session; the run's
-    terminal is told. ORDER 363b.
+    terminal is told.
   * After a dpkg run of its own (dpkg --add-architecture i386) nothing is
     started; the problem is kept and says the next apt run brings them.
   * A failure keeps the problem with apt's output and the Repair; where no
@@ -46,7 +46,7 @@ sparky-stereo-hardware (0.1.20) unstable; urgency=medium
     nvidia-driver-libs:i386 or libcuda1:i386 is missing at the installed
     driver's version the edition's engine keeps the problem (shown at login,
     its Repair installs them) and the terminal is told, in the nine languages;
-    the problem is cleared when they are there. ORDER 363.
+    the problem is cleared when they are there.
   * sparky-stereo-hardware --nvidia-i386 installs them at the driver's version
     after apt-get update; it is the problem's Repair.
 
@@ -57,7 +57,7 @@ sparky-stereo-hardware (0.1.19) unstable; urgency=medium
   * NVIDIA's 580 path installs NVIDIA's 580 user space from the edition's
     repository, where the edition carries NVIDIA's own Debian 12 packages at
     its module's version: nvidia-driver and libnvcuvid1 are named at the
-    module's version (580.196.07-1+sparky2+lc1). ORDER 354 milestone 2.
+    module's version (580.196.07-1+sparky2+lc1).
   * Where dpkg has i386, both NVIDIA paths install NVIDIA's i386 libraries
     at the driver's version too (nvidia-driver-libs:i386, libcuda1:i386),
     for Steam's, Wine's and 32-bit games' OpenGL, Vulkan and CUDA, and the
@@ -72,24 +72,22 @@ sparky-stereo-hardware (0.1.19) unstable; urgency=medium
     0.1.18 installed no CUDA repository there, so the path worked only
     where the image had already installed it.
   * Supersedes both packages numbered 0.1.18, which can never sit in one
-    repository: ORDER 358's (in the round's cohort until this one is
-    accepted) and ORDER 354's (not published). The changes of both are in
-    this version.
+    repository: neither was published. The changes of both are in this version.
 
  -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Tue, 03 Nov 2026 01:00:00 -0300
 
 sparky-stereo-hardware (0.1.18) unstable; urgency=medium
 
-  * ORDER 358: report unreadable startkderc or failed systemdBoot reads in
+  * Report unreadable startkderc or failed systemdBoot reads in
     the shared problems engine. Do not apply the session zink override
     without a successful read; keep the desktop shell running and explain
     how to repair and start a new session.
-  * ORDER 354, the lines below.
+  * The lines below.
   * Maxwell, Pascal and Volta cards get NVIDIA's 580 driver, the last for
     them, with the edition's build of its kernel modules
     (nvidia-legacy-580xx-kernel-dkms) and its own driver lock, picked by
     PCI ID from the legacy_580.xx table of NVIDIA's 615.71.09 README.
-    Before, they got no driver offer. ORDER 354.
+    Before, they got no driver offer.
   * The plan window shows both drivers for such a card, in the nine
     languages: NVIDIA's 580 driver (the default) and nouveau (the
     edition's HDMI 3D at the card's boot clocks).
@@ -111,7 +109,7 @@ sparky-stereo-hardware (0.1.16) unstable; urgency=medium
     the NVIDIA setup stops with an ERROR line saying what failed, why and
     what to do, purges what it installed, and the setup exits non-zero.
     Before, each case logged "FALLBACK ... nouveau firmware installed" and
-    the setup reported success. ORDER 343.
+    the setup reported success.
   * nouveau on a supported NVIDIA card is the person's own choice: the plan
     window's button "Install matched support, keep nouveau", or
     --nvidia nouveau.
@@ -151,7 +149,7 @@ sparky-stereo-hardware (0.1.15) unstable; urgency=medium
     when apt chooses NVIDIA's user space. Before, the setup downloaded
     NVIDIA's cuda-keyring, wrote the source and a pin of every NVIDIA
     package at 1002 itself, and the lock came only as the module's
-    dependency, in the driver's own transaction. ORDER 338, ORDER 329's
+    dependency, in the driver's own transaction. The
     findings.
   * Keep a CUDA repository the person set up already, such as NVIDIA's own
     cuda-keyring, and add only the lock: two sources for NVIDIA's URI with
@@ -175,7 +173,7 @@ sparky-stereo-hardware (0.1.14) unstable; urgency=medium
     architecture only (apt_preferences(5)), so NVIDIA's i386 egl-wayland
     1:1.1.21-1 kept the CUDA repository's 1002 and won over ours where
     NVIDIA's repository is read for i386 too, and the two architectures of
-    one library had different versions. ORDER 318, found by ORDER 317's
+    one library had different versions. Found by the
     installability check.
   * Complete this changelog with versions 0.1.12 and 0.1.13.
 

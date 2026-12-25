@@ -1,9 +1,9 @@
 The per-file corrections of a stereo file's input are the stereo layer's menu, "3D Input Format" in the context
-menu (ORDER 512 and 551; Daniel, 2026-10-23: "never touch the user file"): Automatic, Not 3D, every packing in
-either order, the anaglyph pairs, picture and depth, Swap left and right eyes, and Save the correction into the
-file. The choice is kept in the layer's per-file store, $XDG_STATE_HOME/stereo-policy/files, which the thumbnailers,
-the information panel and the viewers read too, so a wide screenshot set to Not 3D is flat everywhere. Nothing is
-written into the file unless the person chooses the save.
+menu: Automatic, Not 3D, every packing in either order, the anaglyph pairs, picture and depth, Swap left and right
+eyes, and Save the correction into the file. The choice is kept in the layer's per-file store,
+$XDG_STATE_HOME/stereo-policy/files, which the thumbnailers, the information panel and the viewers read too, so a
+wide screenshot set to Not 3D is flat everywhere. Nothing is written into the file unless the person chooses the
+save.
 
 Videos get the menu with a video's list: every packing of the frame packing SEI of H.264 and H.265, of Matroska's
 StereoMode and of st3d, frames in turn and both views in one block included. A thumbnail is one frame, so those two

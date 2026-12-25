@@ -593,7 +593,7 @@ index 0000000..bb9b448
 +	}
 +	/* A point at distance D stands k t (1 - C / D) pixels behind the screen (in
 +	 * front when negative); the separation is the largest that keeps every pixel
-+	 * inside the person's limits (Daniel, 2026-11-18). */
++	 * inside the person's limits. */
 +	half_width_k = width / 2.0 * p[0];
 +	if (background)
 +		best = limits.sunk / half_width_k;

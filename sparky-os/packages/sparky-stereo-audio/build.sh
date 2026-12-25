@@ -2,11 +2,11 @@
 #
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/11/16
 # Copyright 2026 under the GNU GPL3 License
-# Builds sparky-stereo-audio: the sound defaults of Daniel's design (ORDER item 20, built as ORDER 631). The sound system
-# follows the rate of what plays; the allowed rates come from the computer's own sound devices (sparky-stereo-audio detect,
-# at install, at boot and when a card comes or goes), the conversion quality from a measurement of the processor, and a
-# device that takes only 16 bit gets dither. Drop-ins named 00-sparky-stereo-audio.conf, so every file of the person wins.
-# What fails is said and kept by sparky-stereo-problems (ORDER 350); the messages are built into journal catalogs.
+# Builds sparky-stereo-audio: the edition's sound defaults. The sound system follows the rate of what plays; the allowed
+# rates come from the computer's own sound devices (sparky-stereo-audio detect, at install, at boot and when a card comes
+# or goes), the conversion quality from a measurement of the processor, and a device that takes only 16 bit gets dither.
+# Drop-ins named 00-sparky-stereo-audio.conf, so every file of the person wins.
+# What fails is said and kept by sparky-stereo-problems; the messages are built into journal catalogs.
 # Needs dpkg-deb and sparky-stereo-problems; run it in a throwaway container or on any Debian.
 # Last update 2026/11/16
 # Workstation paths come from the local configuration: sparky-os/config/build.conf.example.

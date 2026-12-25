@@ -68,7 +68,7 @@ if save_plan:
     assert not save_plan.exists(), f'{save_plan} exists: a plan saved by an earlier run would be taken for this source\'s'
     assert not root.resolve() in save_plan.resolve().parents, f'{save_plan} is inside the tree'
 
-# every check and every new text first; the tree is written only after all of them passed (ORDER 435)
+# every check and every new text first; the tree is written only after all of them passed
 writes = []
 control = (deb / 'control').read_text()
 prefix = 'Build-Depends: gcc, node-acorn, nodejs, perl, python3, python3-yaml,'
@@ -88,7 +88,7 @@ rules = (deb / 'rules').read_text()
 # the targets lean.debian_prepare appends begin with its header line; what precedes it is the plain rules file (ending in one
 # newline, as the step strips it before appending), and the tail must be exactly what the step writes for that file: the three
 # toolkit targets, or, where Debian's rules define execute_before_dh_auto_configure or execute_before_dh_auto_clean, the kept-hook
-# form (ORDER 768b), rendered by the step's own lean_rules so the two never drift apart
+# form, rendered by the step's own lean_rules so the two never drift apart
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from lean.debian_prepare import HEADER, lean_rules  # noqa: E402
 start = rules.rfind(HEADER)

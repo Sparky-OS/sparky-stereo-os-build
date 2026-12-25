@@ -1,12 +1,12 @@
 Description: kcm: Automatic and the transmission resolution of a phone's or headset's screen
- Row 1034. A screen whose mode the compositor can choose (automatic mode)
+ A screen whose mode the compositor can choose (automatic mode)
  has Automatic first in its resolution list, chosen by default; any other
  resolution is the person's and ends it. A screen sent over a link has a
  Transmission resolution beside it: Automatic, or the panel's own size and
  its shape at three quarters, two thirds, a half and a third, never above
  the panel, each with its size per eye.
 Author: Daniel Campos Ramos
-Origin: other, Sparky-OS row 1034
+Origin: other, Sparky Stereo OS
 Forwarded: not-needed
 Last-Update: 2026-12-06
 ---
@@ -286,9 +286,9 @@ index 8ab5b94..fd80b8f 100644
      int refreshRateIndex(const KScreen::OutputPtr &output) const;
      QSize resolution(const KScreen::OutputPtr &output) const;
      QVariantList resolutionsStrings(const KScreen::OutputPtr &output) const;
-+    // Row 1034: a phone's or headset's screen (automatic mode): "Automatic" leads its resolution list
++    // A phone's or headset's screen (automatic mode): "Automatic" leads its resolution list
 +    bool offersAutomaticMode(const KScreen::OutputPtr &output) const;
-+    // Row 1034: the sizes its picture can be sent at over its link, the panel's shape at fractions of the panel
++    // The sizes its picture can be sent at over its link, the panel's shape at fractions of the panel
 +    QList<QSize> transmissionSizes(const KScreen::OutputPtr &output) const;
      struct ResolutionEntry {
          QSize size;
@@ -301,7 +301,7 @@ index 9f39bf0..5a8bc88 100644
          }
      }
  
-+    // Row 1034: a phone's or headset's screen is sent over its link at a size of its own, beside its resolution
++    // A phone's or headset's screen is sent over its link at a size of its own, beside its resolution
 +    RowLayout {
 +        Kirigami.FormData.label: i18n("Transmission resolution:")
 +        Kirigami.FormData.buddyFor: transmissionCombobox

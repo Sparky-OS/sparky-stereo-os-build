@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/10
 # Copyright 2026 under the GNU GPL3 License
-# ORDER 458b: the next source of our MLT, with the Perl and Ruby bindings, and its amd64 build. The published +lc1 source is unpacked, edit-source.sh
+# The next source of our MLT, with the Perl and Ruby bindings, and its amd64 build. The published +lc1 source is unpacked, edit-source.sh
 # changes its debian/ (control, rules, two install files), repo/lc-successor.py --in-place --overlay packs the next +lc1 source with this tree's Lean Code
 # toolkit, and release/build-from-lc-dsc.sh builds it with the link and start gate and check-debs (every step in a container).
 # Usage: build.sh WORK PUBLISHED_DSC ARCH IMAGE REPO

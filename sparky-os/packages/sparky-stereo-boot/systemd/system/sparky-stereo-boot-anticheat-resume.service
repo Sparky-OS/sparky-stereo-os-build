@@ -1,7 +1,7 @@
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/11/27
 # Copyright 2026 under the GNU GPL3 License
 # After a resume, GRUB's environment blocks are read from the disk again before grub2-common.service rewrites one
-# (sparky-stereo-boot 0.1.17, row 190): GRUB may have changed them while this system was hibernated, and a block
+# (sparky-stereo-boot 0.1.17): GRUB may have changed them while this system was hibernated, and a block
 # rewritten from the copy held before hibernation brings back a one-time request GRUB had already taken.
 [Unit]
 Description=Sparky Stereo OS: GRUB's environment read again after a resume

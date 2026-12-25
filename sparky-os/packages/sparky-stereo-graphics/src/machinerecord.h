@@ -24,7 +24,7 @@ struct MachineRecord {
     QString origin; // "local" (measured or set on this machine), "shipped" (a known model) or empty (written by hand)
     QString known; // the shipped record's name
     std::optional<bool> copyBack; // the machine's copy-back setting
-    // ORDER 70, [MeasuredPartners]: the card the partners (local AI engines) computed fastest on, the model it was measured
+    // [MeasuredPartners]: the card the partners (local AI engines) computed fastest on, the model it was measured
     // with and where the numbers come from; empty when not measured
     QString partnersBestGpu;
     QString partnersModel;
@@ -57,7 +57,7 @@ struct KnownMachine {
     QString vendor; // equal to DMI sys_vendor, ignoring case
     QString product; // DMI product_name, a wildcard pattern ("80ST*")
     QStringList gpus; // exactly the display controllers of the machine
-    QString cpu; // equal to the processor's model name, ignoring case; for a machine its firmware does not name (ORDER 554)
+    QString cpu; // equal to the processor's model name, ignoring case; for a machine its firmware does not name
     MachineRecord record;
 
     bool matches(const MachineIdentity &machine) const;
@@ -83,7 +83,7 @@ bool writeMeasured(const QString &root, const QString &bestGpu, std::optional<bo
 bool writeCopyBack(const QString &root, std::optional<bool> copyBack);
 // Removes what the tool wrote; the file goes when nothing else is in it
 bool forget(const QString &root);
-// ORDER 554: the way of painting windows measured on this machine for a program on a card ("cpu", "batch";
+// The way of painting windows measured on this machine for a program on a card ("cpu", "batch";
 // empty: not measured any more), in [MeasuredPaintPrograms]; Automatic on the Graphics page follows it
 bool writePaint(const QString &root, const QString &program, const QString &gpu, const QString &way, const QString &source);
 }

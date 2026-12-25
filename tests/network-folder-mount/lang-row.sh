@@ -1,5 +1,5 @@
 #!/bin/bash
-# Row 681: "Mount this folder..." in one language, as a person meets it: Dolphin started in the person's session with
+# "Mount this folder..." in one language, as a person meets it: Dolphin started in the person's session with
 # LANGUAGE set; on the Samba server's shares a right-click on "public" (the menu captured) and the action (the dialog with
 # its two routes captured); then on a fish folder the action again (its notice captured). Captures land in OUT as
 # menu-LOCALE.png, dialog-LOCALE.png and fish-LOCALE.png.

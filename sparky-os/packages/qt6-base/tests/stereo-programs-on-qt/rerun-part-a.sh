@@ -1,8 +1,8 @@
 #!/bin/bash
-# rerun-part-a.sh [OUT] -- row 863 part A in one command: the published programs on the staged qt6-base +stereo3d24
+# rerun-part-a.sh [OUT] -- Part A in one command: the published programs on the staged qt6-base +stereo3d24
 # (with sparky-stereo-graphics 0.2.18) against the published set, one fresh Stereo KWin session per case, from this
 # folder alone (build main's sparky-os/upstream for the programs' own measures, gl-shim.c and VLC's clip maker, or
-# R863_UPSTREAM: a folder with the same layout holding those files, as the row 863 kit carries them).
+# R863_UPSTREAM: a folder with the same layout holding those files, as the kit carries them).
 #   A1 a1.sh     Kubrick, KAlgebra, Kalzium, Fraqtive: the 3D area a pair over its widget at the start, after resizes,
 #                tab and dock changes and full screen; each program's own proof measure; lag-selftest.py (the wire-log
 #                measure's known bad cases)
@@ -10,7 +10,7 @@
 #                frame resized by its edge and its known bad case; the installer's slideshow in a window of its own;
 #                Octave's 2D-screen row on Xvfb
 # Images it starts from (kept): sc50i-rig:a863-pubg and sc50i-rig:a863-q24 (make-images.sh; REBUILD_IMAGES=1 makes them
-# again, with the network for apt), and sc50i-rig:oct863-pkg-doc2 (the row 863 kit's Octave image, read only), from
+# again, with the network for apt), and sc50i-rig:oct863-pkg-doc2 (the kit's Octave image, read only), from
 # which a2-a6.sh makes sc50i-rig:a863-oct-x and :a863-oct-x24 (Debian's snapshot over https). The probes are built
 # again (the Qt 5 one in a throwaway container with apt's network). Writes only under OUT (default a new folder in
 # /var/tmp/qt-flush-863/parta). About 45 minutes; exit 0 only when every row is as expected.

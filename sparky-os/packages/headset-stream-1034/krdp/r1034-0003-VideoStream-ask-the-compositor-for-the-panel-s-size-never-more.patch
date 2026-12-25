@@ -12,11 +12,10 @@ Description: VideoStream: ask the compositor for the panel's size, never more
  any size up to its panel on every codec says so; an older app sends nothing and
  takes exactly the size it was offered; the published server ignores the key.
  .
- Row 1034, continuation 7.
  .
  Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Author: Daniel Campos Ramos
-Origin: other, Sparky-OS row 1034
+Origin: other, Sparky Stereo OS
 Forwarded: not-needed
 Last-Update: 2026-12-06
 ---
@@ -36,7 +35,7 @@ index ccbb82c6..c2ff9694 100644
      }
 +    void anySize()
 +    {
-+        // Row 1034: an older app sends no "anySize" and takes exactly the size it was offered; a new app says it
++        // An older app sends no "anySize" and takes exactly the size it was offered; a new app says it
 +        // takes any size up to its panel, and the key goes back out unchanged.
 +        KRdp::PanelDescriptor panel{.identity = QStringLiteral("phone"), .name = QStringLiteral("Phone"), .pixels = {2400, 1080}, .millimeters = {150, 68}};
 +        auto older = panel.toJson();
@@ -115,10 +114,10 @@ index 3b5e4643..fd5f2aa8 100644
  
      std::atomic_uint32_t requestedRefreshMilliHz = 60000;
      std::optional<quint32> panelRefreshMilliHz;
-+    // Row 1034: the size this panel's stream is asked for (KPipeWire's size request): the panel's capture, the bound
++    // The size this panel's stream is asked for (KPipeWire's size request): the panel's capture, the bound
 +    // for an app that takes any size and exactly the canvas for an app that takes one. KWin draws each eye into it by
 +    // one factor, centred, black around it, and never resizes the desktop. A transmission size below the bound
-+    // (CONTINUATION-5 step 3, milestone 3) is asked the same way, for an app that takes any size only.
++    // is asked the same way, for an app that takes any size only.
 +    QSize panelStreamSize;
 +    bool panelAnySize = false;
      PipeWireBaseEncodedStream::StereoPacking packing = PipeWireBaseEncodedStream::StereoPacking::SideBySide;

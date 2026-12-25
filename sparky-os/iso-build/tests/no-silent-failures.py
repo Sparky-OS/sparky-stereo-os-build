@@ -127,7 +127,7 @@ inr() {
         for p in PACKAGES:self.assertIn(f'Package: {p}\n',index.read_text())
 
     def pool(self, mode='', omit='', lists='broadcom-sta-dkms\ndkms\n'):
-        """The packer's driver pool block (ORDER 614) with stubbed image commands and a stubbed index."""
+        """The packer's driver pool block with stubbed image commands and a stubbed index."""
         self.env.update(MODE=mode, OMIT=omit)
         (self.root/'driver-pool.list').write_text('# Debian packages carried in the ISO driver pool\n'+lists)
         self.mock('dpkg-scanpackages', '''

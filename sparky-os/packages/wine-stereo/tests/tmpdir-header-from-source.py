@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Row 609: write the include/wine/server_tmpdir.h that a source's own Debian patch creates (a new file in
+"""Write the include/wine/server_tmpdir.h that a source's own Debian patch creates (a new file in
 debian/patches/fixes/temporary-directory.patch), so the tmpdir test's "fixed" header is tied to the built source.
   header-from-source.py DEBIAN_TAR_XZ OUT_FILE"""
 import sys

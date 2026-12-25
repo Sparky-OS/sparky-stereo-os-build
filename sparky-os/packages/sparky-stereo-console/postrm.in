@@ -103,7 +103,7 @@ remove|purge|abort-install)
         [ "$(dpkg-divert --listpackage "$f")" = "$package" ] || continue
         dpkg-divert --quiet --package "$package" --remove --rename --divert "$f.debian" "$f"
         # an owning package unpacked in this same dpkg run waits to be configured with its conffile at the
-        # diverted name: it goes back to the name dpkg will now look for (rows 629/802)
+        # diverted name: it goes back to the name dpkg will now look for
         if [ -e "$f.debian.dpkg-new" ] && [ ! -e "$f.dpkg-new" ]; then
             mv "$f.debian.dpkg-new" "$f.dpkg-new"
         fi
@@ -122,7 +122,7 @@ remove|purge|abort-install)
         status=$?
         error=${error:-"cp ($status)"}
         printf '%s\n' "$error" >&2
-        # ORDER 358: finish removal, but retain its unresolved restoration.
+        # Finish removal, but retain its unresolved restoration.
         # Engine ownership survives purge and ordinary package-record cleanup.
         if command -v sparky-stereo-problems >/dev/null 2>&1 &&
             sparky-stereo-problems keep --machine --after-removal \

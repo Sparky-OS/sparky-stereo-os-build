@@ -1,4 +1,4 @@
-Description: A folder's preview takes a file's cached thumbnail only when it is current, and writes the version (row 1316)
+Description: A folder's preview takes a file's cached thumbnail only when it is current, and writes the version
  A folder's preview (the directory thumbnailer, on by default: KIO::PreviewJob::defaultPlugins() is every thumbnailer but
  the text one, and Dolphin keeps that default) is drawn from its files' thumbnails. createSubThumbnail() took a file's
  cached thumbnail whatever thumbnailer version made it, so after the image and JPEG thumbnailers' versions went up for

@@ -1,5 +1,5 @@
 #!/bin/bash
-# dpkg-stereo's debsums front (ORDER 252c, J16), in a throwaway Debian container (root) with debsums installed:
+# dpkg-stereo's debsums front, in a throwaway Debian container (root) with debsums installed:
 # a demo package with three files Lean Code projects (a script, a module, a setting), one file it leaves alone, and
 # its md5sums. debsums alone calls every projected file changed (the control that shows why the front exists);
 # `dpkg-stereo --debsums` checks the projected files by their lean hashes and every other file through debsums.

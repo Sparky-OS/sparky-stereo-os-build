@@ -23,8 +23,8 @@ before. When the held mode is not among the formats Qt lists for the camera,
 Qt chooses one itself as before and says so in
 qt.multimedia.ffmpeg.v4l2camera.
 
-EDITION ONLY: the rule rests on the session setting the camera's mode (queue
-row 682); Qt's own default format is QTBUG-132368's matter.
+EDITION ONLY: the rule rests on the session setting the camera's
+mode; Qt's own default format is QTBUG-132368's matter.
 ---
 --- a/src/plugins/multimedia/ffmpeg/qv4l2camera.cpp
 +++ b/src/plugins/multimedia/ffmpeg/qv4l2camera.cpp

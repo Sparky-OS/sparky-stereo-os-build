@@ -27,7 +27,7 @@ D=$W/$PKG
 mkdir -p "$D/DEBIAN" "$D/usr/sbin" "$D/usr/lib/dpkg-stereo/lean" "$D/etc/dpkg/dpkg.cfg.d" "$D/etc/apt/apt.conf.d" \
 	"$D/usr/share/doc/$PKG" "$D/usr/share/sparky/$PKG" "$D/usr/lib/systemd/catalog"
 # the program is a module beside the lean toolkit, so Python reads its byte-compiled form at every start instead of
-# compiling it again (a script is compiled at every run: about 28 ms of each dpkg hook, ORDER 367); the command loads it
+# compiling it again (a script is compiled at every run: about 28 ms of each dpkg hook); the command loads it
 install -m 644 "$HERE/bin/dpkg-stereo" "$D/usr/lib/dpkg-stereo/dpkg_stereo.py"
 cat >"$D/usr/sbin/dpkg-stereo" <<'EOS'
 #!/usr/bin/python3
@@ -55,7 +55,7 @@ install -m 644 "$HERE/systemd/dpkg-stereo-diverted-conffiles.service" "$HERE/sys
 	"$D/usr/lib/systemd/system/"
 install -m 644 "$HERE/copyright" "$D/usr/share/doc/$PKG/copyright"
 # what failed, why and what to do, in the nine languages (0.1.25); the edition's one engine keeps a problem and its
-# session notifier shows it (ORDER 350), from these messages built word for word into journal catalogs
+# session notifier shows it, from these messages built word for word into journal catalogs
 python3 "$COPY" "$HERE/lang" "$W/lang-inputs"
 install -m 644 "$W/lang-inputs"/* "$D/usr/share/sparky/$PKG/"
 sparky-stereo-problems catalog $PKG "$D/usr/share/sparky/$PKG" "$D/usr/lib/systemd/catalog" --subject LOCAL16
@@ -63,7 +63,7 @@ printf '/etc/apt/apt.conf.d/99dpkg-stereo-hr\n/etc/dpkg/dpkg.cfg.d/dpkg-stereo\n
 # every folder of the package is root-owned and writable by root alone whatever the umask of the machine that builds it:
 # the conffile verifier is trusted only from such folders (conffile-verifier.md), and dpkg keeps the mode of a folder
 # it finds on a machine, so the mode shipped is the mode that stays (0.1.0 to 0.1.7 were built with the umask of the
-# build user, 0002, and shipped these folders group-writable: ORDER 707)
+# build user, 0002, and shipped these folders group-writable)
 find "$D" -type d -exec chmod 0755 {} +
 cat >"$D/DEBIAN/preinst" <<'EOS'
 #!/bin/sh
@@ -110,7 +110,7 @@ fi
 if [ "$1" = "triggered" ] && [ -z "${DPKG_STEREO_NO_PROJECT:-}" ]; then
 	/usr/sbin/dpkg-stereo --post-invoke || true
 fi
-# the timer that retries a conffile a diversion kept from its package (rows 629/802), as dh_installsystemd enables one
+# the timer that retries a conffile a diversion kept from its package, as dh_installsystemd enables one
 if [ "$1" = "configure" ] && command -v deb-systemd-helper >/dev/null 2>&1; then
 	if deb-systemd-helper --quiet was-enabled dpkg-stereo-diverted-conffiles.timer; then
 		deb-systemd-helper enable dpkg-stereo-diverted-conffiles.timer >/dev/null || true
@@ -149,7 +149,7 @@ cat >"$D/DEBIAN/postrm" <<'EOS'
 #!/bin/sh
 # postrm script
 set -e
-# a problem of a package that is gone cannot be repaired by it (ORDER 350): the engine lets go of them
+# a problem of a package that is gone cannot be repaired by it: the engine lets go of them
 if [ "$1" = "remove" ] && command -v sparky-stereo-problems >/dev/null; then
 	sparky-stereo-problems clear --all dpkg-stereo || :
 fi

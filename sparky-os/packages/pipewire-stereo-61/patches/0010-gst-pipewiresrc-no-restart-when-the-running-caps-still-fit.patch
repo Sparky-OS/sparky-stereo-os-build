@@ -9,8 +9,7 @@ Description: pipewiresrc: do not restart the stream when the running caps still 
  change to NULL deactivated the stream pipewiresrc had just connected again, its
  link to the camera never negotiated, and wait_negotiated() in the streaming
  thread, which does not end at an unlock, held the change to NULL, and with it
- Kamoso's window, for pipewiresrc's 30 s timeout (queue row 682, continuation 11;
- on the published set and through the video adapter alike).
+ Kamoso's window, for pipewiresrc's 30 s timeout (on the published set and through the video adapter alike).
 Origin: upstream, https://gitlab.freedesktop.org/pipewire/pipewire/-/commit/97699d707df374773fe5d6e32ea7362ef8dcf51b
 Author: Viorel Cernateanu <vrilutza@gmail.com>
 Applied-Upstream: master, 97699d707df374773fe5d6e32ea7362ef8dcf51b (in no release; not on the 1.6 branch)

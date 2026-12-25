@@ -1,6 +1,6 @@
 #!/bin/bash
 # build-aids.sh OUT -- inside an image with Qt 6's development files and gcc (sc50i-rig:qt863-pub): builds the test aids of
-# row 863 part A into OUT: r863-probe.so (this folder), gl-shim.so (sparky-os/upstream/kalgebra/proof/gl-shim.c, the
+# part A into OUT: r863-probe.so (this folder), gl-shim.so (sparky-os/upstream/kalgebra/proof/gl-shim.c, the
 # KAlgebra and Kalzium proofs' GL record), kubrick-shim-r863.so (this folder's copy of the Qt rig's Kubrick shim) and
 # frame-check (A4's plain window).
 # The folder is mounted at /t and build main's sparky-os/upstream at /u.

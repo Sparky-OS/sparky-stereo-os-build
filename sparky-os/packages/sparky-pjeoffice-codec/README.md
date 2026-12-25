@@ -5,7 +5,7 @@ Copyright: FFmpeg developers (LGPL-2.1-or-later); packaging by Daniel Ramos (Cap
 
 Why:
 -------------
-The cutter of PJeOffice Pro plays video through the JavaFX Media that ships with the program. Its native loader looks for libavcodec and libavformat of the major versions 53 to 59; Debian's FFmpeg is major 63, so the cutter showed a generic error for every MP4 (measured on 2026-11-18, ORDER 18). These are FFmpeg 5.1.10's own shared libraries, so it finds libavcodec.so.59 and libavformat.so.59.
+The cutter of PJeOffice Pro plays video through the JavaFX Media that ships with the program. Its native loader looks for libavcodec and libavformat of the major versions 53 to 59; Debian's FFmpeg is major 63, so the cutter showed a generic error for every MP4 (measured on 2026-11-18). These are FFmpeg 5.1.10's own shared libraries, so it finds libavcodec.so.59 and libavformat.so.59.
 
 What:
 -------------

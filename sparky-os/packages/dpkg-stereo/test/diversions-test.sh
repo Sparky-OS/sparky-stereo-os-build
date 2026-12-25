@@ -1,5 +1,5 @@
 #!/bin/sh
-# Rows 629 and 802: a file under a dpkg diversion. dpkg keeps the diverting package's own copy at the path and every
+# A file under a dpkg diversion. dpkg keeps the diverting package's own copy at the path and every
 # other package's copy at the diverted name (dpkg-divert(1), --package), so dpkg-stereo judges the owner's copy where
 # dpkg keeps it, against the owner's record, and the diverting package's copy at the path as that package's (here an
 # lc1 package, as every package of the edition is). A person's edit at either place still fails and is kept; a

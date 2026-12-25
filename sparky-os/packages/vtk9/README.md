@@ -1,4 +1,4 @@
-# vtk9 (ORDER 50, step 5)
+# vtk9
 
 vtk9 9.6.2+ds-3+stereo3d2+lc1: Debian testing's own source, with two patches: VTK's Qt windows set their blit's draw buffer through VTK's state cache (0001, +stereo3d1), and the colour sizes of a missing colour attachment are not queried (0002, +stereo3d2).
 

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/11/08
 # Copyright 2026 under the GNU GPL3 License
-# ORDER 462: the call the FFmpeg source makes at override_dh_builddeb (lean.release check-link, from debian/rules through
+# The call the FFmpeg source makes at override_dh_builddeb (lean.release check-link, from debian/rules through
 # lean.debhelper), reached here with a small package instead of a three-hour FFmpeg build. Inside a Debian testing container
 # with python3, apt and the build repository at /repo (read only); network for apt only.
 #   RED     the environment the old helper gave dpkg-buildpackage (nothing): the station's message, word for word

@@ -6,10 +6,9 @@ Subject: [PATCH] HeadsetChannel, VideoStream: frames go behind a large picture
 
 An excuse bounded by frames alone (at most a second of them) let 50 frames
 and 9 s of delay pile up behind a key frame where the frames behind were not
-small (row c19-t1-a3, AMD, 3 Mbit/s): bound it by bytes instead, so the link
+small (measured on AMD at 3 Mbit/s): bound it by bytes instead, so the link
 still drains in about the large picture's own time.
 
-Row 1034, continuation 19.
 
 Assisted-by: Claude Opus 5.5
 ---
@@ -77,9 +76,9 @@ index e35dbfde..e065440d 100644
 +bool HeadsetChannel::behindLarge(quint64 nextBytes) const
  {
 -    // The window, and beside it the frames that may go behind a large picture while it crosses the link
--    // (HeadsetWindow::excused; ours, continuation 19).
+-    // (HeadsetWindow::excused; ours).
 +    // beside the window, a frame may go behind a large picture while it crosses the link (HeadsetWindow::mayGoBehind;
-+    // ours, continuation 19)
++    // ours)
      quint64 largest = 0;
 +    quint64 all = 0;
      for (const quint64 bytes : m_sentBytes) {
@@ -128,14 +127,14 @@ index 243a8f9e..3b6ac54e 100644
 -    // bytes at the rate the phone acknowledges bytes), as many frames as come in that time are let through beside the
 -    // window, at most one second of frames: the frames behind it stay small, the link drains, and the delay comes back.
 -    static int excused(quint64 largestUnacknowledgedBytes, double acknowledgedBytesPerSecond, double refreshHz)
-+    // Row 1034, continuation 19 (ours): whether one more frame may go behind a large picture while it crosses the link,
++    // Whether one more frame may go behind a large picture while it crosses the link,
 +    // beside the window. A picture that keeps the encoder waiting long makes the next picture as large as a key frame (the
 +    // encoder's motion search no longer reaches across the pause: a panning photograph at 960x540 costs 2.1 KB a picture at
 +    // 60 a second, 8.3 KB after 16 pictures held back and 130 KB after 50, on VA-API and NVENC alike), which holds the
 +    // encoder back again: a full link stays full. So while the largest unacknowledged picture needs more than two frame
 +    // intervals on the link (its bytes at the rate the phone acknowledges bytes), frames go behind it as long as all they add
 +    // stays within half its bytes: the frames stay near one another, and the link still drains in about the large picture's
-+    // own time (row c19-t1-a3: an excuse bounded by frames alone let 50 frames and 9 s of delay pile up where the frames
++    // own time (an excuse bounded by frames alone let 50 frames and 9 s of delay pile up where the frames
 +    // behind were not small).
 +    static bool mayGoBehind(quint64 largestBytes, quint64 otherBytes, quint64 nextBytes, double acknowledgedBytesPerSecond, double refreshHz)
      {
@@ -159,14 +158,15 @@ diff --git a/src/VideoStream.cpp b/src/VideoStream.cpp
 index 566a9b7e..95d17fae 100644
 --- a/src/VideoStream.cpp
 +++ b/src/VideoStream.cpp
-@@ -1341,14 +1341,18 @@ bool VideoStream::hasInFlightCapacity() const
+@@ -1341,14 +1341,19 @@ bool VideoStream::hasInFlightCapacity() const
          return false;
      }
      std::lock_guard lock(d->pendingFramesMutex);
 -    // the window, and beside it the frames that may go behind a large picture while it crosses the link (HeadsetWindow::excused;
--    // ours, continuation 19)
-+    // the window, and beside it a frame may go behind a large picture while it crosses the link (HeadsetWindow::mayGoBehind;
-+    // ours, continuation 19; the next frame's bytes are not known here)
+-    // ours)
++    // the window, and beside it a frame may go behind a large picture while it crosses the link (HeadsetWindow::mayGoBehind; the
++    // next frame's bytes are
++    // not known here)
 +    if (d->pendingFrames.size() < d->maxInFlight.load(std::memory_order_relaxed)) {
 +        return true;
 +    }

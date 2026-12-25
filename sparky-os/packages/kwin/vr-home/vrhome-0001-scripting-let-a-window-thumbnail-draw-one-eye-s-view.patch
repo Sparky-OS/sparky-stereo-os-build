@@ -14,13 +14,13 @@ renderer's eye back afterwards; sources are shared per eye, so a window shown
 to both eyes of a scene is drawn once per eye, and a flat window keeps one
 shared source. Flat is the default and draws what it drew before.
 
-Proved in the VR home rig (row 1092): a declared full side-by-side window
+Proved in the VR home rig: a declared full side-by-side window
 gives its left view to the left eye and its right view to the right eye on its
 projection screen; with the published libkwin both eyes show the left view.
 
 Assisted-by: Claude Opus 5.5
 
-Origin: vendor, Sparky Stereo OS (row 1092, Plasma Stereo VR Home)
+Origin: vendor, Sparky Stereo OS (Plasma Stereo VR Home)
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Forwarded: no
 Last-Update: 2026-12-05

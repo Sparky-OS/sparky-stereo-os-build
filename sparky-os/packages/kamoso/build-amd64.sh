@@ -19,7 +19,7 @@
 # undefined QVideoFrameFormat::setStereoMode, a symbol only the edition's library has).
 # SOURCE_INPUT (optional): a folder with Debian's kamoso_26.12.0-1 .dsc and archives instead of the deb-src index (Debian
 # testing has moved on; snapshot.debian.org keeps them, and build.sh checks them against source.sha256 either way).
-# SPARKY_BUILD_IMAGE (default debian:testing, amd64), SPARKY_BUILD_CONTAINER (the container's name; a lane gives its prefix),
+# SPARKY_BUILD_IMAGE (default debian:testing, amd64), SPARKY_BUILD_CONTAINER (the container's name; a caller gives its prefix),
 # SPARKY_CONTAINER_IDS (optional): a file that receives the container's full ID before it is removed.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd -P)

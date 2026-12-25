@@ -1,6 +1,6 @@
 #!/bin/bash
-# Row 681: boot the guest and keep it up, driven from the host through QEMU's QMP socket (qmp.py: captures, the USB
-# tablet, keys) and the command channel (gcmd.sh). Container mf681-guest: the lane's user, /dev/kvm only, no network,
+# Boot the guest and keep it up, driven from the host through QEMU's QMP socket (qmp.py: captures, the USB
+# tablet, keys) and the command channel (gcmd.sh). Container mf681-guest: the calling user, /dev/kvm only, no network,
 # 4 CPUs; the root image read only (a throwaway overlay per boot); the kit, the stage and the secrets shared read only.
 # The guest's display is virtio-vga drawn by Mesa's software renderer inside the guest: no graphics card of the host.
 # usage: guest-run.sh start | stop     (QMP: RUN/q/qmp.sock; console: RUN/q/console.log)

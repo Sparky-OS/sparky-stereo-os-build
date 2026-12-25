@@ -5,9 +5,9 @@ mpv, Haruna and mpvqt use the libmpv default unless the person selects a decoder
 Dragon, Gwenview video and other Qt Multimedia clients already select hardware automatically and retain their shared precision guard.
 MLT selects CUDA or VA-API automatically for Kdenlive, whose new default selects that shared engine behavior.
 VLC Stereo uses a precision preserving hardware copy path independently of the display importer, when copying back is allowed or the person names a decoder.
-Since ORDER 234 hardware decoding that copies every picture back is the person's choice, or the machine's measured record (`CopyBack` in group `[Decoding]` of `sparky-stereo-graphicsrc`), never the default: on the AMD A10-9600P it dropped many more frames than software decoding. The order is hardware whose pictures the output imports, then software, then copy-back by choice; `tests/copy-back` holds the checks.
+Hardware decoding that copies every picture back is the person's choice, or the machine's measured record (`CopyBack` in group `[Decoding]` of `sparky-stereo-graphicsrc`), never the default: on the AMD A10-9600P it dropped many more frames than software decoding. The order is hardware whose pictures the output imports, then software, then copy-back by choice; `tests/copy-back` holds the checks.
 The software choice remains available in every engine.
-Nothing switches its decoding path without telling (ORDER 346a): mpv's switch to software decoding for the CPU conversion of a 3D packing is said on the OSD and as a warning, in the person's language, with how to copy back instead (patch 0060), and `--hwdec-software-fallback=no` keeps hardware decoding there; libmedia-gpu-route 0.2.2 says when the GPU chosen for players cannot be resolved or cannot decode a video, and decodes on another GPU only where the person allows it.
+Nothing switches its decoding path without telling: mpv's switch to software decoding for the CPU conversion of a 3D packing is said on the OSD and as a warning, in the person's language, with how to copy back instead (patch 0060), and `--hwdec-software-fallback=no` keeps hardware decoding there; libmedia-gpu-route 0.2.2 says when the GPU chosen for players cannot be resolved or cannot decode a video, and decodes on another GPU only where the person allows it.
 The FFmpeg patch is required before installing the new MLT and VLC builds because a declined hardware query must clear decoder private state.
 
 `prepare.py PACKAGE SOURCE --version VERSION` adds the patches to freshly extracted plain Debian sources, including the accepted full side by side patches for mpv, MLT and Kdenlive.
@@ -41,7 +41,7 @@ It also checks the real VLC Qt interface in an isolated Weston headless session 
 The qualified binaries are diagnostic builds; use the normal package flags, dependencies and release gates for deliverable packages.
 
 GPU routing also belongs to the shared engines.
-ORDER 223's libplacebo patch, which kept the compositor's GPU first, is dropped again in +stereo3d2 (`patches/libplacebo-dmo/DROPPED`): on the A10 rendering on the Carrizo that composites the desktop dropped 589.6 frames a minute of 3D film in frame packing, against 65.3 on its discrete Hainan. libplacebo prefers the discrete GPU again; the display GPU stays a choice through Mesa's device selection and mpv's `--vulkan-device`.
+The libplacebo patch, which kept the compositor's GPU first, is dropped again in +stereo3d2 (`patches/libplacebo-dmo/DROPPED`): on the A10 rendering on the Carrizo that composites the desktop dropped 589.6 frames a minute of 3D film in frame packing, against 65.3 on its discrete Hainan. libplacebo prefers the discrete GPU again; the display GPU stays a choice through Mesa's device selection and mpv's `--vulkan-device`.
 MLT, Qt Multimedia and VLC use the adjacent `media-gpu-route` library to select a supported decoder on that display GPU before startup where possible.
 The library can select another GPU for a source the display GPU cannot decode at its depth.
 Its runtime must be built first.

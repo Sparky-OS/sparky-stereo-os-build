@@ -1,13 +1,13 @@
 #!/bin/bash
-# Row 813: --verify names a person's change to a file that maintainer scripts keep through ucf. Such a file is in no
+# --verify names a person's change to a file that maintainer scripts keep through ucf. Such a file is in no
 # package's file list, so neither dpkg --verify nor dpkg-stereo's records judge it; ucf(1) records the md5sum of what it
 # last wrote (/var/lib/ucf/hashfile) and ucfr(1) the package that registered it (/var/lib/ucf/registry).
 # Usage: ucf-test.sh DPKG-STEREO.deb WORKDIR   (a throwaway container, root, no network, the published edition with ucf
 # and packages that keep files through it: samba-common's smb.conf and grub-efi-amd64's /etc/default/grub registered
 # with ucfr, nfs-common's /etc/nfs.conf and /etc/idmapd.conf without, and its /etc/default/nfs-common both a conffile
 # of its list, which Lean Code projects, and a ucf-kept file). DEB is the one under test.
-# Red on 0.1.45, and in U4 on continuation 12's first 0.1.46 build (a gone file was MISSING and counted); green on
-# 0.1.46. From 0.1.47 (continuation 14) a ucf-kept file with other bytes says what ucf's record shows, never "changed
+# Red on 0.1.45, and in U4 on the first 0.1.46 build (a gone file was MISSING and counted); green on
+# 0.1.46. From 0.1.47 a ucf-kept file with other bytes says what ucf's record shows, never "changed
 # by the person": U11 holds the three shapes measured on an installed machine (red on 0.1.46). Exit 1 on any FAIL.
 set -u
 DEB=$(readlink -f "$1") W=$2
@@ -60,7 +60,7 @@ cp -p /etc/nfs.conf "$W/nfs.conf"; echo '# a person was here' >>/etc/nfs.conf
 v
 check "U3 edited /etc/nfs.conf named, kept through ucf with no package" row "EDITED    /etc/nfs.conf (kept through ucf) $(uend)"
 
-# U4 (continuation 13): a file kept through ucf that is gone is no fault and not the person's either: ucf leaves a
+# A file kept through ucf that is gone is no fault and not the person's either: ucf leaves a
 # removed file removed ("Not replacing deleted config file"), and who removed it cannot be told. --verify prints no row
 # and counts nothing, its summary says how many, --verify --deep lists each as GONE, and the exit status is the same as
 # with the files there. Two shapes: a registered file removed by hand (samba-common's smb.conf), and a record whose file
@@ -177,7 +177,7 @@ v uc-owner
 check "U7 after the removal: no row" bash -c '! grep -q uc-demo '"$W/v.txt"
 dpkg -P uc-owner >>"$W/uc.log" 2>&1
 
-# U11 (continuation 14): ucf's record is the md5sum of the default the package last offered, so a file with other bytes
+# Ucf's record is the md5sum of the default the package last offered, so a file with other bytes
 # is said as that, never as the person's: the three shapes measured on an installed edition machine. (a) A package's
 # own older default kept at an upgrade, the new one beside it as PATH.ucf-dist (libreoffice-common's main.xcd; here
 # ucf's UCF_FORCE_CONFFOLD, which keeps an untouched file and records the new default); (b) a file the package's own

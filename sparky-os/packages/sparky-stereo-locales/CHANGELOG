@@ -1,12 +1,12 @@
 -------------------------------------------------------------------------------
   Version 0.4.2 (2026-11-20)
 -------------------------------------------------------------------------------
-  * Translate the authorization prompt in the seven missing languages. (ORDER 46)
+  * Translate the authorization prompt in the seven missing languages.
 
 -------------------------------------------------------------------------------
   Version 0.3.0 (2026-11-06)
 -------------------------------------------------------------------------------
-  * ORDER 252c, study item J8: the tool knows the manual pages (manpages-LANG) and the Tesseract language files
+  * The tool knows the manual pages (manpages-LANG) and the Tesseract language files
     (tesseract-ocr-eng, pol, por, fra, deu, jpn, kor, chi-sim, chi-tra and the vertical ones) of the nine required
     languages, so --keep keeps and removes them with the language, and --restore brings them back
   * --add CODE[,CODE] (or the word system, the language of /etc/default/locale): installs the edition's packages of

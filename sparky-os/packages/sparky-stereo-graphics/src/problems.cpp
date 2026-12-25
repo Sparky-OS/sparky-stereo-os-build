@@ -47,7 +47,7 @@ bool Problem::isChoice() const
 namespace Problems
 {
 
-// The problems are kept by the edition's one engine, sparky-stereo-problems (ORDER 350): the machine's in its
+// The problems are kept by the edition's one engine, sparky-stereo-problems: the machine's in its
 // /var/lib store, the person's in their own; these name the stores, and the engine's root for a test's ROOT
 QString systemDir(const QString &root)
 {
@@ -118,7 +118,7 @@ Problem fromResolution(const QString &key, const Resolution &resolution, const Q
         }
     }
     if (key == u"partners"_s) {
-        // the partners can also run on the processor alone (ORDER 70), offered as the person's explicit choice
+        // the partners can also run on the processor alone, offered as the person's explicit choice
         problem.alternatives.append({u"cpu"_s, i18nc("@item:inlistbox the card the partners compute on", "Processor only")});
     }
     return problem;

@@ -2,7 +2,7 @@ Description: Add missing Qt::Qml link
  Seven settings pages include <qqml.h> or use QtQml, and with KDE Frameworks 6.32 no linked target brings QtQml's
  include path any more: the build stops at kcms/kded/kcmkded.cpp, "fatal error: qqml.h: No such file or directory".
  Upstream links Qt::Qml to each. A build fix only; nothing the program does changes. Carried so plasma-desktop 6.7.4
- builds on the round's Frameworks for its catalogue successor (rows 507 and 626).
+ builds on the round's Frameworks for its catalogue successor.
 Origin: upstream, https://invent.kde.org/plasma/plasma-desktop/-/commit/69df118b9d794055802edb02bed5d47c98dd0490
 Author: Nicolas Fella
 Applied-Upstream: Plasma/6.8 and master, 69df118b9d794055802edb02bed5d47c98dd0490

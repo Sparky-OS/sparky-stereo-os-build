@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/19
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, ORDER 39 and row 1270: builds dolphin-emu 2609.b+dfsg-1+stereo3d3+lc1 from Debian's 2609.b+dfsg-1 source package:
+# Builds dolphin-emu 2609.b+dfsg-1+stereo3d3+lc1 from Debian's 2609.b+dfsg-1 source package:
 # the source package once (the two patches of patches/, overlay.py, the changelog), then the Lean Code source, then the
 # build with the link and start gate against Debian's own build, then lean.release check-debs (the build record).
 # Usage: build.sh WORK PREVIOUS_DIR SOURCE_DIR IMAGE

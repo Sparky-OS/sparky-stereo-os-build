@@ -47,7 +47,7 @@ from the patched PowerDevil package. Stock PowerDevil must not satisfy it:
 stock code cannot apply desktop/laptop AC sleep defaults or idle locking.
 The GL show and its trigger belong to milestone 3 and are not shipped here.
 
-The profile mapping is Daniel's decision of 2026-11-02 ("same pattern partner"): performance on mains, balanced on battery and power saver when low. The group and key come from Plasma's
+The profile mapping: performance on mains, balanced on battery and power saver when low. The group and key come from Plasma's
 PowerDevilProfileSettings.kcfg and PowerProfile::onProfileLoad(). PPD owns
 the CPU and GPU behavior; this package writes no governor or GPU sysfs file.
 PPD may omit performance on unsupported hardware. Plasma keeps that native
@@ -58,19 +58,17 @@ results and limits are not public yet.
 
 Design attribution:
 -------------
-Daniel, 2026-10-08, on idle: "Desktop sleep I do not agree, here, for example, I tend to go out or to sleep and leave the machine running, it shuts down the monitor but not the machine. notebook sleep is ok at 4h".
+On idle a desktop computer turns its screen off and does not sleep, because people leave it running; a notebook sleeps after 4 hours.
 On the power button: "the one press shut down"; "press power button = shut down confirm".
-Daniel clarified on 2026-11-02: "the after reafirms the first".
 One press shuts down without a dialog; PowerButtonAction=8 stays unchanged.
 On the mains lid: "when plugged shut down the laptop screen but do not disable it - so it keeps the icons".
-Daniel confirmed the other defaults on 2026-11-02: "same pattern partner".
 That decides performance on mains, balanced on battery, power saver when low, no lock grace (LockGrace=0), and battery dimming at 15 minutes.
 LockOnResume=true is KScreenLocker's own default (settings/kscreenlockersettings.kcfg, LockOnResume default true), written out here; it is not a choice of ours.
 These attributions do not change any shipped setting.
 
 Battery sleep and hibernation:
 -------------
-Daniel, 2026-11-02: "the expected default for a laptop is sleep on windows and hibernate if kept in that state for more than 2 hours"; "this deppends on the user choice".
+A laptop sleeps, and hibernates when it stays asleep for more than 2 hours; the person can choose otherwise.
 Battery and LowBattery use PowerDevil's native SleepMode=3 (SuspendThenHibernate), including lid closure with an external monitor attached.
 PowerDevil uses this sleep mode for both lid and automatic Sleep actions within the profile; their existing timeouts stay unchanged.
 The person can select another mode in Power Management; their KConfig settings take precedence.

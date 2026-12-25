@@ -1,6 +1,6 @@
-# The 3D switch is "Ativar 3D" in Brazilian Portuguese (ORDER 586)
+# The 3D switch is "Ativar 3D" in Brazilian Portuguese
 
-Daniel's decision of 2026-11-15 (brief of ptbr-ativar-3d-586): the program switch "Enable 3D" reads "Ativar 3D" in Brazilian Portuguese in everything the edition ships (memory same-ideas-same-names-everywhere, 2026-11-04: one idea keeps one name in every program and every language).
+The program switch "Enable 3D" reads "Ativar 3D" in Brazilian Portuguese in everything the edition ships (one idea keeps one name in every program and every language).
 The stereo layer (`po/pt_BR/stereo-layer_qt.po`) and sView (`lang/portuguesebr/…​.lng`) already say "Ativar 3D"; the players Dragon Player and Haruna said "Ativar o 3D".
 Only the one word "o" is removed in pt_BR; no other string changes in any language, and pt (Portugal) is another language: nothing there.
 

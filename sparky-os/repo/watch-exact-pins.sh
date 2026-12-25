@@ -1,5 +1,5 @@
 #!/bin/bash
-# The same-day watch for an edition package pinned to a Debian version (row 944; the daily watch of row 806 runs it):
+# The same-day watch for an edition package pinned to a Debian version (a daily watch runs it):
 # apt in a container reads Debian testing's and unstable's signed indexes, and check-exact-pins.py compares every exact
 # pin of the edition's indexes with them. testing is the verdict (exit 1 names the package to rebuild), unstable is the
 # warning of the next move. Run it daily on the published tree, and before a round with the candidate pool's index after it.

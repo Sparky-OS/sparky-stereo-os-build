@@ -1,7 +1,7 @@
 #!/bin/bash
-# The build guest for a recipe whose Lean Code gate needs bubblewrap (user namespaces and a proc mount); row 1016.
-# In a container that needs seccomp, AppArmor and the system paths unconfined (skill lean-code, lessons 2026-11), which
-# this lane's brief forbids; a QEMU guest with the edition's own kernel gives bubblewrap a real kernel instead, and the
+# The build guest for a recipe whose Lean Code gate needs bubblewrap (user namespaces and a proc mount).
+# In a container that needs seccomp, AppArmor and the system paths unconfined (skill lean-code, lessons
+# 2026-11); a QEMU guest with the edition's own kernel gives bubblewrap a real kernel instead, and the
 # container that runs QEMU stays confined (only /dev/kvm passed).
 # usage: buildguest-build.sh SCRATCH KERNEL_DEB [OUT]   (writes SCRATCH/OUT/{root.ext4,initrd.gz,vmlinuz,BUILD-INFO})
 # PLATFORM (default linux/amd64) is the root's architecture: linux/386 gives the i386 root an i386 twin is built in
@@ -14,7 +14,7 @@ set -euo pipefail
 PREFIX=${PREFIX:-recipeguest}
 S=${1:?scratch}; deb=${2:?linux-image deb}; out=${3:-buildguest}
 # a missing file given to docker -v becomes an empty directory made by the daemon (as root) at that path, inside whatever
-# tree holds it (row 602: a published tree gained one), and the build then fails on "cannot read archive magic"
+# tree holds it (a published tree gained one), and the build then fails on "cannot read archive magic"
 [ -f "$deb" ] || { echo "buildguest-build.sh: $deb is not a file" >&2; exit 1; }
 CONTAINER_IDS=${CONTAINER_IDS:-/dev/null}
 G=$S/$out
@@ -55,7 +55,7 @@ docker rm ${PREFIX}-bgroot >/dev/null
 
 # the ext4 image (16 GiB, sparse) and the same small initramfs as the proof guest (virtio_blk, ext4, switch_root):
 # INITRD_DIR names a proof guest whose initrd.gz and vmlinuz match KERNEL_DEB; without it the initramfs is made here
-# as tests/sparky-stereo-hotspot/guest-build.sh makes it (row 1012), with busybox-static, cpio, kmod, xz-utils and zstd
+# as tests/sparky-stereo-hotspot/guest-build.sh makes it, with busybox-static, cpio, kmod, xz-utils and zstd
 # in TOOLS_IMAGE: busybox and the modules that reach the root disk
 docker rm -f ${PREFIX}-bgimg >/dev/null 2>&1 || true
 PG=()

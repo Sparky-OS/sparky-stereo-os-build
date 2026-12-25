@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Created by Daniel Ramos (Capitain Jack) 2026/11/03
 # Copyright 2026 under the GNU GPL3 License
-# Last update 2026/11/27 (row 933: a package's Lean Code record is not read; ORDER 558: a tear-down is told from a set-up by what the unit and its script do)
+# Last update 2026/11/27 (a package's Lean Code record is not read; a tear-down is told from a set-up by what the unit and its script do)
 """Refuse zram and zswap in what the edition ships or turns on, and anything of ours that keeps the person from it.
 
 zram and zswap: never ours, never on by default; the person may opt in (HOUSE-RULES; Daniel, 2026-11-02: "do not
@@ -213,7 +213,7 @@ def guest_only(data, token):
             return why
     return None
 
-# ---- WHAT A ZRAM UNIT DOES (ORDER 558) -------------------------------------------------------------------------
+# ---- WHAT A ZRAM UNIT DOES -------------------------------------------------------------------------
 #
 # What retires zram, each form with its source. A line that matches one, in any file, passes with a note.
 #   zram.rst, "Reset": "Write any positive value to 'reset' sysfs node: echo 1 > /sys/block/zram0/reset"; it

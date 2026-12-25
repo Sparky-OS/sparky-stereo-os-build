@@ -1,5 +1,5 @@
 #!/bin/bash
-# Red and green test of the bill of materials and provenance tools (ORDER 394).
+# Red and green test of the bill of materials and provenance tools.
 # Run in a container that has dpkg-dev and the tools' Python venv: PY=/opt/v/bin/python bash test.sh WORKDIR
 set -euo pipefail
 PY=${PY:-/opt/v/bin/python}
@@ -121,7 +121,7 @@ expect red "in-toto: subject digest differs from the tree" $PY "$R/check-supply-
 expect red "SLSA: builder.id missing"          $PY "$R/check-supply-chain.py" provenance "$W/prov-builder"
 expect red "make-sbom: cohort file changed"    bash -c "echo x >> '$W/cohort/beta_2.1_amd64.deb'; $PY '$R/make-sbom.py' --tree '$W/tree' --cohort-list '$W/cohort.list' --cohort-sha256 '$W/cohort.sha256' --name x --out '$W/x.json'"
 
-# ORDER 394b: a build record beside the .deb files closes the four gaps; a damaged or missing fact is red
+# A build record beside the .deb files closes the four gaps; a damaged or missing fact is red
 mkdir -p "$W/rec"
 $PY -I - "$W" "$A" <<'P'
 import json, sys

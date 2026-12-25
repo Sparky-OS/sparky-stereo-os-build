@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""bringup-records.py and bringup-count.py in this process (row 1019, continuation 19): a trace reduced to its steps
+"""bringup-records.py and bringup-count.py in this process: a trace reduced to its steps
 (commands with their tags, a refused answer, the record calls, power ownership collapsed, frames from the air kept out
 of the sequence), two records compared to their first difference, and whole counts with stand-ins for NetworkManager,
 the tracer, the registers and watchers that see every other bring-up: the order of the steps in each mode, the

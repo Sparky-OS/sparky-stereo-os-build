@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright 2026 Daniel Campos Ramos
-# Red and green for patches 0006 and 0008 (row 682: a camera's held mode through the video adapter's FFmpeg converter).
+# Red and green for patches 0006 and 0008 (a camera's held mode through the video adapter's FFmpeg converter).
 #   0006: the V4L2 source asked for one format at a time offers what it offers all at once (one-at-a-time.c, on
 #         fake-v4l2.c's camera holding YUYV 1280x720 at 10). Red: the raw formats without a modifier are missing.
 #   0008: the converter offers a camera's held mode first, as it is when compressed and without a modifier when raw, then

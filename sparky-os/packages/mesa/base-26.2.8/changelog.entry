@@ -1,7 +1,7 @@
 mesa (@VERSION@) forky; urgency=medium
 
   * The edition's Mesa moves to Mesa 26.2.8 on Debian's packaging of
-    26.2.8-2 (queue rows 607 and 836), the newest Mesa Debian has in testing
+    26.2.8-2, the newest Mesa Debian has in testing
     or unstable on 2026-12-04. The series of 26.1.6-1+stereo3d29 is carried
     in the same order; what a program gets from GLX, EGL and Vulkan is
     unchanged.
@@ -18,7 +18,7 @@ mesa (@VERSION@) forky; urgency=medium
     radeonsi video file moved to mm/si_video.c (patch 0023); two lines of
     patch 0027 sit under upstream's shortened GLX direct-rendering guard.
   * A failed EGL window surface on Wayland releases its wp_presentation
-    wrapper (queue row 837, patch 0048): after the wrapper was made, the
+    wrapper (patch 0048): after the wrapper was made, the
     error paths of dri2_wl_create_window_surface() destroyed the surface
     queue with the wrapper still on it, a leak that libwayland reports as
     "queue 'mesa egl surface queue' destroyed while proxies still

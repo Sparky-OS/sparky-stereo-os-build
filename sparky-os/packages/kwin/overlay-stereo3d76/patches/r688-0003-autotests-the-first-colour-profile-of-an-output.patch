@@ -7,7 +7,7 @@ Description: autotests: the first colour profile of an output
  rule has it; a saved source is kept, also for a known screen in a new setup; a
  record's ICC file applies only to a screen that declares none.
 Author: Daniel Campos Ramos
-Origin: other, Sparky-OS row 688
+Origin: other, Sparky Stereo OS
 Forwarded: not-needed
 Last-Update: 2026-12-09
 ---
@@ -37,7 +37,7 @@ index 0000000..da560c5
 +    SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 +    SPDX-License-Identifier: GPL-2.0-or-later
 +*/
-+// The first colour profile of an output (Sparky Stereo OS row 688): an output whose EDID declares real colours starts
++// The first colour profile of an output: an output whose EDID declares real colours starts
 +// on its built-in profile; one that declares none gets the profile the edition saved for its screen (a record of the
 +// hardware layer), and only then KDE's sRGB; a source already saved is kept. The EDIDs are one monitor's EDID with its
 +// base block's colour characteristics (bytes 0x19 to 0x22) and sRGB flag (byte 0x18 bit 2) rewritten.

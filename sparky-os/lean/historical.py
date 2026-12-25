@@ -345,12 +345,12 @@ class PreviousView:
     def moved_relations(self, text, prior, previous_providers):
         """The terminal's exact relations on packages only outside archives carry, met at publication and not now.
 
-        A published package of ours that pins an outside archive's version (the AAC codec's
-        `libspa-0.2-bluetooth (= 1.6.9-2)`, row 933) stops solving when that archive moves, and its successor in
+        A published package of ours that pins an outside archive's version (the AAC codec's `libspa-0.2-bluetooth (=
+        1.6.9-2)`) stops solving when that archive moves, and its successor in
         the candidate set is the repair. The owner's name is then a candidate's while the cause is outside the
         candidate set. Every relation of the terminal must be such a pin, or none counts; the dated solve that
         follows still has to succeed. The name may be a versioned virtual one: marble-maps pins
-        `qt6-webengine-private-abi (= 6.11.2)`, which Debian's Qt WebEngine provides at 6.140.0 now (row 1323).
+        `qt6-webengine-private-abi (= 6.11.2)`, which Debian's Qt WebEngine provides at 6.140.0 now.
         """
         terminal = failure_terminal(text)
         named = set(re.findall(r'(?:PreDepends|Pre-Depends|Depends):?\s+([a-z0-9][a-z0-9+.-]*)', terminal))

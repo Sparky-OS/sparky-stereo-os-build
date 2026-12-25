@@ -189,7 +189,7 @@ for path, nested in debs:
     pkg, ver, arch = f['Package'], f['Version'], f['Architecture']
     if arch not in ('amd64', 'i386', 'arm64', 'all'):
         raise SystemExit('unsupported repository architecture: ' + arch)
-    # An apt architecture variant (ORDER 108): a build of an amd64 package for a processor level, Architecture: amd64 with an extra
+    # An apt architecture variant: a build of an amd64 package for a processor level, Architecture: amd64 with an extra
     # Architecture-Variant: amd64v3, named NAME_VERSION_amd64v3.deb. It is selected next to the baseline build, under the variant's name.
     variant = f.get('Architecture-Variant')
     if variant:
@@ -216,13 +216,13 @@ for path, nested in debs:
     if cur is None or vercmp(ver, cur[0]) > 0 or (vercmp(ver, cur[0]) == 0 and cur[3] and not nested):
         best[key] = (ver, path, srcname, nested, srcver)
 
-# A package whose builds moved between Architecture: all and a native architecture (row 1159: plasma-wallpaper-stereo-image
-# was all up to 0.1.1-2 and is amd64 from 0.1.1-8, since it carries a compiled plugin): newest per (package, architecture)
-# would keep both, the tree would offer two versions of one name, and the link gate refuses the round's siblings
-# ("conflicting supplied package: NAME; provide one authoritative edition snapshot"). Only the newer side stays: an all
-# build older than a native build of the same name leaves, and so does a native build older than an all one. Different
-# versions on two native architectures (an older arm64 build) are not touched here. The source of a dropped build is no
-# longer needed by it, so the pool step below removes it with the rest of what nothing selected.
+# A package whose builds moved between Architecture: all and a native architecture (plasma-wallpaper-stereo-image was all up to
+# 0.1.1-2 and is amd64 from 0.1.1-8, since it carries a compiled plugin): newest per (package, architecture) would keep both,
+# the tree would offer two versions of one name, and the link gate refuses the round's siblings ("conflicting supplied
+# package: NAME; provide one authoritative edition snapshot"). Only the newer side stays: an all build older than a native
+# build of the same name leaves, and so does a native build older than an all one. Different versions on two native
+# architectures (an older arm64 build) are not touched here. The source of a dropped build is no longer needed by it, so the
+# pool step below removes it with the rest of what nothing selected.
 moved = {}
 for pkg in sorted({k[0] for k in best}):
     keys = [k for k in best if k[0] == pkg and k[1] in ('amd64', 'i386', 'arm64', 'all')]
@@ -307,15 +307,15 @@ PY
 # new version; never stamp or alter a previously published .deb in place.
 PYTHONPATH="$HERE/..${PYTHONPATH:+:$PYTHONPATH}" python3 -m lean.release check-selection "$W/selection.tsv"
 
-# zram and zswap: never ours, never on by default; the person may opt in (Daniel, 2026-11-02 and 2026-11-03; ORDER 361):
+# zram and zswap: never ours, never on by default; the person may opt in:
 # no selected package, the ones already in DEST too, sets them up, pulls a zram package in or Conflicts with or Breaks
 # one; the Stereo APTus entry the person picks passes. Checked before anything is copied or signed; a finding names the
 # package, the file and the line, and stops the publication. A unit or a line that only retires zram (stops, resets,
-# removes, reports) is let through, and the gate prints a note for each one here, in the round's log (ORDER 558).
+# removes, reports) is let through, and the gate prints a note for each one here, in the round's log.
 awk -F'\t' '$5 != "source" { print $1 }' "$W/selection.tsv" >"$W/zram-debs.txt"
 python3 "$HERE/../iso-build/zram-check.py" --debs-file "$W/zram-debs.txt"
 
-# Link and start gate (ORDER 198): what check-selection proves is the archive bytes, not that
+# Link and start gate: what check-selection proves is the archive bytes, not that
 # the programs run. Every package that is new to DEST and runs on this machine must resolve like
 # its predecessor and start (lean/smoke.tsv). SPARKY_LC_PREVIOUS_DIR holds the known-good
 # earlier builds to compare with. SPARKY_LC_ARCHIVE_CONFIG names explicit signed public archive
@@ -402,8 +402,8 @@ with open(output, 'w') as stream:
 PYOLD
 if [ -s "$W/link-debs.txt" ]; then
 	mapfile -t LINK_DEBS <"$W/link-debs.txt"
-	# A round whose pool was qualified against dated archive views (row 794: Debian testing moved past the published
-	# edition while the round was prepared) gives this gate the same views and predecessor rules that qualified the pool:
+	# A round whose pool was qualified against dated archive views (Debian testing moved past the published edition while the
+	# round was prepared) gives this gate the same views and predecessor rules that qualified the pool:
 	# SPARKY_LC_LINK_ARGS_FILE names a file with one check-link argument per line (--previous-archive-config, its
 	# --previous-published-at and --previous-archive-policy, --collect-predecessor-stops, --allow-unavailable-baseline,
 	# --archive-evidence). Unset, the gate runs as before. The arguments are printed, so the log says how it ran.
@@ -670,7 +670,7 @@ for arch in $ARCHES; do
 	mv -f "$dir/Packages.new" "$dir/Packages"
 	index_done "$dir" "$COMPONENT/binary-$arch" Packages
 done
-# The amd64v3 variant (ORDER 108): only when a variant build is selected. apt takes this index instead of binary-amd64 on a processor
+# The amd64v3 variant: only when a variant build is selected. apt takes this index instead of binary-amd64 on a processor
 # with the x86-64-v3 flags and drops the baseline index of the repository, so it is a complete copy: every amd64 package of the
 # baseline index, a package that has a variant build replaced by it.
 RELEASE_ARCHES=$ARCHES
@@ -723,7 +723,7 @@ for arch in $ARCHES; do
 done
 index_done "$D/$COMPONENT" "$COMPONENT" $(for arch in $ARCHES; do echo "Contents-$arch"; done)
 
-# 3c. Installability (ORDER 317). A package can stop installing after we published it, with no change on our side:
+# 3c. Installability. A package can stop installing after we published it, with no change on our side:
 # Debian testing moves a library to a new soname and our build still depends on the old one (kdenlive 26.08.1-1+stereo3d5
 # and libkddockwidgets-qt6-3, 31 October 2026). The indexes above are this run's own, so they are read unsigned.
 case ${SPARKY_INSTALLABLE:-report} in

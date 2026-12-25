@@ -113,7 +113,7 @@ A pair shows layer 0 red and layer 1 blue; a one-layer swapchain shows its pictu
 Build with `wayland-scanner client-header` and `private-code` of `stable/xdg-shell/xdg-shell.xml` beside it and `cc -o vk-views vk-views.c xdg-shell-protocol.c -lvulkan -lwayland-client -lxcb`; in X11 mode it prints the window's `_KDE_NET_WM_STEREO_CONTENT` every second.
 Before 0040, through the Vulkan stereo layer on NVIDIA every one-layer phase shows one half per eye on Wayland, and on X11 (the layer, radv and lavapipe) the window keeps declaring 3 and shows the one-layer picture mixed with the last pair; with 0040 every phase is the right picture and the X11 declaration goes 3, 0, 3, 0 with the phases.
 
-# A declared child's first pair (ORDER 17)
+# A declared child's first pair
 
 `glx-child-first-pair.c` (`cc -O1 -o glx-child-first-pair glx-child-first-pair.c -lX11 -lGL`) is a plain top level with a quad buffer GLX child that swaps once, the way CloudCompare, a QOpenGLWidget or VTK window does.
 `DELAY_MS` waits between the map and the swap, `EARLY=1` writes the declaration at the map instead of leaving it to Mesa's first swap, `SWAPS` and `GAP_MS` set later swaps.
@@ -128,9 +128,9 @@ Round 3 additions: `glx-child-first-pair.c` also takes `PRESENT_TRACE=1` (it sel
 `vk-x11-surface-extent.c` makes a 640x480 window, creates an xcb and an Xlib surface for it with an allocator that fills every allocation with 0xff (a field the driver forgets to set then reads as true, every run), and asks each physical device for the surface's capabilities: `currentExtent`, `minImageExtent` and `maxImageExtent` must be the window's size ("With Xcb, minImageExtent, maxImageExtent, and currentExtent must always equal the window size", VK_KHR_xcb_surface).
 Build with `cc -O2 -Wall -o vk-x11-surface-extent vk-x11-surface-extent.c -lvulkan -lX11 -lX11-xcb -lxcb` (libx11-xcb-dev) and run it on any X server: a plain Xvfb, and Stereo KWin's Xwayland (`kwin_wayland --virtual --xwayland`).
 It prints PASS or FAIL per device and surface kind and exits 1 when one fails.
-Measured (ORDER 39, 2026-11-19): Mesa 26.1.6-1+stereo3d26+lc1 FAIL on RADV (Renoir) and lavapipe, xcb and Xlib, on both servers (320x480 for the 640x480 window); the same source with patch 0047 PASS on all eight.
+Measured on 2026-11-19: Mesa 26.1.6-1+stereo3d26+lc1 FAIL on RADV (Renoir) and lavapipe, xcb and Xlib, on both servers (320x480 for the 640x480 window); the same source with patch 0047 PASS on all eight.
 
-## egl-declared-pair-lifetime.c and qt-declared-child-hideshow.cpp (row 830)
+## egl-declared-pair-lifetime.c and qt-declared-child-hideshow.cpp
 
 A declared Wayland surface holding two views, taken down in every order a client may take: `declared`, `surface-first`, `withdraw-first`, `hide-show`, `resize`, `redeclare`, `late-release`, `current-destroy` (the EGL surface destroyed while current, as libobs does) and `never-withdrawn`.
 Two routes: `packed` (the program draws both views into one buffer twice a view wide and declares it with libstereo-declare, as OBS's preview does) and `multiview` (`EGL_MULTIVIEW_VIEW_COUNT_EXT` 2, declared by Mesa), and `mono` as the 2D control; `THREAD=1` keeps a second declared surface drawing on its own thread.
@@ -144,14 +144,14 @@ egl-declared-pair-lifetime packed|multiview|mono ORDER ROUNDS
 ```
 
 It exits 0 with `DONE rounds=N`; a damaged heap ends it in glibc, a protocol error with libwayland's message (`never-withdrawn` must end with `wl_surface was destroyed before a set_content request`: libstereo-declare keys its declarations by the surface's address).
-Run it under Valgrind's memcheck (`--error-exitcode=99 --undef-value-errors=no`) and against a sanitizer build of this tree; on +stereo3d29 every order was clean on radeonsi, on zink over the NVIDIA card, on llvmpipe and on NVIDIA's own EGL (row 830, 2026-11-23), so it is a regression test, not a red one.
+Run it under Valgrind's memcheck (`--error-exitcode=99 --undef-value-errors=no`) and against a sanitizer build of this tree; on +stereo3d29 every order was clean on radeonsi, on zink over the NVIDIA card, on llvmpipe and on NVIDIA's own EGL (measured on 2026-11-23), so it is a regression test, not a red one.
 
 `qt-declared-child-hideshow.cpp` is OBS's preview without OBS: a native child widget whose display (a heap block with a mutex, like libobs's `obs_display`) is made when its window is shown and freed at `visibleChanged(false)`, drawn on a graphics thread through an EGL display on Qt's own `wl_display` into a window surface twice a view wide, declared with libstereo-declare.
 `old` repeats the stereo module's write into the freed display before its repair, `late` withdraws the declaration after Qt dropped the child's sub-surface without that write, `fixed` withdraws on the child window's own Hide event.
 Build with `c++ -fPIC -std=c++17 qt-declared-child-hideshow.cpp $(pkg-config --cflags --libs Qt6Widgets wayland-client wayland-egl egl gl stereo-declare) -lpthread` and run `qt-declared-child-hideshow old|late|fixed CYCLES` with `QT_QPA_PLATFORM=wayland`; it prints `DONE cycles=N declarations=N withdrawals=N freed-writes=N`.
 Qt 6.11 keeps a hidden child's `wl_surface` and destroys only its `wl_subsurface`: read `WAYLAND_DEBUG=client` before saying the surface was destroyed.
 
-## A failed EGL window surface on Wayland (queue row 837, patch 0048)
+## A failed EGL window surface on Wayland (patch 0048)
 
 `egl-wayland-failed-surface.c` makes `eglCreateWindowSurface` fail after Mesa wrapped `wp_presentation` on the surface's queue: it takes Mesa's calls of `wl_proxy_create_wrapper` and `wl_proxy_wrapper_destroy` itself (linked with `-rdynamic`), refuses the `zwp_linux_dmabuf_v1` wrapper during that one call, counts the presentation wrappers made and destroyed and reads libwayland's messages.
 Build with `cc -O2 -Wall -Wextra -Werror -rdynamic egl-wayland-failed-surface.c $(pkg-config --cflags --libs wayland-client wayland-egl egl) -ldl` and run it in a fresh compositor that offers `wp_presentation` (`kwin_wayland --virtual`).

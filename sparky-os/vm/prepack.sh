@@ -1,5 +1,5 @@
 #!/bin/bash
-# Cleans the development VM right before sparkybackup packs the ISO (Daniel, 2026-10-02):
+# Cleans the development VM right before sparkybackup packs the ISO:
 # no temp files, no package lists, no caches in the image.
 # Run as root in the VM:
 #   sparky-vm.sh ssh 'sudo bash /srv/sparky-os/vm/prepack.sh [--final]'
@@ -63,7 +63,7 @@ if [ "$FINAL" = "--final" ]; then
 	# the build-time hold on NVIDIA's packages (provision.sh); the hardware setup installs
 	# them per machine
 	rm -f /etc/apt/preferences.d/90sparky-stereo-nvidia
-	# emulators install from APTus Stereo AppCenter, never from the ISO (Daniel and Paweł)
+	# emulators install from APTus Stereo AppCenter, never from the ISO
 	mapfile -t emu < <(grep -v '^#' /srv/sparky-os/lists/emulation-3d.list | grep .)
 	apt-get -y -q purge "${emu[@]}" >/dev/null
 	rm -f /etc/apt/sources.list.d/sparky-stereo.list   # the file: repository; the published one replaces it

@@ -25,6 +25,6 @@ The page reaches the cooling routes only (the service's list for a local grant);
 Tests:
 ------
 - tests/httpresponsetest.cpp and tests/ownerstest.cpp (ctest, at package build): the response reader (sized, chunked, empty, fed a byte at a time, two answers in one read, malformed heads) and the one-owner rule.
-- The rows on a recorded machine are in the lane's rig (the page opened from System Settings in a Plasma session; a fixed speed read back from the fan's file; a curve the duty follows; a mode; each state).
+- The rows on a recorded machine are in the rig (the page opened from System Settings in a Plasma session; a fixed speed read back from the fan's file; a curve the duty follows; a mode; each state).
 
 Credits: CoolerControl, by Guy Boldon, Eren Simsek and the contributors (gitlab.com/coolercontrol/coolercontrol, GPL-3.0), whose service and programming interface the page speaks. Read for which routes a native client uses, no code copied: CCQt Upon, Findowry (github.com/Findowry/CCQtUpon, MIT). KDE's own pages were read for the patterns of a page over a system service.

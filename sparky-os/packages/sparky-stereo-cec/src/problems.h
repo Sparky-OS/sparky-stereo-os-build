@@ -4,7 +4,7 @@
 #include "controller.h"
 #include "session.h"
 
-// Hands what failed to the edition's one engine, sparky-stereo-problems (ORDER 346f-1), which keeps it until it works
+// Hands what failed to the edition's one engine, sparky-stereo-problems, which keeps it until it works
 // again and shows it in the session. A TV that does not go to standby or wake with the screen, a CEC adapter that cannot
 // be used and a login session that cannot be found are failures; a refusal to power another active input (skipped) is
 // the helper's design and is not.

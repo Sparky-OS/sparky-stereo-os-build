@@ -63,7 +63,7 @@ def gaps_kind(ms, freq=None):
     An acknowledged try waits IEEE80211_AUTH_TIMEOUT_SHORT (100 ms) after its status, so a gap under 90 ms is always
     "no-ack". A longer gap means "acknowledged" only when an unacknowledged try's status comes back fast: true on
     5 GHz (the card: 10-11 ms), not at 1 Mb/s on 2.4 GHz, where 15 transmissions with their backoff took 41 to 104 ms
-    and once 477 ms to report, each with an ACK-timeout status (row 1019, 2026-11-30, mirror on channel 1). There, and
+    and once 477 ms to report, each with an ACK-timeout status (2026-11-30, mirror on channel 1). There, and
     when the band is not known, such a gap is "unclear"."""
     if ms < 90:
         return "no-ack"

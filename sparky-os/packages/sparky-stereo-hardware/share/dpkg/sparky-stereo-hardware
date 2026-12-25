@@ -1,11 +1,11 @@
 # Hardware Setup (Sparky Stereo OS): after every dpkg run, among them dpkg --add-architecture i386, NVIDIA's i386 libraries
 # are checked against NVIDIA's driver; a missing one is kept as a problem with its repair (sparky-stereo-hardware --nvidia-i386)
 post-invoke=if [ -x /usr/lib/sparky-stereo-hardware/nvidia-i386 ]; then /usr/lib/sparky-stereo-hardware/nvidia-i386 check || true; fi
-# thermald stays on an Intel machine that has it (ORDER 43): marked manually installed once, after the apt run
+# thermald stays on an Intel machine that has it: marked manually installed once, after the apt run
 post-invoke=if [ -x /usr/lib/sparky-stereo-hardware/thermald-manual ]; then /usr/lib/sparky-stereo-hardware/thermald-manual check || true; fi
-# A package built for a higher processor level than this one's (an amd64v3 build on an older processor) is told to the person (ORDER 108): looked for only when dpkg's status carries such a package or a notice is kept
+# A package built for a higher processor level than this one's (an amd64v3 build on an older processor) is told to the person: looked for only when dpkg's status carries such a package or a notice is kept
 post-invoke=if [ -x /usr/lib/sparky-stereo-hardware/variant-check ] && { grep -qs '^Architecture-Variant:' /var/lib/dpkg/status || [ -e /var/lib/sparky-stereo-problems/sparky-stereo-hardware_variant-mismatch.json ]; }; then /usr/lib/sparky-stereo-hardware/variant-check check || true; fi
-# OpenLinkHub installed beside OpenRGB (ORDER 108, milestone 6): who owns the devices both open is told once, after the apt run that brought it
+# OpenLinkHub installed beside OpenRGB: who owns the devices both open is told once, after the apt run that brought it
 post-invoke=if [ -x /usr/lib/sparky-stereo-hardware/peripheral-owner ] && { [ -e /opt/OpenLinkHub ] || [ -e /usr/lib/systemd/system/OpenLinkHub.service ] || [ -d /var/lib/sparky-stereo-hardware/owner-told ]; }; then /usr/lib/sparky-stereo-hardware/peripheral-owner check || true; fi
-# The system's PKCS#11 library (row 498): a token's library installed, or a chosen library removed, is seen at once
+# The system's PKCS#11 library: a token's library installed, or a chosen library removed, is seen at once
 post-invoke=if [ -x /usr/bin/sparky-stereo-pkcs11 ] && [ -d /run/systemd/system ] && [ "$(id -u)" = 0 ]; then systemctl --no-block start sparky-stereo-hardware-pkcs11.service >/dev/null 2>&1 || true; fi

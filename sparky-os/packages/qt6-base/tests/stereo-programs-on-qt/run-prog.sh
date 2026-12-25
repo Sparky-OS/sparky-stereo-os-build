@@ -1,6 +1,6 @@
 #!/bin/bash
 # run-prog.sh NAME IMAGE RESULTS [KEY=VALUE ...] -- host side: one fresh container and Stereo KWin session for one
-# program case of row 863 part A (prog-case.sh inside). KEY=VALUE words are passed into the container's environment
+# program case (prog-case.sh inside). KEY=VALUE words are passed into the container's environment
 # (PROG, PROGENV, PRESETUP, PROBE, EXT_STEPS, R863_*...). GPU=amd (default, the AMD render node: single cases) or
 # GPU=nvidia (the NVIDIA card through CDI). PROBE_SO is the built r863-probe.so; FILES a folder mounted at /files (a
 # film, a document). CASE_SCRIPT runs another case script of this folder (frame-case.sh). ROW863_CONTAINER_IDS gets each container's ID. --cpus 4, --network none, --ulimit core=1, uid 1000.

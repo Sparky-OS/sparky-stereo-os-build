@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Created by Daniel Ramos (Capitain Jack) 2026/11/26
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS: writes this folder's patches/ from the edition's Krita fork (queue row 148): every commit of BRANCH
+# Sparky Stereo OS: writes this folder's patches/ from the edition's Krita fork: every commit of BRANCH
 # after BASE as git format-patch writes it, with DEP-3 fields added to its header: a commit carried from upstream
 # ("(cherry picked from commit ...)") names its origin and where upstream has it; a commit of ours says why it is not
 # forwarded (Krita's README sets a moratorium on AI-assisted contributions). patches/series lists them in order.

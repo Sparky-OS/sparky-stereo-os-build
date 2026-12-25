@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/02
 # Copyright 2026 under the GNU GPL3 License
-# Builds sparky-stereo-problems-plasma (ORDER 350): the session's notifier of sparky-stereo-problems and (ORDER 468) the
+# Builds sparky-stereo-problems-plasma: the session's notifier of sparky-stereo-problems and the
 # Problems page of System Settings. CMake against KDE Frameworks and the engine's library (sparky-stereo-problems, its pkg-config file), then the source package,
 # provenance and Lean Code's build-tree.
 # Last update 2026/11/08
@@ -101,7 +101,7 @@ clean:
 build:
 EOC
 chmod +x "$S/debian/rules"
-# A native package is dated by its own newest changelog entry (ORDER 421b); the tree is normalized so the checkout time and the umask stay out
+# A native package is dated by its own newest changelog entry; the tree is normalized so the checkout time and the umask stay out
 SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(python3 "$REPRO" changelog "$S/debian/changelog")}
 export SOURCE_DATE_EPOCH
 python3 "$REPRO" normalize "$SOURCE_DATE_EPOCH" "$S"

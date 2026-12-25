@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/20
 # Copyright 2026 under the GNU GPL3 License
-# Makes the two images the proof runs in (ORDER 51), both from debian:testing by digest with the edition's published round at pin 1001:
+# Makes the two images the proof runs in, both from debian:testing by digest with the edition's published round at pin 1001:
 #   NAME-red:1    Stereo KWin, Kate and the libraries the plugin needs, no plugin
 #   NAME-green:1  the same plus the staged katemark package, installed by apt
 # Usage: rig-image.sh NAME BASE_IMAGE REPO STAGE   (apt downloads over https; every later run of the images uses --network none)

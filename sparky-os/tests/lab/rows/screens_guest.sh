@@ -11,7 +11,7 @@
 #                        by level; judge deep_judge.py
 #              eyeorder  rig/guest/eyeorder-steps.sh: the bench's eye order matrix on the modes in ARGS (tags of the bench's
 #                        eyeorder/steps.sh); judge eyeorder_judge.py
-#              anaglyph  rig/guest/anaglyph-steps.sh: the ways to make an output anaglyph, measured (queue row 733's diagnosis)
+#              anaglyph  rig/guest/anaglyph-steps.sh: the ways to make an output anaglyph, measured
 #   LAB_EDID   stereo-test (default: a 3D television), stereo-test-2d (the same EDID without its HDMI 3D fields, made by the
 #              bench's edid/make-2d-edid.py), stereo-eyeorder (the 3D television plus 1920x1080 at 120 Hz, made by
 #              rig/guest/make-eyeorder-edid.py)

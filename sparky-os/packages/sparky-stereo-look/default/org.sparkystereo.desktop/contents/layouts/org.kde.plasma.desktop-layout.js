@@ -3,14 +3,13 @@
 // Used for a fresh layout, never as a login-time rewrite of an existing panel.
 // The panel is KDE's default one (plasma-desktop, layout-templates/org.kde.plasma.desktop.defaultPanel, by the KDE
 // community, GPL-2.0-or-later), written out here because one widget differs: the launcher is the Application Menu
-// (org.kde.plasma.kicker, the cascading one), not Kickoff (Daniel, 2026-11-17, ORDER 668). When KDE's template
+// (org.kde.plasma.kicker, the cascading one), not Kickoff. When KDE's template
 // changes, this follows it.
 if (panels().length === 0) {
     var panel = new Panel;
     var panelScreen = panel.screen;
     panel.height = 2 * Math.ceil(gridUnit * 2.5 / 2);
-    // Always translucent, as on Daniel's station (queue row 685; Daniel, 2026-11-18: "the taskbar is not transparent
-    // enought"); the person changes it in the panel's settings.
+    // Always translucent; the person changes it in the panel's settings.
     panel.opacity = "translucent";
     const maximumAspectRatio = 21 / 9;
     if (panel.formFactor === "horizontal") {

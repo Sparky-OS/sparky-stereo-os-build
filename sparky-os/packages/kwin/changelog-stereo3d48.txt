@@ -10,7 +10,7 @@ kwin (4:6.7.4-2+stereo3d48) unstable;
     mode with the swap on both start on the right view after a mode set and
     alternate from there. A right eye first mode saved by an earlier KWin is
     read as its left eye first mode with the output's swap flipped, the same
-    picture (s48-0001, s48-0002; ORDER 116).
+    picture (s48-0001, s48-0002).
   * A frame sequential mode saved by the person, KWin's own twin or
     DisplayPort's, is restored after a restart: the saved-mode check knew no
     frame sequential layout, so the output came back in the plain 2D mode

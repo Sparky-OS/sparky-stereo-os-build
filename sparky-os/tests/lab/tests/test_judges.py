@@ -1,7 +1,7 @@
 #!/usr/bin/python3 -I
 # Created by Daniel Ramos (Capitain Jack) 2026/11/19
 # Copyright 2026 under the GNU GPL3 License
-"""The judges' own tests (ORDER 22): each judge must say "does not hold" for a planted loss and "cannot run" for no data, so
+"""The judges' own tests: each judge must say "does not hold" for a planted loss and "cannot run" for no data, so
 that a row's red side means what it says. Run: python3 -I tests/test_judges.py"""
 import json
 import os

@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -B
-# The round's other tools on a tree with an amd64v3 index (ORDER 108), each against the script from before the change (OLD, main's
+# The round's other tools on a tree with an amd64v3 index, each against the script from before the change (OLD, main's
 # sparky-os subset) and the one under test (NEW). Usage: tools.py NEW_SPARKY_OS OLD_SPARKY_OS TREE WORK
 # TREE is the throwaway tree the real publish-tree.sh made with a variant build; NEW and OLD hold repo/, release/, lean/, config/, apt/.
 import hashlib, importlib.util, json, os, subprocess, sys

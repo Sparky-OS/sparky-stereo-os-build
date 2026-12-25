@@ -1,5 +1,5 @@
 #!/bin/bash
-# Row 681: in the guest, as root: put a work build of the mountfolder targets (dev-build.sh's files, shared as /stage/dev)
+# In the guest, as root: put a work build of the mountfolder targets (dev-build.sh's files, shared as /stage/dev)
 # where the package installs them, so a row runs the work tree before a package exists. The package's own rows install
 # the .deb instead. Paths are read from the generated unit, never guessed.
 set -euo pipefail

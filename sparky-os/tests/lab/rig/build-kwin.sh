@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds the two compositor images of the lab: lab22-kwin-stock:1 (Debian's KWin and Mesa) and lab22-kwin-ours:1 (the same
 # packages from the edition's published tree, pinned above Debian's: Stereo KWin, its Mesa, Qt and the stereo libraries).
-#   build-kwin.sh REPO_TREE        needs DOCKER_HOST (the lane socket). The tree is mounted read only.
+#   build-kwin.sh REPO_TREE        needs DOCKER_HOST (the container socket). The tree is mounted read only.
 set -euo pipefail
 TREE=$(realpath "$1")
 : "${DOCKER_HOST:?set DOCKER_HOST to the lane socket}"

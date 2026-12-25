@@ -9,7 +9,7 @@ This program is distributed in the hope that it will be useful, but WITHOUT ANY 
 
 You should have received a copy of the GNU General Public License along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-Daniel, 2026-11-18: "change sparky first run to our custom kde first run with all the elements sparkylinux one has, since our native DE is kde, I would rather follow this path".
+SparkyLinux's first run becomes KDE's own Welcome with every element SparkyLinux's has, because the edition's desktop is KDE's.
 So the first run is Plasma Welcome, KDE's Welcome Center, with the edition's pages in it.
 
 How it opens
@@ -33,7 +33,7 @@ The pages
 -------------
 - `00-SparkyStereoOS.qml`, the first page: the edition in one screen, the screens it shows 3D on, where Display Configuration is (a button opens it), the credit line.
 - `01-PointAndType.qml`: the window under the pointer gets the keys; why, in Daniel Ramos's words; how to change it (a button opens Window Behavior).
-- `extra-pages/01-TouchAndTabletMode.qml`: what a tap does where the mouse keeps its own click setting, as measured, and the on-screen keyboard and the panels in tablet mode; buttons for General Behavior and Virtual Keyboard. Shown only on a computer with a touch screen of its own (`show: Welcome.Distro.flag("TouchScreen")`; Daniel, 2026-11-25: "Only with a touch screen").
+- `extra-pages/01-TouchAndTabletMode.qml`: what a tap does where the mouse keeps its own click setting, as measured, and the on-screen keyboard and the panels in tablet mode; buttons for General Behavior and Virtual Keyboard. Shown only on a computer with a touch screen of its own (`show: Welcome.Distro.flag("TouchScreen")`).
 - `extra-pages/02-Your3DDepth.qml`: the person's depth limits, set in one place for the screen and kept whatever the size of a window, picture or icon (the edition's one separation setting); what they do on a 2D screen; a button opens 3D Depth.
 - `extra-pages/03-ChangingWallpaper.qml`: Stereo Variety as the published package does it (every five minutes once it runs, folders of the computer at first, online sources unticked, no rule for a metered connection), how to keep one picture or stop it; a button opens its Preferences. Shown only where Variety is installed (`show: Welcome.Distro.flag("Variety")`).
 - `extra-pages/04-WindowsKeysAndSessions.qml`: Ctrl+Alt+Del to System Monitor, Ctrl+Alt+Esc to the logout screen, an empty desktop at each login, no question at logout; why, in Daniel Ramos's words; buttons for Shortcuts and Desktop Session.
@@ -57,5 +57,5 @@ Credits
 -------------
 KDE's Welcome Center is by Felipe Kinoshita, Nate Graham and Oliver Beard and the KDE community.
 SparkyLinux's first-run window, Sparky Welcome, is Paweł "pavroo" Pijanowski's work.
-The picture is cut from the SparkyOS artwork's installer slide "any screen" (Daniel Ramos), the four screens only.
+The picture is cut from the SparkyOS artwork's installer slide "any screen", the four screens only.
 The German, Spanish and Polish words of Sparky Welcome's own buttons and headings are its translators' (its files were first made by Piotr "MoroS" Mrożek; the translators as its copyright file names them: Roy, jidan, Goro86, depaz, Jouko Tiilikainen, nemomen, Yodel Sinatra, ChourS, XalisRatt).

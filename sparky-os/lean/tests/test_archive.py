@@ -108,7 +108,7 @@ def test_supplied_candidate_and_sibling_remain_authoritative(context, tmp_path):
 
 
 def test_supplied_variant_build_is_not_substituted(context, tmp_path):
-    # An apt architecture variant (ORDER 108) shares package, version and architecture with the archive's baseline build; its field must
+    # An apt architecture variant shares package, version and architecture with the archive's baseline build; its field must
     # not make apt ignore it in the gate's local index ("archive attempted to substitute supplied chosen")
     variant = deb(tmp_path, 'chosen', '2:1.0-3', extra='Architecture-Variant: amd64v3\n', files={'usr/lib/edition-identity': b'variant build'})
     consumer = deb(tmp_path, 'consumer', depends='chosen (= 2:1.0-3)')
@@ -140,7 +140,7 @@ def test_corrupt_archive_bytes_are_rejected(context, tmp_path):
         source.write_bytes(original)
 
 
-# row 1367: what the gate says of a package that did not come whole is what it measured. (how the server answers, what is said; N: the signed size)
+# What the gate says of a package that did not come whole is what it measured. (how the server answers, what is said; N: the signed size)
 SHORT = {
     'cut': ('Content-Length: {whole}', 100, 'the connection was cut: received 100 of the signed {whole} bytes; the answer promised {whole}'),
     'shorter-file': ('Content-Length: 100', 100, 'ended early: received 100 of the signed {whole} bytes'),

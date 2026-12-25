@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/02
 # Copyright 2026 under the GNU GPL3 License
-# mpv-dmo's next source, made the way every recipe makes its next version (ORDER 311): the published +lc1 source
+# mpv-dmo's next source, made the way every recipe makes its next version: the published +lc1 source
 # unpacked, its plain debian/ directory (repo/plain-from-lc.py) with this folder's new patches appended to the series,
 # the libmedia-gpu-route floors raised and the new changelog entry, handed to repo/lc-successor.py --recipe, which adds
 # this tree's Lean Code toolkit at NEXT+lc1 next to the same orig tarball.
@@ -16,7 +16,7 @@ shift 5
 patches=()
 while [ "$1" != -- ]; do patches+=("$1"); shift; done
 shift
-# the date of this source is its recipe's: SOURCE_DATE_EPOCH, else the last commit touching the hardware-decode folder (ORDER 421b)
+# the date of this source is its recipe's: SOURCE_DATE_EPOCH, else the last commit touching the hardware-decode folder
 SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(python3 "$REPO/reproducible.py" epoch "$HERE/..")}
 export SOURCE_DATE_EPOCH
 export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com

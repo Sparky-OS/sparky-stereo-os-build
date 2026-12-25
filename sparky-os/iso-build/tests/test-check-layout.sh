@@ -1,5 +1,5 @@
 #!/bin/sh
-# Created by Daniel Ramos (Capitain Jack) 2026/11/16 (ORDER 614)
+# Created by Daniel Ramos (Capitain Jack) 2026/11/16
 # Copyright 2026 under the GNU GPL3 License
 # check-layout.sh against small ISOs made with the packer's literal xorriso options (sparkybackup, /usr/bin/sparkybackup
 # line 1323): green for the whole command, red for each option left out. Needs xorriso, isolinux and syslinux-utils (the

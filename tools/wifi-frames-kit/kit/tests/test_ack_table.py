@@ -43,7 +43,7 @@ with tempfile.TemporaryDirectory() as d:
     check("RTS counters", "descriptors asking for RTS 0" in out and "RTS timeouts 0" in out)
     ac = subprocess.run([sys.executable, "-I", TOOL, "--queue", "ac", tr], capture_output=True, text=True).stdout
     check("--queue ac keeps the AC frame only", "ALTX0" not in ac and "AC1" in ac)
-    # continuation 11: a beacon heard 3 ms before the CCK frame on its channel, and its TX_DONE (reason 0, flag 3)
+    # A beacon heard 3 ms before the CCK frame on its channel, and its TX_DONE (reason 0, flag 3)
     with open(tr, "a") as fh:
         fh.write(line(10.9, "mt1019_rx", "(x) freq=2412 band=0 signal=-40 chains=3 c0=-41 c1=-42 fc=80"))
         fh.write(line(10.997, "mt1019_rx", "(x) freq=2412 band=0 signal=-40 chains=3 c0=-41 c1=-42 fc=128"))

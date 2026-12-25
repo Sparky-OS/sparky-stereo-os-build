@@ -1,9 +1,9 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/01
 # Copyright 2026 under the GNU GPL3 License
-# The edition's NetworkManager (row 1016): Debian's network-manager 1.58.1-1 with the secondary channel of an access
+# The edition's NetworkManager: Debian's network-manager 1.58.1-1 with the secondary channel of an access
 # point taken from the band plan (ap-secondary-channel-below.patch), so a hotspot on the upper member of a 40 MHz pair
-# (161, 48 ...) is served as wide as asked; the 5.9 GHz channels (channels-5-9-ghz.patch); and (row 671) the profiles
+# (161, 48 ...) is served as wide as asked; the 5.9 GHz channels (channels-5-9-ghz.patch); and the profiles
 # NetworkManager makes by itself, the automatic wired profile first, negotiate the link (wired-link-negotiation-automatic.patch).
 # Run inside a clean distribution build container with the source dependencies installed.
 # SOURCE_DSC names the unmodified Debian 1.58.1-1 source and its adjacent archives.

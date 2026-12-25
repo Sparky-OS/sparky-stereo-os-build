@@ -59,7 +59,7 @@ Tested-by: Jasmeet (Jazz) Bhatia
 Fixes: f4dc7fffa987 ("efi: libstub: unify initrd loading between architectures")
 Signed-off-by: Ard Biesheuvel
 Signed-off-by: Sasha Levin
-[ORDER 606: stable-rc linux-7.3.y aaf1c7ad94 (v7.3.8-rc1, upstream 6863183e8b65), in no 7.3.y release on 2026-12-04 (kernel.org: latest stable 7.3.7); carried because it the textual prerequisite of ce2d15143d (efi/tpm), in stable's order before it; itself a fix of a stale table that a kexec'd kernel reads from reused memory. Stable's own diff and message; the header and trailers name people without their addresses (the house rule for carried headers); applies strictly on v7.3.7 + groups 01-50 in this order. Drop it when the release this kernel moves to has it.]
+[stable-rc linux-7.3.y aaf1c7ad94 (v7.3.8-rc1, upstream 6863183e8b65), in no 7.3.y release on 2026-12-04 (kernel.org: latest stable 7.3.7); carried because it the textual prerequisite of ce2d15143d (efi/tpm), in stable's order before it; itself a fix of a stale table that a kexec'd kernel reads from reused memory. Stable's own diff and message; the header and trailers name people without their addresses (the house rule for carried headers); applies strictly on v7.3.7 + groups 01-50 in this order. Drop it when the release this kernel moves to has it.]
 ---
  arch/x86/platform/efi/efi.c    | 26 ++++++++++++++++++++++++++
  arch/x86/platform/efi/quirks.c |  4 ----

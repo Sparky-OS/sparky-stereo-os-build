@@ -1,10 +1,10 @@
 Description: kwayland: the colour intensity of kde_output_device_v2 33
- Row 687: the registry is bound at version 33 when the protocol has the
+ the registry is bound at version 33 when the protocol has the
  color_intensity event; the output's value comes from that event (10000 as
  the colours are) and is set with kde_output_configuration_v2's
  set_color_intensity (version 31) when the output has the capability.
 Author: Daniel Campos Ramos
-Origin: other, Sparky-OS row 687
+Origin: other, Sparky Stereo OS
 Forwarded: not-needed
 Last-Update: 2026-12-11
 ---
@@ -35,7 +35,7 @@ diff -ruN a/backends/kwayland/waylandoutputdevice.cpp b/backends/kwayland/waylan
      }
  #endif
 +#ifdef KDE_OUTPUT_CONFIGURATION_V2_SET_COLOR_INTENSITY_SINCE_VERSION
-+    // row 687: 0 to 20000, 10000 the colours as they are
++    // 0 to 20000, 10000 the colours as they are
 +    if (const uint32_t intensity = std::clamp<uint32_t>(std::lround(output->colorIntensity() * 10'000), 0, 20'000);
 +        version >= KDE_OUTPUT_CONFIGURATION_V2_SET_COLOR_INTENSITY_SINCE_VERSION && (m_capabilities & uint32_t(Output::Capability::ColorIntensity))
 +        && intensity != m_colorIntensity) {

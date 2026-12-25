@@ -2,9 +2,9 @@
 # SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
 # SPDX-License-Identifier: MIT
 # The records dpkg-stereo 0.1.28 and older lost come back on an upgrade, and a removed package's lean conffiles go back
-# to its package's bytes (ORDER 373), in a throwaway Debian container (root, no network needed) with systemd, the
-# edition's dpkg and the problems engine installed. 0.1.28 is installed first and loses the records the way ORDER 367
-# found: one `dpkg --no-triggers -i` of a package that ships a file under /usr/lib/systemd/catalog (and one under a
+# to its package's bytes, in a throwaway Debian container (root, no network needed) with systemd, the
+# edition's dpkg and the problems engine installed. 0.1.28 is installed first and loses the records this
+# way: one `dpkg --no-triggers -i` of a package that ships a file under /usr/lib/systemd/catalog (and one under a
 # fixture's trigger folder) leaves systemd and the fixtures triggers-pending, 0.1.28's post-invoke drops their records,
 # and the run that processes the triggers leaves their lean files as "changed since its package installed it" (lean
 # conffiles as "changed by the person"). Then the package under test is installed over it:
@@ -26,7 +26,7 @@
 # Usage: orphans-test.sh OLD.deb (0.1.28) NEW.deb (the package under test) SYSTEMD.deb (the installed systemd's .deb)
 #   WORKDIR
 set -u
-# apt over HTTPS only (ORDER 400b, CVE-2026-109518): the container mounts the host's CA bundle at /run/host-ca.crt and
+# apt over HTTPS only (CVE-2026-109518): the container mounts the host's CA bundle at /run/host-ca.crt and
 # tools/https-only-apt.sh at /run/https-only-apt.sh (read-only); a missing helper stops the script
 sh /run/https-only-apt.sh || exit 1
 OLD=$1 NEW=$2 SYSTEMD_DEB=$3 W=$4

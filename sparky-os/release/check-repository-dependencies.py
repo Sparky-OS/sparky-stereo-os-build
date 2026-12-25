@@ -38,7 +38,7 @@ index = out / 'index'
 index.mkdir()
 progress = json.loads((notes / 'migration-progress.json').read_text())
 initial = json.loads((notes / 'current-packages.json').read_text())
-# an apt architecture variant (NAME_VERSION_amd64v3.deb, ORDER 108) is another build of a package this view already has: the
+# an apt architecture variant (NAME_VERSION_amd64v3.deb) is another build of a package this view already has: the
 # rehearsal asks about the baseline packages, whose dependencies the variant's equal
 def baseline(name):
     return not Path(name).name.endswith('_amd64v3.deb')

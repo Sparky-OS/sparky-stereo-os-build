@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Kubabbar Glass 9's colour schemes, one per accent variation (lavender first, the default), and the Plasma style's and
-the Look and Feel's copies of the default. Every text colour reads at 4.5:1 or more on each background of its group
-(Daniel, 2026-11-25: "yes, fix them. bring them to a readable level"); the script stops when one does not.
+the Look and Feel's copies of the default. Every text colour reads at 4.5:1 or more on each background of its
+group; the script stops when one does not.
 GPL-3.0-only."""
 import sys
 from pathlib import Path
@@ -89,8 +89,8 @@ def main():
         (out / f"{sid}.colors").write_text(text)
         if accent_name == DEFAULT_ACCENT:
             default = text
-    # the Look and Feel's copy (a Look and Feel without contents/colors does not apply its scheme, classic-look
-    # milestone 2) and the Plasma style's colours, which take the texts readable over its translucent surfaces
+    # the Look and Feel's copy (a Look and Feel without contents/colors does not apply its
+    # scheme) and the Plasma style's colours, which take the texts readable over its translucent surfaces
     look = ROOT / "plasma/look-and-feel/kubabbar-glass-9/contents/colors"
     look.parent.mkdir(parents=True, exist_ok=True)
     look.write_text(default)

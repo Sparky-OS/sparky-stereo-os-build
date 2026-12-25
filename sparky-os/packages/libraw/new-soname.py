@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Sparky Stereo OS: Debian's libraw packaging (0.22.3-2, library libraw25) turned to the library version of LibRaw's master
-# (libraw.so.27 and libraw_r.so.27, binary package libraw27), with nothing else changed (queue row 642).
+# (libraw.so.27 and libraw_r.so.27, binary package libraw27), with nothing else changed.
 # Created by Daniel Ramos (Capitain Jack) 2026/12/07
 # Copyright 2026 under the GNU GPL3 License
 # Usage: new-soname.py DEBIAN_DIR SYMBOLS_FILE

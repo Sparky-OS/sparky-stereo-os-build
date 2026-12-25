@@ -1,6 +1,6 @@
 #!/bin/bash
 # Prepares everything the lab's rows need, once: the guest image, the two kernels, the SDL under test, the audio images and the
-# compositor roots. Each step is skipped when its result exists. Needs DOCKER_HOST (the lane socket); apt runs in containers over
+# compositor roots. Each step is skipped when its result exists. Needs DOCKER_HOST (the container socket); apt runs in containers over
 # HTTPS only; nothing is installed on the host and no module is loaded on it.
 #   prepare.sh WORK SKILLS_CLONE STAGE_AUDIO REPO_TREE [PLASMA_PA_DEB]
 #     WORK         a scratch folder on a solid-state disk with 8 GiB free (kernels, two 1.2 GiB roots, the guests; the images take about 6 GiB more in Docker)

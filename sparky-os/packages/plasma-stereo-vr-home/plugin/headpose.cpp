@@ -46,8 +46,8 @@ const char *const Reasons[] = {"none", "no sensor", "unsupported version", "perm
 // the protocol page's limits for a usable pose (poserule.h), which the runtime's target_rdp_head.c keeps too
 constexpr quint64 MaxAgeNs = PoseRule::MaxAgeNs;
 constexpr double NormTolerance = 0.001;
-// Row 1308: when a stop of head tracking is told, decided here, in the home, and what is told is shown (continuation 5
-// of row 1301). The notifier shows a record 300 ms after the store changes and closes its message when the record
+// When a stop of head tracking is told, decided here, in the home, and what is told is
+// shown. The notifier shows a record 300 ms after the store changes and closes its message when the record
 // clears (sparky-stereo-problems-plasma, src/notifier.cpp lines 75 and 139 to 145), so the home writes the record the
 // way it is to be shown and keeps it long enough to be read; no second timer judges it.
 // - After StopAfterMs without a usable pose (the stopAfter property's default) the record "the pose stopped" is kept with
@@ -58,7 +58,7 @@ constexpr double NormTolerance = 0.001;
 //   told. When the message is not free the record stays listed.
 // - A record kept to be shown stands at least ShownForMs after that write, also when poses return sooner; the poses'
 //   return is still what the 60 s of steady tracking count from. A stop that begins while it is held changes nothing.
-// All four figures are the main session's (continuations 3 and 5 of row 1301), not Daniel's words and not measured.
+// All four figures are chosen, not measured.
 constexpr int StopAfterMs = 1000;
 constexpr quint64 ToldAfterMs = 500;
 constexpr quint64 ShownForMs = 5000;

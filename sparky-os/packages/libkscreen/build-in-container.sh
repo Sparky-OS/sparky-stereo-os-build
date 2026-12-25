@@ -15,7 +15,7 @@ printf 'deb https://deb.debian.org/debian testing contrib non-free non-free-firm
 printf 'Package: *\nPin: release o=Sparky Stereo OS\nPin-Priority: 1001\n' > /etc/apt/preferences.d/edition
 cd /work
 mkdir s10 && cd s10
-# the plain +stereo3d9 source package as it was built (ORDER 238); its .dsc pins the files, and plain-from-lc.py gives the
+# the plain +stereo3d9 source package as it was built; its .dsc pins the files, and plain-from-lc.py gives the
 # same tree from the published +lc1 source
 echo '790218962661aaab8ec1b3c1f4032b24d5dc666d2f082b7fb92c47d6ce27141f  /src/libkscreen_6.7.4-1+stereo3d9.dsc' | sha256sum -c
 cp /src/libkscreen_6.7.4-1+stereo3d9.dsc /src/libkscreen_6.7.4-1+stereo3d9.debian.tar.xz /src/libkscreen_6.7.4.orig.tar.xz /src/libkscreen_6.7.4.orig.tar.xz.asc .

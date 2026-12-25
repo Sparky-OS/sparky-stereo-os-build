@@ -85,7 +85,7 @@ private:
         const auto data = (output + QLatin1Char(' ') + mode + QLatin1Char('\n')).toLatin1();
         QCOMPARE(file.write(data), data.size());
     }
-    // ORDER 346f-1: what the helper kept in the edition's problem engine (the person's store, XDG_STATE_HOME)
+    // What the helper kept in the edition's problem engine (the person's store, XDG_STATE_HOME)
     QStringList kept()
     {
         QProcess engine;

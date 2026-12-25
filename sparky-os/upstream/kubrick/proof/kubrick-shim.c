@@ -1,5 +1,5 @@
 /* Test aid for Kubrick (not part of the patch).
- * - glFinish() before every eglSwapBuffers (the flush Mesa's multiview swap packs without, found by the Qt lane)
+ * - glFinish() before every eglSwapBuffers (the flush Mesa's multiview swap packs without)
  * - logs, for the last paintGL pass before swap number FREEZE_AT: the viewport, the matrix glGetDoublev(GL_MODELVIEW_MATRIX)
  *   returns for the cube, every glTranslatef (cube position, then the cubies' centres) and the projection matrix
  * - at swap FREEZE_AT writes them to GEOM_FILE and then sleeps FREEZE_SECONDS, so the capture shows exactly that frame. */

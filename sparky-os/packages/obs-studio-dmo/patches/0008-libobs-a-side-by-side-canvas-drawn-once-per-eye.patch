@@ -12,12 +12,12 @@ Description: libobs: a side by side canvas drawn once per eye, displays with two
  another size with no layout set for it becomes 2D there. New functions and a flag only; a 2D canvas and a one-view
  display take the code paths they took before.
  .
- 2026-12-04 (row 1062, on OBS 33.0.3): the three libobs-internal graphics functions (gs_set_swap_view,
+ 2026-12-04 (on OBS 33.0.3): the three libobs-internal graphics functions (gs_set_swap_view,
  gs_texrender_new_pass, gs_texrender_pass) are declared in graphics-internal.h, which libobs does not install,
  instead of graphics.h: the scripting modules' SWIG bindings wrap what graphics.h declares, and _obspython.so and
  obslua.so were left with three undefined symbols that libobs does not export. Nothing else changed.
 Author: Daniel Campos Ramos
-Origin: other, Sparky Stereo OS (ORDER 61, milestone 3)
+Origin: other, Sparky Stereo OS
 Forwarded: no, OBS asks for human-written submissions only (CONTRIBUTING.md, AI/Machine Learning Policy)
 Last-Update: 2026-12-04
 ---

@@ -1,9 +1,9 @@
 /* kubrick-shim-r863.c: sparky-os/upstream/qtbase/glwidget/rig/kubrick-shim2.c of build main (25a1749d, 2026-10-07; the
- * Qt rig of the Kubrick proof) copied for queue row 863 part A, with one addition: GEOM_EVERY=1 writes the record of every
+ * Qt rig of the Kubrick proof) copied, with one addition: GEOM_EVERY=1 writes the record of every
  * still frame (no slice turning) to GEOM_FILE at its swap, without freezing, so a capture taken after the scene stopped
  * moving is described by the file. Everything else as in the original. */
 /* Test aid for Kubrick (not part of the patch).
- * - glFinish() before every eglSwapBuffers (the flush Mesa's multiview swap packs without, found by the Qt lane)
+ * - glFinish() before every eglSwapBuffers (the flush Mesa's multiview swap packs without)
  * - logs, for the last paintGL pass before swap number FREEZE_AT: the viewport, the matrix glGetDoublev(GL_MODELVIEW_MATRIX)
  *   returns for the cube, every glTranslatef (cube position, then the cubies' centres) and the projection matrix
  * - at swap FREEZE_AT writes them to GEOM_FILE and then sleeps FREEZE_SECONDS, so the capture shows exactly that frame. */

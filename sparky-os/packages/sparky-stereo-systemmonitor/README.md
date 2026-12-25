@@ -13,7 +13,7 @@ sparky-stereo-problems
 
 What it does:
 -------------
-Daniel, 2026-10-17: "system monitor overview presets for different configs like multiple GPUs and CPUs - current default is too narrow for both test targets (this and a10)"; "auto apply by hardware probe".
+Overview presets for System Monitor that fit the computer, such as several GPUs and CPUs, where the stock default is too narrow; applied by itself from the hardware found.
 KDE's Overview shows one pie for every processor thread together and one for every graphics card together.
 
 At a person's login, `/usr/libexec/sparky-stereo-systemmonitor/overview-pages --login` (the autostart entry `sparky-stereo-systemmonitor-pages.desktop`, only where System Monitor is installed) reads what System Monitor's sensor service, ksystemstats 6.7.4, reads:
@@ -37,7 +37,7 @@ A sensor the driver does not report is named on the card ("Not reported to Syste
 A display device ksystemstats does not measure (another vendor's, a virtual machine's) is named on the "every GPU" presets, and on the one-GPU presets of a computer that has no card it measures.
 
 The first time, the preset of the computer's class becomes the page System Monitor opens with (Ctrl+Alt+Del opens it), and KDE's Overview and the other presets are listed in Edit Pages (right click on the sidebar, Edit or Remove Pages), hidden: KDE's Overview is one tick away.
-A person who had already chosen (a start page, an order or hidden pages in `systemmonitorrc`, theirs or the administrator's in `/etc/xdg`), or who edited KDE's Overview, keeps their start page, their hidden pages and the order of their other pages; the presets are added, the computer's own first in the list (Daniel, 2026-11-29: "place it on first result") and those that do not fit the computer hidden. An account set up by 0.1.1 or older gets the same once, where the preset still stands where System Monitor put it by itself.
+A person who had already chosen (a start page, an order or hidden pages in `systemmonitorrc`, theirs or the administrator's in `/etc/xdg`), or who edited KDE's Overview, keeps their start page, their hidden pages and the order of their other pages; the presets are added, the computer's own first in the list and those that do not fit the computer hidden. An account set up by 0.1.1 or older gets the same once, where the preset still stands where System Monitor put it by itself.
 The choice is written once: what the person chooses afterwards is theirs and is never written again.
 The presets are the person's pages: they edit them in System Monitor, and remove them in Edit Pages.
 

@@ -1,6 +1,6 @@
 # The MIME types Qt's image readers take on a fresh image, by the MIME database's own names (QImageReader::supportedMimeTypes(): Qt's own plugins and
 # KImageFormats, raw photos through LibRaw included), asked with media-probe --readers (skill stereo-proof-rig,
-# scripts/media-types) in a rig of the published set r1204b, 2026-12-06 (queue row 642). make.py turns it into the picture
+# scripts/media-types) in a rig of the published set r1204b, 2026-12-06. make.py turns it into the picture
 # defaults of default/xdg/kde-mimeapps.list; tests/picture-defaults/check.py fails when the readers of an image list a
 # type this file lacks, or when such a type opens in another program.
 # Made with: media-probe --readers > R; make.py --canonical R /usr/share/mime/{aliases,types,subclasses} (18 reader types the

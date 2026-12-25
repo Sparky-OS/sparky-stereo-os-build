@@ -1,5 +1,5 @@
 #!/bin/bash
-# Row 1016, continuation 2: the guest for the network applet as a person meets it. The proof guest's air and tools
+# The guest for the network applet as a person meets it. The proof guest's air and tools
 # (mac80211_hwsim, NetworkManager, hostapd, the problems engine) plus a real Plasma Wayland session from the
 # edition's published tree (pinned first, as on an edition system; Debian testing and deb-multimedia beside it):
 # SDDM logs "person" in by itself (a logind session on seat0, active, local: what polkit's "active" means), KWin on

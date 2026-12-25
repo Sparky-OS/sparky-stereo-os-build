@@ -74,7 +74,7 @@ def test_candidate_owned_solver_failure_is_not_eligible(tmp_path):
 
 
 def test_candidate_owned_exact_pin_on_a_moved_outside_package_takes_the_dated_view(tmp_path, capsys):
-    """Row 933, round r1127a: the published AAC codec pins Debian's libspa-0.2-bluetooth (= 1.6.9-2), Debian moved
+    """Round r1127a: the published AAC codec pins Debian's libspa-0.2-bluetooth (= 1.6.9-2), Debian moved
     to 1.6.11-2, and the codec's successor is in the candidate set. The owner's name is a candidate's; the cause
     is the outside archive alone, so the publication view decides whether the predecessor is a baseline."""
     current, old, before, after, icons1, icons2 = fixture(tmp_path)
@@ -130,7 +130,7 @@ def virtual_abi_fixture(tmp_path, before="Provides: engine-private-abi (= 6.11)\
 
 
 def test_candidate_owned_pin_on_a_moved_versioned_virtual_takes_the_dated_view(tmp_path, capsys):
-    """Row 1323: the published marble-maps pins qt6-webengine-private-abi (= 6.11.2), which no package is named;
+    """The published marble-maps pins qt6-webengine-private-abi (= 6.11.2), which no package is named;
     Debian's Qt WebEngine provides it, at 6.11.2 when marble-maps was published and at 6.140.0 now."""
     current, old, map1, map2 = virtual_abi_fixture(tmp_path)
     release.check_link([map2], archive_config=current, scratch=tmp_path/'scratch', previous_siblings=[map1],

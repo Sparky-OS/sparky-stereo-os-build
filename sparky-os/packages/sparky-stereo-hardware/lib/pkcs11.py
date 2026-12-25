@@ -68,7 +68,7 @@ SELF = '/usr/bin/sparky-stereo-pkcs11'
 # messages in problems-lang (the engine's catalogs of sparky-stereo-hardware)
 M_TOKEN_LIBRARY, M_CHOSEN_MISSING, M_HAND_MISSING, M_NOTHING, M_REGISTER, M_DAEMON = (
     'LOCAL201', 'LOCAL202', 'LOCAL203', 'LOCAL204', 'LOCAL205', 'LOCAL206')
-# the buttons of the places a person is taken to, and what --apply says (row 1024)
+# the buttons of the places a person is taken to, and what --apply says
 M_INSTALL_SOFTWARE, M_OPEN_TOKENS, M_IN_USE, M_NONE_IN_USE = 'LOCAL210', 'LOCAL211', 'LOCAL212', 'LOCAL213'
 # Sparky CA's Tokens and Smart Cards page; with "software TOKEN" it opens on the Token software tab with that token's
 # row first (the entry sparky-pjeoffice's page uses: KCMLauncher.openSystemSettings, which runs System Settings with
@@ -460,13 +460,12 @@ def engine_text(message, args=()):
 
 
 def remedy(key):
-    """What ends each problem, as (repair, actions) (row 1024). A problem keeps a repair only when --apply can end the
+    """What ends each problem, as (repair, actions). A problem keeps a repair only when --apply can end the
     cause it reports: a registration with p11-kit or a start of pkcs11-daemon that failed is tried again. A token whose
     maker's software is missing is finished by the person, who installs it with their own password in Sparky CA's
-    Token software tab (Daniel, 2026-11-29: "provide a per token installer tab inside sparky-ca"), so its button takes
-    them there, at that token's row; a chosen library that is gone and a token service with nothing to serve are
-    settled on the Tokens and Smart Cards page; a PKCS11_LIB the person wrote by hand is their own file, which its
-    text names and nothing of ours changes."""
+    Token software tab, so its button takes them there, at that token's row; a chosen library that is gone and a token
+    service with nothing to serve are settled on the Tokens and Smart Cards page; a PKCS11_LIB the person wrote by hand
+    is their own file, which its text names and nothing of ours changes."""
     if key.startswith('pkcs11-token-'):
         token = key[len('pkcs11-token-'):]
         return None, [{'id': 'token-software', 'label': [M_INSTALL_SOFTWARE],
@@ -613,8 +612,8 @@ def apply(wait=0, quiet=False):
         kept['pkcs11-register'] = (M_REGISTER, decision['register_error'])
     if not quiet:
         # what a person reads, also on the Problems page when this runs as a repair: sentences in their language that
-        # say what is used and, for each problem left, what failed and what to do (row 1024: 0.1.51 printed
-        # "no library (auto, token-library-missing) p11-kit: none")
+        # say what is used and, for each problem left, what failed and what to do (0.1.51 printed "no library (auto,
+        # token-library-missing) p11-kit: none")
         lib = table['libraries_by_id'].get(decision['id'], {})
         say(engine_text(M_IN_USE, [lib.get('name') or decision['path']]) if decision['path'] else engine_text(M_NONE_IN_USE))
         for key in sorted(kept):

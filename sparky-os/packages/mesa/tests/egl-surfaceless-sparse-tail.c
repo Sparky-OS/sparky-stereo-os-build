@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // ARB_sparse_buffer: a sparse buffer whose size is not a whole number of pages, committed up to its end, keeps what is written to it
-// (ORDER 486, patch 0036). zink bound the last block with the buffer's own size, not the block's: NVIDIA's Vulkan driver ignored
+// (patch 0036). zink bound the last block with the buffer's own size, not the block's: NVIDIA's Vulkan driver ignored
 // the bind, the pages stayed unbacked and read as zero, and the validation layers reported VUID-VkSparseMemoryBind-resourceOffset-09491.
 // Build: cc -O2 -Wall -Wextra -Werror egl-surfaceless-sparse-tail.c -lEGL -lGL; run it on zink and on any other driver.
 // Exit 0 and "PASS" when the bytes read back are the bytes written, for a buffer shorter than a page and for one with a partial last page.

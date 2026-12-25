@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/10
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, queue row 681: writes this folder's two patches from the kio-extras work tree (branch order681 on
+# Writes this folder's two patches from the kio-extras work tree (branch order681 on
 # upstream's v26.08.3, f9b94e7): the code, and the nine catalogues translations.py makes from the template of the
 # sources (xgettext with KDE's keywords, as kio-extras' Messages.sh). The catalogues patch is copied to
 # ../../translations/, where the edition keeps every translation it adds.

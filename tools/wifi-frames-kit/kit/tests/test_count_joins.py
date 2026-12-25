@@ -45,7 +45,7 @@ def failed_attempt(t0, step):
 
 class StationLog(unittest.TestCase):
     def test_count_made_on_the_station(self):
-        # the brief's numbers, counted by the main session from the same lines before 20:01:30
+        # the reference numbers, counted from the same lines before 20:01:30
         out = run("--iface", "wlp6s0", *bands(), "--until", "20:01:30",
                   os.path.join(FIX, "kernel-wifi-2026-11-29.log"))
         self.assertIn("band 2.4GHz: attempts 21, answered 13 (at the first frame 10)", out)
@@ -94,7 +94,7 @@ class Gaps(unittest.TestCase):
         self.assertIn("no-ack 0, acked-no-answer 0, no-tx-status 0, unknown 0", out)
 
     def test_slow_status_off_5ghz_is_unclear(self):
-        # row 1019, 2026-11-30: on channel 1 at 1 Mb/s the card's unacknowledged tries reported after 41 to 104 ms,
+        # Measured on 2026-11-30: on channel 1 at 1 Mb/s the card's unacknowledged tries reported after 41 to 104 ms,
         # each with an ACK-timeout status; a gap of that length is no witness of an acknowledgement there
         out = self.kinds(95, "2.4GHz")
         self.assertIn("acked-no-answer 0", out)
@@ -131,7 +131,7 @@ class Gaps(unittest.TestCase):
                       "read)), auth tries 1, outcome associated", out)
 
     def test_band_from_frequency_not_from_the_pin(self):
-        # row 1019: a join pinned to the 5 GHz access point; its first attempt (5220 MHz) times out, NetworkManager
+        # A join pinned to the 5 GHz access point; its first attempt (5220 MHz) times out, NetworkManager
         # then goes to the same network's 2.4 GHz access point (2412 MHz), which answers. The answer belongs to 2.4 GHz.
         AP5 = "02:00:00:00:00:0c"
         ev = [(1000, "wlan0: authenticate with %s (local address=x)" % AP5),

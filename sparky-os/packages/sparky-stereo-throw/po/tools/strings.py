@@ -9,7 +9,7 @@ the pair (one, many), and its translation the list of the language's forms: one 
 (1; 2 to 4, 22 to 24...; the rest), two for the others. A translation that is the English word itself is named in SAME, at
 the end, with its reason; if it is not, check-po.py counts it as owed.
 
-The names rule (Daniel, 2026-11-20): "Throw" stays "Throw" in every language; its meaning in parentheses stands where a
+The names rule: "Throw" stays "Throw" in every language; its meaning in parentheses stands where a
 person first meets the name (a title, a page's name); status lines and failures of a running Throw carry the bare name.
 Pairs: pt_BR (jogar), es (lanzar), fr (envoyer), de (senden), pl (przerzucić), ja (送る), ko (보내다), zh_CN (发送), zh_TW (傳送).
 """

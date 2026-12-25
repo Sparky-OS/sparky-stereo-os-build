@@ -1,10 +1,10 @@
-# cloudcompare-stereo-17 (ORDER 17, milestone 5)
+# cloudcompare-stereo-17
 
 CloudCompare 2.13.2+git20240821+ds-7+stereo3d1+lc1, built from Debian's own source package (Qt 5), in stereo as the edition has it.
 
 Design followed:
 - /K3D/CLAUDE.md: a program's 3D options are only enable 3D, render resolution per eye and a shortcut to Display Settings; a program that renders its own 3D scene offers no swap; every source hands KWin full side by side, declared once.
-- Daniel 2026-11-10 (memory ours-first-upstream-second): "all other settings are up to kwin into the depht setting": no separation, device type or output format in our package, by any route that writes options.
+- Every other 3D setting is KWin's, on its depth page: no separation, device type or output format in our package, by any route that writes options.
 - The 3D view is its own child window, the one the compositor sees declared (skill stereo-window-3d-area); a whole window is never declared instead of its 3D area.
 
 ## Patches (`patches/`)

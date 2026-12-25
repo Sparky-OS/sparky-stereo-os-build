@@ -1,8 +1,8 @@
 ffmpeg-dmo (10:9.0.2-dmo1+stereo3d9) unstable; urgency=medium
 
   * Carry the six accepted multilayer and AC-3 fixes of the edition's FFmpeg
-    fork (code.ffmpeg.org danielcamposramos/FFmpeg; not sent upstream, held by
-    Daniel 2026-11-03), each as a fix patch and a separate test patch
+    fork (code.ffmpeg.org danielcamposramos/FFmpeg; not sent
+    upstream), each as a fix patch and a separate test patch
     (0055 to 0066), ported from FFmpeg master to 9.0.2:
     - hevc-ps-layer-id-mask (0055, 0056): the HEVC VPS layer_id_included_flag
       bits are read in layer ID order (H.265 7.3.2.1, 7.4.3.1), so an MV-HEVC

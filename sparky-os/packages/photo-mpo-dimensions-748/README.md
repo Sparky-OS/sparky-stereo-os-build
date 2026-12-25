@@ -1,4 +1,4 @@
-# Showfoto's "Dimensions 0x0" for an MPO (queue row 748)
+# Showfoto's "Dimensions 0x0" for an MPO
 
 digikam 4:9.1.0-1+stereo3d6+lc1 (with showfoto), from the published 4:9.1.0-1+stereo3d5+lc1.
 

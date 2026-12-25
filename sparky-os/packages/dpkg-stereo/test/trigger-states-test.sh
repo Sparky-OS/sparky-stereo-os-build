@@ -1,8 +1,8 @@
 #!/bin/bash
 # SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
 # SPDX-License-Identifier: MIT
-# A package that a dpkg run leaves in another state than "installed" with its files in place keeps its records
-# (ORDER 367), in a throwaway Debian container (root) with the edition's dpkg and dpkg-stereo installed:
+# A package that a dpkg run leaves in another state than "installed" with its files in place keeps its
+# records, in a throwaway Debian container (root) with the edition's dpkg and dpkg-stereo installed:
 #   A. triggers-pending: a package whose file trigger an install activates in a run with --no-triggers (as apt's runs
 #      leave systemd whenever a package ships a file in /usr/lib/systemd/catalog) keeps its records through that run
 #      and the run that processes the trigger: its lean files stay recorded, nothing is called "changed since its

@@ -29,7 +29,7 @@ Description: Encoder: one small NVENC session opened first and kept for the proc
  opened, the NVENC encoder that asked is not made and the log says why: the encoder choice goes on as for any NVENC
  encoder that cannot open, and a stream that forced NVENC does not start, as today.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
-Origin: vendor, Sparky Stereo OS (row 888)
+Origin: vendor, Sparky Stereo OS
 Forwarded: no
 Last-Update: 2026-12-22
 Assisted-by: Claude Opus 5.5 (the change), Claude Opus 5.6 (this text)
@@ -100,7 +100,7 @@ index 38bb9ee..46e9bf9 100644
 +    kept = context;
 +    // The same library's exit handler, registered while the process's first NVENC session opens, waits for its background
 +    // thread, and that thread waits for every session still open: a program that held only this session at its exit was
-+    // still in exit() when it was killed 20 s later (row 888). A handler registered now runs before that one, so the
++    // still in exit() when it was killed 20 s later. A handler registered now runs before that one, so the
 +    // session is closed first and a process whose streams have ended ends as before.
 +    std::atexit([] {
 +        std::lock_guard lock(mutex);

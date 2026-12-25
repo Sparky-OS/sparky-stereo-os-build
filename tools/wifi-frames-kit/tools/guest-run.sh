@@ -1,6 +1,6 @@
 #!/bin/bash
 # Boot the proof guest for one scenario and keep its console. usage: guest-run.sh SCRATCH SCENARIO [MINUTES]
-# Container mt1019-guest-SCENARIO: only /dev/kvm passed, no network, the lane's user, 2 CPUs; the root image is read
+# Container mt1019-guest-SCENARIO: only /dev/kvm passed, no network, the calling user, 2 CPUs; the root image is read
 # only (snapshot=on: the guest's writes go to a throwaway overlay); kit and sets shared read only, results writable.
 set -euo pipefail
 S=${1:?scratch}; scen=${2:?scenario}; minutes=${3:-20}

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Helpers of row 1016's proof guest. The air is mac80211_hwsim: phy0's wlan0 is the card NetworkManager manages; the
+# Helpers of the proof guest. The air is mac80211_hwsim: phy0's wlan0 is the card NetworkManager manages; the
 # other radios go to network namespaces: "far" holds the other networks (hostapd), "phone" the device that joins
 # (wpa_supplicant). Nothing here names a real network or device; test names and test passphrases only.
 # hs1016.local=1 (guest-run.sh with RESULT_DISK=1): the results stay in the guest's memory during the case and go to a
@@ -79,12 +79,12 @@ end_guest() {
 	sync; systemctl poweroff --no-block
 }
 
-# ---- row 1016's package and the requests that start a hotspot
+# ---- The package and the requests that start a hotspot
 install_pkg() {
 	dpkg -i "${STAGE_DIR:-/stage}"/sparky-stereo-hotspot_*_amd64.deb >"$R/install.txt" 2>&1
 	check "package installed" dpkg-query -W sparky-stereo-hotspot
 }
-# hs_start NAME OUTFILE [CHANNEL]: the network applet's request after row 1016 (the start program, as root)
+# hs_start NAME OUTFILE [CHANNEL]: the network applet's request (the start program, as root)
 hs_start() {
 	printf 'ssid=%s\npsk=%s\nchannel=%s\n' "hs-$SCEN" test-pass-1016 "${3:-0}" | sparky-stereo-hotspot start --iface wlan0 >"$R/$2" 2>&1
 	echo "exit $?" >>"$R/$2"
@@ -122,7 +122,7 @@ rules_are() { [ "$(docker_rules)" = "$1" ]; }
 problem_has() { problem_text "$1" | grep -q -- "$2"; }
 unit_active() { systemctl is-active --quiet sparky-stereo-hotspot@wlan0.service; }
 
-# ---- the cable (continuation 3): a phone's USB tethering, simulated. dummy_hcd gives a USB bus with a device side;
+# ---- the cable: a phone's USB tethering, simulated. dummy_hcd gives a USB bus with a device side;
 # a configfs gadget with Android's tethering function (rndis or ncm) is the phone; its network interface goes into the
 # phone's namespace with a DHCP server, as Android's tethering serves one; this computer's side is the host driver
 # (rndis_host or cdc_ncm), which NetworkManager sees as a wired device
@@ -165,7 +165,7 @@ cable_hostif() {
 }
 default_via() { ip route show default | grep -q "dev $1"; }
 
-# ---- NetworkManager's own access point of a given width (continuation 3, item 1): nm_ap CHANNEL WIDTH; ap_off
+# ---- NetworkManager's own access point of a given width: nm_ap CHANNEL WIDTH; ap_off
 nm_ap() {
 	nmcli connection delete hs1016-width >/dev/null 2>&1 || :
 	nmcli connection add type wifi ifname wlan0 con-name hs1016-width autoconnect no ssid "hs-$SCEN" mode ap \
@@ -175,7 +175,7 @@ nm_ap() {
 }
 ap_off() { nmcli connection down hs1016-width >/dev/null 2>&1 || :; nmcli connection delete hs1016-width >/dev/null 2>&1 || :; wait_for 15 not is_ap; sleep 3; }
 
-# ---- a restart of NetworkManager (continuation 6): what it keeps, what the dispatcher says, what comes back
+# ---- a restart of NetworkManager: what it keeps, what the dispatcher says, what comes back
 # disp_log_on: a dispatcher script that writes every event with NetworkManager's unit state at that moment (no secret:
 # the event, the interface, the profile's UUID and name)
 disp_log_on() {
@@ -186,8 +186,8 @@ echo "$(date +%s.%N) event=$2 iface=$1 uuid=${CONNECTION_UUID:-} id=${CONNECTION
 EOS
 	chmod 0755 /etc/NetworkManager/dispatcher.d/01-hs1016-log
 }
-# probe_unit_on: a unit wanted by NetworkManager.service, to see whether a restart of NetworkManager starts it
-# continuation 7: the dispatcher's events with what a suspend and a crash leave visible at that moment: NetworkManager's
+# probe_unit_on: a unit wanted by NetworkManager.service, to see whether a restart of NetworkManager starts it.
+# The dispatcher's events with what a suspend and a crash leave visible at that moment: NetworkManager's
 # own State (10 is asleep), logind's PreparingForSleep, and the device's state and reason (37 is sleeping)
 disp_log_sleep_on() {
 	cat >/etc/NetworkManager/dispatcher.d/01-hs1016-log <<'EOS'

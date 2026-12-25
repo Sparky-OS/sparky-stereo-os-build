@@ -8,15 +8,15 @@
 # can't generate key and certificate." and installed the modules unsigned, and after openssl arrived they stayed so,
 # because "dkms install --force" copies the module already built. A Secure Boot machine refuses an unsigned module.
 # Upstream has no command that signs installed modules again: dkms-project/dkms #372 was closed as stale on
-# 2026-07-26, Debian #1035707 is open. Sparky Stereo OS, ORDER 370.
+# 2026-07-26, Debian #1035707 is open. Sparky Stereo OS.
 # An image built in a chroot carries its DKMS modules unsigned too: dkms signs nothing and makes no key there
 # (try_sign_modules, dkms-project/dkms #574 and #575), so every machine installed from the image makes its own key. The
-# installed system signs them once, at its first boot (dkms-sign-unsigned.service, ORDER 374).
+# installed system signs them once, at its first boot (dkms-sign-unsigned.service).
 #
 # A signature is needed only where a module without one can be refused: with Secure Boot on in the firmware, or on a
 # kernel that enforces module signatures by itself (module.sig_enforce=1). On a machine without EFI, with a firmware that
 # has no Secure Boot, or with Secure Boot switched off, a rebuild only to sign is work for nothing: a MacBookPro9,2 built
-# four modules again at its first start, 13 minutes at full processor (ORDER 666, 2026-11-17). So the state is asked
+# four modules again at its first start, 13 minutes at full processor (2026-11-17). So the state is asked
 # first, from the firmware itself (the SecureBoot variable, as mokutil --sb-state reads it), never from the presence of a
 # key or of a boot entry; when it cannot be read, the modules are signed as before.
 #
@@ -35,7 +35,7 @@
 # dkms-sign-unsigned check
 #     only lists those modules, one per line: MODULE VERSION KERNEL ARCH
 # dkms-sign-unsigned rebuild MODULE VERSION KERNEL ARCH
-#     dkms build --force, then dkms install --force (what signs a module built before, measured by ORDER 369); exits 1
+#     dkms build --force, then dkms install --force (measured: this signs a module built before); exits 1
 #     when a file of the module still has no signature; the repair of a kept problem
 # dkms-sign-unsigned boot-image KERNEL
 #     writes the boot image of KERNEL again (update-initramfs -u -k KERNEL) when it holds a copy of a DKMS module

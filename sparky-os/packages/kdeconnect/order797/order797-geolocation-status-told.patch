@@ -1,6 +1,6 @@
 Description: Geolocation: what the location sharing does is said
- Daniel's rule for everything the edition ships: "either it works or not and
- the user must know". The plugin's failures were only log lines. Now one
+ A rule of the edition: a thing works, or the person is told that it does
+ not. The plugin's failures were only log lines. Now one
  sentence says what the sharing does, on KDE Connect's settings page (the
  Geolocation group, "Location sharing") and on the plugin's own page: no
  program asking; a program asking and no device sharing; waiting for the
@@ -12,7 +12,7 @@ Description: Geolocation: what the location sharing does is said
  service. Read over D-Bus as Daemon::gpsStatus() with gpsStatusChanged.
  The plugin's design is unchanged: these lines are added beside it.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
-Origin: vendor, Sparky Stereo OS queue row 797
+Origin: vendor, Sparky Stereo OS
 Forwarded: not-needed
 Last-Update: 2026-12-14
 

@@ -7,9 +7,8 @@ Subject: [PATCH] VideoStream: a window is not ended at once while it climbs
 After a drain the lead-in runs 0.75 s past the new size's first acknowledged
 picture, a window is not ended at once while its last quarter second still
 climbs above its own rate, and every judgement gets that last quarter's rate
-(row c19-t4-n3 settled at 30 where 960x540 holds 60 a second).
+(a measured run settled at 30 where 960x540 holds 60 a second).
 
-Row 1034, continuation 19.
 
 Assisted-by: Claude Opus 5.5
 ---
@@ -28,7 +27,7 @@ index bee727bf..76e099e5 100644
 -    // window's last quarter second: a window ended at once whose last part already ran within a near miss of its number was
 -    // climbing out of its size's key frame and is a near miss too (ours; row c19-t3-n3 cut a size that holds there).
 +    // window's last quarter second: a window whose last part already ran within a near miss of its number was climbing out
-+    // of its size's key frame and is a near miss too (ours; row c19-t3-n3 cut a size that holds there).
++    // of its size's key frame and is a near miss too (ours; a measured run cut a size that holds there).
      // Moves to the next step, or settles.
      void judge(const TransmissionWindow &window, double recentRate = -1)
      {

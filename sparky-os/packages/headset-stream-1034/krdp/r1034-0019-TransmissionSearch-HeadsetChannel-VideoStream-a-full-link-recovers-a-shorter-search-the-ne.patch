@@ -17,7 +17,6 @@ tried at them; when nothing holds, the size and rate cap whose window came
 nearest its number is sent and told (LOCAL14). A calibration store that cannot
 be written is told once (LOCAL15).
 
-Row 1034, continuation 19.
 
 Assisted-by: Claude Opus 5.5
 ---
@@ -104,9 +103,9 @@ index a935bba3..28641112 100644
 -    void nothingHoldsTheStreamStaysAsBefore()
 +    void nothingHoldsTheNearestWindowIsTaken()
      {
--        // the main session's ruling (2026-12-07): never the smallest size at the lower rate; the picture's own size at
+-        // when nothing holds: never the smallest size at the lower rate; the picture's own size at
 -        // the panel's refresh, as before the search, and the person is told
-+        // The main session's review of continuation 18: when no size holds either set of numbers, the size and rate cap
++        // When no size holds either set of numbers, the size and rate cap
 +        // whose window came nearest its number, and the person is told.
          TransmissionSearch search;
          search.start(QSize(1920, 1080), 60);
@@ -247,7 +246,7 @@ index bed606f6..e35dbfde 100644
 +quint32 HeadsetChannel::sendAllowance() const
 +{
 +    // The window, and beside it the frames that may go behind a large picture while it crosses the link
-+    // (HeadsetWindow::excused; ours, continuation 19).
++    // (HeadsetWindow::excused; ours).
 +    quint64 largest = 0;
 +    for (const quint64 bytes : m_sentBytes) {
 +        largest = std::max(largest, bytes);
@@ -379,19 +378,19 @@ index 69ba0d16..b71db199 100644
  
  namespace KRdp
 @@ -73,9 +75,13 @@ struct TransmissionWindow {
- // Ours, not his words: a size is measured for 2 s after a lead-in (2 s at the stream's start, the encoder's and the
+ // A size is measured for 2 s after a lead-in (2 s at the stream's start, the encoder's and the
  // window's warm-up; 1 s after a size change), and the rate is held when the window is at most two pictures short; the
  // encoder's steering (RateSteering_p.h) is at work while a size is measured, and the caller extends a lead-in while it is
 -// trying a new bit rate; a window that fails is measured once more before the search steps down (one bad window does not
 -// lower the result); when no size holds either set of numbers, the stream stays as it was before the search: the picture's
--// own size at the panel's refresh (the main session's ruling, 2026-12-07: never the smallest size at the lower rate).
+-// own size at the panel's refresh (never the smallest size at the lower rate).
 +// trying a new bit rate.
-+// The search is kept short (the main session's review of continuation 18, 2026-12-07): a window that cannot reach its
++// The search is kept short: a window that cannot reach its
 +// number any more ends at once (read here as: it can no longer come within a near miss, nine tenths, of its number, so a
 +// near miss stays measurable; and at least half a second is measured); only a near miss is measured once more; a size
 +// that delivered under half the second numbers' rate is not tried at them. When no size holds either set of numbers, the
-+// stream takes the size and rate cap whose window came nearest its number, and that is told (the same review; it replaces
-+// the ruling that the stream stays as it was).
++// stream takes the size and rate cap whose window came nearest its number, and that is told (before this, the
++// stream stayed as it was).
  class TransmissionSearch
  {
  public:
@@ -593,7 +592,7 @@ index 51b9e025..566a9b7e 100644
      std::optional<ConnectionKind> connection;
      std::unique_ptr<QFileSystemWatcher> calibrationWatch;
      bool calibrationReused = false;
-+    // Row 1034, continuation 19 (ours): before a new transmission size the encoder waits until the frames of the size before
++    // Before a new transmission size the encoder waits until the frames of the size before
 +    // were acknowledged, so the new size starts with its key frame on a drained link (a picture after a long pause costs
 +    // about a key frame: the link would stay full); at most DrainWaitMs.
 +    bool drainHold = false;
@@ -628,7 +627,7 @@ index 51b9e025..566a9b7e 100644
      std::lock_guard lock(d->pendingFramesMutex);
 -    return d->pendingFrames.size() < d->maxInFlight.load(std::memory_order_relaxed);
 +    // the window, and beside it the frames that may go behind a large picture while it crosses the link (HeadsetWindow::excused;
-+    // ours, continuation 19)
++    // ours)
 +    quint64 largest = 0;
 +    for (const auto &sent : std::as_const(d->gfxSent)) {
 +        largest = std::max(largest, sent.second);
@@ -740,8 +739,8 @@ index 51b9e025..566a9b7e 100644
          window.dropped = counters.dropped - d->windowStart.dropped;
          const auto step = d->search.step();
 +        const double refreshHz = (d->panelRefreshMilliHz ? *d->panelRefreshMilliHz : d->requestedRefreshMilliHz.load()) / 1000.0;
-+        // a window that can no longer come within a near miss of its number ends at once (the main session's review of
-+        // continuation 18)
++        // a window that can no longer come within a near miss of its number ends at once, which keeps the
++        // search short
 +        const bool endedAtOnce = now < d->searchPhaseEndsMs && TransmissionSearch::hopeless(window, step.numbers, refreshHz, step.rateCap);
 +        if (now < d->searchPhaseEndsMs && !endedAtOnce) {
 +            return;
@@ -794,7 +793,7 @@ index 51b9e025..566a9b7e 100644
      stored.windows = int(d->search.judged().size());
      const bool kept = d->calibrations.keep(d->panelIdentity, d->connection->kind, stored);
 +    if (!kept && !d->storeFailureTold) {
-+        // told once (the main session's review of continuation 18: nothing silent), through the problems engine
++        // told once, through the problems engine
 +        d->storeFailureTold = true;
 +        QProcess::startDetached(QStringLiteral("/usr/bin/sparky-stereo-problems"),
 +                                {QStringLiteral("keep"), QStringLiteral("--person"), QStringLiteral("--quiet"), QStringLiteral("--severity"), QStringLiteral("degraded"),
@@ -808,8 +807,8 @@ index 51b9e025..566a9b7e 100644
 -void VideoStream::tellTransmission(bool held, const QSize &sent, const QSize &desktop)
 +void VideoStream::tellTransmission(bool held, const QSize &sent, const QSize &desktop, double rate)
  {
-     // Daniel, 2026-12-04: "When the res can not be transmitted, inform the user that the auto mode answer to some
-     // requirements, and that he's free to change it in the KDE Monitor setings". Told through the edition's problems engine
+     // When the desktop's resolution cannot be transmitted, the person is told that the automatic mode answers to some
+     // requirements and that it can be changed in Display Settings. Told through the edition's problems engine
 @@ -1872,7 +1950,8 @@ void VideoStream::tellTransmission(bool held, const QSize &sent, const QSize &de
                                                                       {QStringLiteral("connection"), d->connection ? d->connection->kind : QString()},
                                                                       {QStringLiteral("interface"), d->connection ? d->connection->interface : QString()},

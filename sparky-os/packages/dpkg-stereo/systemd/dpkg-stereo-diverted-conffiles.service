@@ -1,7 +1,7 @@
 [Unit]
 Description=Install the settings files a diversion kept from their package (dpkg-stereo)
 Documentation=man:dpkg-divert(1)
-# written by dpkg-stereo's hook when such a conffile is found, removed when none is left (rows 629/802)
+# written by dpkg-stereo's hook when such a conffile is found, removed when none is left
 ConditionPathExists=/var/lib/dpkg-stereo/diverted-conffiles.pending
 After=network-online.target
 

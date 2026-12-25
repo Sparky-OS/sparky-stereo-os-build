@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/26
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS: builds krita 1:6.0.4.1+dfsg-1+stereo3d1+lc1 (queue row 148, Krita's milestone 1): make-source.sh
+# Sparky Stereo OS: builds krita 1:6.0.4.1+dfsg-1+stereo3d1+lc1 (Krita's stereo canvas): make-source.sh
 # from Debian's 1:5.3.4.1+dfsg-1, then release/build-from-lc-dsc.sh with the Lean Code link and start gate. The gate's
 # archive list is this folder's archive-sources.json (Debian testing, deb-multimedia, the edition's tree) unless
 # SPARKY_LC_ARCHIVE_DIR names one. Every package it needs is published (Qt 6.11.2 +stereo3d23, the stereo layer

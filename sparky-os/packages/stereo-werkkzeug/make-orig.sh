@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/01
 # Copyright 2026 under the GNU GPL3 License
-# Makes the upstream tarballs of stereo-werkkzeug 0.9 (row 1012), byte for byte the same each time:
+# Makes the upstream tarballs of stereo-werkkzeug 0.9, byte for byte the same each time:
 #   stereo-werkkzeug_0.9.orig.tar.xz            the parts of fr_public the build reads, at COMMIT (git archive), less
 #                                                 Werkkzeug4's five prebuilt Windows files
 #   stereo-werkkzeug_0.9.orig-COMPONENT.tar.xz  the eight font libraries the Text operator draws with, each as Debian

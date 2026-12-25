@@ -1,4 +1,4 @@
-# shared helpers for the ORDER 707 proofs (sourced inside a ds707- container, root, no network)
+# shared helpers for the proofs (sourced inside a ds707- container, root, no network)
 export DEBIAN_FRONTEND=noninteractive
 W=${W:-/tmp/w707}
 mkdir -p "$W"

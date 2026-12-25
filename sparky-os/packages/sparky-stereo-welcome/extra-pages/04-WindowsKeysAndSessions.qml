@@ -7,10 +7,9 @@
 // Keys and sessions as on Windows, written only from what the published packages ship (read 2026-11-25):
 // - Ctrl+Alt+Del, Ctrl+Shift+Esc and Ctrl+Esc open System Monitor (sparky-stereo-look's kglobalaccel entry
 //   org.sparkystereo.systemmonitor.desktop); Ctrl+Alt+Esc shows the logout screen (plasma-workspace +stereo3d6 and later);
-//   Daniel, 2026-11-02: "so we keep the windows behaviour in the linux";
+//   as Windows does;
 // - each login starts with an empty desktop and logging out does not ask (sparky-stereo-look's /etc/xdg/ksmserverrc:
-//   loginMode=emptySession, confirmLogout=false); Daniel, 2026-11-17: "new session instead of continuing the last (in case
-//   something is messing with the session) and don't ask for confirmation".
+//   loginMode=emptySession, confirmLogout=false);
 // The key names are the ones Qt shows in each language (de Strg, Entf, Umschalt; fr Suppr, Maj; es Supr, Mayús).
 
 import QtQuick

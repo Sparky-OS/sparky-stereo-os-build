@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # Created by Daniel Ramos (Capitain Jack) 2026/12/10
 # Copyright 2026 under the GNU GPL3 License
-# The once-per-account move of a desktop on Plasma's Image to Stereo Image (queue rows 676 and 677), on the account's
+# The once-per-account move of a desktop on Plasma's Image to Stereo Image, on the account's
 # own files: an Image desktop moves with every setting of the type; Slideshow and any other type are left; a desktop
 # already on Stereo Image and a second login change nothing; a new account (no file yet) is only marked; a file that
 # cannot be written is a kept problem, not silence; KConfig reads the moved file as the program wrote it. The target is
 # the type the global theme's defaults name (the one place it is named), found through XDG_DATA_DIRS as KDE finds it.
 # The move keeps a desktop's flat look where the stereo layer would make a pair of its own picture only by the picture's
-# shape or colours (continuation 5): FlatLook, with a stand-in for plasma-stereo-wallpaper's stereo-decision.
+# shape or colours: FlatLook, with a stand-in for plasma-stereo-wallpaper's stereo-decision.
 # Run: python3 -m unittest -v tests/wallpaper-type/test-move.py (from the recipe folder; kreadconfig6 for the last test)
 from importlib.machinery import SourceFileLoader
 import os, pathlib, shutil, subprocess, tempfile, unittest
@@ -202,7 +202,7 @@ class Move(unittest.TestCase):
 
 
 class FlatLook(unittest.TestCase):
-    """The move keeps how the desktop looked (rows 677 and 676, continuations 5 and 6): the layer's decision for the
+    """The move keeps how the desktop looked: the layer's decision for the
     desktop's own picture, read with plasma-stereo-wallpaper's stereo-decision (a stand-in here, which answers by the
     file's name as the layer answers for such a picture), says whether Stereo Image is moved with that picture named in
     KeepFlatPicture (shown as the file is while it is the wallpaper); Enable 3D is never written by the move."""

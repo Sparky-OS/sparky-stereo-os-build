@@ -12,7 +12,7 @@ Description: Give the repair chroot the firmware's variables (efivarfs) on a UEF
  unchroot_linux_to_reinstall unmounts it before /sys.
  No sentence is added or changed.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
-Origin: vendor, Sparky Stereo OS (queue row 890)
+Origin: vendor, Sparky Stereo OS
 Bug-Upstream: none found on 2026-12-18: Launchpad project boot-repair (bugs 2067149, 1765234 and 1248761 are related, none fixes it) and the 4ppa2088 source (PPA, 2026-12-07) keep mount -B in this branch
 Forwarded: no
 Last-Update: 2026-12-18

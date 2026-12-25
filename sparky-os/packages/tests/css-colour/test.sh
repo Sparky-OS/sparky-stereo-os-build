@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sparky Stereo OS: the CSS colour test of ORDER 348. Renders a corpus of SVGs (every colour syntax and space of CSS
+# Sparky Stereo OS: the CSS colour test. Renders a corpus of SVGs (every colour syntax and space of CSS
 # Color 4, CSS Color 5 and CSS Color HDR, each as a fill and as a gradient, plus ramps and a 16-bit step wedge) with Qt
 # SVG into deep QImage formats and with librsvg into cairo's RGBA128F, and compares each stored value with the value
 # the specifications' own sample code gives (ref.py), at the precision CSS Color 4 sections 16.2 to 16.5 and CSS

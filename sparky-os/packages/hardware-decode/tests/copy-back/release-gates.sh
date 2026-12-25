@@ -1,6 +1,6 @@
 #!/bin/bash
 # Copyright 2026 Daniel Campos Ramos. SPDX-License-Identifier: GPL-3.0-or-later
-# The Lean Code release gates on the ORDER 234 cohort, each with a control
+# The Lean Code release gates on the cohort, each with a control
 # that must fail: check-debs on a copy of libmedia-gpu-route0 with one payload
 # byte flipped, and check-link of the new mpv where only the published
 # libmedia-gpu-route0 0.1.0 is installed (media_gpu_route_copy_back missing).

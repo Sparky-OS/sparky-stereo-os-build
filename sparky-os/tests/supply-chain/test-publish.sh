@@ -1,5 +1,5 @@
 #!/bin/bash
-# Red and green test of sync-supply-chain.sh and of the served-files check of verify-online-repository.py (ORDER 394b).
+# Red and green test of sync-supply-chain.sh and of the served-files check of verify-online-repository.py.
 # Needs rsync, gpg and gpgv; makes its own throwaway key in WORKDIR and sends only to a folder in WORKDIR.
 # Usage: bash test-publish.sh WORKDIR
 set -euo pipefail

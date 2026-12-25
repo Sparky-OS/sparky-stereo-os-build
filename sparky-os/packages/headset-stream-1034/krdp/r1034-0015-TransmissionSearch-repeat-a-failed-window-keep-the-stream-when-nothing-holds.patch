@@ -73,7 +73,7 @@ index 9f6e3f5c..a935bba3 100644
 -    void nothingHoldsTheSmallestIsSentAndNotHeld()
 +    void nothingHoldsTheStreamStaysAsBefore()
      {
-+        // the main session's ruling (2026-12-07): never the smallest size at the lower rate; the picture's own size at
++        // when nothing holds: never the smallest size at the lower rate; the picture's own size at
 +        // the panel's refresh, as before the search, and the person is told
          TransmissionSearch search;
          search.start(QSize(1920, 1080), 60);
@@ -123,15 +123,16 @@ diff --git a/src/TransmissionSearch_p.h b/src/TransmissionSearch_p.h
 index e4a5574c..69ba0d16 100644
 --- a/src/TransmissionSearch_p.h
 +++ b/src/TransmissionSearch_p.h
-@@ -31,6 +31,26 @@ struct TransmissionNumbers {
+@@ -31,6 +31,27 @@ struct TransmissionNumbers {
      {
          return {2, 30, false, 5};
      }
 +
-+    // The encoder's quantiser ceiling that holds the artifact share (the accepted measure, reference/MEASURE.md of row
-+    // 1034: 16x16 blocks whose BT.709 luma is off by more than 10 steps, the worst tenth of the pictures) under the line
-+    // of these numbers on the four contents (a desktop with text, a photograph, a film, a game picture), panning 4 pixels
-+    // a picture at 1920x1080 and 60 a second with the ceiling binding (row 1034, continuation 17's bench). A stand-in for
++    // The encoder's quantiser ceiling that holds the artifact share (the accepted measure, reference/MEASURE.md:
++    // 16x16 blocks whose BT.709 luma is off by more than 10 steps, the worst tenth of the pictures) under the line
++    // of these numbers on the four contents (a desktop with text, a photograph, a film, a game picture), panning
++    // 4 pixels a picture at 1920x1080 and 60 a second with the ceiling binding (measured on a bench).
++    // A stand-in for
 +    // the measure: it steers only because that table shows it follows the measure. The photograph decides every value.
 +    // Per encoder, the highest ceiling that holds the line (photograph p90; the game next): hevc_nvenc 24 (5.9 %) and 23
 +    // (1.2 %); hevc_vaapi 23 (9.95 %) and 22 (2.6 %); h264_nvenc 21 (5.1 %) and 20 (1.3 %); h264_vaapi 22 (9.1 %) and 21
@@ -150,20 +151,20 @@ index e4a5574c..69ba0d16 100644
  };
  
  // What the target did during one measured window at one transmission size: pictures the encoder made, pictures the
-@@ -51,7 +71,11 @@ struct TransmissionWindow {
+@@ -51,7 +72,11 @@ struct TransmissionWindow {
  // Display Settings offers (the whole, three quarters, two thirds, a half, a third: never above the panel) until one holds
  // the ordinary numbers; when none does, it tries the same sizes again at 30 pictures a second for the second numbers.
- // Ours, not his words: a size is measured for 2 s after a lead-in (2 s at the stream's start, the encoder's and the
+ // A size is measured for 2 s after a lead-in (2 s at the stream's start, the encoder's and the
 -// window's warm-up; 1 s after a size change), and the rate is held when the window is at most two pictures short.
 +// window's warm-up; 1 s after a size change), and the rate is held when the window is at most two pictures short; the
 +// encoder's steering (RateSteering_p.h) is at work while a size is measured, and the caller extends a lead-in while it is
 +// trying a new bit rate; a window that fails is measured once more before the search steps down (one bad window does not
 +// lower the result); when no size holds either set of numbers, the stream stays as it was before the search: the picture's
-+// own size at the panel's refresh (the main session's ruling, 2026-12-07: never the smallest size at the lower rate).
++// own size at the panel's refresh (never the smallest size at the lower rate).
  class TransmissionSearch
  {
  public:
-@@ -123,6 +147,7 @@ public:
+@@ -123,6 +148,7 @@ public:
          m_judged.clear();
          m_settled = m_sizes.isEmpty();
          m_held = false;
@@ -171,7 +172,7 @@ index e4a5574c..69ba0d16 100644
          m_leadIn = StartLeadInSeconds;
      }
  
-@@ -134,7 +159,8 @@ public:
+@@ -134,7 +160,8 @@ public:
      {
          return m_settled && !m_sizes.isEmpty();
      }
@@ -181,7 +182,7 @@ index e4a5574c..69ba0d16 100644
      bool held() const
      {
          return m_held;
-@@ -152,6 +178,9 @@ public:
+@@ -152,6 +179,9 @@ public:
          if (m_sizes.isEmpty()) {
              return {};
          }
@@ -191,7 +192,7 @@ index e4a5574c..69ba0d16 100644
          return {m_sizes.at(std::min<qsizetype>(m_index, m_sizes.size() - 1)), m_numbers.tier == 1 ? 0.0 : m_numbers.minimumRate, m_numbers};
      }
      const QList<Judged> &judged() const
-@@ -174,6 +203,13 @@ public:
+@@ -174,6 +204,13 @@ public:
              m_held = true;
              return;
          }
@@ -205,7 +206,7 @@ index e4a5574c..69ba0d16 100644
          if (m_index + 1 < m_sizes.size()) {
              ++m_index;
              return;
-@@ -183,10 +219,16 @@ public:
+@@ -183,10 +220,16 @@ public:
              m_index = 0;
              return;
          }
@@ -223,7 +224,7 @@ index e4a5574c..69ba0d16 100644
  
  private:
      QSize m_desktop;
-@@ -197,6 +239,7 @@ private:
+@@ -197,6 +240,7 @@ private:
      QList<Judged> m_judged;
      bool m_settled = true;
      bool m_held = false;

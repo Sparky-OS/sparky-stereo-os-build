@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""mib-map.py and mib-map-read.py in this process (row 1019, continuation 14): a stand-in chip whose MIB block holds a
+"""mib-map.py and mib-map-read.py in this process: a stand-in chip whose MIB block holds a
 constant word, a counting word, a read-clear word that follows the frames received, and a driver-read word; a clean
 and a shared run; the reader's classes, rates, correlation and ranking; an address outside the windows refused; a
 wrong control word keeps no sample; regidx put back."""

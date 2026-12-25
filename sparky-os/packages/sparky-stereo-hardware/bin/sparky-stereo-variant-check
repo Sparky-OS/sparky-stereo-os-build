@@ -4,8 +4,8 @@
 # sparky-stereo-variant-check [check | list | repair] [--dry-run]
 # A package built for a processor level (the amd64v3 builds the repository publishes as apt architecture variants) installed on a
 # processor below that level may stop on an illegal instruction: apt chooses a build when it runs and never looks at what is
-# installed (ORDER 108; sparky-stereo-apt 20261116.1). This tells the person, through the engine, instead of leaving it to a crash
-# (Daniel, 2026-11-01: "either it works or not and the user must know").
+# installed (sparky-stereo-apt 20261116.1). This tells the person, through the engine, instead of leaving it to a
+# crash.
 #   check   (default) keep the notice when a package of a level above the processor's is installed, clear it when none is.
 #           Run after every dpkg run (dpkg's post-invoke hook) and at boot (a disk moves between machines while powered off).
 #   list    print the processor's level and the packages, keep nothing

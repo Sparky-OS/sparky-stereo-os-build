@@ -4,7 +4,7 @@
 # Created by Daniel Ramos (Capitain Jack) 2026/11/20
 # Copyright 2026 under the GNU GPL3 License
 # Source package once (upstream's commit 4301b49671 after Debian's series, the changelog entry), then the Lean Code source,
-# then the build with the link and start gate against Debian's 2.90.1-2 build (ORDER 768). The test of the fix
+# then the build with the link and start gate against Debian's 2.90.1-2 build. The test of the fix
 # (tests/deadlock-reproducer/run.sh) runs apart from the package build, as Debian's packaging stays as Debian has it (nocheck).
 # Usage: build.sh WORK PREVIOUS_DIR SOURCE_DIR   (PREVIOUS_DIR: a folder holding Debian's glib2.0 2.90.1-2 amd64 and all .deb
 #   files for the link gate; SOURCE_DIR: the folder holding Debian's glib2.0_2.90.1-2.dsc, its debian.tar.xz and both orig

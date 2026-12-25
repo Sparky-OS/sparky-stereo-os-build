@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""ORDER 311: repo/lc-reproject.py (a published lc1 package projected again from its HR companion at a new version)
+"""repo/lc-reproject.py (a published lc1 package projected again from its HR companion at a new version)
 and repo/lc-successor.py (the next +lc1 source with this toolkit and no other change)."""
 import gzip
 import json
@@ -133,7 +133,7 @@ class Reproject(unittest.TestCase):
         self.assertEqual(report['stats']['tool_line_old'], 1)
         self.assertEqual(report['stats']['tool_line_new'], 0)
         self.assertEqual(report['stats']['c_files_with_tool_line_old'], 1)
-        # since ORDER 412 check-debs refuses a build that did not pass its host facts (sparky_provenance_init); this test builds
+        # check-debs refuses a build that did not pass its host facts (sparky_provenance_init); this test builds
         # nothing in a container, so it states that
         subprocess.run([sys.executable, '-m', 'lean.release', 'check-debs', str(new), str(hr)], check=True,
                        cwd=REPO.parent, stdout=subprocess.DEVNULL,
@@ -217,7 +217,7 @@ class Successor(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp)
         os.environ.update(DEBFULLNAME='Daniel Ramos (Capitain Jack)', DEBEMAIL='Capitain_Jack@yahoo.com')
-        # a source is dated by its recipe (ORDER 421, 421b); the recipe date of these fixtures is this one
+        # a source is dated by its recipe; the recipe date of these fixtures is this one
         dated = mock.patch.dict(os.environ, {'SOURCE_DATE_EPOCH': '1793974631'})
         dated.start()
         self.addCleanup(dated.stop)
@@ -257,7 +257,7 @@ class Successor(unittest.TestCase):
         return target
 
     def test_changelog_items_wrap_at_spaces_only(self):
-        """ORDER 311: textwrap broke "dpkg-stereo" after its hyphen at the end of a line; names stay whole."""
+        """Textwrap broke "dpkg-stereo" after its hyphen at the end of a line; names stay whole."""
         import importlib.util
         spec = importlib.util.spec_from_file_location('lc_successor', REPO / 'lc-successor.py')
         tool = importlib.util.module_from_spec(spec)
@@ -291,7 +291,7 @@ class Successor(unittest.TestCase):
         self.assertEqual(subprocess.check_output(['dpkg-parsechangelog', '-S', 'Version'], cwd=tree, text=True).strip(), '1.0-2')
 
     def test_preserve_adds_a_pattern_and_nothing_else(self):
-        """ORDER 352b: the kernel's rust/kernel/*.rs.S joined its source-consumer plan (Kbuild cuts their cpp -C output
+        """The kernel's rust/kernel/*.rs.S joined its source-consumer plan (Kbuild cuts their cpp -C output
         at a comment); a successor may add a reviewed pattern, and the published ones stay as they were."""
         r = subprocess.run([sys.executable, str(REPO / 'lc-successor.py'), '--next', '1.0-2', '--item', 'x',
                             '--preserve', 'src/*.S', 'cpp -C keeps its comments and a tool reads one', '--work', str(self.tmp),
@@ -305,7 +305,7 @@ class Successor(unittest.TestCase):
                          {'src/demo.h': 'a generator reads it', 'src/*.S': 'cpp -C keeps its comments and a tool reads one'})
 
     def test_generated_outputs_are_declared_in_source_and_kept_by_successors(self):
-        """ORDER 352b part 4: lean.debian_prepare --generated-output writes the retained plan the payload restoration
+        """lean.debian_prepare --generated-output writes the retained plan the payload restoration
         reads; a bad form stops before the source is touched; the next version keeps the plan as it was."""
         from lean import debian_prepare, source_tree
         bad = self.tmp / 'bad' / 'demo-1.0'

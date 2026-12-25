@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/18
 # Copyright 2026 under the GNU GPL3 License
-# repo/cpu-baseline.py on programs built here (ORDER 108 milestone 8): C as before, and Go.
+# repo/cpu-baseline.py on programs built here: C as before, and Go.
 #   C   green: gcc -march=x86-64; red: gcc -march=x86-64-v3 (the old behaviour, unchanged: the listing of instructions)
 #   Go  green: GOAMD64=v1 (the default) of a program that uses math, bits and sha256; OpenLinkHub when OPENLINKHUB_BIN is set
 #       red:   the same program built with GOAMD64=v3; and a GOAMD64=v1 program whose own assembly uses AVX2 unguarded

@@ -12,7 +12,7 @@ logged) are given to one volatile profile on the chosen channel, so the phone se
 In this order, each part under its own heading in FILE:
   1. the card's own scan: a rescan, then every network of 36 to 48 and 149 to 165 with its primary, width, centre
      and level (nl80211probe.py elements-all), and per candidate channel what covers it (nl80211probe.py occupancy);
-  2. the channel: --channel, or the one the occupancy reading chooses (row 1016's rule); the network up once;
+  2. the channel: --channel, or the one the occupancy reading chooses; the network up once;
   3. a minute: the card's own channel view (channel-view.py: busy time, its own transmit time) while it serves;
   4. the listener (--a10-listen, e.g. "ssh A10 'sudo python3 -I -B KIT/nl80211probe.py listen wlan0 {ssid} {freq}
      5220'") for --listen-seconds: each listen's verdict and the share heard;

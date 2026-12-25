@@ -1,8 +1,8 @@
 -------------------------------------------------------------------------------
   Version 0.1.48 (2026-11-30)
 -------------------------------------------------------------------------------
-  * A byte-compiled file of an interpreter that is not installed is no longer a failed refresh (row 1024). 0.1.25
-    (U20, ORDER 346b) made such a file visible instead of dropping it, and kept it as the 'bytecode' problem with
+  * A byte-compiled file of an interpreter that is not installed is no longer a failed refresh. 0.1.25
+    made such a file visible instead of dropping it, and kept it as the 'bytecode' problem with
     "Repair: dpkg-stereo --repair"; that repair could only fail again while the interpreter stayed absent, so the
     problem stayed for ever. Measured on cudatext 1.240.0.0-1 (SparkyLinux's package): its four cpython-310 files,
     with python3.10 not installed, were kept from 2026-11-24 and every repair exited 1. Nothing loads such a file
@@ -21,16 +21,16 @@
     /var/lib/dpkg-stereo/bytecode-waiting-v1), and keeps the problem only with what is left; with nothing left it is
     cleared. Waiting rows whose file or source is gone leave the list.
   * Carries the build tree's Lean Code toolkit 0.1.33 (0.1.47 carried 0.1.31): 0.1.32 reads a .qml file's '@'
-    annotations as QML does (row 825), 0.1.33 leaves GIMP's Goat Exercises and a Python script that opens its own path
-    as authored (rows 137 and 148). The renderer's identity moves with it, so the first run after the upgrade examines
+    annotations as QML does, 0.1.33 leaves GIMP's Goat Exercises and a Python script that opens its own path
+    as authored. The renderer's identity moves with it, so the first run after the upgrade examines
     the files these rules qualify or leave ("files lean 0.1.33 qualifies first"); nothing else in the toolkit changes
     here. The toolkit also brings its modules diversioncheck.py, historical.py and reuse.py, which the build gates use.
 
 -------------------------------------------------------------------------------
   Version 0.1.47 (2026-11-22)
 -------------------------------------------------------------------------------
-  * A file kept through ucf whose bytes are not the md5sum ucf recorded is said as what the records show (row 813,
-    continuation 14): "EDITED    PATH (kept by PACKAGE through ucf) (differs from the default PACKAGE last offered:
+  * A file kept through ucf whose bytes are not the md5sum ucf recorded is said as what the records
+    show: "EDITED    PATH (kept by PACKAGE through ucf) (differs from the default PACKAGE last offered:
     left as it is)", and with "which is beside it as PATH.ucf-dist" when that file holds the recorded default. ucf's
     record is the md5sum of the default the package last offered, so the verifier cannot tell a person's change
     from a package's own: measured on an installed edition machine, r-base-core's postinst writes the paper size into
@@ -42,8 +42,8 @@
 -------------------------------------------------------------------------------
   Version 0.1.46 (2026-11-22)
 -------------------------------------------------------------------------------
-  * --verify names a person's change to a file that maintainer scripts keep through ucf, for every package (row
-    813). Such a file is in no package's file list, so neither dpkg --verify nor dpkg-stereo judged it:
+  * --verify names a person's change to a file that maintainer scripts keep through ucf, for every
+    package. Such a file is in no package's file list, so neither dpkg --verify nor dpkg-stereo judged it:
     sparky-stereo-console's /etc/issue, /etc/issue.net, /etc/nanorc, /etc/zsh/zshrc and 10-uname at the names it
     diverts, samba-common's smb.conf, grub's /etc/default/grub. It is read against the md5sum ucf recorded for what it
     last wrote (/var/lib/ucf/hashfile) and the package ucfr registered for it (/var/lib/ucf/registry): other bytes are
@@ -63,7 +63,7 @@
 -------------------------------------------------------------------------------
   Version 0.1.45 (2026-11-22)
 -------------------------------------------------------------------------------
-  * A lean conffile without a record is judged where dpkg keeps it, and not only once (rows 629 and 802). 0.1.44's
+  * A lean conffile without a record is judged where dpkg keeps it, and not only once. 0.1.44's
     one-time judgement skipped a copy under another package's diversion: bash's /etc/skel/.bashrc, whose record
     0.1.41 lost while sparky-stereo-console diverted it, stayed lean without a record once the console gave the path
     back, so bash's next change of the file would have made dpkg ask about a file nobody touched. Now the judgement
@@ -84,7 +84,7 @@
 -------------------------------------------------------------------------------
   Version 0.1.44 (2026-11-21)
 -------------------------------------------------------------------------------
-  * A conffile that another package's diversion kept from being installed is installed (rows 629 and 802). When a
+  * A conffile that another package's diversion kept from being installed is installed. When a
     diverting package that ships its own file at the path is unpacked in a later dpkg call of the same run as the
     owning package, its file replaces the owner's pending PATH.dpkg-new, and dpkg keeps the hash "newconffile" with
     nothing at the diverted name (nano's /etc/nanorc, initramfs-tools' update-initramfs.conf on fresh installs of the
@@ -107,7 +107,7 @@
 -------------------------------------------------------------------------------
   Version 0.1.43 (2026-11-21)
 -------------------------------------------------------------------------------
-  * A file under a dpkg diversion is judged where dpkg keeps it (rows 629 and 802). dpkg puts the diverting package's
+  * A file under a dpkg diversion is judged where dpkg keeps it. dpkg puts the diverting package's
     own copy at the path and every other package's copy at the name dpkg-divert gave it (dpkg-divert(1), --package:
     "package is the name of a package whose copy of file will not be diverted"); --verify, post-invoke, pre-invoke,
     --restore and --repair read a record of the path at its path, so on the published edition, untouched, --verify
@@ -136,7 +136,7 @@
     (installed Go files stay as authored). The renderer's identity moves with
     it; nothing else in the toolkit is changed here.
   * Fix: the conffile verifier is refused on a machine that an early dpkg-stereo
-    upgraded (ORDER 707). Versions 0.1.0 to 0.1.7 were built with the build
+    upgraded. Versions 0.1.0 to 0.1.7 were built with the build
     user's umask and shipped /usr/lib/dpkg-stereo and its lean folder writable
     by their group; dpkg keeps the mode of a folder it finds, and dpkg's native
     caller and the verifier trust the verifier only from folders and files that
@@ -170,7 +170,7 @@
 -------------------------------------------------------------------------------
   Version 0.1.40 (2026-11-12)
 -------------------------------------------------------------------------------
-  * Carry lean 0.1.29: the Rust adapter (ORDER 533). It projects Rust build
+  * Carry lean 0.1.29: the Rust adapter. It projects Rust build
     inputs of a source tree whose language plan names rust; an installed Rust
     file stays as authored, because cargo checks a packaged crate's files
     against its .cargo-checksum.json and rust-analyzer and -Zbuild-std read
@@ -179,17 +179,16 @@
 -------------------------------------------------------------------------------
   Version 0.1.39 (2026-11-06)
 -------------------------------------------------------------------------------
-  * debsums is a Depends (ORDER 437). --debsums is a feature of the package,
-    and "a dependency a designed feature needs is a Depends" (Daniel,
-    2026-11-02, memory design-check-every-default); 0.1.38 had it as a
-    Suggests. debsums is 108 KB installed (Depends libdpkg-perl,
-    libfile-fnmatch-perl, perl). --debsums still says what to do when debsums
-    was removed afterwards (LOCAL81, exit 2).
+  * debsums is a Depends. --debsums is a feature of the package,
+    and "a dependency a designed feature needs is a
+    Depends"; 0.1.38 had it as a Suggests. debsums is 108 KB installed (Depends
+    libdpkg-perl, libfile-fnmatch-perl, perl). --debsums still says what to do
+    when debsums was removed afterwards (LOCAL81, exit 2).
 
 -------------------------------------------------------------------------------
   Version 0.1.38 (2026-11-06)
 -------------------------------------------------------------------------------
-  * --debsums [PACKAGE...]: Lean Code's front for debsums (ORDER 252c, J16).
+  * --debsums [PACKAGE...]: Lean Code's front for debsums.
     debsums checks every file against its package's md5sums, and a projected
     file is not its package's bytes by design, so debsums alone calls every
     lean file changed. The front checks the projected files by their lean
@@ -207,7 +206,7 @@
 -------------------------------------------------------------------------------
   Version 0.1.37 (2026-11-04)
 -------------------------------------------------------------------------------
-  * --verify --deep exits 0 on a healthy, just-upgraded system (ORDER 398).
+  * --verify --deep exits 0 on a healthy, just-upgraded system.
     A check that is red on a healthy system proves nothing (the proof of
     release r1103a: dist-upgrade exit 0, --verify 0 problems, --deep 27).
   * A file that is not a conffile, whose installed bytes today's renderer does
@@ -233,7 +232,7 @@
 -------------------------------------------------------------------------------
   * Carry lean 0.1.28: every Lean Code build leaves a build record
     (SOURCE_VERSION_ARCH.sparky-build.json) beside its .deb files, written by
-    lean.release check-debs, with the start noted by lean.debhelper (ORDER 394b).
+    lean.release check-debs, with the start noted by lean.debhelper.
 
 -------------------------------------------------------------------------------
   Version 0.1.35 (2026-11-04)
@@ -242,7 +241,7 @@
     main or the legacy NVIDIA driver lock) is ordered by that policy's own
     records, as on an installed system, so the other stack's supplied
     versions no longer override it; a case whose plan uses a name a policy
-    pins must install under every policy it can be installed with (ORDER 390).
+    pins must install under every policy it can be installed with.
 
 -------------------------------------------------------------------------------
   Version 0.1.34 (2026-11-04)
@@ -294,8 +293,8 @@
 -------------------------------------------------------------------------------
   Version 0.1.31 (2026-11-03)
 -------------------------------------------------------------------------------
-  * ORDER 373: the records dpkg-stereo 0.1.28 and older lost come back. Those versions counted a package as installed
-    only in dpkg's state "installed" (0.1.29 fixed that, ORDER 367): a run that left one with its trigger pending, as
+  * The records dpkg-stereo 0.1.28 and older lost come back. Those versions counted a package as installed
+    only in dpkg's state "installed" (0.1.29 fixed that): a run that left one with its trigger pending, as
     apt's --no-triggers runs leave systemd whenever a package ships a file under /usr/lib/systemd/catalog, dropped its
     records, and the next projection left its lean files as "changed since its package installed it" (a lean conffile
     as "changed by the person"). --verify did not name them, --restore could not bring their originals back, and dpkg
@@ -329,10 +328,10 @@
     configured source any more, so its 2 files wait for the person's --repair.
   * A removed package's lean conffiles go back to its package's bytes. dpkg keeps a removed package's conffiles, and
     their hashes, until a purge, and an install of the package again compares each with that hash: a lean one looked
-    changed by the person, so the install kept it lean and --verify called it EDITED (ORDER 367). Post-invoke now writes
+    changed by the person, so the install kept it lean and --verify called it EDITED. Post-invoke now writes
     back the pristine original of each recorded conffile that is still exactly its projection, of a package dpkg lists
     in "config-files" with that original's hash, and that today's renderer makes byte for byte from that original:
-    hashes alone would trust a record whose lean hash is wrong and overwrite a person's edit (ORDER 376); a file the
+    hashes alone would trust a record whose lean hash is wrong and overwrite a person's edit; a file the
     renderer does not make stays as it is and is said, and installing the package again will ask about it. Installing
     the package again is quiet, finds the conffile unmodified, and projects and records it again. What the person sees: after removing a package (not purging it), its settings files
     in /etc are as the package shipped them, comments included, until it is installed again; a settings file the person
@@ -340,7 +339,7 @@
   * restore's order for an original (APT's cache, a configured source, snapshot.debian.org) is one function, which
     restore and the migration share.
   * Tests: test/orphans-test.sh. 0.1.28 loses systemd's and three fixtures' records through one `dpkg --no-triggers -i`
-    (ORDER 367's probe) and their conffiles' through one `dpkg --no-triggers -r` (pre-invoke puts no conffile back for a
+    and their conffiles' through one `dpkg --no-triggers -r` (pre-invoke puts no conffile back for a
     removal); the package under test is then installed over it. On 0.1.29 it fails (every control passes, so the
     loss is reproduced, and the checks of what comes back fail); on 0.1.31 it passes.
 
@@ -348,7 +347,7 @@
   Version 0.1.30 (2026-11-03)
 -------------------------------------------------------------------------------
   * Carry Lean Code 0.1.25, whose Perl handler keeps quoted pattern and string
-    contents, including /x comments and literal blank lines (ORDER 372).
+    contents, including /x comments and literal blank lines.
   * Recheck the recorded Perl Deparse refusals once on upgrade, through the
     normal checksum/hold checks. Keep user edits and already verified local
     projections; lc1 packages retain their recorded build-time identity.
@@ -356,15 +355,15 @@
 -------------------------------------------------------------------------------
   Version 0.1.29 (2026-11-03)
 -------------------------------------------------------------------------------
-  * ORDER 367: a dpkg run that changes nothing costs the hooks almost nothing. On the A10 (run aba2-20261103)
-    `dpkg --configure -a` with nothing to do took 1.4 to 1.8 s lean against 1.0 s with nothing projected. In the
-    lane's container (Debian testing, 3,856 packages, 1,302 record tables, 53,500 records, 105 projected conffiles,
-    a Ryzen 5 5600G) dpkg alone took 65 ms, and 0.1.28's two hooks 368 ms more; 0.1.29's take 64 ms (median of 10;
-    of 20 alternating runs: 380 against 115 ms, and 649 against 171 ms on a busier machine). Where it went: each hook
+  * A dpkg run that changes nothing costs the hooks almost nothing. On the A10 (run aba2-20261103)
+    `dpkg --configure -a` with nothing to do took 1.4 to 1.8 s lean against 1.0 s with nothing projected. In the test
+    container (Debian testing, 3,856 packages, 1,302 record tables, 53,500 records, 105 projected conffiles, a Ryzen 5
+    5600G) dpkg alone took 65 ms, and 0.1.28's two hooks 368 ms more; 0.1.29's take 64 ms (median of 10; of 20
+    alternating runs: 380 against 115 ms, and 649 against 171 ms on a busier machine). Where it went: each hook
     compiled the 2,900-line program (28 ms) and imported modules it rarely needs (64 ms: concurrent.futures alone
     brings logging, traceback and _colorize); pre-invoke put every lean conffile back in its package's bytes for every
-    run and post-invoke projected each again, reading their packages' record tables; post-invoke parsed dpkg's
-    whole database, looked at every package's file list and read every recorded conffile.
+    run and post-invoke projected each again, reading their packages' record tables; post-invoke parsed dpkg's whole
+    database, looked at every package's file list and read every recorded conffile.
   * The program is /usr/lib/dpkg-stereo/dpkg_stereo.py, byte-compiled by the postinst (py3compile, removed by the
     prerm's py3clean, as Debian's Python packages are), and /usr/sbin/dpkg-stereo loads it; a module is imported
     when it is first needed; the hooks parse no options (dpkg.cfg.d runs them without any); the problems engine is
@@ -388,7 +387,7 @@
     /usr/lib/systemd/catalog, binfmt.d or sysctl.d); post-invoke took it for removed and dropped its records, and
     its lean files stayed lean and unrecorded, called "changed since its package installed it" by the next
     projection, so --verify did not name them and --restore could not bring them back (313 of systemd's 320
-    projected files after one `dpkg --no-triggers -i` on the lane's image). A package another one's unpack
+    projected files after one `dpkg --no-triggers -i` on the image). A package another one's unpack
     deconfigures went the same way through "half-configured". installed, triggers-pending, triggers-awaited and
     half-configured now count (dpkg(1), "Package states"), and the lean toolkit's reader of lc1 marks
     (lean/package.py, installed) counts the same states: it took only "install ok installed", so a marked package
@@ -404,7 +403,7 @@
 -------------------------------------------------------------------------------
   Version 0.1.28 (2026-11-03)
 -------------------------------------------------------------------------------
-  * ORDER 365: --restore brings back every original, fetching the exact version itself. On the A10 (run
+  * --restore brings back every original, fetching the exact version itself. On the A10 (run
     aba2-20261103) 0.1.24 left 1,597 files lean in 33 packages whose installed version was neither in
     APT's cache nor in any configured source, and advised `apt-get install --reinstall NAME`, which can
     only fetch a version a source offers. Now an original without a pristine copy comes from APT's cache
@@ -435,8 +434,8 @@
   * Depends on apt: the fetch uses APT's apt-helper (before, apt-get and apt-cache were used undeclared).
   * A Multi-Arch: same package's .deb is read for its own architecture only: the twin's .deb of the other
     architecture in APT's cache was taken for it before (any NAME_VERSION_* name matched).
-  * The post-invoke hook gives the same records whichever second dpkg and the hook ran in (found by Opus in
-    ORDER 363's proofs: two runs of one case ended with different --verify output). A package whose file
+  * The post-invoke hook gives the same records whichever second dpkg and the hook ran in
+    (two runs of one case ended with different --verify output). A package whose file
     list was written in the second packages.tsv was written in is looked at again (git's racy rule); then a
     file the person changed after its projection lost its record, so --verify passed silently, and a
     Multi-Arch: same instance's shared files were examined only when the twin holding their record looked
@@ -461,19 +460,17 @@
 -------------------------------------------------------------------------------
   Version 0.1.27 (2026-11-03)
 -------------------------------------------------------------------------------
-  * ORDER 363 (Daniel, 2026-11-03: "make it recognize the lc1 mark, it's ours to modify anyways"): the
-    other architecture of a projected Multi-Arch: same package installs, upgrades, reinstalls and is
+  * The other architecture of a projected Multi-Arch: same package installs, upgrades, reinstalls and is
     removed. Debian's dpkg refused it ("trying to overwrite shared '/usr/share/gcc/python/libstdcxx/v6/
-    __init__.py', which is different from other instances of package libstdc++6:i386", apt exit 100),
-    so Steam and wine32 could not be installed where dpkg-stereo had projected libstdc++6. The edition's
-    dpkg (1.23.11+stereo3d1+lc1) accepts a shared file that is the projection this package's record
-    names when the file being unpacked is the file every other instance shipped and the recorded
-    original, and refuses every other difference as Debian's dpkg does; this package pre-depends on it
-    (dpkg-lean-code, the contract it provides), so apt unpacks and configures the edition's dpkg in dpkg runs
-    before this package's, and the twins an apt run brings with it are unpacked by the new dpkg even with
-    APT::Immediate-Configure=false (measured on a machine with systemd: with a plain Depends, apt put Debian's
-    dpkg, the edition's and the twins in one dpkg run, which refused libstdc++6:i386). Shared files stay
-    projected, as every other file.
+    __init__.py', which is different from other instances of package libstdc++6:i386", apt exit 100), so Steam
+    and wine32 could not be installed where dpkg-stereo had projected libstdc++6. The edition's dpkg
+    (1.23.11+stereo3d1+lc1) accepts a shared file that is the projection this package's record names when the
+    file being unpacked is the file every other instance shipped and the recorded original, and refuses every
+    other difference as Debian's dpkg does; this package pre-depends on it (dpkg-lean-code, the contract it
+    provides), so apt unpacks and configures the edition's dpkg in dpkg runs before this package's, and the
+    twins an apt run brings with it are unpacked by the new dpkg even with APT::Immediate-Configure=false
+    (measured on a machine with systemd: with a plain Depends, apt put Debian's dpkg, the edition's and the
+    twins in one dpkg run, which refused libstdc++6:i386). Shared files stay projected, as every other file.
   * One projection, one record, for a shared file: a run that installs or reinstalls the other
     architecture's instance reads that instance's record too, so the file our dpkg put back in the
     package's bytes is projected again from the same checked render, and its record moves to the
@@ -494,18 +491,15 @@
 -------------------------------------------------------------------------------
   Version 0.1.25 (2026-11-02)
 -------------------------------------------------------------------------------
-  * ORDER 350 (Daniel, 2026-11-02: "Why machinery to keep a failure for each?"): a step that does not complete
-    is kept by the edition's one engine, sparky-stereo-problems, and shown by its session notifier, whose Repair
-    runs dpkg-stereo --repair; the package's own store and user units go. --problems and --repair keep working
-    through the engine; --dismiss is the engine's Hide (yours, kept listed, back when the step fails again);
+  * A step that does not complete is kept by the edition's one engine, sparky-stereo-problems, and shown by its
+    session notifier, whose Repair runs dpkg-stereo --repair; the package's own store and user units go.
+    --problems and --repair keep working through the engine; --dismiss is the engine's Hide (yours, kept listed,
+    back when the step fails again);
     --notify starts the session's notifier. What a step could not do (its items) is the record's data. The
-    messages, word for word, are built into journal catalogs; the problems go when the package is removed
-  * Nothing fails silently (Daniel, 2026-11-01: "either it works or not and
-    the user must know"; ORDER 346b, rows U19, U20, U57 and U58 of ORDER
-    343's audit). A step that cannot do what it is for says what failed, why
-    and what to do, in the system's language with the English line beside
-    it, and keeps it in /var/lib/dpkg-stereo/problems/STEP.json until the
-    step next succeeds. New commands: --problems (exit 1 while any is kept),
+    messages, word for word, are built into journal catalogs; the problems go when the package is removed *
+  Nothing fails silently. A step that cannot do what it is for says what failed, why and what to do, in the
+  system's language with the English line beside it, and keeps it in /var/lib/dpkg-stereo/problems/STEP.json
+  until the step next succeeds. New commands: --problems (exit 1 while any is kept),
     --repair (runs again what each problem names), --dismiss STEP and
     --notify (the session's side: dpkg-stereo-problems.path shows each
     problem once as a notification). The messages ship in the nine
@@ -532,8 +526,8 @@
     failed probe gave an empty inventory, so a predecessor whose nm failed
     hid a stereo import its rebuild lost. Guest firmware (resolve()'s note)
     is not read.
-  * The lean toolkit 0.1.24 (ORDER 352): one label, one renderer. ORDER
-    346c's Perl rule had moved the renderer's code under the label 0.1.23;
+  * The lean toolkit 0.1.24: one label, one renderer. The
+    Perl rule had moved the renderer's code under the label 0.1.23;
     that code is released as 0.1.24, with a table of every released identity
     (lean/identities.py) that the release gate checks each package against.
   * Zig is qualified: comments go, doc comments and zig fmt directives stay,
@@ -556,8 +550,8 @@
   * The lean toolkit 0.1.23's link gate (linkcheck.py, carried here with the
     rest of the toolkit; dpkg-stereo itself does not run it) resolves an
     ELF file with its package's own Recommends installed where every
-    library the file misses is shipped by a package those Recommends name
-    (ORDER 311 step 4). fltk1.4-games' /usr/games/flpuzzle links
+    library the file misses is shipped by a package those Recommends
+    name. fltk1.4-games' /usr/games/flpuzzle links
     libfltk_gl.so.1.4, libGLU.so.1 and libGL.so.1, and Debian's fltk1.4
     sends those dependencies to Recommends on purpose
     (dh_shlibdeps -pfltk1.4-games -Xflpuzzle -- -dRecommends ...flpuzzle);
@@ -578,25 +572,25 @@
     library that no Depends and no such Recommends provides still fails.
   * dpkg-stereo --status labels the version it prints as the lean
     toolkit's ("lean 0.1.23: ... files projected"), which it is; it said
-    "dpkg-stereo" before that number (ORDER 339). The renderer identity
+    "dpkg-stereo" before that number. The renderer identity
     stays as it was: lean 0.1.23 (collapse-blank,pointer,c-drop-lines).
   * The source package carries the recipe folder as git tracks it
     (build-source.sh), so an untracked bin/__pycache__ or *.pyc in a
     working checkout no longer ships in it; outside a git work tree the
-    folder is copied without __pycache__ folders and *.pyc files
-    (ORDER 339).
+    folder is copied without __pycache__ folders and *.pyc
+    files.
 
 -------------------------------------------------------------------------------
   Version 0.1.23 (2026-11-01)
 -------------------------------------------------------------------------------
   * The lean toolkit's link gate (linkcheck.py, carried here with the rest
     of the toolkit; dpkg-stereo itself does not run it) asks first whether
-    an ELF file is the host's (ORDER 340). qemu-system-data
-    (Architecture: all) ships QEMU's guest firmware in /usr/share/qemu,
-    and QEMU's machine models read it with load_elf() into the guest; the
-    gate ran its machine check before deciding how a file is consumed, so
-    the published 1:11.1.2+ds-3+stereo3d6+lc1 failed as a predecessor
-    ("ELF machine does not match amd64") and stopped the build of
+    an ELF file is the host's. qemu-system-data (Architecture: all) ships
+    QEMU's guest firmware in /usr/share/qemu, and QEMU's machine models read it
+    with load_elf() into the guest; the gate ran its machine check before
+    deciding how a file is consumed, so the published
+    1:11.1.2+ds-3+stereo3d6+lc1 failed as a predecessor ("ELF machine does not
+    match amd64") and stopped the build of
     +stereo3d7. Eight files are foreign: hppa-firmware.img,
     hppa-firmware64.img (with PT_INTERP /usr/lib/pa20_64/dld.sl and a
     dynamic section), openbios-ppc, openbios-sparc32, openbios-sparc64,
@@ -634,7 +628,7 @@
   Version 0.1.22 (2026-11-01)
 -------------------------------------------------------------------------------
   * A conffile in its package's own bytes is never called changed by the
-    person (ORDER 325). dpkg-stereo read every package's Conffiles entries
+    person. dpkg-stereo read every package's Conffiles entries
     into one map, so a conffile that moved kept the entry of the package it
     left whenever that package came later in dpkg's status file: on a fresh
     install Debian's binutils-common records /etc/gprofng.rc as "newconffile
@@ -673,7 +667,7 @@
     a suite ending in "/" is an exact path with no components, as
     sources.list(5) says and as NVIDIA publishes its CUDA repository. A
     source's optional architectures list limits it as sources.list's
-    Architectures option does (ORDER 329).
+    Architectures option does.
   * The gate applies the APT preferences that the supplied edition packages
     ship directly in /etc/apt/preferences.d (named by their conffiles and
     md5sums control members), after its own exact pins, as an installed
@@ -686,19 +680,19 @@
     in the gate, as on an installed edition. Each case records the files
     it applied in preferences.json and resolution.json.
   * The renderer, projection, restore, --resolve and the dpkg hooks are
-    0.1.20's (ORDER 334, below), unchanged; 0.1.20 was never published, so
+    0.1.20's (below), unchanged; 0.1.20 was never published, so
     an upgrade from 0.1.19 makes 0.1.20's C and C++ migration. The renderer
     identity names lean 0.1.21.
 -------------------------------------------------------------------------------
   Version 0.1.20 (2026-11-01)
 -------------------------------------------------------------------------------
   * C and C++ lose their comment-only lines completely, as every other
-    language does (Daniel's design, ORDER 334): no #line, and no empty line
-    where a comment was; the authored empty lines stay. Their lean line
-    numbers differ from the authored ones, so __LINE__, assert messages,
-    diagnostics and debug line tables name lean lines. A comment that ended
-    a backslash continuation takes that backslash with it. The renderer
-    identity is lean 0.1.20 (collapse-blank,pointer,c-drop-lines).
+    language does: no #line, and no empty line where a comment was; the
+    authored empty lines stay. Their lean line numbers differ from the authored
+    ones, so __LINE__, assert messages, diagnostics and debug line tables name
+    lean lines. A comment that ended a backslash continuation takes that
+    backslash with it. The renderer identity is lean 0.1.20
+    (collapse-blank,pointer,c-drop-lines).
   * dpkg-stereo --resolve PATH:LINE[:COL] finds the authored line by the lean
     line's content in the authored file (the HR companion or the pristine
     copy): the line's code, its comments and blanks aside; where the same
@@ -713,7 +707,7 @@
     file an older engine projected locally (#line, or every line kept), from
     its exact original; a file the person edited stays theirs, and a file
     whose original is nowhere waits as before.
-  * Measured with ORDER 303's method (instructions:u): against Debian's
+  * Measured in instructions (instructions:u): against Debian's
     libstdc++ headers, preprocessing prog.cc costs 2.9% fewer instructions
     than the authored headers (0.1.19: 1.9% fewer; 0.1.15: 21.5% more), and
     -fsyntax-only on all of them 0.63% fewer; against the kernel 7.3.1
@@ -729,7 +723,7 @@
     the toolkit; dpkg-stereo itself does not run it) asks APT for all the
     archives a case downloaded in one bounded apt-cache show call, and
     reuses a record already read for the same identity and SHA-256 under
-    the same local index for the rest of the run (ORDER 320). The first
+    the same local index for the rest of the run. The first
     case of round 316 asked APT 1,047 times, one package at a time; now 2
     calls, and a later case of the same edition snapshot 0 or 1. For 600
     identities of Debian forky's index, one call took 0.47 s and 600 single
@@ -747,8 +741,8 @@
 -------------------------------------------------------------------------------
   Version 0.1.18 (2026-10-31)
 -------------------------------------------------------------------------------
-  * The C and C++ migration is paid once (ORDER 315, from what ORDER 310
-    measured with 0.1.17). restore() tests the names it is given as a set:
+  * The C and C++ migration is paid once (measured with
+    0.1.17). restore() tests the names it is given as a set:
     with the list the migration passed, its filter took 68.9 s on the
     station's 90,217 records and 47,360 C and C++ names (55.1 s on a
     synthetic install of that size; 0.55 s now).
@@ -784,9 +778,9 @@
 -------------------------------------------------------------------------------
   * C and C++ keep each removed comment's line breaks instead of writing #line
     after every removed run: every authored line keeps its number, and GCC no
-    longer pays for the directives (ORDER 303; with #line, preprocessing
-    Debian's libstdc++ headers took 24.8% more instructions than the
-    originals). The pointer takes a line a removed comment emptied.
+    longer pays for the directives (with #line, preprocessing Debian's libstdc++
+    headers took 24.8% more instructions than the originals). The pointer takes
+    a line a removed comment emptied.
   * The GCC check also compares where every logical line starts, the lines
     of every fully preprocessed token, and refuses any added line control.
   * On upgrade, --repair-consumers and the dpkg hooks project again the C and
@@ -878,7 +872,7 @@
 -------------------------------------------------------------------------------
   Version 0.1.1 (2026-10-16)
 -------------------------------------------------------------------------------
-  * MIT licence (Daniel's decision)
+  * MIT licence
   * After dpkg, only packages it changed and conffiles restored for it are read
   * Files changed since their package installed them are left alone
   * Slimmer records; the build's reasons stay out of the image

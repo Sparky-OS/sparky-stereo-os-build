@@ -1,7 +1,7 @@
 Description: Produce: at a constant rate, one clock and one credit for new and repeated frames
  A consumer that asks for a constant rate got more pictures than it asked
- for while its source drew: 35 to 41 a second for 30 (row 888, both on
- libx264 and NVENC). New frames were limited by a credit counted from their
+ for while its source drew: 35 to 41 a second for 30 (both on libx264 and
+ NVENC). New frames were limited by a credit counted from their
  presentation times, but the repeat timer, restarted by every frame that
  came, encoded the last frame on its own whenever the next one arrived a
  little after the interval; that frame was then taken too.
@@ -20,7 +20,7 @@ Description: Produce: at a constant rate, one clock and one credit for new and r
  Spectacle, which do not ask for a constant rate, showed the same encoder
  decisions in two-encode comparisons (libx264, NVENC, VA-API).
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
-Origin: vendor, Sparky Stereo OS (row 888)
+Origin: vendor, Sparky Stereo OS
 Forwarded: no
 Last-Update: 2026-12-19
 Assisted-by: Claude Opus 5.5
@@ -59,7 +59,7 @@ index 6180b5f..db84e05 100644
 -            // elapsed time, so the timeline stays monotonic.
 +            // elapsed time, so the timeline stays monotonic. A repeat spends the same credit as a new frame, on the same
 +            // clock: the repeats once came on a timer of their own, so a frame arriving a little after the interval made a
-+            // repeat and was then taken too, and a stream asked for 30 pictures a second carried 35 to 41 (row 888).
++            // repeat and was then taken too, and a stream asked for 30 pictures a second carried 35 to 41.
              if (!f.dmabuf && !f.dataFrame) {
                  return;
              }
@@ -116,7 +116,7 @@ index 6180b5f..db84e05 100644
 +    // the time until the credit reaches three quarters of a frame again: the repeat timer's next shot, counted from the
 +    // moment the credit was last counted, not from now. A frame taken is converted and handed on (filterFrame) before the
 +    // timer starts; counted from now, every shot came that much late, the credit passed one frame, the cap cut it, and a
-+    // stream asked for 30 pictures a second carried 28 (row 888, continuation 3, runs f-g-x264).
++    // stream asked for 30 pictures a second carried 28 (runs f-g-x264).
 +    const double intervalNs = 1e9 * m_maxFramerate.denominator / m_maxFramerate.numerator;
 +    const int64_t now = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
 +    const double dueNs = (0.75 - m_frameCredit) * intervalNs - double(now - m_creditClockNs);

@@ -8,12 +8,12 @@ The test compiled its own copy of scene/stereodepth.cpp. That copy needs
 libstereo-policy's header ("stereo-policy.h: No such file or directory")
 and LayerShellV1Window's meta-object, which libkwin does not export, so
 the test did not build once tests were built. StereoDepth is exported
-from libkwin (KWIN_EXPORT), so the test uses that one (row 1092, needed
-to run row 1094's test).
+from libkwin (KWIN_EXPORT), so the test uses that one (needed to run the
+test).
 
 Assisted-by: Claude Opus 5.5
 
-Origin: vendor, Sparky Stereo OS (row 1092, Plasma Stereo VR Home)
+Origin: vendor, Sparky Stereo OS (Plasma Stereo VR Home)
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Forwarded: no
 Last-Update: 2026-12-05

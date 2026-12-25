@@ -1,8 +1,7 @@
 #!/bin/sh
 # Run first in every container that uses apt, until apt 3.3.6 (the fix for CVE-2026-109518, DSA-6607-1) is in Debian
-# testing and in the images we start from (Opus, 2026-11-04, ORDER 400; Daniel: "change them to https", "then block
-# http sources for now"). The flaw lets an attacker on the network path swap a verified package during apt's retries
-# of a plain-HTTP download.
+# testing and in the images we start from (checked on 2026-11-04). The flaw lets an attacker on the network path
+# swap a verified package during apt's retries of a plain-HTTP download.
 # What it does inside the container:
 #   - every http:// URI in apt's sources becomes https:// (deb.debian.org, security, deb-multimedia and the others
 #     all serve HTTPS);
@@ -19,7 +18,7 @@ Acquire::http::Proxy "http://plain-http-blocked-cve-2026-109518.invalid/";
 Acquire::https::Proxy "DIRECT";
 Acquire::https::CaInfo "/run/host-ca.crt";'
 if [ "$(id -u)" != 0 ]; then
-	# Unprivileged container (UID 1000 with apt folders of its own, gl-stereo's packaging scripts, ORDER 400b): /etc/apt is
+	# Unprivileged container (UID 1000 with apt folders of its own, gl-stereo's packaging scripts): /etc/apt is
 	# not writable, so the same three settings go to the file named by HTTPS_ONLY_APT_CONF and the caller points apt at it:
 	#   HTTPS_ONLY_APT_CONF=/path/https-only-apt.conf sh /run/https-only-apt.sh && export APT_CONFIG=/path/https-only-apt.conf
 	# Its sources are the caller's own and must be written as https:// (the check in tests/https-only-apt refuses http://).

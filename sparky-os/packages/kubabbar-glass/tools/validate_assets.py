@@ -31,7 +31,7 @@ def main():
                     assert {f"decoration{state}-{piece}" for state in ("", "-inactive") for piece in ("top", "topleft", "topright", "left", "center", "right", "bottom", "bottomleft", "bottomright")} <= set(ids)
                 rel = path.relative_to(ROOT).parts
                 if path.name == "panel-background.svg" and rel[:4] == ("share", "plasma", "desktoptheme", "kubabbar-glass"):
-                    # Sparky Black's level for the centre without a prefix (164/255, queue row 125); the solid and
+                    # Sparky Black's level for the centre without a prefix (164/255); the solid and
                     # opaque variants keep 91 percent (232/255)
                     want = 232 if {"solid", "opaque"} & set(rel) else 164
                     assert image.getpixel((20, 20))[3] == want, f"Panel centre alpha is not {want}/255: {path}"

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/28
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS: the +lc1 source of krita 1:6.0.4.1+dfsg-1+stereo3d2 (queue row 148, Krita's milestone 2: the depth
+# Sparky Stereo OS: the +lc1 source of krita 1:6.0.4.1+dfsg-1+stereo3d2 (Krita with the depth
 # layers), the successor of the staged 1:6.0.4.1+dfsg-1+stereo3d1+lc1 made by repo/lc-successor.py --in-place
 # --overlay: the predecessor's debian/ stays as it is (its changelog a byte identical suffix of the new one) but for this
 # tree's Lean Code toolkit and the overlay: the depth layers' three patches (series-stereo3d2) and their catalogue patch

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/25
 # Copyright 2026 under the GNU GPL3 License
-# NVIDIA's driver only where an NVIDIA graphics card is (ORDER 675): the card's step and nvidia-i386 on sysfs fixtures,
+# NVIDIA's driver only where an NVIDIA graphics card is: the card's step and nvidia-i386 on sysfs fixtures,
 # with doubles for apt-get, apt-cache, dpkg-query, dpkg, busctl and Hardware Setup; the edition's real engine keeps and
 # clears. The real apt on the real packages is the container proof beside it. Run as root in a throwaway container.
 #   nvidia-card.sh PATH/TO/sparky-stereo-hardware-recipe
@@ -127,7 +127,7 @@ image; card intel; touch "$T/purge.fail"
 run auto >/dev/null 2>&1; rc=$?
 check "apt fails: exit status 1, kept with the removal as its repair" "$rc:$(kept | cut -d' ' -f1)" "1:LOCAL122"
 
-# a purge plan that would install something is not a removal (ORDER 675, found on an A10): the machine's state there, no
+# a purge plan that would install something is not a removal (found on an A10): the machine's state there, no
 # card and no driver, i386 enabled, Debian's glx-diversions (of an NVIDIA driver once installed) pre-depending on
 # nvidia-installer-cleanup, which is Multi-Arch: foreign, so purging it puts its i386 copy in its place
 a10() {
@@ -192,7 +192,7 @@ check "nvidia-i386, the card gone: the kept problem is cleared" "$(i386kept)" 0
 out=$(i386 install 2>&1); rc=$?
 check "nvidia-i386 install by hand, no card: says so and installs nothing" "$rc:$(echo "$out" | grep -c 'has no NVIDIA graphics card'):$(grep -c ' install ' "$T/apt.calls")" "0:1:0"
 # nvidia-i386 reads its plan by every kind of line, not by its exit status alone: installing the 32-bit libraries removes
-# nothing, so a plan that would remove a package installs nothing and says which (continuation 3)
+# nothing, so a plan that would remove a package installs nothing and says which
 i386record() { record "$T/root/var/lib/sparky-stereo-problems/sparky-stereo-hardware_nvidia-i386.json" | cut -d' ' -f1; }
 image; echo i386 > "$T/foreign"; card nvidia 2504; echo glx-alternative-mesa > "$T/also"
 i386 install >/dev/null 2>&1; rc=$?

@@ -1,7 +1,7 @@
 #!/usr/bin/python3 -I
 # Created by Daniel Ramos (Capitain Jack) 2026/11/19
 # Copyright 2026 under the GNU GPL3 License
-"""The lab's own tests (ORDER 22): a planted failing row turns the run red; a row green on stock where red is expected
+"""The lab's own tests: a planted failing row turns the run red; a row green on stock where red is expected
 turns it red; a row that cannot run is SKIPPED and named, never PASS. Run: python3 -I tests/test_lab.py
 
 Rows with runner "local" run a shell line on the host and are allowed only by --allow-local, which only these tests use.

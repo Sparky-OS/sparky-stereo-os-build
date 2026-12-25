@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/29
 # Copyright 2026 under the GNU GPL3 License
-# Queue row 994: PowerDevil and its Power and Battery applet follow power-profiles-daemon when it restarts (three patches,
+# PowerDevil and its Power and Battery applet follow power-profiles-daemon when it restarts (three patches,
 # fork branch order994 of PowerDevil, on the published powerdevil 4:6.7.4-1+stereo3d4+lc1).
 # The shape is screensavers-links-96/build-job.sh's (skill edition-packaging, one patch on a predecessor).
 # Inside an isolated build container: /work owned scratch, /repo the published tree, /predecessor the predecessor's files,

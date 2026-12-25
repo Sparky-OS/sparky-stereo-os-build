@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sparky Stereo OS, queue row 692: build dreamchess 0.3.0-3+stereo3d1 through Lean Code, inside build.sh's container.
+# Build dreamchess 0.3.0-3+stereo3d1 through Lean Code, inside build.sh's container.
 # Created by Daniel Ramos (Capitain Jack) 2026/12/11. Copyright 2026 under the GNU GPL3 License.
 # /src holds Debian's dreamchess 0.3.0-3 source; /tools this recipe; /toolkit sparky-os; /repo the published edition.
 set -euo pipefail

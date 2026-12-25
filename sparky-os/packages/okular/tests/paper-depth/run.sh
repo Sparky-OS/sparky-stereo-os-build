@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright 2026 Daniel Campos Ramos
-# run.sh IMAGE RESULTS [ROLE] -- queue row 121's proof of paper depth: Okular's page view and Qt's print preview on Stereo
+# run.sh IMAGE RESULTS [ROLE] -- The proof of paper depth: Okular's page view and Qt's print preview on Stereo
 # KWin's virtual output 1920x1080, one fresh container and KWin session per case.
 #   IMAGE    an image with the packages under test installed by apt: Stereo KWin (kwin-wayland), libkscreen-bin, okular,
 #            qt6-base-dev, g++, python3-gi, python3-numpy, python3-pil, dbus

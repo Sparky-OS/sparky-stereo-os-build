@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/14
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, ORDER 576: builds the stereo layer and Dolphin whose 3D thumbnails are right at every scale, each
+# Builds the stereo layer and Dolphin whose 3D thumbnails are right at every scale, each
 # through Lean Code with the link and start gate (../depth-source/build.sh), after ../per-file-choice-551/round.sh:
 #   1. stereo-layer 1.18.1-1+lc1 from the fork clone (SPARKY_BUILD_PROFILES=nocheck: the package build runs no tests,
 #      and its test dependencies stay out of the build)

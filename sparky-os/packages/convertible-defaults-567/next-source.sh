@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/14
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, ORDER 567: the next +lc1 source of plasma-workspace or plasma-desktop with the panels that hide by
+# The next +lc1 source of plasma-workspace or plasma-desktop with the panels that hide by
 # themselves in tablet mode, after the way of ../per-file-choice-551/next-source.sh: the published +lc1 source unpacked;
 # this folder's patch appended to its series, and plasma-desktop's new translation patch last; the plain entry, then the Lean Code entry, on top of the published history (repo/lc-successor.py --in-place
 # --overlay), so the old changelog stays a byte identical suffix of the new one.
@@ -11,7 +11,7 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../../repo" && pwd)
 PKG=$1 DSC=$(readlink -f "$2") OUT=$3
-# the date of this source is its recipe's: SOURCE_DATE_EPOCH, else the last commit touching this folder (ORDER 421b)
+# the date of this source is its recipe's: SOURCE_DATE_EPOCH, else the last commit touching this folder
 SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(python3 "$REPO/reproducible.py" epoch "$HERE")}
 export SOURCE_DATE_EPOCH
 export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com

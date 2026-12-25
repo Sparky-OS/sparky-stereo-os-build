@@ -22,7 +22,7 @@ CONFIG = 'sparky-stereo-partnersrc'
 HELPER = '/usr/libexec/sparky-stereo-partners/install-engine'
 KINDS_DEFAULT = ['text', 'speech', 'image', '3d']
 ACCEPT = 'application/vnd.docker.distribution.manifest.v2+json'
-# the two local engines the page offers (Daniel's answer: "Ollama, with llama.cpp as the fallback", a path the person chooses)
+# the two local engines the page offers (Ollama first; llama.cpp is a path the person chooses)
 ENGINES = {
     'ollama': {'interface': 'ollama-local', 'unit': 'ollama.service', 'package': 'ollama', 'url': 'http://127.0.0.1:11434',
                'name': ('@item the local engine', 'Ollama'), 'problem': 'engine'},
@@ -58,7 +58,7 @@ except (ImportError, OSError):
 
 
 def keep(name, context, text, args):
-    """Said on standard error, and kept by the edition's one problems engine until it works (ORDER 350)."""
+    """Said on standard error, and kept by the edition's one problems engine until it works."""
     print(PACKAGE + ': ' + tr(context, text, *args), file=sys.stderr)
     if problems is None:
         print(PACKAGE + ': the problems engine is not installed, so this is not kept', file=sys.stderr)

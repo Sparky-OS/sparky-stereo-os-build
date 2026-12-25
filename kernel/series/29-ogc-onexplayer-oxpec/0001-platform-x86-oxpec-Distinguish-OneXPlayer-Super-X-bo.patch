@@ -15,7 +15,7 @@ Signed-off-by: Alexander Egorov <begeebe@gmail.com>
 (cherry picked from commit 7da0102aed5cd28c6a3eca6e0595aeedcfa2f8b9)
 
 OGC-tag: FROM-ML
-[ORDER 636: ported to v7.3.4: upstream 8b6c2c832 ("platform/x86: oxpec: Fix Apex charge limit control", Antheas Kapenekakis, 7.3.2) added the board oxp_apex and a "case oxp_apex:" after each "case oxp_g1_a:"; the port keeps this patch's rule, oxp_super_x at the end of the enum and "case oxp_super_x:" right after each of the ten "case oxp_g1_a:", so the Super X still behaves as the G1 AMD; the Apex-only charge cases are not G1 ones and get none. The changed lines are the original ones, only their context moved.]
+[ported to v7.3.4: upstream 8b6c2c832 ("platform/x86: oxpec: Fix Apex charge limit control", Antheas Kapenekakis, 7.3.2) added the board oxp_apex and a "case oxp_apex:" after each "case oxp_g1_a:"; the port keeps this patch's rule, oxp_super_x at the end of the enum and "case oxp_super_x:" right after each of the ten "case oxp_g1_a:", so the Super X still behaves as the G1 AMD; the Apex-only charge cases are not G1 ones and get none. The changed lines are the original ones, only their context moved.]
 ---
 --- a/drivers/platform/x86/oxpec.c
 +++ b/drivers/platform/x86/oxpec.c

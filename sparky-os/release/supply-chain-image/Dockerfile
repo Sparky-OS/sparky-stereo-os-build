@@ -1,4 +1,4 @@
-# The image the supply-chain tools run in (ORDER 394, 394b): Python, dpkg-dev and a virtual environment whose packages
+# The image the supply-chain tools run in: Python, dpkg-dev and a virtual environment whose packages
 # are installed by hash.
 # Build:  tools/https-only-build.sh --build-arg BASE=IMAGE -t NAME .   (IMAGE: an amd64 debian:testing pulled by digest)
 # git is not needed (the tools read files) and jsonschema was never imported, so neither is installed.

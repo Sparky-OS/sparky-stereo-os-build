@@ -138,8 +138,8 @@ plan_apply_phase() {
 	done
 }
 
-# The entries of the app center this plan installs (row 793; Daniel, 2026-12-17: "yes, include in our aptus, and enable auto
-# install with the hardware setup"): a plan line "entry<TAB>ID<TAB>..." runs the entry's own action, the one implementation of
+# The entries of the app center this plan
+# installs: a plan line "entry<TAB>ID<TAB>..." runs the entry's own action, the one implementation of
 # the maker's verified download (Stereo APTus: the maker's current release, its signature checked, nothing pinned here), and
 # the step is then read back like a package: installed, or named as failed and kept as a problem that the next run plans again.
 APP_CENTER_ENTRY=/usr/lib/sparky-aptus-stereo-appcenter/actions/entry
