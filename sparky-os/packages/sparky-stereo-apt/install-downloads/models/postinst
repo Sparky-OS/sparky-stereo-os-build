@@ -1,4 +1,7 @@
 #!/bin/sh
+# Sourced by a model package's postinst: it asks for the licence, then installs the files.
+# A yes given to the same licence texts and files is not asked for again (Debian Policy 3.9.1: "an upgrade should not ask the same questions
+# again"); other terms or files, no yes, and dpkg-reconfigure ask.
 set -eu
 profile=${DPKG_MAINTSCRIPT_PACKAGE:?}
 helper=/usr/lib/sparky-stereo-apt/model-profilectl
@@ -10,14 +13,44 @@ fi
 "$helper" plan "$profile" >&2
 if [ "$required" = 1 ]; then
     "$helper" terms "$profile" >/dev/null
-    db_set "$profile/consent" false
-    db_fset "$profile/licence" seen false
-    db_fset "$profile/consent" seen false
-    db_input critical "$profile/licence" || true
-    db_input critical "$profile/consent" || true
-    db_go || exit 1
+    state=$("$helper" consent "$profile" --previous "${2:-}")
+    db_get "$profile/consent"
+    answer=$RET
+    ask=yes
+    if [ "${DEBCONF_RECONFIGURE:-}" != 1 ]; then
+        case $state in
+            receipt) db_set "$profile/consent" true; ask=no ;;
+            # refused stores false and none has stored nothing: a yes found there was put there for this configuration (a preseed)
+            same|refused|none) [ "$answer" != true ] || ask=no ;;
+        esac
+    fi
+    if [ "$ask" = yes ]; then
+        db_set "$profile/consent" false
+        db_fset "$profile/licence" seen false
+        db_fset "$profile/consent" seen false
+        db_input critical "$profile/licence" || true
+        shown=yes
+        db_input critical "$profile/consent" || shown=no
+        db_go || db_set "$profile/consent" false
+        # nobody could answer a reconfiguration of the terms already accepted: the yes stands
+        if [ "$shown" = no ] && { [ "$state" = receipt ] || { [ "$state" = same ] && [ "$answer" = true ]; }; }; then
+            db_set "$profile/consent" true
+        fi
+    fi
     db_get "$profile/consent"
     if [ "$RET" != true ]; then
+        again=
+        case $state in same|receipt) again=--again ;; esac
+        if kept=$("$helper" refuse "$profile" --previous "${2:-}" $again); then
+            echo "$kept" >&2
+            db_x_loadtemplatefile /var/lib/dpkg/info/sparky-stereo-apt.templates sparky-stereo-apt
+            db_register sparky-install-models/kept "$profile/kept"
+            db_subst "$profile/kept" MESSAGE "$kept"
+            db_fset "$profile/kept" seen false
+            db_input critical "$profile/kept" || true
+            db_go || true
+            exit 0
+        fi
         "$helper" install "$profile"
         exit 1
     fi

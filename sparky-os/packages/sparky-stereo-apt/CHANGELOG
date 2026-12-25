@@ -1,4 +1,23 @@
 -------------------------------------------------------------------------------
+  Version 20261224.1408.1~sparky9~0 (2026-12-25)
+-------------------------------------------------------------------------------
+  * A model package's licence is asked for once. A yes is recorded with a
+    digest of the licence texts and of the files it was given to (name,
+    address, bytes, SHA-256); an update that changes neither asks nothing,
+    fetches nothing and no longer ends with the package half configured when
+    nobody is there to answer. A preseeded answer is not overwritten.
+  * Asked again: other licence texts or files, no yes, dpkg-reconfigure.
+    A model installed before consent was recorded counts as accepted when its
+    receipt matches the version it came from and its files are whole.
+  * New terms refused, or not answered, at an update: the model installed
+    earlier stays, the package is configured, and the person is told so and how
+    to be asked again, in debconf's front end and in apt's output, in ten
+    languages. A first install refused is as before.
+  * The size and the metered-connection notice are those of the files still
+    missing; with every file in place the plan says there is nothing to
+    download.
+
+-------------------------------------------------------------------------------
   Version 20261222.1323.1~sparky9~0 (2026-12-22)
 -------------------------------------------------------------------------------
   * The pins over the round after r1215a: the edition now

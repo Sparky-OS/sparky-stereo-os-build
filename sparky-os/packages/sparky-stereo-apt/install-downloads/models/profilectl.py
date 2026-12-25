@@ -81,14 +81,30 @@ def verified(path, artifact):
     return not path.is_symlink() and path.is_file() and path.stat().st_size == artifact['bytes'] and digest(path) == artifact['sha256']
 
 
-def describe(p):
-    print(words('plan', profile=p['title'], size=notice.human(p['download_bytes'])), flush=True)
+def absent(p):
+    """The files still to be fetched: what an update announces and transfers."""
+    root = Path(p['root'])
+    return [f for f in p['files'] if not verified(root / f['file'], f)]
+
+
+def describe(p, missing):
+    need = sum(f['bytes'] for f in missing)
+    print(words('plan', profile=p['title'], size=notice.human(need)) if missing else words('present', profile=p['title']), flush=True)
     print(words('purge', package=p['package']), flush=True)
-    for f in p['files']:
+    for f in missing:
         print(f"{f['file']}: {f['bytes']} | {f['sha256']} | {f['url']}", flush=True)
-    row = dict(package=p['package'], version=p['version'], size=p['download_bytes'], source=p['files'][0]['url'])
+    if not missing:
+        return
+    row = dict(package=p['package'], version=p['version'], size=need, source=missing[0]['url'])
     for line in notice.assess([row], question='not-asked')['text']:
         print(line, flush=True)
+
+
+def licence_body(licence):
+    body = (DATA / 'licences' / licence['file']).read_bytes()
+    if licence.get('sha256') and hashlib.sha256(body).hexdigest() != licence['sha256']:
+        raise ValueError(licence['file'] + ': SHA256')
+    return body
 
 
 def terms(p):
@@ -97,18 +113,93 @@ def terms(p):
         print(notes.get(notice.language(), notes['en']), flush=True)
     for licence in p['licences']:
         print(licence['name'] + '\n' + licence['url'], flush=True)
-        body = (DATA / 'licences' / licence['file']).read_bytes()
-        if licence.get('sha256') and hashlib.sha256(body).hexdigest() != licence['sha256']:
-            raise ValueError(licence['file'] + ': SHA256')
-        print(body.decode('utf-8'), flush=True)
+        print(licence_body(licence).decode('utf-8'), flush=True)
+
+
+def consented_to(p):
+    """What a yes is given to: the licence texts and the files. The package's version is not part of it, so an update that changes
+    neither asks nothing."""
+    subject = dict(licences=sorted(hashlib.sha256(licence_body(x)).hexdigest() for x in p['licences']),
+                   files=sorted([f['file'], f['url'], f['bytes'], f['sha256']] for f in p['files']))
+    return dict(digest=hashlib.sha256(json.dumps(subject, sort_keys=True).encode()).hexdigest(), root=p['root'], **subject)
+
+
+def read_json(folder, package):
+    path = STATE / folder / (package + '.json')
+    return json.loads(path.read_text()) if path.is_file() and not path.is_symlink() else {}
+
+
+def write_json(folder, package, record):
+    owned_directory(STATE / folder)
+    temp = STATE / folder / (package + '.json.new')
+    temp.write_text(json.dumps(record, indent=2) + '\n')
+    temp.chmod(0o644)
+    temp.replace(temp.with_suffix(''))
+
+
+def consent_state(p, previous):
+    """How an earlier answer stands towards this profile:
+    same: consent was recorded for these licence texts and files; receipt: installed before consent was recorded, from a profile
+    that differed in its version alone, with its files whole; changed: consent or an installation exists for other terms or files;
+    refused: these or other terms were refused since; none: nothing was installed."""
+    record = read_json('consents', p['package'])
+    if record.get('refused'):
+        return 'refused'
+    if record.get('accepted'):
+        return 'same' if record['accepted']['digest'] == consented_to(p)['digest'] else 'changed'
+    receipt = read_json('receipts', p['package'])
+    if not receipt:
+        return 'none'
+    return 'receipt' if from_receipt(p, receipt, previous) and not absent(p) else 'changed'
+
+
+def from_receipt(p, receipt, previous):
+    """Whether the receipt was written for this profile but for the version, the one configured before."""
+    return bool(previous) and receipt.get('profile_sha256') == profile_digest(dict(p, version=previous))
+
+
+def profile_digest(p):
+    return hashlib.sha256(json.dumps(p, sort_keys=True).encode()).hexdigest()
+
+
+def earlier_model(p, previous):
+    """Whether the model installed earlier is still on the disk: each accepted file by its size and SHA-256, or, for an installation
+    from before consent was recorded, each file its receipt names (a receipt holds no sums: this profile gives them where
+    it differs in its version alone)."""
+    accepted = read_json('consents', p['package']).get('accepted')
+    if accepted:
+        return all(verified(Path(accepted['root']) / name, dict(bytes=size, sha256=sum_)) for name, url, size, sum_ in accepted['files'])
+    receipt = read_json('receipts', p['package'])
+    if not receipt:
+        return False
+    if not receipt['files'] or from_receipt(p, receipt, previous):
+        return not absent(p)
+    paths = [Path(receipt['root']) / name for name in receipt['files']]
+    return all(path.is_file() and not path.is_symlink() for path in paths)
+
+
+def refuse(p, previous):
+    """A refusal, or no answer: with the earlier model whole, the package stays installed with it (0) and the refusal is recorded, so the
+    next update asks; without one, nothing was installed (1)."""
+    if not earlier_model(p, previous):
+        return 1
+    record = read_json('consents', p['package'])
+    record['refused'] = consented_to(p)['digest']
+    write_json('consents', p['package'], record)
+    return 0
 
 
 def install(p, consent):
-    describe(p)
-    terms(p)
+    missing = absent(p)
+    describe(p, missing)
+    if missing or not consent:
+        terms(p)
     if p['consent_required'] and not consent:
         print(words('declined'), file=sys.stderr)
         return 1
+    if p['consent_required']:
+        # recorded before the transfer: a download that fails is tried again without asking again
+        write_json('consents', p['package'], dict(accepted=consented_to(p)))
     root = owned_directory(p['root'])
     owned_directory(STATE / 'receipts')
     with (STATE / 'install.lock').open('a') as lock:
@@ -138,7 +229,7 @@ def install(p, consent):
                 owned_directory(path.parent)
                 if path.is_symlink() or (path.exists() and name not in owned):
                     raise PermissionError(str(path))
-            missing = [f for f in p['files'] if not verified(root / f['file'], f)]
+            missing = absent(p)
             need = sum(f['bytes'] for f in missing)
             if shutil.disk_usage(root).free < need + p.get('postprocess_disk_bytes', 0) + 128 * 1024 * 1024:
                 raise OSError('ENOSPC')
@@ -176,11 +267,8 @@ def install(p, consent):
                 target.replace(destination)
             receipt = dict(profile=p['package'], package=p['package'], group=p['group'], root=str(root),
                            files=[f['file'] for f in p['files'] if f['file'] not in unowned] + generated,
-                           profile_sha256=hashlib.sha256(json.dumps(p, sort_keys=True).encode()).hexdigest())
-            temp = STATE / 'receipts' / (p['package'] + '.json.new')
-            temp.write_text(json.dumps(receipt, indent=2) + '\n')
-            temp.chmod(0o644)
-            temp.replace(temp.with_suffix(''))
+                           profile_sha256=profile_digest(p))
+            write_json('receipts', p['package'], receipt)
             if p.get('postprocess'):
                 env = dict(os.environ, XDG_CONFIG_HOME=str(work / 'config'), XDG_CACHE_HOME=str(work / 'cache'))
                 subprocess.run(p['postprocess'], env=env, check=True)
@@ -232,17 +320,28 @@ def purge(identifier):
         purge_unlocked(identifier)
 
 
+def forget(identifier):
+    """The package's own purge forgets its consent, as debconf forgets the answer. Purging the application leaves it: debconf still holds
+    the answer then, and the record says what it was given to."""
+    if not re.fullmatch(r'[a-z0-9][a-z0-9-]*', identifier):
+        raise ValueError(identifier)
+    (STATE / 'consents' / (identifier + '.json')).unlink(missing_ok=True)
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('operation', choices=['plan', 'terms', 'install', 'purge', 'purge-group'])
+    parser.add_argument('operation', choices=['plan', 'terms', 'consent', 'refuse', 'install', 'purge', 'purge-group'])
     parser.add_argument('profile')
     parser.add_argument('--consented', action='store_true')
+    parser.add_argument('--previous', default='', help='the version configured before (consent, refuse)')
+    parser.add_argument('--again', action='store_true', help='the terms were shown again unchanged (refuse)')
     args = parser.parse_args()
-    if args.operation in ('install', 'purge', 'purge-group') and os.geteuid() != 0:
+    if args.operation in ('refuse', 'install', 'purge', 'purge-group') and os.geteuid() != 0:
         print(words('root'), file=sys.stderr)
         return 1
     if args.operation == 'purge':
         purge(args.profile)
+        forget(args.profile)
     elif args.operation == 'purge-group':
         for path in (STATE / 'receipts').glob('*.json'):
             if json.loads(path.read_text())['group'] == args.profile:
@@ -253,7 +352,13 @@ def main():
             print(words('consent', profile=p['title']))
             terms(p)
         elif args.operation == 'plan':
-            describe(p)
+            describe(p, absent(p))
+        elif args.operation == 'consent':
+            print(consent_state(p, args.previous))
+        elif args.operation == 'refuse':
+            if refuse(p, args.previous):
+                return 1
+            print(words('kept_again' if args.again else 'kept', profile=p['title'], package=p['package']))
         else:
             return install(p, args.consented)
     return 0

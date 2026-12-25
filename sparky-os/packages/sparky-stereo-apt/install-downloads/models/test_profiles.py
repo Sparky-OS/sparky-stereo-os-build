@@ -24,7 +24,7 @@ spec = importlib.util.spec_from_file_location('model_profiles',HERE/'profilectl.
 engine = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(engine)
 
-BODY = b'Our generated model-profile fixture, without third-party weights.\n'
+BODY = b'Our generated model-profile fixture, without third-party weights.\n'*20
 requests = []
 class Owner(BaseHTTPRequestHandler):
     def log_message(self,*args):
@@ -151,12 +151,32 @@ class Profiles(unittest.TestCase):
         p=copy.deepcopy(self.profile);p['files'][0]['file']='../escape'
         (engine.DATA/'profiles'/'sp501-fixture-a.json').write_text(json.dumps(p))
         with self.assertRaises(ValueError):engine.profile('sp501-fixture-a')
+    def announced(self,p):
+        """What plan says on a metered connection."""
+        out=io.StringIO()
+        with contextlib.redirect_stdout(out),unittest.mock.patch.object(engine.notice,'metered',return_value=('yes','yes')):engine.describe(p,engine.absent(p))
+        return out.getvalue()
+    def test_the_announcement_is_what_is_missing(self):
+        p=copy.deepcopy(self.profile);p['files'].append(dict(p['files'][0],file='second.bin'));p['download_bytes']*=2
+        first=self.announced(p);self.assertIn(engine.notice.human(2*len(BODY)),first);self.assertIn('metered',first)
+        self.assertEqual(self.install(p),0);(Path(p['root'])/'second.bin').unlink()
+        part=self.announced(p);self.assertIn(engine.notice.human(len(BODY)),part);self.assertNotIn(engine.notice.human(2*len(BODY)),part);self.assertNotIn('shared.bin',part)
+        self.assertEqual(self.install(p),0)
+        whole=self.announced(p);self.assertIn('nothing to download',whole);self.assertNotIn('metered',whole);self.assertNotIn('https://',whole)
+    def test_consent_covers_terms_and_files_and_not_the_version(self):
+        same=engine.consented_to(self.profile)['digest'];self.assertEqual(engine.consented_to(dict(self.profile,version='2',title='Other title'))['digest'],same)
+        for key,value in (('file','other.bin'),('url',self.url+'/other'),('bytes',1),('sha256','0'*64)):
+            p=copy.deepcopy(self.profile);p['files'][0][key]=value;self.assertNotEqual(engine.consented_to(p)['digest'],same,key)
+        (engine.DATA/'licences'/'fixture.txt').write_text('Our fixture: other terms.\n');self.assertNotEqual(engine.consented_to(self.profile)['digest'],same)
     def test_metered_notice_and_ten_languages(self):
         texts=json.loads((HERE/'messages.json').read_text())
         self.assertEqual(set(texts),{'en','pl','pt_BR','fr','de','es','ja','ko','zh_CN','zh_TW'})
         for code in texts:
             with unittest.mock.patch.dict(os.environ,{'LC_ALL':code+'.UTF-8'}):
                 self.assertIn('2997',engine.words('plan',profile='Fixture',size='2997 B'))
+                for key in texts['en']:
+                    self.assertTrue(texts[code][key]);self.assertTrue(code=='en' or texts[code][key]!=texts['en'][key],(code,key))
+                for key in ('kept','kept_again'):self.assertIn('sudo dpkg-reconfigure sp501-fixture-a',engine.words(key,profile='Fixture',package='sp501-fixture-a'))
                 report=engine.notice.assess([dict(package='sp501-fixture-a',version='1',size=len(BODY),source=self.url)],state=('yes','yes'))
                 self.assertTrue(report['announce']);self.assertEqual(report['state'],'yes')
                 self.assertIn(self.url,'\n'.join(report['text']))
