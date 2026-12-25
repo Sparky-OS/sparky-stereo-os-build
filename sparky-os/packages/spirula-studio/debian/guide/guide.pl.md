@@ -116,8 +116,8 @@ Trzy ustawienia równoważą szczegółowość i pamięć wideo:
 Kliknij **Start Training** (Rozpocznij trening).
 Po zakończeniu treningu Spirula Studio automatycznie zapisuje pliki `<run>.ply` (gotowy model splatów) i `<run>.tar` w folderze nazwanym jak przebieg wewnątrz **Output folder**, bez osobnego kroku eksportu.
 
-![Ekran modułu treningowego po domyślnym treningu liczącym 30 000 kroków: w oknie widać wytrenowaną kaczkę ze splatów 3D, a poniżej pasek pamięci wideo z wartościami 0.41 / 1.03 / 12.00 GiB.](pictures/05-trainer-after-training-vram-bar.png)
-*Moduł treningowy po domyślnym treningu liczącym 30 000 kroków: wytrenowany obiekt ze splatów w 3D view, a poniżej pasek pamięci wideo (0.41 / 1.03 / 12.00 GiB). Podczas treningu obok paska widać wskaźnik OOM risk, czyli ryzyko, że zabraknie pamięci wideo.*
+![Ekran modułu treningowego po domyślnym treningu liczącym 30 000 kroków: w oknie widać wytrenowaną kaczkę ze splatów 3D, a poniżej pasek pamięci wideo z wartościami 0.41 / 1.12 / 12.00 GiB.](pictures/05-trainer-after-training-vram-bar.png)
+*Moduł treningowy po domyślnym treningu liczącym 30 000 kroków: wytrenowany obiekt ze splatów w 3D view, a poniżej pasek pamięci wideo (0.41 / 1.12 / 12.00 GiB). Podczas treningu obok paska widać wskaźnik OOM risk, czyli ryzyko, że zabraknie pamięci wideo.*
 
 ## Ocena wyniku i poprawa słabej geometrii
 

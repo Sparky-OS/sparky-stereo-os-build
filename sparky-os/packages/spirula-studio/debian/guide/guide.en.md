@@ -115,8 +115,8 @@ Three settings balance detail against video memory:
 Click **Start Training**.
 When training ends, Spirula Studio saves `<run>.ply` (the finished splat model) and `<run>.tar` automatically in a folder named for the run inside **Output folder**, with no export step.
 
-![Trainer screen after the default training of 30,000 steps showing the trained 3D splat duck in the viewport and, below it, the video memory bar at 0.41 / 1.03 / 12.00 GiB.](pictures/05-trainer-after-training-vram-bar.png)
-*The Trainer after the default training of 30,000 steps, showing the trained splat in 3D view and the video memory bar (0.41 / 1.03 / 12.00 GiB) underneath. While training runs, OOM risk stands beside the bar: how likely the training is to run out of video memory.*
+![Trainer screen after the default training of 30,000 steps showing the trained 3D splat duck in the viewport and, below it, the video memory bar at 0.41 / 1.12 / 12.00 GiB.](pictures/05-trainer-after-training-vram-bar.png)
+*The Trainer after the default training of 30,000 steps, showing the trained splat in 3D view and the video memory bar (0.41 / 1.12 / 12.00 GiB) underneath. While training runs, OOM risk stands beside the bar: how likely the training is to run out of video memory.*
 
 ## Reading the result and fixing poor geometry
 

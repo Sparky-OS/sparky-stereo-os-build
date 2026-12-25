@@ -115,8 +115,8 @@ Trois réglages équilibrent le niveau de détail et la mémoire vidéo :
 Cliquez sur **Lancer l'entraînement**.
 Une fois l'entraînement terminé, Spirula Studio enregistre automatiquement `<run>.ply` (le modèle de splats terminé) et `<run>.tar` dans un dossier portant le nom de l'exécution à l'intérieur de **Dossier de sortie**, sans étape d'exportation.
 
-![Écran de l'atelier après l'entraînement par défaut de 30 000 étapes, montrant le canard en splats 3D dans la vue et, en dessous, la barre de mémoire vidéo à 0.41 / 1.03 / 12.00 GiB.](pictures/05-trainer-after-training-vram-bar.png)
-*L'atelier après l'entraînement par défaut de 30 000 étapes, montrant le splat entraîné dans la Vue 3D et, en dessous, la barre de mémoire vidéo (0.41 / 1.03 / 12.00 GiB). Pendant l'entraînement, le risque de saturation s'affiche à côté de la barre.*
+![Écran de l'atelier après l'entraînement par défaut de 30 000 étapes, montrant le canard en splats 3D dans la vue et, en dessous, la barre de mémoire vidéo à 0.41 / 1.12 / 12.00 GiB.](pictures/05-trainer-after-training-vram-bar.png)
+*L'atelier après l'entraînement par défaut de 30 000 étapes, montrant le splat entraîné dans la Vue 3D et, en dessous, la barre de mémoire vidéo (0.41 / 1.12 / 12.00 GiB). Pendant l'entraînement, le risque de saturation s'affiche à côté de la barre.*
 
 ## Lire le résultat et corriger une géométrie médiocre
 

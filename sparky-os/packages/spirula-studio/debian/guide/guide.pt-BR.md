@@ -115,8 +115,8 @@ Três configurações equilibram detalhe e memória de vídeo:
 Clique em **Iniciar o treinamento**.
 Quando o treinamento termina, o Spirula Studio salva `<run>.ply` (o modelo de splats pronto) e `<run>.tar` automaticamente em uma pasta com o nome da execução dentro de **Pasta de saída**, sem etapa de exportação.
 
-![Tela do treinador após o treinamento padrão de 30.000 passos, mostrando o pato em splats 3D na vista e, abaixo, a barra de memória de vídeo em 0.41 / 1.03 / 12.00 GiB.](pictures/05-trainer-after-training-vram-bar.png)
-*O treinador após o treinamento padrão de 30.000 passos, exibindo o splat treinado na Vista 3D e, abaixo, a barra de memória de vídeo (0.41 / 1.03 / 12.00 GiB). Durante o treinamento, o risco de falta de memória aparece ao lado da barra.*
+![Tela do treinador após o treinamento padrão de 30.000 passos, mostrando o pato em splats 3D na vista e, abaixo, a barra de memória de vídeo em 0.41 / 1.12 / 12.00 GiB.](pictures/05-trainer-after-training-vram-bar.png)
+*O treinador após o treinamento padrão de 30.000 passos, exibindo o splat treinado na Vista 3D e, abaixo, a barra de memória de vídeo (0.41 / 1.12 / 12.00 GiB). Durante o treinamento, o risco de falta de memória aparece ao lado da barra.*
 
 ## Lendo o resultado e corrigindo geometria fraca
 

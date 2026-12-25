@@ -115,8 +115,8 @@ Drei Einstellungen bestimmen das Gleichgewicht zwischen Detailreichtum und Grafi
 Klicken Sie auf **Training starten**.
 Nach dem Training speichert Spirula Studio `<run>.ply` (das fertige Splat-Modell) und `<run>.tar` automatisch in einem nach dem Lauf benannten Unterordner im **Ausgabeordner**, ohne eigenen Exportschritt.
 
-![Trainer-Ansicht nach dem Standardtraining mit 30.000 Schritten, mit der trainierten 3D-Splat-Ente im Ansichtsfenster und der Grafikspeicherleiste darunter bei 0.41 / 1.03 / 12.00 GiB.](pictures/05-trainer-after-training-vram-bar.png)
-*Der Trainer nach dem Standardtraining mit 30.000 Schritten: der trainierte Splat in der 3D-Ansicht, darunter die Grafikspeicherleiste (0.41 / 1.03 / 12.00 GiB). Während das Training läuft, steht neben der Leiste das OOM-Risiko: wie wahrscheinlich es ist, dass der Grafikspeicher nicht ausreicht.*
+![Trainer-Ansicht nach dem Standardtraining mit 30.000 Schritten, mit der trainierten 3D-Splat-Ente im Ansichtsfenster und der Grafikspeicherleiste darunter bei 0.41 / 1.12 / 12.00 GiB.](pictures/05-trainer-after-training-vram-bar.png)
+*Der Trainer nach dem Standardtraining mit 30.000 Schritten: der trainierte Splat in der 3D-Ansicht, darunter die Grafikspeicherleiste (0.41 / 1.12 / 12.00 GiB). Während das Training läuft, steht neben der Leiste das OOM-Risiko: wie wahrscheinlich es ist, dass der Grafikspeicher nicht ausreicht.*
 
 ## Das Ergebnis prüfen und schwache Geometrie verbessern
 
