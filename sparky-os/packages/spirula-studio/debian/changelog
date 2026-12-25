@@ -1,3 +1,16 @@
+spirula-studio (2026.11.12-1+stereo3d13) UNRELEASED; urgency=medium
+
+  * Start in 3D once for an account whose settings file holds the "off" that
+    earlier versions wrote by themselves at every exit; from then on the file
+    marks the value as the person's choice, and it is kept.
+  * Write a failure to open the guide to the log when it is known, saying that
+    the page's path will be copied when the window is next in front. Log an
+    opener whose result was lost. Tell two failures one after the other, each
+    with its own page.
+  * No runtime dependency changes.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Fri, 25 Dec 2026 09:17:16 +0000
+
 spirula-studio (2026.11.12-1+stereo3d12) UNRELEASED; urgency=medium
 
   * Start in 3D: "Enable 3D" is on for a new account, and a saved choice is
