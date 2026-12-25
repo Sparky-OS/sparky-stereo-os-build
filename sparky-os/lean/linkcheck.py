@@ -203,18 +203,37 @@ def shared_object(path):
         and not re.search(r'\(FLAGS_1\)\s+Flags:.*\bPIE\b', out)
 
 
-def program_exports(debs, directory, check_space=None):
-    """({(package file, program path): its defined dynamic symbols}, {private directory: the defined dynamic symbols
-    of the shared objects there}) for the packages. A plugin in a private directory takes the symbols it leaves
-    undefined from the program that loads it and from the plugins loaded before it: QEMU's ui-gtk.so from
+def named_library_symbols(path, root, arch, cache):
+    """The defined dynamic symbols of the libraries the program at `path` names (NEEDED), read from the qualified
+    root. The loader puts them in the global scope with the program's own, so a module the program opens finds them
+    although it names no library itself: QEMU's hw-usb-host.so takes g_free from the GLib that qemu-system-x86_64
+    names. A library the root does not hold supplies nothing here, so what only it could supply stays a finding."""
+    symbols = set()
+    for name in needed(path):
+        if name not in cache:
+            found = [archive.rooted(root, f'{where}/{MULTIARCH[arch]}/{name}') for where in ('/usr/lib', '/lib')
+                     ] if arch in MULTIARCH else []
+            library = next((item for item in found if item.is_file()), None)
+            out = probe(['nm', '-D', '--defined-only', str(library)], 'exported symbols', library, 60) if library else ''
+            # a versioned name is printed as NAME@@VERSION
+            cache[name] = {line.split()[-1].split('@')[0] for line in out.splitlines() if len(line.split()) >= 3}
+        symbols |= cache[name]
+    return symbols
+
+
+def program_exports(debs, directory, check_space=None, root=None, arch=None):
+    """({(package file, program path): its defined dynamic symbols, with those of the libraries it names when `root`
+    holds them (named_library_symbols)}, {private directory: the defined dynamic symbols of the shared objects
+    there}) for the packages. A plugin in a private directory takes the symbols it leaves undefined from the program
+    that loads it, from the libraries that program names and from the plugins loaded before it: QEMU's ui-gtk.so from
     qemu-system-x86_64 (linked with --export-dynamic) and from ui-opengl.so of the same directory, which QEMU's
-    module loader opens first; the loader trace of the plugin alone cannot see either."""
-    programs, plugins = {}, {}
+    module loader opens first; the loader trace of the plugin alone cannot see any of them."""
+    programs, plugins, libraries = {}, {}, {}
     for deb in debs:
-        with tempfile.TemporaryDirectory(prefix='programs-', dir=directory) as root:
-            extract(deb, root, check_space)
-            for path in elf_files(root):
-                rel = '/' + str(path.relative_to(root))
+        with tempfile.TemporaryDirectory(prefix='programs-', dir=directory) as tree:
+            extract(deb, tree, check_space)
+            for path in elf_files(tree):
+                rel = '/' + str(path.relative_to(tree))
                 library = shared_object(path)
                 if library and system_library_dir(str(Path(rel).parent)):
                     continue
@@ -225,16 +244,18 @@ def program_exports(debs, directory, check_space=None):
                 if library:
                     plugins.setdefault(str(Path(rel).parent), set()).update(symbols)
                 else:
-                    programs[(Path(deb).name, rel)] = symbols
+                    programs[(Path(deb).name, rel)] = symbols | (
+                        named_library_symbols(path, root, arch, libraries) if root else set())
     return programs, plugins
 
 
 def supplied_by_programs(name, items, before, programs, plugins):
     """The programs of this build that supply the plugin `name` its new undefined `items`, or [].
     Only a shared object outside the system library directories, whose previous build already left symbols to its
-    program, counts as a plugin. What a program supplies it is its own exports and those of this build's shared
-    objects in the plugin's directory; its programs are the executables that, so counted, supply every symbol the
-    previous build left undefined, and each of them must supply every new one too. Anything else stays a finding.
+    program, counts as a plugin. What a program supplies it is its own exports, those of the libraries it names and
+    those of this build's shared objects in the plugin's directory; its programs are the executables that, so
+    counted, supply every symbol the previous build left undefined, and each of them must supply every new one too.
+    Anything else stays a finding.
     A file whose previous build left symbols undefined is a shared object (compare() asks only for those),
     whatever its name: an Octave function (`*.oct`) counts as a plugin as a `*.so` module does."""
     if system_library_dir(str(Path(name).parent)):
@@ -558,7 +579,8 @@ def compare(new_deb, previous_deb=None, extra_dirs=(), qualified=None, previous_
                 if kind == 'undefined' and name in old_shared:
                     if programs is None and any(k == 'undefined' and rel == name for (rel, k, _) in before):
                         programs, plugins = program_exports(dict.fromkeys([Path(new_deb)] + [Path(d) for d in siblings]),
-                                                            qualified.directory, qualified.owner.ensure_space)
+                                                            qualified.directory, qualified.owner.ensure_space,
+                                                            qualified.root, qualified.arch)
                     hosts = supplied_by_programs(name, items, before, programs or {}, plugins or {})
                 if hosts:
                     named = ', '.join(f'{program} ({deb})' for deb, program in hosts[:2]) + \

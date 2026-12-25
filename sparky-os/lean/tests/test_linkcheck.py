@@ -532,6 +532,48 @@ def test_a_system_library_new_import_still_blocks_with_a_program(tmp_path):
                         siblings=[host('1+lc1'), gl('1+lc1')], previous_siblings=[gl('1')])
 
 
+def _plugin_library_case(tmp_path, linked=True):
+    """The shape of QEMU's hw-usb-host.so: a module that names no library calls a function of a library (GLib's
+    g_free) that the program loading it names, and the new build calls one more function of the program."""
+    from lean.tests.archive_fixtures import signed_archive, deb
+    (tmp_path / 'lib.c').write_text('int lib_free(void) { return 4; }\n')
+    (tmp_path / 'host.c').write_text('int lib_free(void);\nint host_old(void) { return 1; }\nint host_new(void) { return 2; }\n'
+                                     'int main(void) { return %s; }\n' % ('lib_free() - 4' if linked else '0'))
+    (tmp_path / 'usb1.c').write_text('int host_old(void);\nint lib_free(void);\nint usb(void) { return host_old() + lib_free(); }\n')
+    (tmp_path / 'usb2.c').write_text('int host_old(void);\nint host_new(void);\nint lib_free(void);\n'
+                                     'int usb(void) { return host_old() + host_new() + lib_free(); }\n')
+    subprocess.run(['gcc', '-shared', '-fPIC', '-Wl,-soname,libdemofree.so.1', '-o', str(tmp_path / 'libdemofree.so.1'),
+                    str(tmp_path / 'lib.c')], check=True)
+    subprocess.run(['gcc', '-rdynamic', '-o', str(tmp_path / 'host'), str(tmp_path / 'host.c'), '-Wl,--as-needed',
+                    str(tmp_path / 'libdemofree.so.1')], check=True)
+    for out in ('usb1', 'usb2'):
+        subprocess.run(['gcc', '-shared', '-fPIC', '-o', str(tmp_path / f'{out}.so'), str(tmp_path / f'{out}.c')], check=True)
+    context = archive.Archive(signed_archive(tmp_path / 'archive'), tmp_path / 'scratch', 'amd64')
+
+    def common(version, module):
+        return deb(tmp_path / f'common-{version}', 'demo-common', version, depends='libc6, demo-libfree',
+                   files={'usr/lib/x86_64-linux-gnu/demo/hw-usb-host.so': tmp_path / module})
+    library = deb(tmp_path / 'libfree', 'demo-libfree', '1', depends='libc6',
+                  files={'usr/lib/x86_64-linux-gnu/libdemofree.so.1': tmp_path / 'libdemofree.so.1'})
+    host = deb(tmp_path / 'host-deb', 'demo-system', '1+lc1', depends='libc6, demo-libfree',
+               files={'usr/bin/demo-system': tmp_path / 'host'})
+    return context, common, library, host
+
+
+def test_a_plugin_whose_old_imports_come_from_a_library_its_program_names_is_a_note(tmp_path):
+    context, common, library, host = _plugin_library_case(tmp_path)
+    notes = linkcheck.check(common('1+lc1', 'usb2.so'), previous_deb=common('1', 'usb1.so'), archive_context=context,
+                            siblings=[host, library], previous_siblings=[library])
+    assert any('hw-usb-host.so: 1 new symbols left to the programs that load it' in n and 'host_new' in n for n in notes), notes
+
+
+def test_a_plugin_whose_program_does_not_name_the_library_still_blocks(tmp_path):
+    context, common, library, host = _plugin_library_case(tmp_path, linked=False)
+    with pytest.raises(package.Invalid, match='1 new undefined: host_new'):
+        linkcheck.check(common('1+lc1', 'usb2.so'), previous_deb=common('1', 'usb1.so'), archive_context=context,
+                        siblings=[host, library], previous_siblings=[library])
+
+
 def _octave_case(tmp_path):
     """Octave's shape: its functions are shared objects named `*.oct` in Octave's own directory (which ends in
     `-linux-gnu` without being a system library directory), built without Octave's libraries in NEEDED (Debian's octave
