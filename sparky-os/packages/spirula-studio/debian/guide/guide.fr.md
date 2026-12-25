@@ -69,7 +69,7 @@ Spirula Studio peut choisir automatiquement l'image la plus nette dans chaque co
 ## Importer les images dans Spirula Studio
 
 ![Fenêtre d'accueil de Spirula Studio affichant les sept boutons de démarrage à gauche et les onglets de la liste Récents à droite.](pictures/01-first-window.png)
-*La première fenêtre de Spirula Studio, avec ses sept boutons de démarrage, notamment Ouvrir un exemple... (Open an example...) et Créer un jeu de données à partir de photos ou d'une vidéo… (Create Dataset from Photos or Video...) ; Comment capturer une scène pour Spirula Studio (How to capture a scene for Spirula Studio) ouvre ce guide.*
+*La première fenêtre de Spirula Studio, avec ses sept boutons de démarrage, notamment Ouvrir un exemple... (Open an example...) et Créer un jeu de données à partir de photos ou d'une vidéo… (Create Dataset from Photos or Video...) ; le bouton Comment capturer une scène pour Spirula Studio (How to capture a scene for Spirula Studio) ouvre ce guide.*
 
 1. Ouvrez Spirula Studio et cliquez sur **Créer un jeu de données à partir de photos ou d'une vidéo…** (ou **Fichier > Nouveau jeu de données…**).
 2. Cliquez sur **Ajouter des photos…** pour un dossier de photos, ou sur **Ajouter une vidéo…** pour des clips.
@@ -85,8 +85,8 @@ Spirula Studio peut choisir automatiquement l'image la plus nette dans chaque co
 ![Écran Nouveau jeu de données avec un dossier de photos et un clip vidéo à gauche, l'aperçu vidéo avec ses poignées de découpe à droite et Images conservées : environ 16 en dessous.](pictures/02-new-dataset-photos-and-video.png)
 *L'écran Nouveau jeu de données avec un dossier de photos et une vidéo ajoutés, l'aperçu avec ses poignées de découpe, le champ de cadence 2 fps et l'indication Images conservées : environ 16 (Frames kept: about 16).*
 
-![Jeu de données terminé dans l'onglet Modèle montrant 24 caméras placées sur 24 disposées en anneau autour de 12 606 points épars, avec Ouvrir dans l'atelier en bas à gauche.](pictures/03-dataset-model-tab.png)
-*Un jeu de données terminé dans l'onglet Modèle : les 24 caméras placées forment un anneau régulier autour des points épars, prêt pour Ouvrir dans l'atelier (Open in Trainer).*
+![Jeu de données terminé dans l'onglet Modèle montrant 24 caméras placées sur 24 disposées en anneau autour de 12 606 points épars, la vue reculée pour montrer l'anneau entier, avec Ouvrir dans l'atelier en bas à gauche.](pictures/03-dataset-model-tab.png)
+*Un jeu de données terminé dans l'onglet Modèle, la vue reculée avec la molette de la souris pour montrer l'anneau entier : les 24 caméras placées forment un anneau régulier autour des points épars, prêt pour Ouvrir dans l'atelier (Open in Trainer).*
 
 ## Entraîner la scène
 
@@ -115,7 +115,7 @@ Trois réglages équilibrent le niveau de détail et la mémoire vidéo :
 Cliquez sur **Lancer l'entraînement**.
 Une fois l'entraînement terminé, Spirula Studio enregistre automatiquement `<run>.ply` (le modèle de splats terminé) et `<run>.tar` dans un dossier portant le nom de l'exécution à l'intérieur de **Dossier de sortie**, sans étape d'exportation.
 
-![Écran de l'atelier après l'entraînement par défaut de 30 000 étapes montrant le canard en splats 3D dans la vue et, en dessous, la barre de mémoire vidéo à 0.41 / 1.03 / 12.00 GiB.](pictures/05-trainer-after-training-vram-bar.png)
+![Écran de l'atelier après l'entraînement par défaut de 30 000 étapes, montrant le canard en splats 3D dans la vue et, en dessous, la barre de mémoire vidéo à 0.41 / 1.03 / 12.00 GiB.](pictures/05-trainer-after-training-vram-bar.png)
 *L'atelier après l'entraînement par défaut de 30 000 étapes, montrant le splat entraîné dans la Vue 3D et, en dessous, la barre de mémoire vidéo (0.41 / 1.03 / 12.00 GiB). Pendant l'entraînement, le risque de saturation s'affiche à côté de la barre.*
 
 ## Lire le résultat et corriger une géométrie médiocre
@@ -136,7 +136,7 @@ Passez à **Images** pour comparer **Photo** et **Rendu** avec **Images séparé
 Si les surfaces paraissent creuses, déformées ou bruitées :
 
 - Montez **Suppression des artefacts flottants** (par défaut `désactivé (off)`) à `léger (mild)` ou `modéré (moderate)` ; réservez `fort (strong)` au bruit tenace, car il peut adoucir les détails fins.
-- Sur l'écran du jeu de données, cochez **Estimer profondeur et normales** pour les **Cartes de normales** (orientation des surfaces) et éventuellement les **Cartes de profondeur** (distance des surfaces), avec **MoGe-2 moyen** comme **Modèle de géométrie**. La première fois, **Obtenir le modèle de géométrie** ouvre la fiche de ce modèle dans le centre d'applications, qui montre la taille puis la licence avant tout téléchargement. Cliquez ensuite sur **Compléter le jeu de données**, puis relancez l'entraînement avec **Utiliser les cartes de normales du jeu de données** (et éventuellement **Utiliser les cartes de profondeur du jeu de données**) coché.
+- Sur l'écran du jeu de données, cochez **Estimer profondeur et normales** pour les **Cartes de normales** (orientation des surfaces) et éventuellement les **Cartes de profondeur** (distance des surfaces), avec **MoGe-2 moyen** comme **Modèle de géométrie**. La première fois, cliquez sur **Obtenir le modèle de géométrie** : le centre d'applications s'ouvre sur la fiche de ce modèle, où vous voyez la taille puis la licence avant tout téléchargement. Installez-y le modèle et revenez dans Spirula Studio. Cliquez ensuite sur **Compléter le jeu de données**, puis relancez l'entraînement avec **Utiliser les cartes de normales du jeu de données** (et éventuellement **Utiliser les cartes de profondeur du jeu de données**) coché.
 - Ouvrez **Modifier la reconstruction** sur l'écran du jeu de données si des caméras isolées ont dérivé hors de la trajectoire.
 
 ## Voir le résultat en 3D
@@ -154,9 +154,9 @@ Une fois **Activer la 3D** coché, **Largeur de rendu par œil** (par défaut `1
 
 ## Aller plus loin
 
-- **Vidéos à 360 degrés :** choisissez **Caméra 360 (360-camera)** sous **Préréglage** sur les deux écrans, pour un fichier `.360` de GoPro sélectionnez **Vues en perspective** ou **Panorama équirectangulaire** sous **Déplier en (vidéo 360)** et masquez la personne qui filme.
-- **Masquer des objets mobiles ou un plateau tournant :** cochez **Retirer les objets mobiles ou indésirables** (avec **Cacher aussi les zones masquées à la reconstruction** coché), cliquez sur **Obtenir le modèle** (il ouvre dans le centre d'applications la fiche du modèle de masquage puis, si vous cliquez de nouveau une fois ce modèle installé, celle du modèle qui trouve ce que vous nommez ; chaque fiche montre la taille puis la licence avant tout téléchargement), faites un essai avec **Essayer le masque…**, corrigez les manques dans **Corriger les masques** (**Plume** et **Propager**) et choisissez **Ignorer les gêneurs** ou **Détourer l'arrière-plan** sous **Mode de masque**.
-- **Points de départ plus denses :** cochez **Activer la reconstruction dense** et, la première fois, cliquez sur **Obtenir le modèle d'appariement dense** (il ouvre la fiche de ce modèle dans le centre d'applications, qui montre la taille puis la licence avant tout téléchargement) ; cliquez ensuite sur **Créer le jeu de données** ou **Compléter le jeu de données** et laissez **Points de départ** sur **Nuage dense** dans l'atelier.
+- **Vidéos à 360 degrés :** choisissez **Caméra 360 (360-camera)** sous **Préréglage** sur les deux écrans. La personne qui tient la caméra apparaît sur toutes les images à 360 degrés ; masquez-la donc toujours : sur l'écran du jeu de données, ce préréglage coche déjà **Retirer les objets mobiles ou indésirables** et inscrit les personnes sous **Ce qu'il faut retirer** ; le point suivant explique comment obtenir les modèles nécessaires. Pour un fichier `.360` de GoPro uniquement, sélectionnez en plus **Vues en perspective** ou **Panorama équirectangulaire** sous **Déplier en (vidéo 360)**.
+- **Masquer des objets mobiles ou un plateau tournant :** cochez **Retirer les objets mobiles ou indésirables** (avec **Cacher aussi les zones masquées à la reconstruction** coché). Il faut pour cela deux modèles. La première fois, cliquez sur **Obtenir le modèle** : le centre d'applications s'ouvre sur la fiche du modèle de masquage. Installez-le, revenez et cliquez de nouveau sur **Obtenir le modèle** : la seconde fiche est celle du modèle qui trouve les choses par leur nom. Pour chacun, vous voyez la taille puis la licence avant tout téléchargement. Saisissez ensuite en anglais, sous **Ce qu'il faut retirer**, ce qui doit être masqué, et vérifiez le résultat avec **Essayer le masque…**. Corrigez les manques dans **Corriger les masques** (**Plume** et **Propager**) et choisissez **Ignorer les gêneurs** ou **Détourer l'arrière-plan** sous **Mode de masque**.
+- **Points de départ plus denses :** cochez **Activer la reconstruction dense**. La première fois, cliquez sur **Obtenir le modèle d'appariement dense** : le centre d'applications s'ouvre sur la fiche de ce modèle, où vous voyez la taille puis la licence avant tout téléchargement. Installez-y le modèle et revenez. Cliquez ensuite sur **Créer le jeu de données** ou **Compléter le jeu de données** et laissez **Points de départ** sur **Nuage dense** dans l'atelier.
 - **Mettre en pause et reprendre :** utilisez **Pause** pour inspecter, ou **Arrêter** puis **Arrêter et enregistrer** pour reprendre plus tard via **Fichier > Reprendre l'entraînement…**.
 
 ## Crédits

@@ -83,11 +83,11 @@ Spirula Studio potrafi automatycznie wybrać najostrzejszą klatkę z każdego k
 9. Kliknij **Create Dataset** (Utwórz zbiór danych) i poczekaj na zakończenie rekonstrukcji.
 10. Sprawdź zakładki **Frames** (Klatki), **Sharpness** (Ostrość, tylko dla wideo), **Features** (Punkty cech), **Match map** (Mapa dopasowań) i **Model** pod kątem płynnej ścieżki kamer, a następnie kliknij **Open in Trainer** (Otwórz w module treningowym).
 
-![Ekran New Dataset (Nowy zbiór danych) z dodanym folderem zdjęć i klipem wideo po lewej, podglądem wideo z uchwytami przycinania po prawej oraz napisem Frames kept: about 16 poniżej.](pictures/02-new-dataset-photos-and-video.png)
+![Ekran New Dataset (Nowy zbiór danych) z dodanym folderem zdjęć i klipem wideo po lewej, podglądem wideo z uchwytami przycinania po prawej oraz napisem Frames kept: about 16 (zachowane klatki: około 16) poniżej.](pictures/02-new-dataset-photos-and-video.png)
 *Ekran nowego zbioru danych (New Dataset) z dodanym folderem zdjęć i wideo, podglądem z uchwytami przycinania, polem tempa 2 fps oraz wskaźnikiem zachowanych klatek Frames kept: about 16.*
 
-![Gotowy zbiór danych w zakładce Model pokazujący 24 z 24 umieszczonych kamer ułożonych w pierścień wokół 12 606 punktów początkowych, z przyciskiem Open in Trainer w lewym dolnym rogu.](pictures/03-dataset-model-tab.png)
-*Gotowy zbiór danych w zakładce Model: 24 umieszczone kamery tworzą równy pierścień wokół punktów początkowych, gotowy do otwarcia przyciskiem Open in Trainer.*
+![Gotowy zbiór danych w zakładce Model pokazujący 24 z 24 umieszczonych kamer ułożonych w pierścień wokół 12 606 punktów początkowych, z widokiem oddalonym tak, by było widać cały pierścień, i z przyciskiem Open in Trainer w lewym dolnym rogu.](pictures/03-dataset-model-tab.png)
+*Gotowy zbiór danych w zakładce Model, z widokiem oddalonym kółkiem myszy tak, by było widać cały pierścień: 24 umieszczone kamery tworzą równy pierścień wokół punktów początkowych, gotowy do otwarcia przyciskiem Open in Trainer.*
 
 ## Trening sceny
 
@@ -116,8 +116,8 @@ Trzy ustawienia równoważą szczegółowość i pamięć wideo:
 Kliknij **Start Training** (Rozpocznij trening).
 Po zakończeniu treningu Spirula Studio automatycznie zapisuje pliki `<run>.ply` (gotowy model splatów) i `<run>.tar` w folderze nazwanym jak przebieg wewnątrz **Output folder**, bez osobnego kroku eksportu.
 
-![Ekran modułu treningowego po domyślnym treningu z 30 000 kroków: w oknie widać wytrenowaną kaczkę ze splatów 3D, a poniżej pasek pamięci wideo z wartościami 0.41 / 1.03 / 12.00 GiB.](pictures/05-trainer-after-training-vram-bar.png)
-*Moduł treningowy po domyślnym treningu z 30 000 kroków: wytrenowany obiekt ze splatów w 3D view, a poniżej pasek pamięci wideo (0.41 / 1.03 / 12.00 GiB). Podczas treningu obok paska widać OOM risk.*
+![Ekran modułu treningowego po domyślnym treningu liczącym 30 000 kroków: w oknie widać wytrenowaną kaczkę ze splatów 3D, a poniżej pasek pamięci wideo z wartościami 0.41 / 1.03 / 12.00 GiB.](pictures/05-trainer-after-training-vram-bar.png)
+*Moduł treningowy po domyślnym treningu liczącym 30 000 kroków: wytrenowany obiekt ze splatów w 3D view, a poniżej pasek pamięci wideo (0.41 / 1.03 / 12.00 GiB). Podczas treningu obok paska widać wskaźnik OOM risk, czyli ryzyko, że zabraknie pamięci wideo.*
 
 ## Ocena wyniku i poprawa słabej geometrii
 
@@ -137,7 +137,7 @@ Przełącz na **Images** (Obrazy), aby porównać **Photograph** (Zdjęcie) z **
 Jeśli powierzchnie wyglądają na puste, wygięte lub zaszumione:
 
 - Podnieś **Floater suppression** (Tłumienie unoszących się artefaktów; domyślnie `off`, wyłączone) na `mild` (lekko) lub `moderate` (umiarkowanie); poziom `strong` (silnie) zachowaj dla uporczywego szumu, ponieważ może zmiękczać drobne detale.
-- Na ekranie zbioru danych zaznacz **Estimate depth and normals** (Oszacuj głębię i normalne) dla **Normal maps** (Mapy normalnych, kierunek powierzchni) i opcjonalnie **Depth maps** (Mapy głębi, odległość powierzchni), z **MoGe-2 base** w polu **Geometry model** (Model geometrii). Za pierwszym razem **Get the geometry model** (Pobierz model geometrii) otwiera wpis tego modelu w centrum aplikacji, który pokazuje rozmiar, a potem licencję, zanim cokolwiek zostanie pobrane. Następnie kliknij **Update Dataset** (Zaktualizuj zbiór danych), a potem trenuj ponownie z zaznaczoną opcją **Use dataset normal maps** (Użyj map normalnych zbioru danych; i opcjonalnie **Use dataset depth maps**, Użyj map głębi zbioru danych).
+- Na ekranie zbioru danych zaznacz **Estimate depth and normals** (Oszacuj głębię i normalne) dla **Normal maps** (Mapy normalnych, kierunek powierzchni) i opcjonalnie **Depth maps** (Mapy głębi, odległość powierzchni), z **MoGe-2 base** w polu **Geometry model** (Model geometrii). Za pierwszym razem kliknij **Get the geometry model** (Pobierz model geometrii): centrum aplikacji otworzy się na stronie tego modelu, gdzie zobaczysz rozmiar, a potem licencję, zanim cokolwiek zostanie pobrane. Zainstaluj tam model i wróć do Spirula Studio. Następnie kliknij **Update Dataset** (Zaktualizuj zbiór danych) i trenuj ponownie z zaznaczoną opcją **Use dataset normal maps** (Użyj map normalnych zbioru danych; i opcjonalnie **Use dataset depth maps**, Użyj map głębi zbioru danych).
 - Otwórz **Edit Reconstruction** (Edytuj rekonstrukcję) na ekranie zbioru danych, jeśli pojedyncze kamery zeszły ze ścieżki.
 
 ## Oglądanie w 3D
@@ -150,14 +150,14 @@ Spirula Studio wysyła pełne obrazy side-by-side dla obu oczu do pulpitu, więc
 
 Po zaznaczeniu opcji **Włącz 3D** pod **View** pojawia się **Szerokość renderowania na oko** (domyślnie `1024` piksele); otwórz **View > Ustawienia ekranu** (View: Widok), aby wybrać format ekranu 3D, kolejność oczu i granice głębi.
 
-![Wytrenowana scena w Spirula Studio z zaznaczoną opcją View > Włącz 3D, pokazana tylko z widoku dla lewego oka. Obraz jest odnośnikiem do obrazu 3D, który zawiera widoki dla obu oczu.](pictures/07-result-in-3d.pns)
+![Wytrenowana scena w Spirula Studio z zaznaczoną opcją View > Włącz 3D, pokazana tylko jako widok dla lewego oka. Obraz jest odnośnikiem do obrazu 3D, który zawiera widoki dla obu oczu.](pictures/07-result-in-3d.pns)
 *Wytrenowana scena z zaznaczoną opcją View (Widok) > Włącz 3D, pokazana tutaj jako jeden widok, dla lewego oka. Kliknij obraz, aby otworzyć obraz 3D z oboma widokami: pełną parę side-by-side (PNG ze znacznikiem sTER), w której scena ma głębię, a menu i panele pozostają płaskie w płaszczyźnie ekranu.*
 
 ## Kolejne możliwości
 
-- **Nagrania 360 stopni:** wybierz **360 camera (360-camera)** (Kamera 360) pod **Preset** na obu ekranach, dla pliku `.360` z kamery GoPro wybierz **Perspective views** (Widoki perspektywiczne) lub **Equirectangular panorama** (Panorama równoprostokątna) pod **Unwrap into (360 video)** (Rozwiń do: wideo 360) i zamaskuj osobę nagrywającą.
-- **Maskowanie ruchomych obiektów lub stolików obrotowych:** zaznacz **Remove moving or unwanted objects** (Usuń ruchome lub niechciane obiekty; z zaznaczoną opcją **Hide masked areas from the reconstruction too**, Ukryj zamaskowane obszary także przed rekonstrukcją), kliknij **Get the model** (Pobierz model; otwiera w centrum aplikacji wpis modelu maskującego, a po kliknięciu ponownie, gdy ten model jest już zainstalowany, wpis modelu, który znajduje to, co nazwiesz; każdy wpis pokazuje rozmiar, a potem licencję, zanim cokolwiek zostanie pobrane), sprawdź wynik przez **Try the mask...** (Wypróbuj maskę...), popraw błędy w **Correct Masks** (Popraw maski; narzędzia **Pen**, Pióro, i **Propagate**, Rozpropaguj) oraz wybierz **Ignore distractors** (Ignoruj zakłócenia) lub **Cut out background** (Wytnij tło) pod **Mask mode** (Tryb maski).
-- **Gęstsze punkty początkowe:** zaznacz **Enable dense reconstruction** (Włącz gęstą rekonstrukcję) i za pierwszym razem kliknij **Get the dense matching model** (Pobierz model gęstego dopasowania; otwiera wpis tego modelu w centrum aplikacji, który pokazuje rozmiar, a potem licencję, zanim cokolwiek zostanie pobrane); następnie kliknij **Create Dataset** (Utwórz zbiór danych) lub **Update Dataset** (Zaktualizuj zbiór danych), a w module treningowym pozostaw **Dense cloud** (Gęsta chmura) pod **Starting points** (Punkty początkowe).
+- **Nagrania 360 stopni:** wybierz **360 camera (360-camera)** (Kamera 360) pod **Preset** na obu ekranach. Osoba trzymająca kamerę jest na każdym obrazie 360 stopni, więc zawsze ją zamaskuj: na ekranie zbioru danych to ustawienie samo zaznacza **Remove moving or unwanted objects** (Usuń ruchome lub niechciane obiekty) i wpisuje ludzi w polu **What to remove** (Co usunąć); następny punkt mówi, jak zdobyć potrzebne modele. Tylko dla pliku `.360` z kamery GoPro wybierz też **Perspective views** (Widoki perspektywiczne) lub **Equirectangular panorama** (Panorama równoprostokątna) pod **Unwrap into (360 video)** (Rozwiń do: wideo 360).
+- **Maskowanie ruchomych obiektów lub stolików obrotowych:** zaznacz **Remove moving or unwanted objects** (Usuń ruchome lub niechciane obiekty; z zaznaczoną opcją **Hide masked areas from the reconstruction too**, Ukryj zamaskowane obszary także przed rekonstrukcją). Potrzebne są do tego dwa modele. Za pierwszym razem kliknij **Get the model** (Pobierz model): centrum aplikacji otworzy się na stronie modelu maskującego. Zainstaluj go tam, wróć i kliknij **Get the model** ponownie: druga strona dotyczy modelu, który znajduje rzeczy po nazwie. Dla każdego z nich zobaczysz rozmiar, a potem licencję, zanim cokolwiek zostanie pobrane. Następnie wpisz w polu **What to remove** (Co usunąć), po angielsku, co zamaskować, i sprawdź wynik przez **Try the mask...** (Wypróbuj maskę...). Popraw błędy w **Correct Masks** (Popraw maski; narzędzia **Pen**, Pióro, i **Propagate**, Rozpropaguj) oraz wybierz **Ignore distractors** (Ignoruj zakłócenia) lub **Cut out background** (Wytnij tło) pod **Mask mode** (Tryb maski).
+- **Gęstsze punkty początkowe:** zaznacz **Enable dense reconstruction** (Włącz gęstą rekonstrukcję). Za pierwszym razem kliknij **Get the dense matching model** (Pobierz model gęstego dopasowania): centrum aplikacji otworzy się na stronie tego modelu, gdzie zobaczysz rozmiar, a potem licencję, zanim cokolwiek zostanie pobrane. Zainstaluj tam model i wróć. Następnie kliknij **Create Dataset** (Utwórz zbiór danych) lub **Update Dataset** (Zaktualizuj zbiór danych), a w module treningowym pozostaw **Dense cloud** (Gęsta chmura) pod **Starting points** (Punkty początkowe).
 - **Wstrzymywanie i wznawianie:** użyj **Pause**, aby obejrzeć wynik, lub **Stop** (Zatrzymaj) i następnie **Stop and Save** (Zatrzymaj i zapisz), aby wznowić później przez **File > Resume Training...** (Plik > Wznów trening...).
 
 ## Podziękowania

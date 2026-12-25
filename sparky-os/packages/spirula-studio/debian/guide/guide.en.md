@@ -69,7 +69,7 @@ Spirula Studio can automatically pick the sharpest frame from each short window 
 ## Bringing the pictures into Spirula Studio
 
 ![Spirula Studio home window showing the seven starting buttons on the left and the Recent list tabs on the right.](pictures/01-first-window.png)
-*Spirula Studio's first window, with its seven starting buttons (including Open an example... and Create Dataset from Photos or Video...); How to capture a scene for Spirula Studio opens this guide.*
+*Spirula Studio's first window, with its seven starting buttons (including Open an example... and Create Dataset from Photos or Video...); the button How to capture a scene for Spirula Studio opens this guide.*
 
 1. Open Spirula Studio and click **Create Dataset from Photos or Video...** (or **File > New Dataset...**).
 2. Click **Add photos...** for a photo folder, or **Add video...** for clips.
@@ -85,8 +85,8 @@ Spirula Studio can automatically pick the sharpest frame from each short window 
 ![New Dataset screen with a photo folder and a video clip added on the left, the video preview and trim handles on the right, and Frames kept: about 16 underneath.](pictures/02-new-dataset-photos-and-video.png)
 *The New Dataset screen with a photo folder and a video added, the preview with its trim handles, the 2 fps rate box, and Frames kept: about 16.*
 
-![Finished dataset on the Model tab showing 24 of 24 placed cameras arranged in a ring around 12,606 sparse points, with Open in Trainer at the bottom left.](pictures/03-dataset-model-tab.png)
-*A finished dataset on the Model tab: the 24 placed cameras form a clean ring around the sparse points, ready for Open in Trainer.*
+![Finished dataset on the Model tab showing 24 of 24 placed cameras arranged in a ring around 12,606 sparse points, the view moved back to show the whole ring, with Open in Trainer at the bottom left.](pictures/03-dataset-model-tab.png)
+*A finished dataset on the Model tab, the view moved back with the mouse wheel to show the whole ring: the 24 placed cameras form a clean ring around the sparse points, ready for Open in Trainer.*
 
 ## Training the scene
 
@@ -116,7 +116,7 @@ Click **Start Training**.
 When training ends, Spirula Studio saves `<run>.ply` (the finished splat model) and `<run>.tar` automatically in a folder named for the run inside **Output folder**, with no export step.
 
 ![Trainer screen after the default training of 30,000 steps showing the trained 3D splat duck in the viewport and, below it, the video memory bar at 0.41 / 1.03 / 12.00 GiB.](pictures/05-trainer-after-training-vram-bar.png)
-*The Trainer after the default training of 30,000 steps, showing the trained splat in 3D view and the video memory bar (0.41 / 1.03 / 12.00 GiB) underneath. While training runs, the OOM risk stands beside the bar.*
+*The Trainer after the default training of 30,000 steps, showing the trained splat in 3D view and the video memory bar (0.41 / 1.03 / 12.00 GiB) underneath. While training runs, OOM risk stands beside the bar: how likely the training is to run out of video memory.*
 
 ## Reading the result and fixing poor geometry
 
@@ -136,7 +136,7 @@ Switch to **Images** to compare **Photograph** against **Render** using **Separa
 If surfaces look hollow, bent or noisy:
 
 - Raise **Floater suppression** (default `off`) to `mild` or `moderate`; keep `strong` for stubborn noise, as it can soften thin detail.
-- On the dataset screen, tick **Estimate depth and normals** for **Normal maps** (surface direction) and optional **Depth maps** (surface distance), with **Geometry model** on **MoGe-2 base**. The first time, **Get the geometry model** opens the app center's entry for that model, which shows the size, then the licence, before anything is downloaded. Then click **Update Dataset** and re-train with **Use dataset normal maps** (and optionally **Use dataset depth maps**) ticked.
+- On the dataset screen, tick **Estimate depth and normals** for **Normal maps** (surface direction) and optional **Depth maps** (surface distance), with **Geometry model** on **MoGe-2 base**. The first time, click **Get the geometry model**: the app center opens at that model's entry, where you see the size, then the licence, before anything is downloaded. Install the model there and come back to Spirula Studio. Then click **Update Dataset** and re-train with **Use dataset normal maps** (and optionally **Use dataset depth maps**) ticked.
 - Open **Edit Reconstruction** on the dataset screen if stray cameras drifted off-path.
 
 ## Seeing it in 3D
@@ -154,9 +154,9 @@ With **Enable 3D** ticked, **Render width per eye** (default `1024` pixels) appe
 
 ## Going further
 
-- **360-degree footage:** choose **360 camera (360-camera)** under **Preset** on both screens, for a GoPro `.360` file pick **Perspective views** or **Equirectangular panorama** under **Unwrap into (360 video)**, and mask out the operator.
-- **Masking moving objects or turntables:** tick **Remove moving or unwanted objects** (with **Hide masked areas from the reconstruction too** ticked), click **Get the model** (it opens the app center's entry for the masking model and, clicked again once that model is installed, the entry for the model that finds what you name; each entry shows the size, then the licence, before anything is downloaded), test via **Try the mask...**, fix misses in **Correct Masks** (**Pen** and **Propagate**), and pick **Ignore distractors** or **Cut out background** under **Mask mode**.
-- **Denser starting points:** tick **Enable dense reconstruction** and, the first time, click **Get the dense matching model** (it opens the app center's entry for that model, which shows the size, then the licence, before anything is downloaded); then click **Create Dataset** or **Update Dataset**, and keep **Starting points** on **Dense cloud** in the Trainer.
+- **360-degree footage:** choose **360 camera (360-camera)** under **Preset** on both screens. Whoever holds the camera is in every 360-degree picture, so always mask that person out: on the dataset screen this preset already ticks **Remove moving or unwanted objects** and fills in people under **What to remove**; the next line says how to get the models it needs. Only for a GoPro `.360` file, also pick **Perspective views** or **Equirectangular panorama** under **Unwrap into (360 video)**.
+- **Masking moving objects or turntables:** tick **Remove moving or unwanted objects** (with **Hide masked areas from the reconstruction too** ticked). This needs two models. The first time, click **Get the model**: the app center opens at the entry for the masking model. Install it there, come back and click **Get the model** again: the second entry is for the model that finds things by name. For each of them you see the size, then the licence, before anything is downloaded. Then type what to mask, in English words, under **What to remove**, and check the result with **Try the mask...**. Fix misses in **Correct Masks** (**Pen** and **Propagate**), and pick **Ignore distractors** or **Cut out background** under **Mask mode**.
+- **Denser starting points:** tick **Enable dense reconstruction**. The first time, click **Get the dense matching model**: the app center opens at that model's entry, where you see the size, then the licence, before anything is downloaded. Install the model there and come back. Then click **Create Dataset** or **Update Dataset**, and keep **Starting points** on **Dense cloud** in the Trainer.
 - **Stopping and resuming:** use **Pause** to inspect, or **Stop** then **Stop and Save** to resume later via **File > Resume Training...**.
 
 ## Credits

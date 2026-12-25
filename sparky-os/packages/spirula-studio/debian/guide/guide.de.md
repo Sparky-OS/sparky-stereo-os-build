@@ -69,7 +69,7 @@ Spirula Studio kann aus jedem kurzen Videoabschnitt automatisch das schärfste E
 ## Die Bilder in Spirula Studio laden
 
 ![Startfenster von Spirula Studio mit den sieben Startschaltflächen links und den Reitern der Liste Zuletzt rechts.](pictures/01-first-window.png)
-*Das Startfenster von Spirula Studio mit seinen sieben Startschaltflächen, darunter Beispiel öffnen... (Open an example...) und Datensatz aus Fotos oder Video erstellen … (Create Dataset from Photos or Video...); Eine Szene für Spirula Studio aufnehmen (How to capture a scene for Spirula Studio) öffnet diese Anleitung.*
+*Das Startfenster von Spirula Studio mit seinen sieben Startschaltflächen, darunter Beispiel öffnen... (Open an example...) und Datensatz aus Fotos oder Video erstellen … (Create Dataset from Photos or Video...); die Schaltfläche Eine Szene für Spirula Studio aufnehmen (How to capture a scene for Spirula Studio) öffnet diese Anleitung.*
 
 1. Öffnen Sie Spirula Studio und klicken Sie auf **Datensatz aus Fotos oder Video erstellen …** (oder **Datei > Neuer Datensatz …**).
 2. Klicken Sie für einen Fotoordner auf **Fotos hinzufügen …** oder für Videoclips auf **Video hinzufügen …**.
@@ -82,11 +82,11 @@ Spirula Studio kann aus jedem kurzen Videoabschnitt automatisch das schärfste E
 9. Klicken Sie auf **Datensatz erstellen** und warten Sie, bis die Rekonstruktion abgeschlossen ist.
 10. Prüfen Sie **Bilder**, **Schärfe** (nur bei Video), **Merkmale**, **Zuordnungskarte** und **Modell** auf eine ruhige Kamerabahn und klicken Sie dann auf **Im Trainer öffnen**.
 
-![Ansicht Neuer Datensatz mit einem Fotoordner und einem Videoclip links, der Videovorschau mit Schnittmarken rechts und Behaltene Bilder: etwa 16 darunter.](pictures/02-new-dataset-photos-and-video.png)
+![Ansicht Neuer Datensatz mit einem Fotoordner und einem Videoclip links, der Videovorschau mit Schnittmarken rechts und der Anzeige Behaltene Bilder: etwa 16 darunter.](pictures/02-new-dataset-photos-and-video.png)
 *Die Ansicht Neuer Datensatz mit hinzugefügtem Fotoordner und Video, der Vorschau mit Schnittmarken, dem Ratenfeld 2 fps und der Anzeige Behaltene Bilder: etwa 16 (Frames kept: about 16).*
 
-![Fertiger Datensatz im Reiter Modell mit 24 von 24 platzierten Kameras als Ring um 12.606 spärliche Punkte sowie Im Trainer öffnen unten links.](pictures/03-dataset-model-tab.png)
-*Ein fertiger Datensatz im Reiter Modell: Die 24 platzierten Kameras bilden einen sauberen Ring um die spärlichen Punkte, bereit für Im Trainer öffnen (Open in Trainer).*
+![Fertiger Datensatz im Reiter Modell mit 24 von 24 platzierten Kameras als Ring um 12.606 spärliche Punkte, die Ansicht so weit zurückgezogen, dass der ganze Ring zu sehen ist, sowie der Schaltfläche Im Trainer öffnen unten links.](pictures/03-dataset-model-tab.png)
+*Ein fertiger Datensatz im Reiter Modell, die Ansicht mit dem Mausrad so weit zurückgezogen, dass der ganze Ring zu sehen ist: Die 24 platzierten Kameras bilden einen sauberen Ring um die spärlichen Punkte, bereit für Im Trainer öffnen (Open in Trainer).*
 
 ## Die Szene trainieren
 
@@ -115,8 +115,8 @@ Drei Einstellungen bestimmen das Gleichgewicht zwischen Detailreichtum und Grafi
 Klicken Sie auf **Training starten**.
 Nach dem Training speichert Spirula Studio `<run>.ply` (das fertige Splat-Modell) und `<run>.tar` automatisch in einem nach dem Lauf benannten Unterordner im **Ausgabeordner**, ohne eigenen Exportschritt.
 
-![Trainer-Ansicht nach dem Standardtraining mit 30.000 Schritten mit der trainierten 3D-Splat-Ente im Ansichtsfenster und der Grafikspeicherleiste darunter bei 0.41 / 1.03 / 12.00 GiB.](pictures/05-trainer-after-training-vram-bar.png)
-*Der Trainer nach dem Standardtraining mit 30.000 Schritten: der trainierte Splat in der 3D-Ansicht, darunter die Grafikspeicherleiste (0.41 / 1.03 / 12.00 GiB). Während das Training läuft, steht das OOM-Risiko neben der Leiste.*
+![Trainer-Ansicht nach dem Standardtraining mit 30.000 Schritten, mit der trainierten 3D-Splat-Ente im Ansichtsfenster und der Grafikspeicherleiste darunter bei 0.41 / 1.03 / 12.00 GiB.](pictures/05-trainer-after-training-vram-bar.png)
+*Der Trainer nach dem Standardtraining mit 30.000 Schritten: der trainierte Splat in der 3D-Ansicht, darunter die Grafikspeicherleiste (0.41 / 1.03 / 12.00 GiB). Während das Training läuft, steht neben der Leiste das OOM-Risiko: wie wahrscheinlich es ist, dass der Grafikspeicher nicht ausreicht.*
 
 ## Das Ergebnis prüfen und schwache Geometrie verbessern
 
@@ -136,7 +136,7 @@ Wechseln Sie zu **Bilder**, um **Foto** und **Rendering** per **Einzelbilder** o
 Wenn Oberflächen hohl, verbogen oder verrauscht wirken:
 
 - Erhöhen Sie **Unterdrückung von Schwebeteilen** (Standard `aus (off)`) auf `leicht (mild)` oder `mittel (moderate)`; nutzen Sie `stark (strong)` nur bei hartnäckigem Rauschen, da es feine Details weichzeichnen kann.
-- Haken Sie in der Datensatzansicht **Tiefe und Normalen schätzen** für **Normalenkarten** (Oberflächenrichtung) und optional **Tiefenkarten** (Oberflächenabstand) an, mit **MoGe-2 mittel** als **Geometriemodell**. Beim ersten Mal öffnet **Geometriemodell holen** den Eintrag dieses Modells im App-Center; er zeigt die Größe und danach die Lizenz, bevor etwas heruntergeladen wird. Klicken Sie dann auf **Datensatz ergänzen** und trainieren Sie erneut mit angehakter Option **Normalenkarten des Datensatzes verwenden** (und optional **Tiefenkarten des Datensatzes verwenden**).
+- Haken Sie in der Datensatzansicht **Tiefe und Normalen schätzen** für **Normalenkarten** (Oberflächenrichtung) und optional **Tiefenkarten** (Oberflächenabstand) an, mit **MoGe-2 mittel** als **Geometriemodell**. Klicken Sie beim ersten Mal auf **Geometriemodell holen**: Das App-Center öffnet sich beim Eintrag dieses Modells; dort sehen Sie die Größe und danach die Lizenz, bevor etwas heruntergeladen wird. Installieren Sie das Modell dort und kehren Sie zu Spirula Studio zurück. Klicken Sie dann auf **Datensatz ergänzen** und trainieren Sie erneut mit angehakter Option **Normalenkarten des Datensatzes verwenden** (und optional **Tiefenkarten des Datensatzes verwenden**).
 - Öffnen Sie in der Datensatzansicht **Rekonstruktion bearbeiten**, wenn einzelne Kameras von der Bahn abgewichen sind.
 
 ## Das Ergebnis in 3D sehen
@@ -154,9 +154,9 @@ Ist **3D aktivieren** angehakt, erscheint unter **Ansicht** die **Renderbreite p
 
 ## Weiterführende Funktionen
 
-- **360-Grad-Aufnahmen:** Wählen Sie auf beiden Ansichten unter **Voreinstellung** **360-Kamera (360-camera)** (im Trainer **360-Grad-Kamera (360-camera)**), bei einer `.360`-Datei einer GoPro außerdem unter **Entfalten zu (360-Video)** **Perspektivische Ansichten** oder **Äquirektanguläres Panorama**, und maskieren Sie die aufnehmende Person aus.
-- **Bewegte Objekte oder Drehteller maskieren:** Haken Sie **Bewegte oder unerwünschte Objekte entfernen** an (zusammen mit **Maskierte Bereiche auch vor der Rekonstruktion verbergen**), klicken Sie auf **Modell holen** (es öffnet im App-Center den Eintrag des Maskierungsmodells und, nach dessen Installation erneut angeklickt, den des Modells, das die von Ihnen genannten Dinge findet; jeder Eintrag zeigt die Größe und danach die Lizenz, bevor etwas heruntergeladen wird), prüfen Sie das Ergebnis über **Maske ausprobieren …**, bessern Sie Fehler in **Masken korrigieren** (**Zeichenstift** und **Übertragen**) aus und wählen Sie unter **Maskenmodus** **Störendes ignorieren** oder **Hintergrund freistellen**.
-- **Dichtere Startpunkte:** Haken Sie **Dichte Rekonstruktion aktivieren** an und klicken Sie beim ersten Mal auf **Modell für dichten Abgleich holen** (es öffnet den Eintrag dieses Modells im App-Center, der die Größe und danach die Lizenz zeigt, bevor etwas heruntergeladen wird); klicken Sie dann auf **Datensatz erstellen** oder **Datensatz ergänzen** und lassen Sie im Trainer unter **Startpunkte** **Dichte Punktwolke** gewählt.
+- **360-Grad-Aufnahmen:** Wählen Sie auf beiden Ansichten unter **Voreinstellung** **360-Kamera (360-camera)** (im Trainer **360-Grad-Kamera (360-camera)**). Wer die Kamera hält, ist auf jedem 360-Grad-Bild zu sehen; maskieren Sie diese Person daher immer aus: In der Datensatzansicht hakt diese Voreinstellung **Bewegte oder unerwünschte Objekte entfernen** bereits an und trägt Personen unter **Was weg soll** ein; wie Sie die nötigen Modelle bekommen, steht im nächsten Punkt. Nur bei einer `.360`-Datei einer GoPro wählen Sie außerdem unter **Entfalten zu (360-Video)** **Perspektivische Ansichten** oder **Äquirektanguläres Panorama**.
+- **Bewegte Objekte oder Drehteller maskieren:** Haken Sie **Bewegte oder unerwünschte Objekte entfernen** an (zusammen mit **Maskierte Bereiche auch vor der Rekonstruktion verbergen**). Dafür sind zwei Modelle nötig. Klicken Sie beim ersten Mal auf **Modell holen**: Das App-Center öffnet sich beim Eintrag des Maskierungsmodells. Installieren Sie es dort, kehren Sie zurück und klicken Sie erneut auf **Modell holen**: Der zweite Eintrag gehört zu dem Modell, das Dinge anhand ihres Namens findet. Bei beiden sehen Sie die Größe und danach die Lizenz, bevor etwas heruntergeladen wird. Geben Sie dann unter **Was weg soll** auf Englisch ein, was maskiert werden soll, und prüfen Sie das Ergebnis über **Maske ausprobieren …**. Bessern Sie Fehler in **Masken korrigieren** (**Zeichenstift** und **Übertragen**) aus und wählen Sie unter **Maskenmodus** **Störendes ignorieren** oder **Hintergrund freistellen**.
+- **Dichtere Startpunkte:** Haken Sie **Dichte Rekonstruktion aktivieren** an. Klicken Sie beim ersten Mal auf **Modell für dichten Abgleich holen**: Das App-Center öffnet sich beim Eintrag dieses Modells; dort sehen Sie die Größe und danach die Lizenz, bevor etwas heruntergeladen wird. Installieren Sie das Modell dort und kehren Sie zurück. Klicken Sie dann auf **Datensatz erstellen** oder **Datensatz ergänzen** und lassen Sie im Trainer unter **Startpunkte** **Dichte Punktwolke** gewählt.
 - **Anhalten und fortsetzen:** Nutzen Sie **Pause** zum Prüfen oder **Anhalten** und dann **Anhalten und speichern**, um das Training später über **Datei > Training fortsetzen …** wieder aufzunehmen.
 
 ## Danksagung
