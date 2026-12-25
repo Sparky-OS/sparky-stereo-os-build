@@ -258,6 +258,14 @@ class HostProc(unittest.TestCase):
         self.red('cannot-judge', 'cmd=(docker run)\ncmd+=("$@")\n"${cmd[@]}"')
         self.green('cmd=(docker run --rm)\ncmd+=("$IMAGE" true)\n"${cmd[@]}"')
 
+    def test_the_first_line_says_what_a_script_is(self):
+        # the word in a comment under the first line does not make a shell script Python, and its launches are still judged
+        shell = '#!/bin/bash\n# python3-example, installed for the rows\ndocker run --pull=never '
+        self.green(shell + f'{ME} img true')
+        self.red('cannot-judge', shell + '"$more" img true')
+        # an interpreter named late in a long first line is still the interpreter
+        self.red('cannot-judge', "#!/usr/bin/env -S --unset=PYTHONPATH --unset=PYTHONSTARTUP --unset=HOME python3\nc = ['docker', 'run', '--device', name]", 'a/b')
+
     def test_python_builds_its_command(self):
         self.red('cannot-judge', "def f(more):\n    cmd = ['docker', 'run']\n    cmd += more\n    run(cmd)", 'a/b.py')
         self.red('cannot-judge', "def f(more):\n    cmd = ['docker', 'run']\n    cmd.extend(more)\n    run(cmd)", 'a/b.py')
