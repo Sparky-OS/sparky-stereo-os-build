@@ -85,7 +85,7 @@ Spirula Studio kann aus jedem kurzen Videoabschnitt automatisch das schärfste E
 ![Ansicht Neuer Datensatz mit einem Fotoordner und einem Videoclip links, der Videovorschau mit Schnittmarken rechts und der Anzeige Behaltene Bilder: etwa 16 darunter.](pictures/02-new-dataset-photos-and-video.png)
 *Die Ansicht Neuer Datensatz mit hinzugefügtem Fotoordner und Video, der Vorschau mit Schnittmarken, dem Ratenfeld 2 fps und der Anzeige Behaltene Bilder: etwa 16 (Frames kept: about 16).*
 
-![Fertiger Datensatz im Reiter Modell mit 24 von 24 platzierten Kameras als Ring um 12.606 spärliche Punkte, die Ansicht so weit zurückgezogen, dass der ganze Ring zu sehen ist, sowie der Schaltfläche Im Trainer öffnen unten links.](pictures/03-dataset-model-tab.png)
+![Fertiger Datensatz im Reiter Modell mit 24 von 24 platzierten Kameras als Ring um 12.606 spärliche Punkte und der Schaltfläche Im Trainer öffnen unten links; die Ansicht ist so weit zurückgezogen, dass der ganze Ring zu sehen ist.](pictures/03-dataset-model-tab.png)
 *Ein fertiger Datensatz im Reiter Modell, die Ansicht mit dem Mausrad so weit zurückgezogen, dass der ganze Ring zu sehen ist: Die 24 platzierten Kameras bilden einen sauberen Ring um die spärlichen Punkte, bereit für Im Trainer öffnen (Open in Trainer).*
 
 ## Die Szene trainieren
