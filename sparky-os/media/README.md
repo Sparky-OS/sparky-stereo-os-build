@@ -15,8 +15,8 @@ Built 2026-10-07/08:
 ffmpeg/patches/        nine patches (series lists ours only): frame packing SEI persistence for H.264, HEVC, VVC, the
                        side data preference of the display orientation SEI, and their FATE tests (upstream pull requests
                        24628 and 24643)
-ffmpeg/packaging.diff  debian/control and debian/rules: no --enable-libfdk-aac, no --enable-nonfree, no libfdk-aac-dev;
-                       the build profile pkg.ffmpeg-dmo.fdk turns them back on (for sparky-stereo-ffmpeg-fdk)
+ffmpeg/packaging.diff  debian/control and debian/rules of the first port, which left Fraunhofer's AAC encoder out; the normal
+                       build has it since +stereo3d19 (ffmpeg/stereo3d19 and packages/ffmpeg-dmo)
 ffmpeg/changelog.in    the changelog entry (placeholders @VERSION@, @DMOVERSION@, @DATE@)
 mpv/patches/           thirty-two patches: eight upstream commits after 0.41.0 that the others build on (the stereo 3D
                        layout from the stream's side data, upstream pull request 18490 and its follow-ups) and twenty-four
@@ -46,16 +46,16 @@ Everything runs in containers as the user (`--cpus 4` at most, never sudo, never
    - `scripts/fate-ffmpeg.sh`: FATE in the patched tree (`fate-h264 fate-hevc fate-vvc`, 457 tests, the ten tests the patches add among them). All pass but `h264-bsf-redundant-pps-mov`, whose sample is not in the sample folder (also so for the unpatched tree).
    - `scripts/fate-negctl.sh`: the command lines of four of the new FATE tests against the reference files, with the packaged binaries: ours match all four, deb-multimedia's unpatched build differs on all four.
    - `scripts/framemd5.sh`: the md5 of every decoded frame, one and four threads, ours against the baseline: identical on 47 of the 48 clips; the 48th (`both-sei-and-stereomode.mkv`, a Matroska StereoMode and an SEI on one stream) does not decode with the unpatched build (error -17, two Stereo 3D entries on a frame) and decodes with ours.
-   - `ffmpeg -encoders`: FFmpeg's own `aac` and no `libfdk_aac`; `ffmpeg -L` says GPL, not "nonfree parts compiled in".
-   - Exports of the seven libraries (`nm -D --defined-only`) identical to the previous build's, and the only change in the package metadata is that `libavcodec63` no longer depends on `libfdk-aac2`.
+   - `ffmpeg -encoders`: FFmpeg's own `aac`, and Fraunhofer's `libfdk_aac` and `libfdk_xhe_aac`.
+   - Exports of the seven libraries (`nm -D --defined-only`) identical to the previous build's, and every change in the package metadata has its reason.
 
    mpv: `scripts/run-mpv-proofs.sh IMAGE PREFIX [mepi]` runs the rig (m: the matrix of the three outputs `dmabuf-wayland`, `gpu-next`, `gpu`; e: OpenGL/EGL contexts; p: per-eye placement; i: interpolation) against the mpv of a rig image (`Dockerfile.rig` with `rigours` for our packages and `rigdmo` for the baseline); `scripts/ctl2d.sh` is the 2D control (a 2D clip must give the same pixels as the baseline: 0 differing pixels); `scripts/rig-summary.py` counts. Each run is judged from the pixels and the Wayland log, never from the words in a picture.
 5. **Into the repository.** Debs and sources into `repo/` and `repo/source/`, the previous `+stereo3d` files to `repo-superseded/`, then `repo/make-repo.sh` (it stamps the provenance, indexes `Packages` and `Sources`, writes the `Release`). `scripts/promote.sh` is the script of the first promotion (its file lists are specific to that day).
 6. **What apt does with it.** `scripts/fresh-check.sh` (a fresh container with the edition's pins and the repository: the candidates and the simulations for Blender, OBS, VLC, HandBrake, Kdenlive, the `-dev` packages and the i386 libraries), the same checks in the development VM, through `vmssh.sh` and `sparky-vm-noaudio.sh`, which run the VM without touching the desktop's audio or display. After a release, rerun `apt/make-only-ours.py` and rebuild `sparky-stereo-apt`: its pins block deb-multimedia's and Debian's builds of every package the repository ships.
 
-## Why FFmpeg has no Fraunhofer AAC
+## Fraunhofer's AAC encoders
 
-deb-multimedia's rules configure `--enable-nonfree --enable-libfdk-aac` on a GPL build. FFmpeg's `LICENSE.md` calls such a binary unredistributable, and `ffmpeg -L` says so ("nonfree parts compiled in"). Ours leaves both out, with the build dependency and the `libfdk-aac2` dependency, and is otherwise configured as deb-multimedia configures it (GPL version 3, every other library). Whoever wants Fraunhofer's encoder runs `sparky-stereo-ffmpeg-fdk` (`packages/sparky-stereo-ffmpeg-fdk`), which builds the same source with `-Ppkg.ffmpeg-dmo.fdk` on their own computer, for that computer only.
+Since `ffmpeg-dmo` `10:9.1-dmo1+stereo3d19` the edition's FFmpeg is configured with `--enable-libfdk-aac`, `--enable-libfdk-xhe-aac` and `--enable-nonfree`, as deb-multimedia's own packages are: `libavcodec63` depends on deb-multimedia's `libfdk-aac2` and `libfdk-xhe-aac0`, and `debian/copyright` carries the two libraries' complete licences (`ffmpeg/stereo3d19`). `ffmpeg -c:a libfdk_aac` works as installed on every machine. Nothing is compiled on the person's computer: `sparky-stereo-ffmpeg-fdk`, which did that for the builds up to `+stereo3d18`, is an empty package that takes away what it had placed.
 
 ## Offering it to deb-multimedia
 

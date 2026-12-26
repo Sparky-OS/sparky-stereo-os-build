@@ -7,12 +7,12 @@ O=/out; mkdir -p $O
 PASSED=0
 pass() { echo "PASS $*" | tee -a $O/checks.txt; PASSED=$((PASSED + 1)); }
 fail() { echo "FAIL $*" | tee -a $O/checks.txt; echo "FAIL $*" >$O/verdict.txt; exit 1; }
-# sparky-stereo-apt and sparky-apt (pulled by sparky-stereo-ffmpeg-fdk) ship conffiles at the paths of the sources
+# sparky-stereo-apt and sparky-apt ship conffiles at the paths of the sources
 # and pin written here; keep these (--force-confold), so the edition source stays the copy under test
 apt_get() { apt-get -o APT::Update::Error-Mode=any -o Dpkg::Use-Pty=0 -o APT::Color=0 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$@"; }
 printf '#!/bin/sh\nexit 101\n' >/usr/sbin/policy-rc.d; chmod 755 /usr/sbin/policy-rc.d
 setup_sources() {
-	# sparky-stereo-apt (a dependency of sparky-stereo-ffmpeg-fdk) ships /etc/apt/sources.list.d/sparky-stereo.sources
+	# sparky-stereo-apt ships /etc/apt/sources.list.d/sparky-stereo.sources
 	# pointing at https://repo.sparkyos.org, and dpkg installs a new conffile over an existing unowned file: the copy
 	# under test would vanish from apt's view (the first proof d run then took SparkyLinux's base-files 14.sparky9~0,
 	# whose /bin is a directory, and the merged-/usr container lost /bin). dpkg never writes that one path here.

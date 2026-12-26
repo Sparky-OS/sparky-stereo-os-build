@@ -8,9 +8,8 @@
 # carried/ holds unmodified Debian packages we carry for a while (not re-signed), e.g.
 # libcapi20-3t64, which Wine 10 in testing needs after isdnutils left testing.
 # source/ holds the source packages (.dsc and the files it names); they are indexed as Sources
-# ("Directory: source"), so that "deb-src [trusted=yes] file:... ./" gives apt-get source and
-# sparky-stereo-ffmpeg-fdk (which builds the edition's FFmpeg on the user's computer) the same
-# source the binaries were built from.
+# ("Directory: source"), so that "deb-src [trusted=yes] file:... ./" gives apt-get source the
+# same source the binaries were built from.
 # Workstation paths come from the local configuration: sparky-os/config/build.conf.example.
 set -eu
 R=${1:-${SPARKY_REPO_DIR:?}}
