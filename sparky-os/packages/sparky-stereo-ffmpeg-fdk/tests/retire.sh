@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The upgrade from the helper to the empty package, case by case, in a throwaway container with the edition's apt sources
-# (the helper's own dependencies are installed from them).
+# (the helper's own dependencies are installed from them), started with --cap-add LINUX_IMMUTABLE for the removals that fail.
 # Usage: retire.sh OLD_DEB NEW_DEB [CASE...]       (the helper as published, the empty package; without CASE every case runs)
 # CASE is one of the functions row_NAME below, by NAME.
 # Each case installs the helper, writes files as the helper does (its own write-pin and sparky-stereo-problems) and as a
@@ -23,7 +23,7 @@ start() { # the helper installed, nothing of an earlier case left
 }
 state() { # what a finished local build leaves; the pin by the helper's own function
 	printf "LOCAL_BASE='%s'\nLOCAL_VERSION='%s+fdk1'\nLOCAL_USER='p'\nLOCAL_PACKAGES='ffmpeg:amd64 libavcodec63:amd64 libavcodec63:i386'\nBUILT_AT='x'\n" "$BASE" "$BASE" >$STATE/installed
-	echo accepted >$STATE/consent; echo log >$STATE/last-build.log; echo log >/var/log/$ME.log; : >/run/$ME.lock
+	echo 'accepted Sat, 26 Dec 2026 02:26:41 +0000 by p' >$STATE/consent; echo log >$STATE/last-build.log; echo log >/var/log/$ME.log; : >/run/$ME.lock
 	: >"$STATE/stage/libavcodec63_10%3a9.1-dmo1+stereo3d18+lc1+fdk1_amd64.deb"
 	bash -c '. /usr/lib/sparky-stereo-ffmpeg-fdk/common.sh; write_pin' || { echo "the helper's write_pin failed"; exit 1; }
 }
@@ -123,6 +123,11 @@ row_damaged_record() {
 	is "the upgrade ends 0" '[ $rc = 0 ]'
 	is "the record is untouched, and the line says it cannot be read" "[ \"\$(cat '$f' 2>/dev/null)\" = damaged ] && said 'cannot be read (its file is damaged)' && said \"sparky-stereo-problems list --json $ME\""
 	is "the command the line gives shows the file" "sparky-stereo-problems list --json $ME | grep -qF '$f'"
+	is "the line names the file" "grep '^$ME: ' /tmp/up.log | grep -qF '$f'"
+	is "it says that the program the kept advice names is gone" 'said "that program is gone"'
+	rm -f "$f"; start; state; echo damaged >"$f"; mv /usr/bin/python3 /usr/bin/python3.away; upgrade; mv /usr/bin/python3.away /usr/bin/python3
+	is "without python3 the same lines" "[ \$rc = 0 ] && [ -f '$f' ] && grep '^$ME: ' /tmp/up.log | grep -qF 'The damaged file: $f.' && said 'that program is gone'"
+	is "the command it gives removes the file" "sh -c \"\$(grep -o 'rm /var/lib/sparky-stereo-problems/[^ ]*' /tmp/up.log)\" && [ ! -e '$f' ]"
 	rm -f "$f"
 }
 row_failed_removal() {
@@ -135,6 +140,108 @@ row_failed_removal() {
 	is "the file in the build folder is named" 'grep -qE "could not remove /var/tmp/$ME.aB3xY9/build.log\$" /tmp/up.log'
 	dpkg --configure $ME >/tmp/up.log 2>&1; rc=$?; lines
 	is "with the cause gone dpkg --configure ends 0 and nothing is left" '[ $rc = 0 ] && ! ls -d /var/log/$ME.log /var/tmp/$ME.* 2>/dev/null | grep .'
+}
+
+# The helper's fixed names: each goes only as the plain file the helper wrote there.
+row_consent_folder() {
+	case_ "a folder called consent"
+	start; state; rm $STATE/consent; mkdir $STATE/consent; echo mine >$STATE/consent/x.txt; upgrade; lines
+	is "the upgrade ends 0" '[ $rc = 0 ]'
+	is "the folder is named" 'said ": $STATE/consent"'; kept $STATE/consent/x.txt
+	is "the helper's other files are gone" '[ "$(ls -A $STATE)" = consent ]'
+	upgrade; is "installed once more: the same end" '[ $rc = 0 ] && [ -f $STATE/consent/x.txt ]'
+}
+row_last_failure_folder() {
+	case_ "an empty folder called last-failure"
+	start; state; mkdir $STATE/last-failure; upgrade; lines
+	is "the upgrade ends 0" '[ $rc = 0 ]'
+	is "the folder is kept and named once" '[ -d $STATE/last-failure ] && [ "$(grep -cF ": $STATE/last-failure" /tmp/up.log)" = 1 ]'
+}
+row_installed_link() {
+	case_ "installed as a link to a person's file"
+	start; state; mv $STATE/installed /tmp/elsewhere; cp /tmp/elsewhere /tmp/same; ln -s /tmp/elsewhere $STATE/installed; upgrade; lines
+	is "the upgrade ends 0" '[ $rc = 0 ]'
+	is "the link is kept and named, the file behind it untouched" '[ -L $STATE/installed ] && said ": $STATE/installed" && cmp /tmp/elsewhere /tmp/same'
+}
+row_last_failure_link() {
+	case_ "last-failure as a link that leads nowhere"
+	start; state; ln -s /tmp/nowhere $STATE/last-failure; upgrade; lines
+	is "the upgrade ends 0" '[ $rc = 0 ]'
+	is "the link is kept and named" '[ -L $STATE/last-failure ] && said ": $STATE/last-failure"'
+}
+row_log_folder() {
+	case_ "a folder at the log's path, and one at the lock's"
+	start; state; rm /var/log/$ME.log /run/$ME.lock; mkdir /var/log/$ME.log /run/$ME.lock; echo mine >/var/log/$ME.log/x.txt; upgrade; lines
+	is "the upgrade ends 0" '[ $rc = 0 ]'
+	is "the log's folder is kept and named" '[ "$(cat /var/log/$ME.log/x.txt)" = mine ] && said ": /var/log/$ME.log"'
+	is "the lock's folder is kept and named" '[ -d /run/$ME.lock ] && said ": /run/$ME.lock"'
+	is "the state is gone" '[ ! -e $STATE ]'
+	rm -r /var/log/sparky-stereo-ffmpeg-fdk.log /run/sparky-stereo-ffmpeg-fdk.lock
+}
+row_other_text() {
+	local f
+	case_ "a person's own words in the files whose form the helper's source gives"
+	start; state; for f in installed consent last-failure last-cleanup-error cleanup-packages; do echo 'My own words.' >$STATE/$f; done; echo 'My own words.' >/run/$ME.lock; upgrade; lines
+	is "the upgrade ends 0" '[ $rc = 0 ]'
+	for f in $STATE/{installed,consent,last-failure,last-cleanup-error,cleanup-packages} /run/$ME.lock; do
+		is "$f kept, unchanged and named" "[ \"\$(cat $f 2>/dev/null)\" = 'My own words.' ] && said ': $f'"
+	done
+	start; state; echo '# my note' >>$STATE/installed; echo '# my note' >>$STATE/consent; upgrade
+	is "the helper's text with a line of the person's added is kept and named too" '[ $rc = 0 ] && grep -q "my note" $STATE/installed && grep -q "my note" $STATE/consent && said ": $STATE/installed" && said ": $STATE/consent"'
+}
+row_own_text() {
+	case_ "the files earlier versions of the helper wrote, in their own form, and empty ones"
+	start; state; echo "$BASE" >$STATE/last-failure; printf 'libfdk-aac-dev\nlibstdc++-15-dev\nnasm\n' >$STATE/cleanup-packages
+	echo "FFmpeg dependency cleanup failed (apt-get purge). Build tools may remain. See /var/log/$ME.log and review $STATE/cleanup-packages before removing packages." >$STATE/last-cleanup-error
+	upgrade; lines
+	is "the upgrade ends 0 and nothing of them is left or named as left" '[ $rc = 0 ] && [ ! -e $STATE ] && ! said "left as it is"'
+	is "no tool of the script complains" '! grep -E "awk|perl|grep:|find:" /tmp/up.log'
+	is "the two logs, free text, go with a line each" 'said "$STATE/last-build.log" && said "/var/log/$ME.log" && [ ! -e /var/log/$ME.log ]'
+	start; state; for f in installed consent last-failure last-cleanup-error cleanup-packages last-build.log; do : >$STATE/$f; done; upgrade
+	is "empty ones go too" '[ $rc = 0 ] && [ ! -e $STATE ] && ! said "left as it is"'
+}
+row_mark() {
+	local d=/var/tmp/$ME.aB3xY9 f
+	case_ "packages whose version goes on after +fdk and its figures"
+	start; state; folder $d
+	for f in ffmpeg_10.0+fdk1-mine_amd64.deb ffmpeg_1+fdk2.old_backup.deb ffmpeg_10.0+fdk_amd64.deb ffmpeg_10.0+fdk1_my_copy.deb; do echo mine >"$d/$f"; echo mine >"$STATE/stage/$f"; done
+	upgrade; lines
+	is "the upgrade ends 0" '[ $rc = 0 ]'
+	for f in ffmpeg_10.0+fdk1-mine_amd64.deb ffmpeg_1+fdk2.old_backup.deb ffmpeg_10.0+fdk_amd64.deb ffmpeg_10.0+fdk1_my_copy.deb; do kept "$d/$f"; kept "$STATE/stage/$f"; done
+	is "nothing the build made is left" '[ "$(ls -A "$d" "$STATE/stage" | grep -c fdk1_amd64)" = 0 ]'
+}
+row_newline() {
+	local d=/var/tmp/$ME.aB3xY9 nl='
+' f
+	case_ "names with a newline, a tab and an escape character"
+	start; state; folder $d
+	f="two${nl}lines"; echo mine >"$STATE/$f"; echo mine >"$d/$f"; echo mine >"/var/tmp/$ME.$f"; echo mine >"$STATE/$(printf 'a\tb\033c')"; echo mine >"$STATE/a\\b ï"
+	upgrade; lines
+	is "the upgrade ends 0" '[ $rc = 0 ]'
+	is "the files are kept" '[ -f "$STATE/$f" ] && [ -f "$d/$f" ] && [ -f "/var/tmp/$ME.$f" ]'
+	is "each name is on one line, the character escaped" 'grep -qxF "$ME: left as it is, not written by $ME: $STATE/two\\012lines" /tmp/up.log && said ": $d/two\\012lines" && said ": /var/tmp/$ME.two\\012lines" && said ": $STATE/a\\011b\\033c"'
+	is "no line begins with the second half of a name" '! grep -q "^lines" /tmp/up.log'
+	is "a name without such a character is printed as it is" 'said ": $STATE/a\\b ï"'
+	rm -f "/var/tmp/sparky-stereo-ffmpeg-fdk.$f"
+}
+row_whole_folder() {
+	local d=/var/tmp/$ME.aB3xY9
+	case_ "a build folder that goes whole"
+	start; state; folder $d; upgrade; lines
+	is "the upgrade ends 0 and the folder is gone" '[ $rc = 0 ] && [ ! -e $d ]'
+	is "one line names it as a stopped build's folder that is removed" '[ "$(grep "^$ME: " /tmp/up.log | grep -F "stopped build" | grep "removed" | grep -cF "$d")" = 1 ]'
+}
+row_immutable() {
+	case_ "a removal the file system refuses (immutable files) is said, fails the package, and goes through once the cause is gone"
+	start; state; folder /var/tmp/$ME.aB3xY9
+	chattr +i $STATE/last-build.log /var/log/$ME.log /var/tmp/$ME.aB3xY9/build.log || { echo "  FAIL chattr +i does not work here: start the container with --cap-add LINUX_IMMUTABLE"; bad=1; }
+	upgrade; lines
+	is "the upgrade ends other than 0" '[ $rc != 0 ]'
+	for f in $STATE/last-build.log /var/log/$ME.log /var/tmp/$ME.aB3xY9/build.log; do is "$f is named" "grep -qE 'could not remove $f\$' /tmp/up.log"; done
+	is "the rest of the state is gone" '[ "$(ls -A $STATE)" = last-build.log ]'
+	chattr -i $STATE/last-build.log /var/log/$ME.log /var/tmp/$ME.aB3xY9/build.log
+	dpkg --configure $ME >/tmp/up.log 2>&1; rc=$?; lines
+	is "with the cause gone dpkg --configure ends 0 and nothing is left" '[ $rc = 0 ] && ! ls -d $STATE /var/log/$ME.log /var/tmp/$ME.* 2>/dev/null | grep .'
 }
 
 if [ $# -gt 0 ]; then
@@ -200,15 +307,10 @@ is "the helper is still installed, with its pin" '[ "$(dpkg-query -W -f "\${db:S
 wait; upgrade
 is "then the upgrade ends 0 and the pin is gone" '[ $rc = 0 ] && [ ! -e $PIN ]'
 
-case_ "a removal that fails is said and fails the package, and goes through once the cause is gone"
-start; state; mkdir -p /tmp/ro; rm -f $PIN.x; mkdir $STATE/last-failure; upgrade
-is "the upgrade ends other than 0 and names the file" '[ $rc != 0 ] && said "could not remove $STATE/last-failure"'
-rmdir $STATE/last-failure; dpkg --configure $ME >/tmp/up.log 2>&1; rc=$?
-is "dpkg --configure then ends 0 with nothing left" '[ $rc = 0 ] && [ ! -e $STATE ]'
-
 case_ "installed on a computer that never had the helper"
 start; dpkg --purge $ME >/dev/null 2>&1; rm -rf /var/lib/sparky-stereo-ffmpeg-fdk; upgrade
 is "the installation ends 0 and says nothing of its own" '[ $rc = 0 ] && ! grep -q "^$ME: " /tmp/up.log'
 is "dpkg --audit is empty" '[ -z "$(dpkg --audit)" ]'
-for c in pin_backup pin_other_text pin_own build_folder keep stage_link stage_foreign no_python3 no_python3_other damaged_record failed_removal; do "row_$c"; done
+for c in pin_backup pin_other_text pin_own build_folder keep stage_link stage_foreign no_python3 no_python3_other damaged_record failed_removal \
+	consent_folder last_failure_folder installed_link last_failure_link log_folder other_text own_text mark newline whole_folder immutable; do "row_$c"; done
 [ $bad = 0 ] && echo "retire: every case passes" || { echo "retire: FAILED"; exit 1; }

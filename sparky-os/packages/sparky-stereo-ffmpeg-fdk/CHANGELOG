@@ -1,4 +1,18 @@
 -------------------------------------------------------------------------------
+  Version 20261226.3~sparky9~0 (2026-12-26)
+-------------------------------------------------------------------------------
+  * Under the helper's fixed names (installed, consent, last-build.log, last-failure, last-cleanup-error, cleanup-packages, the
+    log and the lock) only a plain file goes, and where the helper gave the file a form only a file of that form. A folder, a
+    link or other text stays and is named, and the upgrade goes on: before, a folder there stopped every upgrade, and a link or
+    a person's text went without a word
+  * A package or record of a local build is recognised by a version that ends in +fdk and figures only, followed by the
+    architecture: ffmpeg_10.0+fdk1-mine_amd64.deb stays and is named
+  * A stopped build's folder that is removed, and each log that is removed, gets a line with its path
+  * A name with a newline or another control character is printed on one line, with that character as its octal code
+  * For a kept failure that cannot be read the upgrade names the file, says that the program its advice names is gone, and gives
+    the command that removes the file
+
+-------------------------------------------------------------------------------
   Version 20261226.2~sparky9~0 (2026-12-26)
 -------------------------------------------------------------------------------
   * A file with a name like the helper's is removed only when the helper wrote it. In the state folder a pin.XXXXXX goes only
