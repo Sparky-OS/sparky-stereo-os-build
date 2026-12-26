@@ -7,7 +7,7 @@
 # ffmpeg-dmo 10:9.1-dmo1+stereo3d19 the packages in the repository have that encoder.
 #   preinst    waits for a local build that is running, and stops the upgrade when it does not end
 #   postinst   removes the pin, the state, the log, the lock and the build folders of the helper, each only where the helper
-#              wrote it, and names what it leaves
+#              wrote it (name and content or kind), and names what it leaves by its path
 #   the apt hook /etc/apt/apt.conf.d/99sparky-stereo-ffmpeg-fdk is a conffile of the helper: dpkg-maintscript-helper removes it
 #   (a copy the person edited stays beside it as .dpkg-bak, which apt does not read)
 # Without the pin apt's next full-upgrade installs the repository's FFmpeg over the local build.
@@ -17,7 +17,7 @@
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=${OUT:-${SPARKY_REPO_DIR:?}}
-VERSION=${VERSION:-20261226.1~sparky9~0+lc1}
+VERSION=${VERSION:-20261226.2~sparky9~0+lc1}
 PKG=sparky-stereo-ffmpeg-fdk
 W=$(mktemp -d "${TMPDIR:-${SPARKY_SCRATCH:?}}/fdk-build.XXXXXX")
 trap 'rm -rf "${W:?}"' EXIT
