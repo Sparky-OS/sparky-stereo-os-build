@@ -1,4 +1,14 @@
 -------------------------------------------------------------------------------
+  Version 20261226.1~sparky9~0 (2026-12-26)
+-------------------------------------------------------------------------------
+  * The edition's FFmpeg (ffmpeg-dmo 10:9.1-dmo1+stereo3d19) has Fraunhofer's AAC encoders, so nothing is compiled on the
+    person's computer any more: this package is empty and can be removed
+  * The upgrade takes away what the helper placed: its pin, its apt hook, its state, log and lock, the build folders a
+    stopped build left and the failures it kept. A file the helper did not write is left and named. The next full-upgrade
+    then installs the repository's FFmpeg over the local build
+  * The upgrade waits for a local build that is running, and stops with the helper in place when it does not end
+
+-------------------------------------------------------------------------------
   Version 20261120.1~sparky9~0 (2026-11-20)
 -------------------------------------------------------------------------------
   * The Spanish catalogue (lang/es, added to the recipe on 2026-11-10) ships: 20261108.1 was never rebuilt
