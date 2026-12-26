@@ -1,0 +1,16 @@
+#!/bin/sh
+# A local build that is running now would install itself and write its pin again after this package took them away, so the
+# upgrade waits for it for a minute and then stops, with the helper still in place.
+set -e
+case "$1" in
+install | upgrade)
+	LOCK=/run/sparky-stereo-ffmpeg-fdk.lock
+	if [ -f "$LOCK" ] && ! flock -w 60 "$LOCK" true; then
+		echo "sparky-stereo-ffmpeg-fdk: FFmpeg is being built on this computer now (the lock $LOCK is held). Upgrade again when that build has ended." >&2
+		exit 1
+	fi
+	;;
+esac
+dpkg-maintscript-helper rm_conffile /etc/apt/apt.conf.d/99sparky-stereo-ffmpeg-fdk @VERSION@~ sparky-stereo-ffmpeg-fdk -- "$@"
+dpkg-maintscript-helper rm_conffile /etc/apt/sources.list.d/sparky-stereo-ffmpeg-src.sources 20261104.1~ sparky-stereo-ffmpeg-fdk -- "$@"
+exit 0

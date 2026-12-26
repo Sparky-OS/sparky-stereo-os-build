@@ -1,4 +1,40 @@
 -------------------------------------------------------------------------------
+  Version 20261226.3~sparky9~0 (2026-12-26)
+-------------------------------------------------------------------------------
+  * Under the helper's fixed names (installed, consent, last-build.log, last-failure, last-cleanup-error, cleanup-packages, the
+    log and the lock) only a plain file goes, and where the helper gave the file a form only a file of that form. A folder, a
+    link or other text stays and is named, and the upgrade goes on: before, a folder there stopped every upgrade, and a link or
+    a person's text went without a word
+  * A package or record of a local build is recognised by a version that ends in +fdk and figures only, followed by the
+    architecture: ffmpeg_10.0+fdk1-mine_amd64.deb stays and is named
+  * A stopped build's folder that is removed, and each log that is removed, gets a line with its path
+  * A name with a newline or another control character is printed on one line, with that character as its octal code
+  * For a kept failure that cannot be read the upgrade names the file, says that the program its advice names is gone, and gives
+    the command that removes the file
+
+-------------------------------------------------------------------------------
+  Version 20261226.2~sparky9~0 (2026-12-26)
+-------------------------------------------------------------------------------
+  * A file with a name like the helper's is removed only when the helper wrote it. In the state folder a pin.XXXXXX goes only
+    when it is empty or holds the helper's own pin; the folder "stage" is never entered through a link. At the top of a build
+    folder only what a build of ffmpeg-dmo makes goes: its log, its source, and packages and records named after that source or
+    its packages with a version that ends in +fdkN. Before, any pin.XXXXXX and any .deb, .changes, .buildinfo and
+    .sparky-build.json there went without a word
+  * Each file that is left is named by its own path, with the reason; a folder that stays says that something is in it; a
+    removal that fails names the file
+  * Without python3 the kept record of build tools left installed is not cleared: the upgrade says how to read it
+
+-------------------------------------------------------------------------------
+  Version 20261226.1~sparky9~0 (2026-12-26)
+-------------------------------------------------------------------------------
+  * The edition's FFmpeg (ffmpeg-dmo 10:9.1-dmo1+stereo3d19) has Fraunhofer's AAC encoders, so nothing is compiled on the
+    person's computer any more: this package is empty and can be removed
+  * The upgrade takes away what the helper placed: its pin, its apt hook, its state, log and lock, the build folders a
+    stopped build left and the failures it kept. A file the helper did not write is left and named. The next full-upgrade
+    then installs the repository's FFmpeg over the local build
+  * The upgrade waits for a local build that is running, and stops with the helper in place when it does not end
+
+-------------------------------------------------------------------------------
   Version 20261120.1~sparky9~0 (2026-11-20)
 -------------------------------------------------------------------------------
   * The Spanish catalogue (lang/es, added to the recipe on 2026-11-10) ships: 20261108.1 was never rebuilt

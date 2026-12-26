@@ -11,7 +11,7 @@
 # packages have the same names, a higher version (epoch 10, above the old 7:) and depend on the normal libraries, so
 # a full-upgrade replaces the old ones and installs libavcodec63 and the other libraries. They carry no files but the
 # documentation, and can be removed once nobody has the old ones. Dependencies are ">= 10:9.0.2" (the upstream version),
-# so they stay right when the edition's FFmpeg moves on and when sparky-stereo-ffmpeg-fdk relabels the versions.
+# so they stay right when the edition's FFmpeg moves on.
 # Needs the edition's Lean Code release toolkit and its parser dependencies.
 # Usage: build.sh   (output goes to $OUT, default ${SPARKY_REPO_DIR})
 # Last update 2026/10/08
