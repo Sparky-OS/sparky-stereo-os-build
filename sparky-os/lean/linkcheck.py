@@ -537,6 +537,7 @@ def compare(new_deb, previous_deb=None, extra_dirs=(), qualified=None, previous_
                     # read while the previous build's files are still on disk
                     old_shared = {rel for (rel, kind, _) in before
                                   if kind == 'undefined' and shared_object(Path(old_root) / rel.lstrip('/'))}
+                    old_files = {'/' + str(path.relative_to(old_root)) for path in elf_files(old_root)}
             finally:
                 if own_previous:
                     previous_qualified.close()
@@ -571,6 +572,7 @@ def compare(new_deb, previous_deb=None, extra_dirs=(), qualified=None, previous_
                 if key not in before:
                     grouped.setdefault((key[0], key[1]), []).append(key[2])
             programs = plugins = None
+            left_open = {item for (rel, kind, item) in before if kind == 'undefined' and rel in old_shared}
             for (name, kind), items in sorted(grouped.items()):
                 shown = ', '.join(items[:3]) + (f' and {len(items) - 3} more' if len(items) > 3 else '')
                 hosts = []
@@ -582,14 +584,24 @@ def compare(new_deb, previous_deb=None, extra_dirs=(), qualified=None, previous_
                                                             qualified.directory, qualified.owner.ensure_space,
                                                             qualified.root, qualified.arch)
                     hosts = supplied_by_programs(name, items, before, programs or {}, plugins or {})
-                if hosts:
+                # A shared object the previous build did not ship has no baseline of its own. It is judged by the
+                # package's: every symbol it leaves open is one that a shared object of the previous build already left
+                # to the program loading it (python3-vtk9: a second Python version's modules and their libraries leave
+                # the same C API to the interpreter). One other open symbol stays a finding.
+                if kind == 'undefined' and name not in old_files and set(items) <= left_open \
+                        and shared_object(Path(new_root) / name.lstrip('/')):
+                    notes.append(f'{name}: new in this build; {len(items)} symbols left to the program that loads it, as '
+                                 f"the previous build's shared objects leave them: {shown}")
+                elif hosts:
                     named = ', '.join(f'{program} ({deb})' for deb, program in hosts[:2]) + \
                         (f' and {len(hosts) - 2} more' if len(hosts) > 2 else '')
                     notes.append(f'{name}: {len(items)} new symbols left to the programs that load it, each of which '
                                  f'supplies them, with the shared objects of its directory, as it supplies every symbol '
                                  f'the previous build left to them: {shown}; {named}')
                 else:
-                    findings.append(f'{name}: {len(items)} new {kind}: {shown} (the previous build resolved them)')
+                    findings.append(f'{name}: {len(items)} new {kind}: {shown} '
+                                    + ('(the previous build resolved them)' if name in old_files else
+                                       '(the previous build did not ship this file)'))
             # A stereo feature that an optional build dependency switched off compiles and links
             # cleanly (analitza 4:26.04.0-1+stereo3d2+lc1 lost stereo_declare_wayland this way).
             retired = retired_stereo_imports(new_deb)
