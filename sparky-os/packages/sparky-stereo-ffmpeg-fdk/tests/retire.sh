@@ -10,6 +10,8 @@ export LC_ALL=C DEBIAN_FRONTEND=noninteractive
 OLD=$(realpath "$1") NEW=$(realpath "$2") ME=sparky-stereo-ffmpeg-fdk
 PIN=/etc/apt/preferences.d/$ME STATE=/var/lib/$ME HOOK=/etc/apt/apt.conf.d/99$ME BASE='10:9.1-dmo1+stereo3d18+lc1'
 bad=0
+sh /run/https-only-apt.sh || exit 1    # tools/https-only-apt.sh, mounted: apt over HTTPS only
+apt-get -y --error-on=any update >/dev/null || exit 1
 apt-get -y --allow-downgrades install "$OLD" >/tmp/old.log 2>&1 || { tail -20 /tmp/old.log; exit 1; }
 
 start() { # the helper installed, nothing of an earlier case left
