@@ -1,3 +1,23 @@
+spirula-studio (2026.11.12-1+stereo3d14) UNRELEASED; urgency=medium
+
+  * Copy the guide's path also when the window got the keyboard focus without a
+    key or a click of its own since another program copied: the window library
+    keeps the newest serial of the compositor (glfw-keep-newest-serial.patch).
+    The copy was refused before, while the window said "copied to the
+    clipboard".
+  * Write one line to the log when the guide's opener ends with an error, or
+    its result is lost, more than ten seconds after it was started. Nothing is
+    shown and nothing is copied then.
+  * Ask a model's licence in parts when its text is longer than the installer's
+    window takes in one piece: a long licence could be cut short there, or its
+    window could stand empty above the question. The words of the licences are
+    unchanged.
+  * Ask for sparky-stereo-apt 20261229.1 in the model packages: it asks the
+    parts together, and asks for a licence once.
+  * Correct lines of the guide in the nine languages beside English.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Tue, 29 Dec 2026 07:48:29 +0000
+
 spirula-studio (2026.11.12-1+stereo3d13) UNRELEASED; urgency=medium
 
   * Start in 3D once for an account whose settings file holds the "off" that

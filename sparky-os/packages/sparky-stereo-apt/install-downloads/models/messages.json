@@ -13,8 +13,8 @@
     "accept": "Accept",
     "decline": "Decline",
     "present": "{profile}: nothing to download, every file is already installed.",
-    "kept": "{profile}: the new licence terms were not accepted. The model installed earlier stays as it is. To be asked again, run: sudo dpkg-reconfigure {package}",
-    "kept_again": "{profile}: the licence terms were not accepted this time. The installed model stays as it is. To be asked again, run: sudo dpkg-reconfigure {package}"
+    "kept": "{profile}: the new licence terms were not accepted. The model installed earlier stays as it is. To be asked again, run this command in a terminal: sudo dpkg-reconfigure {package}",
+    "kept_again": "{profile}: the licence terms were not accepted this time. The installed model stays as it is. To be asked again, run this command in a terminal: sudo dpkg-reconfigure {package}"
   },
   "pl": {
     "plan": "{profile}: {size} do pobrania podczas instalacji.",
@@ -30,8 +30,8 @@
     "accept": "Akceptuję",
     "decline": "Odrzucam",
     "present": "{profile}: nie ma nic do pobrania, wszystkie pliki są już zainstalowane.",
-    "kept": "{profile}: nie zaakceptowano nowych warunków licencji. Wcześniej zainstalowany model pozostaje bez zmian. Aby pytanie pojawiło się ponownie, uruchom: sudo dpkg-reconfigure {package}",
-    "kept_again": "{profile}: tym razem nie zaakceptowano warunków licencji. Zainstalowany model pozostaje bez zmian. Aby pytanie pojawiło się ponownie, uruchom: sudo dpkg-reconfigure {package}"
+    "kept": "{profile}: nie zaakceptowano nowych warunków licencji. Wcześniej zainstalowany model pozostaje bez zmian. Aby pytanie pojawiło się ponownie, uruchom to polecenie w terminalu: sudo dpkg-reconfigure {package}",
+    "kept_again": "{profile}: tym razem nie zaakceptowano warunków licencji. Zainstalowany model pozostaje bez zmian. Aby pytanie pojawiło się ponownie, uruchom to polecenie w terminalu: sudo dpkg-reconfigure {package}"
   },
   "pt_BR": {
     "plan": "{profile}: {size} para baixar durante a instalação.",
@@ -47,8 +47,8 @@
     "accept": "Aceitar",
     "decline": "Recusar",
     "present": "{profile}: nada a baixar, todos os arquivos já estão instalados.",
-    "kept": "{profile}: os novos termos da licença não foram aceitos. O modelo instalado antes continua como está. Para que a pergunta apareça de novo, execute: sudo dpkg-reconfigure {package}",
-    "kept_again": "{profile}: os termos da licença não foram aceitos desta vez. O modelo instalado continua como está. Para que a pergunta apareça de novo, execute: sudo dpkg-reconfigure {package}"
+    "kept": "{profile}: os novos termos da licença não foram aceitos. O modelo instalado antes continua como está. Para que a pergunta apareça de novo, execute este comando em um terminal: sudo dpkg-reconfigure {package}",
+    "kept_again": "{profile}: os termos da licença não foram aceitos desta vez. O modelo instalado continua como está. Para que a pergunta apareça de novo, execute este comando em um terminal: sudo dpkg-reconfigure {package}"
   },
   "fr": {
     "plan": "{profile} : {size} à télécharger pendant l’installation.",
@@ -64,8 +64,8 @@
     "accept": "Accepter",
     "decline": "Refuser",
     "present": "{profile} : rien à télécharger, tous les fichiers sont déjà installés.",
-    "kept": "{profile} : les nouveaux termes de la licence n’ont pas été acceptés. Le modèle installé auparavant reste tel quel. Pour que la question soit posée à nouveau, exécutez : sudo dpkg-reconfigure {package}",
-    "kept_again": "{profile} : les termes de la licence n’ont pas été acceptés cette fois. Le modèle installé reste tel quel. Pour que la question soit posée à nouveau, exécutez : sudo dpkg-reconfigure {package}"
+    "kept": "{profile} : les nouveaux termes de la licence n’ont pas été acceptés. Le modèle installé auparavant reste tel quel. Pour que la question soit posée à nouveau, exécutez cette commande dans un terminal : sudo dpkg-reconfigure {package}",
+    "kept_again": "{profile} : les termes de la licence n’ont pas été acceptés cette fois. Le modèle installé reste tel quel. Pour que la question soit posée à nouveau, exécutez cette commande dans un terminal : sudo dpkg-reconfigure {package}"
   },
   "de": {
     "plan": "{profile}: {size} Download während der Installation.",
@@ -80,9 +80,9 @@
     "backend": "Das Backend {backend} ist nicht installiert. Installieren Sie {package}.",
     "accept": "Akzeptieren",
     "decline": "Ablehnen",
-    "present": "{profile}: nichts herunterzuladen, alle Dateien sind bereits installiert.",
-    "kept": "{profile}: Die neuen Lizenzbedingungen wurden nicht akzeptiert. Das zuvor installierte Modell bleibt unverändert. Um erneut gefragt zu werden, führen Sie aus: sudo dpkg-reconfigure {package}",
-    "kept_again": "{profile}: Die Lizenzbedingungen wurden diesmal nicht akzeptiert. Das installierte Modell bleibt unverändert. Um erneut gefragt zu werden, führen Sie aus: sudo dpkg-reconfigure {package}"
+    "present": "{profile}: Nichts herunterzuladen, alle Dateien sind bereits installiert.",
+    "kept": "{profile}: Die neuen Lizenzbedingungen wurden nicht akzeptiert. Das zuvor installierte Modell bleibt unverändert. Um erneut gefragt zu werden, führen Sie diesen Befehl in einem Terminal aus: sudo dpkg-reconfigure {package}",
+    "kept_again": "{profile}: Die Lizenzbedingungen wurden diesmal nicht akzeptiert. Das installierte Modell bleibt unverändert. Um erneut gefragt zu werden, führen Sie diesen Befehl in einem Terminal aus: sudo dpkg-reconfigure {package}"
   },
   "es": {
     "plan": "{profile}: {size} para descargar durante la instalación.",
@@ -98,8 +98,8 @@
     "accept": "Aceptar",
     "decline": "Rechazar",
     "present": "{profile}: nada que descargar, todos los archivos ya están instalados.",
-    "kept": "{profile}: no se aceptaron los nuevos términos de la licencia. El modelo instalado antes queda como está. Para que se le pregunte de nuevo, ejecute: sudo dpkg-reconfigure {package}",
-    "kept_again": "{profile}: esta vez no se aceptaron los términos de la licencia. El modelo instalado queda como está. Para que se le pregunte de nuevo, ejecute: sudo dpkg-reconfigure {package}"
+    "kept": "{profile}: no se aceptaron los nuevos términos de la licencia. El modelo instalado antes queda como está. Para que se le pregunte de nuevo, ejecute este comando en un terminal: sudo dpkg-reconfigure {package}",
+    "kept_again": "{profile}: esta vez no se aceptaron los términos de la licencia. El modelo instalado queda como está. Para que se le pregunte de nuevo, ejecute este comando en un terminal: sudo dpkg-reconfigure {package}"
   },
   "ja": {
     "plan": "{profile}: インストール時に {size} をダウンロードします。",
@@ -115,8 +115,8 @@
     "accept": "同意する",
     "decline": "同意しない",
     "present": "{profile}: ダウンロードするものはありません。すべてのファイルがインストール済みです。",
-    "kept": "{profile}: 新しいライセンス条項に同意していません。以前にインストールしたモデルはそのまま残ります。もう一度確認画面を表示するには、次を実行してください: sudo dpkg-reconfigure {package}",
-    "kept_again": "{profile}: 今回はライセンス条項に同意していません。インストール済みのモデルはそのまま残ります。もう一度確認画面を表示するには、次を実行してください: sudo dpkg-reconfigure {package}"
+    "kept": "{profile}: 新しいライセンス条項に同意されませんでした。以前にインストールしたモデルはそのまま残ります。もう一度この質問を表示するには、端末で次のコマンドを実行してください: sudo dpkg-reconfigure {package}",
+    "kept_again": "{profile}: 今回はライセンス条項に同意されませんでした。インストール済みのモデルはそのまま残ります。もう一度この質問を表示するには、端末で次のコマンドを実行してください: sudo dpkg-reconfigure {package}"
   },
   "ko": {
     "plan": "{profile}: 설치 중 {size} 다운로드.",
@@ -132,8 +132,8 @@
     "accept": "동의",
     "decline": "거부",
     "present": "{profile}: 다운로드할 것이 없습니다. 모든 파일이 이미 설치되어 있습니다.",
-    "kept": "{profile}: 새 라이선스 조건에 동의하지 않았습니다. 이전에 설치한 모델은 그대로 유지됩니다. 다시 질문을 받으려면 다음을 실행하세요: sudo dpkg-reconfigure {package}",
-    "kept_again": "{profile}: 이번에는 라이선스 조건에 동의하지 않았습니다. 설치된 모델은 그대로 유지됩니다. 다시 질문을 받으려면 다음을 실행하세요: sudo dpkg-reconfigure {package}"
+    "kept": "{profile}: 새 라이선스 조건에 동의하지 않았습니다. 이전에 설치한 모델은 그대로 유지됩니다. 다시 질문을 받으려면 터미널에서 다음 명령을 실행하세요: sudo dpkg-reconfigure {package}",
+    "kept_again": "{profile}: 이번에는 라이선스 조건에 동의하지 않았습니다. 설치된 모델은 그대로 유지됩니다. 다시 질문을 받으려면 터미널에서 다음 명령을 실행하세요: sudo dpkg-reconfigure {package}"
   },
   "zh_CN": {
     "plan": "{profile}：安装时需下载 {size}。",
@@ -149,8 +149,8 @@
     "accept": "接受",
     "decline": "拒绝",
     "present": "{profile}：无需下载，所有文件均已安装。",
-    "kept": "{profile}：未接受新的许可条款。之前安装的模型保持不变。如需再次询问，请运行：sudo dpkg-reconfigure {package}",
-    "kept_again": "{profile}：这次未接受许可条款。已安装的模型保持不变。如需再次询问，请运行：sudo dpkg-reconfigure {package}"
+    "kept": "{profile}：未接受新的许可条款。之前安装的模型保持不变。如需系统再次询问，请在终端中运行此命令：sudo dpkg-reconfigure {package}",
+    "kept_again": "{profile}：本次未接受许可条款。已安装的模型保持不变。如需系统再次询问，请在终端中运行此命令：sudo dpkg-reconfigure {package}"
   },
   "zh_TW": {
     "plan": "{profile}：安裝時需下載 {size}。",
@@ -166,7 +166,7 @@
     "accept": "接受",
     "decline": "拒絕",
     "present": "{profile}：無需下載，所有檔案均已安裝。",
-    "kept": "{profile}：未接受新的授權條款。先前安裝的模型維持不變。如需再次詢問，請執行：sudo dpkg-reconfigure {package}",
-    "kept_again": "{profile}：這次未接受授權條款。已安裝的模型維持不變。如需再次詢問，請執行：sudo dpkg-reconfigure {package}"
+    "kept": "{profile}：未接受新的授權條款。先前安裝的模型維持不變。如需系統再次詢問，請在終端機中執行此指令：sudo dpkg-reconfigure {package}",
+    "kept_again": "{profile}：這次未接受授權條款。已安裝的模型維持不變。如需系統再次詢問，請在終端機中執行此指令：sudo dpkg-reconfigure {package}"
   }
 }

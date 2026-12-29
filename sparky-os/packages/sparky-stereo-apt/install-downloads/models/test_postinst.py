@@ -42,7 +42,7 @@ class Postinst(unittest.TestCase):
         text=POSTINST.read_text();self.assertEqual(text.count('helper='+HELPER),1)
         self.program.write_text(text.replace('helper='+HELPER,'helper='+str(stand_in)));self.program.chmod(0o755)
         stand_in.write_text('#!/bin/sh\nprintf "%s\\n" "$*" >> '+str(self.work/'calls')+'\nif [ "$1" = install ] && [ "${3:-}" = --consented ] && [ -e '+str(self.work/'offer')+' ]; then mkdir -p '+str(ROOT)+'; cp '+str(self.work/'offer')+' '+str(ROOT/'model.bin')+'; mkdir -p '+str(STATE/'receipts')+'; [ -e '+str(STATE/'receipts'/(NAME+'.json'))+' ] || cp '+str(self.work/'owned')+' '+str(STATE/'receipts'/(NAME+'.json'))+'; fi\nexec '+HELPER+' "$@"\n');stand_in.chmod(0o755)
-        (self.work/'postinst.templates').write_text('Template: '+NAME+'/licence\nType: note\nDescription: Our fixture\n Our own generated fixture terms.\n\nTemplate: '+NAME+'/consent\nType: boolean\nDefault: false\nDescription: '+QUESTION+'\n')
+        self.templates('Our own generated fixture terms.')
         # the installer's own claim on the file it places, which the stand-in makes for it
         (self.work/'owned').write_text(json.dumps(dict(root=str(ROOT),files=['model.bin'])))
         self.offer(BODY);self.profile('1')
@@ -61,6 +61,10 @@ class Postinst(unittest.TestCase):
         PROFILE.write_text(json.dumps(dict(id=NAME,package=NAME,title='Our fixture',root=str(ROOT),family='fixture',group=NAME,version=version,consent_required=True,purge_removes_models=True,download_bytes=len(body),
             files=[dict(file='model.bin',url='https://invalid.example/fixture',bytes=len(body),sha256=hashlib.sha256(body).hexdigest())],
             licences=[dict(name='Own fixture',file=LICENCE.name,url='https://invalid.example/terms',sha256=hashlib.sha256(terms).hexdigest())])))
+    def templates(self,*parts):
+        """The package's own questions: its licence in the given parts, then the consent."""
+        notes=''.join('Template: '+NAME+'/licence'+('-%d'%n if n>1 else '')+'\nType: note\nDescription: Our fixture\n '+part+'\n\n' for n,part in enumerate(parts,1))
+        (self.work/'postinst.templates').write_text(notes+'Template: '+NAME+'/consent\nType: boolean\nDefault: false\nDescription: '+QUESTION+'\n')
     def configure(self,previous='',answer=None,reconfigure=False,ok=True):
         """answer: what a person says, or None when nobody can answer. Returns the text and the questions shown."""
         (self.work/'calls').write_text('')
@@ -89,6 +93,12 @@ class Postinst(unittest.TestCase):
             text,asked=self.configure(answer='false',ok=False);self.assertEqual(asked,['licence','consent']);self.assertIn('Licence not accepted; no models were downloaded.',text);self.assertFalse(ROOT.exists())
     def test_first_install_accepted(self):
         self.accepted();self.assertEqual(self.stored(),'true');self.assertEqual(self.record()['accepted']['files'][0][0],'model.bin')
+    def test_a_licence_in_parts_is_asked_whole_before_the_question(self):
+        self.templates('First part of our terms.','Second part of our terms.','Third part of our terms.')
+        for _ in range(2):
+            text,asked=self.configure(answer='false',ok=False);self.assertEqual(asked,['licence','licence-2','licence-3','consent'])
+            for tag,word in (('licence','First'),('licence-2','Second'),('licence-3','Third')):self.assertIn(word+' part of our terms.',' '.join(self.shown[NAME+'/'+tag]))
+        text,asked=self.configure(answer='true');self.assertEqual(asked,['licence','licence-2','licence-3','consent']);self.assertEqual(self.stored(),'true')
     def test_a_preseeded_yes_is_kept(self):
         subprocess.run(['debconf-set-selections'],input='%s %s/consent boolean true\n'%(NAME,NAME),text=True,check=True)
         text,_=self.configure();self.assertTrue((ROOT/'model.bin').exists());self.assertEqual(self.stored(),'true')
@@ -102,12 +112,12 @@ class Postinst(unittest.TestCase):
         self.accepted();self.profile('2',b'Other fixture terms.\n')
         text,asked=self.configure('1',answer='false');self.assertEqual(asked[:2],['licence','consent']);self.assertEqual(asked[2:],['kept'])
         for part in ('the new licence terms were not accepted','stays as it is','sudo dpkg-reconfigure '+NAME):
-            self.assertIn(part,text);self.assertIn(part,' '.join(' '.join(v) for k,v in self.shown.items() if k.endswith('/kept')))
+            self.assertNotIn(part,text);self.assertIn(part,' '.join(' '.join(v) for k,v in self.shown.items() if k.endswith('/kept')))
         self.assertEqual((ROOT/'model.bin').read_bytes(),BODY);self.assertEqual(self.stored(),'false')
         self.profile('3',b'Other fixture terms.\n');text,asked=self.configure('2',answer='true');self.assertEqual(asked,['licence','consent']);self.assertNotIn('refused',self.record())
     def test_other_terms_with_nobody_to_answer_keep_the_model(self):
         self.accepted();self.profile('2',b'Other fixture terms.\n')
-        text,_=self.configure('1');self.assertIn('the new licence terms were not accepted',text);self.assertEqual((ROOT/'model.bin').read_bytes(),BODY)
+        text,_=self.configure('1');self.assertEqual(text.count('the new licence terms were not accepted'),1);self.assertEqual((ROOT/'model.bin').read_bytes(),BODY)
     def test_other_files_ask(self):
         self.accepted();self.profile('2',body=OTHER);self.offer(OTHER)
         text,asked=self.configure('1',answer='true');self.assertEqual(asked,['licence','consent']);self.assertEqual((ROOT/'model.bin').read_bytes(),OTHER)
@@ -116,7 +126,7 @@ class Postinst(unittest.TestCase):
     def test_a_refusal_with_a_damaged_model_stops(self):
         self.accepted();(ROOT/'model.bin').write_bytes(b'damaged');self.profile('2',b'Other fixture terms.\n');text,asked=self.configure('1',answer='false',ok=False);self.assertIn('Licence not accepted',text)
     def test_reconfigure_asks_and_a_refusal_keeps_the_model(self):
-        self.accepted();text,asked=self.configure('1',answer='false',reconfigure=True);self.assertEqual(asked,['licence','consent','kept']);self.assertIn('the licence terms were not accepted this time',text)
+        self.accepted();text,asked=self.configure('1',answer='false',reconfigure=True);self.assertEqual(asked,['licence','consent','kept']);self.assertNotIn('not accepted',text);self.assertIn('the licence terms were not accepted this time',str(self.shown))
         text,asked=self.configure('1',answer='true');self.assertEqual(asked,['licence','consent'])
     def test_reconfigure_with_nobody_to_answer_keeps_the_yes(self):
         self.accepted();self.configure('1',reconfigure=True);self.assertEqual(self.stored(),'true')

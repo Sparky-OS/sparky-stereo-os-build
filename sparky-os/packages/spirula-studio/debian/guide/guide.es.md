@@ -86,7 +86,7 @@ Spirula Studio puede elegir automáticamente el fotograma más nítido de cada v
 *La pantalla Nuevo conjunto de datos con una carpeta de fotos y un vídeo añadidos, la vista previa con sus tiradores de recorte, la casilla de frecuencia 2 fps y la cuenta Fotogramas conservados: unos 16 (Frames kept: about 16).*
 
 ![Conjunto de datos terminado en la pestaña Modelo con 24 de 24 cámaras situadas en anillo alrededor de 12 606 puntos dispersos, con la vista alejada para mostrar el anillo entero, y Abrir en el entrenador abajo a la izquierda.](pictures/03-dataset-model-tab.png)
-*Un conjunto de datos terminado en la pestaña Modelo, con la vista alejada con la rueda del ratón para mostrar el anillo entero: las 24 cámaras situadas forman un anillo limpio alrededor de los puntos dispersos, listo para Abrir en el entrenador (Open in Trainer).*
+*Un conjunto de datos terminado en la pestaña Modelo, tras alejar la vista con la rueda del ratón para mostrar el anillo entero: las 24 cámaras situadas forman un anillo limpio alrededor de los puntos dispersos, listo para Abrir en el entrenador (Open in Trainer).*
 
 ## Entrenar la escena
 
@@ -116,7 +116,7 @@ Haga clic en **Iniciar el entrenamiento**.
 Al terminar el entrenamiento, Spirula Studio guarda `<run>.ply` (el modelo de splats terminado) y `<run>.tar` automáticamente en una carpeta con el nombre de la ejecución dentro de **Carpeta de salida**, sin ningún paso de exportación.
 
 ![Pantalla del entrenador tras el entrenamiento predeterminado de 30 000 pasos, con el pato en splats 3D en la vista y, debajo, la barra de memoria de vídeo en 0.41 / 1.12 / 12.00 GiB.](pictures/05-trainer-after-training-vram-bar.png)
-*El entrenador tras el entrenamiento predeterminado de 30 000 pasos, mostrando el splat entrenado en Vista 3D y, debajo, la barra de memoria de vídeo (0.41 / 1.12 / 12.00 GiB). Durante el entrenamiento, el riesgo de falta de memoria aparece junto a la barra.*
+*El entrenador tras el entrenamiento predeterminado de 30 000 pasos, mostrando el splat entrenado en Vista 3D y, debajo, la barra de memoria de vídeo (0.41 / 1.12 / 12.00 GiB). Durante el entrenamiento, el riesgo de falta de memoria aparece junto a la barra: la probabilidad de que el entrenamiento se quede sin memoria de vídeo.*
 
 ## Leer el resultado y corregir geometría deficiente
 
@@ -154,7 +154,7 @@ Con **Activar 3D** marcado, aparece **Ancho de renderizado por ojo** (predetermi
 
 ## Ir más allá
 
-- **Grabaciones en 360 grados:** elija **Cámara 360 (360-camera)** en **Ajuste** en ambas pantallas. Quien sostiene la cámara sale en todas las imágenes de 360 grados, así que enmascare siempre a esa persona: en la pantalla del conjunto de datos este ajuste ya marca **Quitar objetos en movimiento o no deseados** y escribe personas en **Qué quitar**; el punto siguiente explica cómo obtener los modelos necesarios. Solo para un archivo `.360` de una GoPro, seleccione además **Vistas en perspectiva** o **Panorama equirectangular** en **Desplegar en (vídeo 360)**.
+- **Grabaciones en 360 grados:** elija **Cámara 360 (360-camera)** en **Ajuste** en ambas pantallas. Quien sostiene la cámara sale en todas las imágenes de 360 grados, así que enmascare siempre a esa persona: en la pantalla del conjunto de datos este ajuste ya marca **Quitar objetos en movimiento o no deseados** e incluye las personas en **Qué quitar**; el punto siguiente explica cómo obtener los modelos necesarios. Solo para un archivo `.360` de una GoPro, seleccione además **Vistas en perspectiva** o **Panorama equirectangular** en **Desplegar en (vídeo 360)**.
 - **Enmascarar objetos en movimiento o plataformas giratorias:** marque **Quitar objetos en movimiento o no deseados** (con **Ocultar también a la reconstrucción las zonas enmascaradas** marcado). Hacen falta dos modelos. La primera vez, haga clic en **Obtener el modelo**: el centro de aplicaciones se abre en la ficha del modelo de enmascaramiento. Instálelo allí, vuelva y haga clic de nuevo en **Obtener el modelo**: la segunda ficha es la del modelo que encuentra las cosas por su nombre. En ambas verá el tamaño y después la licencia antes de que se descargue nada. Luego escriba en **Qué quitar**, con palabras en inglés, lo que quiera enmascarar y compruebe el resultado con **Probar la máscara…**. Corrija fallos en **Corregir máscaras** (**Pluma** y **Propagar**) y elija **Ignorar los elementos molestos** o **Recortar el fondo** en **Modo de máscara**.
 - **Puntos iniciales más densos:** marque **Activar reconstrucción densa**. La primera vez, haga clic en **Obtener el modelo de emparejamiento denso**: el centro de aplicaciones se abre en la ficha de ese modelo, donde verá el tamaño y después la licencia antes de que se descargue nada. Instale allí el modelo y vuelva. Luego haga clic en **Crear conjunto de datos** o **Actualizar el conjunto de datos** y deje **Nube densa** en **Puntos iniciales** en el entrenador.
 - **Pausar y reanudar:** use **Pausar** para inspeccionar, o **Detener** y luego **Detener y guardar** para retomar más tarde desde **Archivo > Reanudar entrenamiento…**.

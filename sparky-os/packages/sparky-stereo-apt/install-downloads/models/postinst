@@ -26,9 +26,13 @@ if [ "$required" = 1 ]; then
     fi
     if [ "$ask" = yes ]; then
         db_set "$profile/consent" false
-        db_fset "$profile/licence" seen false
         db_fset "$profile/consent" seen false
-        db_input critical "$profile/licence" || true
+        # a licence longer than a front end takes in one piece comes in parts, licence, licence-2, ..., all asked for with the question
+        part="$profile/licence" next=2
+        while db_fset "$part" seen false; do
+            db_input critical "$part" || true
+            part="$profile/licence-$next" next=$((next + 1))
+        done
         shown=yes
         db_input critical "$profile/consent" || shown=no
         db_go || db_set "$profile/consent" false
@@ -42,13 +46,12 @@ if [ "$required" = 1 ]; then
         again=
         case $state in same|receipt) again=--again ;; esac
         if kept=$("$helper" refuse "$profile" --previous "${2:-}" $again); then
-            echo "$kept" >&2
             db_x_loadtemplatefile /var/lib/dpkg/info/sparky-stereo-apt.templates sparky-stereo-apt
             db_register sparky-install-models/kept "$profile/kept"
             db_subst "$profile/kept" MESSAGE "$kept"
             db_fset "$profile/kept" seen false
-            db_input critical "$profile/kept" || true
-            db_go || true
+            # told once: in the person's front end, or in this output when nobody can be shown a note
+            { db_input critical "$profile/kept" && db_go; } || echo "$kept" >&2
             exit 0
         fi
         "$helper" install "$profile"

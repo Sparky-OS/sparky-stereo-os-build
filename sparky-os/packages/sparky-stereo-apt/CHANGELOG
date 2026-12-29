@@ -1,5 +1,5 @@
 -------------------------------------------------------------------------------
-  Version 20261224.1408.1~sparky9~0 (2026-12-25)
+  Version 20261229.1~sparky9~0 (2026-12-29)
 -------------------------------------------------------------------------------
   * A model package's licence is asked for once. A yes is recorded with a
     digest of the licence texts and of the files it was given to (name,
@@ -10,12 +10,17 @@
     A model installed before consent was recorded counts as accepted when its
     receipt matches the version it came from and its files are whole.
   * New terms refused, or not answered, at an update: the model installed
-    earlier stays, the package is configured, and the person is told so and how
-    to be asked again, in debconf's front end and in apt's output, in ten
-    languages. A first install refused is as before.
+    earlier stays, the package is configured, and the person is told so once and
+    how to be asked again, in debconf's front end, or in apt's output when
+    nobody is there, in ten languages. A first install refused is as before.
   * The size and the metered-connection notice are those of the files still
     missing; with every file in place the plan says there is nothing to
     download.
+  * A licence that comes in several parts (licence, licence-2, ...) is asked
+    whole, in one window with the question. A longer text than debconf writes
+    in one piece could stand cut short in KDE's window, or not at all.
+  * The sentence on how to be asked again says that the command is run in a
+    terminal, in ten languages, with corrections to the nine beside English.
 
 -------------------------------------------------------------------------------
   Version 20261224.1395.1~sparky9~0 (2026-12-24)

@@ -49,10 +49,10 @@ example = Path(os.environ['SPIRULA_DUCK'])
 if hashlib.sha256(example.read_bytes()).hexdigest() != '717ed8e0268c644c2df4c8ec9e6f52d730172f964be3794368a1bb9d74abd766':
     raise SystemExit('Unexpected Spirula example archive')
 shutil.copyfile(example, root/'debian/duck.tar.xz')
-patches=root/'debian/patches';patches.mkdir()
+patches=root/'debian/patches';patches.mkdir(exist_ok=True)
 patch=subprocess.check_output(['git','-C',str(source),'diff','--binary',base,head])
 (patches/'edition.patch').write_bytes(('From: Daniel Campos Ramos\nOrigin: other, https://github.com/Sparky-OS/spirula-studio/commit/'+head+'\nDescription: Edition stereo, depth, installed profiles and Graphics GPU integration\nForwarded: not-needed\n\n').encode()+patch)
-(patches/'series').write_text('edition.patch\n')
+(patches/'series').write_text('edition.patch\nglfw-keep-newest-serial.patch\n')
 components={}
 dependencies = [('glfw','glfw','7b6aead9fb88b3623e3b3725ebb42670cbe4c579'),('imgui','ocornut','8936b58fe26e8c3da834b8f60b06511d537b4c63')]
 # Reuse the exact original components from a previous source closure.
@@ -103,7 +103,7 @@ preserve=[('src/shaders/*','Shared Slang/CUDA shader input; GCC-only token quali
           ('src/backend/api/*','Generated interface text retains the header-generator marker'),
           ('src/engine/EngineColorSpace.cpp','Read by the upstream auto-header generator'),
           ('src/backend/vulkan/kernels/Visualizer.cpp','Read by the upstream auto-header generator')]
-command=['python3','-m','lean.debian_prepare',str(root),'2026.11.12-1+stereo3d13+lc1','--toolkit',str(toolkit)]
+command=['python3','-m','lean.debian_prepare',str(root),'2026.11.12-1+stereo3d14+lc1','--toolkit',str(toolkit)]
 for pattern,reason in preserve:command+=['--preserve-source',pattern,reason]
 env=__import__('os').environ.copy();env['PYTHONPATH']=str(toolkit);env['DEBFULLNAME']='Daniel Ramos (Capitain Jack)';env['DEBEMAIL']='Capitain_Jack@yahoo.com'
 subprocess.run(command,env=env,check=True)

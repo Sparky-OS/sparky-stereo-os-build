@@ -85,8 +85,8 @@ O Spirula Studio consegue escolher automaticamente o quadro mais nítido em cada
 ![Tela de Novo conjunto de dados com uma pasta de fotos e um clipe de vídeo à esquerda, a prévia com alças de corte à direita e Quadros mantidos: cerca de 16 abaixo.](pictures/02-new-dataset-photos-and-video.png)
 *A tela Novo conjunto de dados com uma pasta de fotos e um vídeo adicionados, a prévia com alças de corte, o campo de taxa 2 fps e a contagem Quadros mantidos: cerca de 16 (Frames kept: about 16).*
 
-![Conjunto de dados concluído na aba Modelo mostrando 24 de 24 câmeras posicionadas em anel ao redor de 12.606 pontos esparsos, com a vista afastada para mostrar o anel inteiro e Abrir no treinador no canto inferior esquerdo.](pictures/03-dataset-model-tab.png)
-*Um conjunto de dados concluído na aba Modelo, com a vista afastada com a roda do mouse para mostrar o anel inteiro: as 24 câmeras posicionadas formam um anel limpo ao redor dos pontos esparsos, pronto para Abrir no treinador (Open in Trainer).*
+![Conjunto de dados concluído na aba Modelo mostrando 24 de 24 câmeras posicionadas em anel ao redor de 12.606 pontos esparsos, com a vista afastada para mostrar o anel inteiro e o botão Abrir no treinador no canto inferior esquerdo.](pictures/03-dataset-model-tab.png)
+*Um conjunto de dados concluído na aba Modelo, depois de afastar a vista com a roda do mouse para mostrar o anel inteiro: as 24 câmeras posicionadas formam um anel limpo ao redor dos pontos esparsos, pronto para Abrir no treinador (Open in Trainer).*
 
 ## Treinando a cena
 
@@ -116,7 +116,7 @@ Clique em **Iniciar o treinamento**.
 Quando o treinamento termina, o Spirula Studio salva `<run>.ply` (o modelo de splats pronto) e `<run>.tar` automaticamente em uma pasta com o nome da execução dentro de **Pasta de saída**, sem etapa de exportação.
 
 ![Tela do treinador após o treinamento padrão de 30.000 passos, mostrando o pato em splats 3D na vista e, abaixo, a barra de memória de vídeo em 0.41 / 1.12 / 12.00 GiB.](pictures/05-trainer-after-training-vram-bar.png)
-*O treinador após o treinamento padrão de 30.000 passos, exibindo o splat treinado na Vista 3D e, abaixo, a barra de memória de vídeo (0.41 / 1.12 / 12.00 GiB). Durante o treinamento, o risco de falta de memória aparece ao lado da barra.*
+*O treinador após o treinamento padrão de 30.000 passos, exibindo o splat treinado na Vista 3D e, abaixo, a barra de memória de vídeo (0.41 / 1.12 / 12.00 GiB). Durante o treinamento, o risco de falta de memória aparece ao lado da barra: a chance de o treinamento ficar sem memória de vídeo.*
 
 ## Lendo o resultado e corrigindo geometria fraca
 
