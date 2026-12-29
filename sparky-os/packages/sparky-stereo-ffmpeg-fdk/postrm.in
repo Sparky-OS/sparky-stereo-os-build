@@ -1,0 +1,5 @@
+#!/bin/sh
+set -e
+dpkg-maintscript-helper rm_conffile /etc/apt/apt.conf.d/99sparky-stereo-ffmpeg-fdk @VERSION@~ sparky-stereo-ffmpeg-fdk -- "$@"
+dpkg-maintscript-helper rm_conffile /etc/apt/sources.list.d/sparky-stereo-ffmpeg-src.sources 20261104.1~ sparky-stereo-ffmpeg-fdk -- "$@"
+exit 0

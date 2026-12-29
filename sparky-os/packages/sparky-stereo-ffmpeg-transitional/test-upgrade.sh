@@ -67,7 +67,7 @@ if [ "${SCENARIO:-B}" != A ]; then
 fi
 eq "apt-get check finds nothing broken" "$(apt-get check 2>&1 | grep -c -E '^E:')" 0
 eq "dpkg --audit finds nothing" "$(dpkg --audit | wc -l)" 0
-eq "ffmpeg runs and has the native aac, no libfdk_aac" "$(ffmpeg -hide_banner -encoders 2>/dev/null | grep -c -E ' (aac|libfdk_aac) ' )" 1
+eq "ffmpeg runs and has the native aac and libfdk_aac" "$(ffmpeg -hide_banner -encoders 2>/dev/null | grep -c -E ' (aac|libfdk_aac) ' )" 2
 eq "the transitional packages are empty (no library file)" "$(dpkg -L libavcodec-extra63:amd64 | grep -c '\.so')" 0
 echo "SUMMARY pass=$PASS fail=$FAIL"
 [ "$FAIL" -eq 0 ]

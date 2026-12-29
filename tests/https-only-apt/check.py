@@ -38,7 +38,6 @@ HTTP_OK = ('tools/https-only-apt.sh', 'sparky-os/packages/sparky-stereo-apt/')
 ALLOW = {
     'sparky-os/repo/publish-tree.sh': 'its only container is the AppStream generator, started with --network none: apt never runs in it',
     'sparky-os/release/check-host-upgrade.py': 'runs on the host, not in a container: it simulates the workstation upgrade with an isolated APT_CONFIG',
-    'sparky-os/packages/sparky-stereo-ffmpeg-fdk/tests/test-engine.py': 'apt-get is a stub it writes (the file says: only APT and dispatch are fixtures)',
     'sparky-os/packages/sparky-stereo-service-defaults/test/run-tests.sh': 'the apt-get in it is text of a message the test matches: no apt runs',
     'sparky-os/packages/dpkg-stereo/test/no-fallbacks-test.sh': 'the apt-get in it is text of messages the test matches, and a stub apt-get it writes',
     'sparky-os/packages/sparky-stereo-hardware/tests/actions.sh': 'apt-get is a shell function stub and the apt lines are strings the test compares: no apt runs',

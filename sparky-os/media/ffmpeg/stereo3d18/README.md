@@ -34,7 +34,7 @@ Each patch's header says where it comes from; a patch whose text changed for FFm
 
 ## Packaging changes against deb-multimedia's
 
-`make-source-stereo3d18.py` applies each exactly once: `libstereo-dibr-dev [amd64]` and `--enable-libstereodibr`; `libfdk-aac-dev` and `libfdk-xhe-aac-dev` only under the `pkg.ffmpeg-dmo.fdk` profile, with `--enable-libfdk-aac --enable-libfdk-xhe-aac --enable-nonfree` (FFmpeg's LICENSE.md calls a GPL build with them unredistributable; `sparky-stereo-ffmpeg-fdk` builds it on the person's machine); `libx265-dev (>= 1:4.3-dmo1+stereo3d2+lc1)`; no `libnvidia-glvkspirv`; the xfade easing header copied again.
+`make-source-stereo3d18.py` applies each exactly once: `libstereo-dibr-dev [amd64]` and `--enable-libstereodibr`; `libfdk-aac-dev` and `libfdk-xhe-aac-dev` only under the `pkg.ffmpeg-dmo.fdk` profile, with `--enable-libfdk-aac --enable-libfdk-xhe-aac --enable-nonfree` (FFmpeg's LICENSE.md calls a GPL build with them unredistributable; `sparky-stereo-ffmpeg-fdk` built it on the person's machine; +stereo3d19 has them in the normal build); `libx265-dev (>= 1:4.3-dmo1+stereo3d2+lc1)`; no `libnvidia-glvkspirv`; the xfade easing header copied again.
 
 ## Credits
 

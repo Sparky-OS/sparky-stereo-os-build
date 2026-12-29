@@ -1,34 +1,34 @@
 #!/bin/bash
-# Sparky Stereo OS: dpkg 1.23.11+stereo3d3, Debian's dpkg 1.23.11 with Lean Code shared-file and conffile checks, built with Lean Code.
+# Sparky Stereo OS: dpkg 1.23.12+stereo3d1, Debian's dpkg 1.23.12 with Lean Code shared-file and conffile checks, built with Lean Code.
 # Created by Daniel Ramos (Capitain Jack) 2026/11/03
 # Copyright 2026 under the GNU GPL3 License
 # Runs as root inside a clean Debian testing build container; build.sh starts it. /work is the job folder (empty), /src
-# Debian's dpkg_1.23.11.dsc and dpkg_1.23.11.tar.xz as apt-get source downloads them, /toolkit the build tree's sparky-os
+# Debian's dpkg_1.23.12.dsc and dpkg_1.23.12.tar.xz as apt-get source downloads them, /toolkit the build tree's sparky-os
 # folder and /tools this folder. dpkg-buildpackage runs dpkg's own test suite (make check: the unit, autotest and Perl
 # tests); then the functional test suite (tests/, the one with the Multi-Arch cases) runs against the build tree. Lean
 # Code's link and start gate runs afterwards on the built archives, outside the build (LINK_GATE_ON_HOST, as snmptt's
 # recipe does).
-# Last update 2026/11/03
+# Last update 2026/12/24
 trap 'chown -R 1000:1000 /work/' EXIT
 set -euo pipefail
 : "${SOURCE_DATE_EPOCH:?a source is dated by its recipe, never by the clock: run this through build-provenance.sh (sparky_provenance_init) or export SOURCE_DATE_EPOCH}" "${SOURCE_DATE_RFC2822:?see SOURCE_DATE_EPOCH}"
 export DEBIAN_FRONTEND=noninteractive DEB_BUILD_OPTIONS='parallel=4'
 export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com LC_ALL=C.UTF-8
-UPSTREAM=1.23.11
-VERSION=$UPSTREAM+stereo3d3
+UPSTREAM=1.23.12
+VERSION=$UPSTREAM+stereo3d1
 # Source preparation calls dch before the prepared source's build dependencies
 # exist. Install that bootstrap tool explicitly in a minimal build image.
 apt-get -y update >/work/apt-update.log 2>&1
 apt-get -y --no-install-recommends install devscripts dpkg-dev python3 >/work/bootstrap.log 2>&1
 cd /work
-echo "4511c16a3bbbd3a88982408e2e5e5c471dc5f4a49eaa9b2cb93bf3e8c067fa78  /src/dpkg_$UPSTREAM.dsc" | sha256sum -c
+echo "3b864baca694e1a4f0358ebc1e6923153579f4e6fd4e321ee1e6c9b7bfe1a14f  /src/dpkg_$UPSTREAM.dsc" | sha256sum -c
 mkdir s1 && cd s1
 cp /src/dpkg_$UPSTREAM.dsc /src/dpkg_$UPSTREAM.tar.xz .
 dpkg-source -x dpkg_$UPSTREAM.dsc t >/dev/null
 cd t
-# the patch (git format-patch of the commit on dpkg's 1.23.11 tag): the code and its functional test
+# the patch (git format-patch of the commit on dpkg's 1.23.11 tag; they apply to 1.23.12 with no fuzz): the code and its functional test
 for p in /tools/patches/*.patch; do
-	patch -p1 --no-backup-if-mismatch <"$p"
+	patch -p1 -F0 -t -N --no-backup-if-mismatch <"$p"
 done
 grep -q 'leancode_shared_projection' src/main/archives.c
 grep -q 'md5hash_conffile' src/main/configure.c
@@ -58,9 +58,9 @@ desc = body.index('\nDescription:')
 text = text[:stanza] + body[:desc] + '\nProvides: dpkg-lean-code (= 2)' + body[desc:] + text[end:]
 path.write_text(text)
 p = Path('debian/changelog')
-entry = Path('/tools/changelog-stereo3d3.txt').read_text()
-assert entry.startswith('dpkg (1.23.11+stereo3d3) mashtabba;'), entry[:60]
-assert p.read_text().startswith('dpkg (1.23.11) unstable;')
+entry = Path('/tools/changelog-1.23.12-stereo3d1.txt').read_text()
+assert entry.startswith('dpkg (1.23.12+stereo3d1) mashtabba;'), entry[:60]
+assert p.read_text().startswith('dpkg (1.23.12) unstable;')
 p.write_text(entry.rstrip('\n') + '\n\n -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  '
              + os.environ['SOURCE_DATE_RFC2822'] + '\n\n' + p.read_text())
 PY

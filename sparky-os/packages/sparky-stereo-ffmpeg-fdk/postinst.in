@@ -1,0 +1,252 @@
+#!/bin/sh
+# Takes away what the retired helper placed on this computer: its pin, its state, its log and lock, its build folders and
+# the failures it kept. A thing goes only when its name and its kind or content are the helper's own; anything else in those
+# places is the person's, and is left and named by its path. The apt hook is a conffile and goes with dpkg-maintscript-helper.
+# Under a fixed name only a plain file goes: a folder, a link or another kind stays. Where the helper's source gives the file
+# a form, the content is tested too (own_form). The two logs, last-build.log and /var/log/sparky-stereo-ffmpeg-fdk.log, are
+# free text: there the kind alone decides, and a line names each one that goes. cleanup-packages is a list of package names,
+# one per line: a person's list of single words has the same form, and goes as well.
+set -e
+dpkg-maintscript-helper rm_conffile /etc/apt/apt.conf.d/99sparky-stereo-ffmpeg-fdk @VERSION@~ sparky-stereo-ffmpeg-fdk -- "$@"
+dpkg-maintscript-helper rm_conffile /etc/apt/sources.list.d/sparky-stereo-ffmpeg-src.sources 20261104.1~ sparky-stereo-ffmpeg-fdk -- "$@"
+[ "$1" = configure ] || exit 0
+
+ME=sparky-stereo-ffmpeg-fdk
+PIN=/etc/apt/preferences.d/$ME
+STATE=/var/lib/$ME
+failed=0
+# Names that end in a NUL, one per line: a control character in a name, a newline too, is shown as a backslash and its octal code.
+one_line() { LC_ALL=C perl -ln0e 's/([\x00-\x1f\x7f]|\xc2[\x80-\x9f])/join "", map { sprintf "\\%03o", ord } split m{}, $1/ge; print'; }
+say() { printf '%s\0' "$ME: $*" | one_line; }
+fail() { say "$@" >&2; failed=1; }
+left() { say "left as it is, ${2:-not written by $ME}: $1"; }
+
+# FILE holds the pin as the helper writes it: five lines, a version of a local build, priority 1002.
+pin_text() {
+	[ -f "$1" ] && [ ! -L "$1" ] && awk '
+		NR == 1 && $0 != "# Written by sparky-stereo-ffmpeg-fdk, which owns this file: the FFmpeg built on this computer, kept by apt." { bad = 1 }
+		NR == 2 && $0 != "# It goes away with \"sparky-stereo-ffmpeg-fdk --remove\" and with the removal of the package." { bad = 1 }
+		NR == 3 && $0 !~ /^Package: [a-z0-9][a-z0-9 .:+-]*$/ { bad = 1 }
+		NR == 4 && $0 !~ /^Pin: version [0-9][0-9A-Za-z.:+~-]*[+]fdk[0-9]+$/ { bad = 1 }
+		NR == 5 && $0 != "Pin-Priority: 1002" { bad = 1 }
+		END { exit bad || NR != 5 }' "$1"
+}
+
+# own_form NAME FILE: FILE holds what the helper wrote under the fixed name NAME. Beside each form stands the line of the
+# helper's program that wrote it, with the function it is in. An empty file passes: a write that was cut short leaves one, and
+# it holds nobody's words.
+own_form() {
+	[ -s "$2" ] || return 0
+	case $1 in
+	# worker(), step 7: printf "LOCAL_BASE='%s'\n" and four more such lines
+	installed) awk '
+		BEGIN { split("LOCAL_BASE LOCAL_VERSION LOCAL_USER LOCAL_PACKAGES BUILT_AT", name, " ") }
+		index($0, name[NR] "=\047") != 1 || $0 !~ /^[A-Z_]+=\047[^\047]*\047$/ { bad = 1 }
+		END { exit bad || NR != 5 }' "$2" ;;
+	# worker(): printf 'accepted %s by %s\n' "$(date -R)" "$BUILD_USER"
+	consent) awk '
+		$0 !~ /^accepted [A-Z][a-z][a-z], [0-9 ][0-9] [A-Z][a-z][a-z] [0-9][0-9][0-9][0-9] [0-9:]+ [+-][0-9]+ by [^ ]+$/ { bad = 1 }
+		END { exit bad || NR != 1 }' "$2" ;;
+	# fail() until 20261102: printf '%s\n' "$FAILED_VERSION", the version of ffmpeg-dmo that did not build
+	last-failure) awk '$0 !~ /^[0-9]+:[0-9][0-9.]*-dmo[0-9][0-9A-Za-z.+~]*$/ { bad = 1 } END { exit bad || NR != 1 }' "$2" ;;
+	# cleanup_error() of 20261102: the message LOCAL73, which names the log and cleanup-packages in every language
+	last-cleanup-error) awk -v logfile="/var/log/$ME.log" -v names="$STATE/cleanup-packages" '
+		!index($0, logfile) || !index($0, names) { bad = 1 }
+		END { exit bad || NR != 1 }' "$2" ;;
+	# remove_build_tools() of 20261102: printf '%s\n' "$NEW_BD", the names of packages, one per line
+	cleanup-packages) awk '$0 !~ /^[a-z0-9][a-z0-9+.:-]+$/ { bad = 1 } END { exit bad }' "$2" ;;
+	# exec 9>"$LOCK": opened to hold the lock and never written to
+	lock) return 1 ;;
+	esac
+}
+
+# take NAME FILE: FILE goes when it is the plain file the helper wrote under the fixed name NAME, and is left and named
+# otherwise. Returns 1 only when it could not be removed.
+take() {
+	[ -L "$2" ] || [ -e "$2" ] || return 0
+	if [ -L "$2" ] || [ ! -f "$2" ]; then left "$2" "not a plain file, the only kind $ME wrote under that name"; return 0; fi
+	own_form "$1" "$2" || { left "$2" "not in the form $ME gave that file"; return 0; }
+	rm -f -- "$2" || { fail "could not remove $2"; return 1; }
+	case $1 in log | last-build.log) say "removed the log of the local builds: $2" ;; esac
+}
+
+# NAME is a file name that a local build of ffmpeg-dmo gives its results: SOURCE or PACKAGE (also its -dbgsym package and its
+# -lc-hr companion), "_", a version that ends in +fdk and figures only, "_", the architecture and the ending of that kind of
+# file. The packages are the Package fields of debian/control in ffmpeg-dmo 10:9.1-dmo1+stereo3d18+lc1, the last source with
+# the helper's build profile; every earlier one is an FFmpeg 9 too, with the same library versions in the names.
+built_name() {
+	case $1 in *_*_*_*) return 1 ;; *_[0-9]*+fdk*_*) ;; *) return 1 ;; esac
+	mark=${1%_*}; case ${mark##*+fdk} in '' | *[!0-9]*) return 1 ;; esac
+	arch=${1##*_}
+	case ${arch#*.} in deb | buildinfo | changes | sparky-build.json) ;; *) return 1 ;; esac
+	case ${arch%%.*} in '' | *[!a-z0-9-]*) return 1 ;; esac
+	name=${1%%_*}; name=${name%-dbgsym}; name=${name%-lc-hr}
+	case $name in
+	ffmpeg-dmo | ffmpeg | ffplay | ffmpeg-doc) ;;
+	libavcodec63 | libavutil61 | libavformat63 | libswscale10 | libavdevice63 | libavfilter12 | libswresample7) ;;
+	libavcodec-dev | libavutil-dev | libavformat-dev | libswscale-dev | libavdevice-dev | libavfilter-dev | libswresample-dev) ;;
+	*) return 1 ;;
+	esac
+}
+
+# NAME, in the build folder that is the working directory, is what a build makes at its top level besides home, tmp and other.
+built_here() {
+	if [ -L "$1" ]; then return 1; fi
+	if [ -f "$1" ]; then
+		case $1 in
+		build.log | entry) return 0 ;;
+		ffmpeg-dmo_[0-9]*.dsc | ffmpeg-dmo_[0-9]*.orig.tar.* | ffmpeg-dmo_[0-9]*.debian.tar.*) return 0 ;;
+		esac
+		built_name "$1"
+		return
+	fi
+	[ -d "$1" ] || return 1
+	case $1 in
+	shim | lc) return 0 ;;
+	# the folder dpkg-source unpacks an archive in before it moves the tree to its name
+	ffmpeg-dmo_[0-9]*.tar.*.tmp-extract.?????) return 0 ;;
+	# the source tree: the source's name and an upstream version of figures and dots
+	ffmpeg-dmo-[0-9]*) case ${1#ffmpeg-dmo-} in *[!0-9.]*) return 1 ;; esac; return 0 ;;
+	# a relabelled package's work folder: eight characters of Python's tempfile, holding only x and y
+	relabel.????????) case ${1#relabel.} in *[!a-z0-9_]*) return 1 ;; esac
+		[ -z "$(find "./$1" -mindepth 1 -maxdepth 1 ! -name x ! -name y)" ] ;;
+	*) return 1 ;;
+	esac
+}
+
+# The pin, only in the exact shape the helper wrote.
+if [ -L "$PIN" ] || [ -e "$PIN" ]; then
+	if pin_text "$PIN"; then
+		if rm -f -- "$PIN"; then
+			say "apt no longer keeps the FFmpeg built on this computer: the next full-upgrade installs the edition's FFmpeg, which has Fraunhofer's AAC encoder"
+		else
+			fail "could not remove $PIN: apt still keeps the FFmpeg built on this computer"
+		fi
+	else
+		left "$PIN" "not the text $ME wrote"
+		say "while that file pins the FFmpeg built on this computer, apt does not install the edition's"
+	fi
+fi
+
+# The build tools a cleanup of the helper could not take away again are named here, because the record of them goes below. A
+# record that cannot be read is not cleared. Reading the packages takes python3; without it, the search for the word is enough
+# to know whether such a record may be there.
+if command -v sparky-stereo-problems >/dev/null 2>&1; then
+	unread=
+	if kept=$(sparky-stereo-problems list --json "$ME"); then
+		if command -v python3 >/dev/null 2>&1; then
+			tools=$(printf '%s\n' "$kept" | python3 -c '
+import json, sys
+rows = json.load(sys.stdin)
+if any("unreadable" in row for row in rows):
+    sys.exit(3)
+for row in rows:
+    if row.get("key") == "cleanup":
+        print(" ".join((row.get("data") or {}).get("packages") or []))') && rc=0 || rc=$?
+			case $rc in
+			0) [ -z "$tools" ] || say "installed for a local build and still here: $tools. To remove those nothing else needs: apt-mark auto $tools && apt autoremove" ;;
+			3) unread=damaged ;;
+			*) fail "could not read the failures $ME kept" ;;
+			esac
+		else
+			case $kept in
+			*'"unreadable"'*) unread=damaged ;;
+			*'"cleanup"'*) unread="the names of build tools that a local build left installed could not be read (python3 is not installed), so nothing is cleared. The list shows them after \"packages\"" ;;
+			esac
+		fi
+	else
+		fail "could not read the failures $ME kept"
+	fi
+	if [ "$unread" = damaged ]; then
+		# the tool lists such a record as its file and the reason, in this order
+		files=$(printf '%s\n' "$kept" | grep -o '"file":"[^"]*","unreadable"' | cut -d '"' -f 4 | tr '\n' ' ') || files=
+		files=${files% }
+		say "a kept failure cannot be read (its file is damaged), so nothing is cleared, and build tools that a local build may have left installed are not named here. The damaged file: ${files:-shown by the list}. The list: sparky-stereo-problems list --json $ME"
+		say "the kept failures advise to run $ME: that program is gone. To remove them by hand: ${files:+rm $files; }sparky-stereo-problems clear --all $ME"
+	elif [ -n "$unread" ]; then
+		say "$unread: sparky-stereo-problems list --json $ME. To clear afterwards: sparky-stereo-problems clear --all $ME"
+	elif [ "$failed" = 0 ]; then
+		sparky-stereo-problems clear --all "$ME" || fail "could not clear the failures $ME kept"
+	fi
+fi
+
+# The state: the names the helper used, then the folder when nothing else is in it. The helper wrote its pin first to
+# "pin." and six letters or figures of mktemp, a name anybody can give a file: there the content decides.
+if [ -d "$STATE" ] && [ ! -L "$STATE" ]; then
+	ended=1
+	for f in installed consent last-build.log last-failure last-cleanup-error cleanup-packages; do
+		take $f "$STATE/$f" || ended=0
+	done
+	for f in "$STATE"/pin.??????; do
+		case ${f##*/pin.} in *[!A-Za-z0-9]*) continue ;; esac
+		[ -f "$f" ] && [ ! -L "$f" ] || continue
+		if [ ! -s "$f" ] || pin_text "$f"; then rm -f -- "$f" || { fail "could not remove $f"; ended=0; }; fi
+	done
+	if [ -d "$STATE/stage" ] && [ ! -L "$STATE/stage" ]; then
+		for f in "$STATE"/stage/*; do
+			[ -f "$f" ] && [ ! -L "$f" ] && built_name "${f##*/}" || continue
+			rm -f -- "$f" || { fail "could not remove $f"; ended=0; }
+		done
+		[ -n "$(find "$STATE/stage" -mindepth 1 -print -quit)" ] || rmdir -- "$STATE/stage" || { fail "could not remove $STATE/stage"; ended=0; }
+	fi
+	# what is left is the person's only when every removal above went through
+	if [ $ended = 1 ]; then
+		if [ -n "$(find "$STATE" -mindepth 1 -print -quit)" ]; then
+			find "$STATE" -mindepth 1 \( ! -type d -o -empty \) -print0 | one_line | while IFS= read -r f; do
+				case ${f#"$STATE"/} in installed | consent | last-build.log | last-failure | last-cleanup-error | cleanup-packages) continue ;; esac  # named above
+				case $f in
+				"$STATE"/stage) left "$f" "not the folder $ME made there" ;;
+				"$STATE"/pin.*) left "$f" "not a pin $ME wrote" ;;
+				*) left "$f" ;;
+				esac
+			done
+			say "$STATE stays: what is named above is in it"
+		else
+			rmdir -- "$STATE" || fail "could not remove $STATE"
+		fi
+	fi
+elif [ -L "$STATE" ] || [ -e "$STATE" ]; then
+	left "$STATE"
+fi
+take log "/var/log/$ME.log" || :
+take lock "/run/$ME.lock" || :
+
+# Build folders a stopped build left. /var/tmp is writable by everybody, so nothing is removed through a name there: the
+# folder is entered first, checked from inside, and emptied by relative names; rmdir then takes only an empty folder. home,
+# tmp and other are the marks of a build folder and the build's own scratch: they go whole, and last, so that a removal that
+# failed is found again by the next run.
+VARTMP=$(cd -P /var/tmp && pwd -P)
+for dir in "$VARTMP/$ME".*; do
+	[ -L "$dir" ] || [ -e "$dir" ] || continue
+	case ${dir##*.} in
+	??????) case ${dir##*.} in *[!A-Za-z0-9]*) left "$dir"; continue ;; esac ;;
+	*) left "$dir"; continue ;;
+	esac
+	if [ -L "$dir" ] || [ ! -d "$dir" ]; then left "$dir"; continue; fi
+	(
+		failed=0
+		cd -P -- "$dir" && [ "$(pwd -P)" = "$dir" ] || exit 2
+		for f in home tmp other; do [ -d "$f" ] && [ ! -L "$f" ] || exit 2; done
+		for f in * .[!.]* ..?*; do
+			[ -e "$f" ] && built_here "$f" || continue
+			rm -rf --one-file-system -- "./$f" || fail "could not remove $dir/$f"
+		done
+		[ "$failed" = 0 ] || exit 1
+		for f in home tmp other; do find "./$f" -xdev -mindepth 1 -delete || fail "could not empty $dir/$f"; done
+		[ "$failed" = 0 ] || exit 1
+		rmdir ./home ./tmp ./other || { fail "could not remove home, tmp and other in $dir"; exit 1; }
+		[ -n "$(find . -mindepth 1 -print -quit)" ] || exit 0
+		find . -mindepth 1 -maxdepth 1 -print0 | one_line | while IFS= read -r f; do left "$dir/${f#./}" "not made by a build of $ME"; done
+		say "$dir stays: what is named above is in it; the rest of that folder of a stopped build is removed"
+		exit 3
+	) && rc=0 || rc=$?
+	case $rc in
+	0) if rmdir -- "$dir"; then say "removed the folder of a stopped build, with all that was in it: $dir"; else fail "could not remove $dir"; fi ;;
+	2) left "$dir" "without the folders home, tmp and other of a build of $ME" ;;
+	3) ;;
+	*) failed=1 ;;
+	esac
+done
+
+[ "$failed" = 0 ] || { echo "$ME: not everything of the helper could be removed (above). After mending the cause: dpkg --configure $ME" >&2; exit 1; }
+exit 0

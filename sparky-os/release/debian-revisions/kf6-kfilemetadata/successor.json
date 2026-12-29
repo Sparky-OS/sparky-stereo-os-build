@@ -1,0 +1,23 @@
+{
+ "version": "6.32.0-2+stereo3d1",
+ "old": "kf6-kfilemetadata_6.32.0-1.dsc",
+ "old_sha256": "14e42a01ecc8f7bb8327eb4ec5eb63a98ba40dfa8f42bcf5522dd9de20bf06a4",
+ "new": "kf6-kfilemetadata_6.32.0-2.dsc",
+ "new_sha256": "eb7437f0ef54fabd55f0e1bee85fe28f92b7867e93b62f06bb21fe82decea150",
+ "edition": "kf6-kfilemetadata_6.32.0-1+stereo3d1+lc1.dsc",
+ "edition_sha256": "76e5dc0b3da5cc15cc9c898af9c284a13b92fb428cc75afe01d5cef0c92b24d5",
+ "items": [
+  "Follow Debian 6.32.0-2, with every patch and packaging change of the edition kept."
+ ],
+ "resolved": {
+  "control": {
+   "file": "control",
+   "why": "Debian dropped the substitution variables debhelper 14 adds by itself; the edition's libheif floor stays"
+  },
+  "rules": {
+   "file": "rules",
+   "why": "Debian passes extra test arguments; the edition's screen for the tests stays"
+  }
+ },
+ "debian_patches": {}
+}

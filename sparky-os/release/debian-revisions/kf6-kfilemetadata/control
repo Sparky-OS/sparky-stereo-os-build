@@ -1,0 +1,107 @@
+Source: kf6-kfilemetadata
+Section: kde
+Maintainer: Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
+XSBC-Original-Maintainer: Debian Qt/KDE Maintainers <debian-qt-kde@lists.debian.org>
+Uploaders: Aurélien COUDERC <coucouf@debian.org>,
+           Patrick Franz <deltaone@debian.org>,
+Build-Depends: gcc, node-acorn, nodejs, perl, python3, python3-yaml, libheif-dev (>= 1.23.6-2+stereo3d1+lc1), debhelper-compat (= 14),
+               dh-sequence-kf6,
+               dh-sequence-pkgkde-symbolshelper,
+               cmake (>= 3.30~),
+               doxygen,
+               extra-cmake-modules (>= 6.32.0~),
+               libappimage-dev (>= 0.1.10~) [linux-any],
+               libattr1-dev,
+               libavcodec-dev (>= 7:3.1~),
+               libavdevice-dev (>= 3.1~),
+               libavformat-dev (>= 7:3.1~),
+               libavutil-dev,
+               libepub-dev,
+               libexiv2-dev (>= 0.27.4~),
+               libkf6archive-dev (>= 6.32.0~),
+               libkf6codecs-dev (>= 6.32.0~),
+               libkf6config-dev (>= 6.32.0~),
+               libkf6coreaddons-dev (>= 6.32.0~),
+               libkf6i18n-dev (>= 6.32.0~),
+               libpoppler-qt6-dev (>= 0.12.1) [!i386],
+               libqmobipocket6-dev (>= 4:2.1~),
+               libswscale-dev (>= 7:3.1~),
+               libtag-dev (>= 1.12~),
+               libxkbcommon-dev,
+               pkgconf,
+               python3:any,
+               qt6-base-dev (>= 6.10.0~),
+               qt6-tools-dev (>= 6.5.0~),
+               xauth <!nocheck>,
+               xvfb <!nocheck>,
+Standards-Version: 4.7.4
+Homepage: https://sparkylinux.org
+Vcs-Browser: https://salsa.debian.org/qt-kde-team/kde/kf6-kfilemetadata
+Vcs-Git: https://salsa.debian.org/qt-kde-team/kde/kf6-kfilemetadata.git
+
+Package: libkf6filemetadata-bin
+Architecture: any
+Depends: libheif1 (>= 1.23.6-2+stereo3d1+lc1),
+Recommends: catdoc,
+Multi-Arch: same
+Description: library for extracting file metadata
+ This library is for extracting file metadata.
+ .
+ kfilemetadata is part of the KDE frameworks.
+ .
+ This package contains the file type plugins.
+
+Package: libkf6filemetadata-data
+Architecture: all
+Multi-Arch: foreign
+Description: library for extracting file metadata
+ This library is for extracting file metadata.
+ .
+ kfilemetadata is part of the KDE frameworks.
+
+Package: libkf6filemetadata-dev
+Section: libdevel
+Architecture: any
+Depends: libkf6filemetadata3 (= ${binary:Version}),
+         qt6-base-dev (>= 6.10.0~),
+Recommends: libkf6filemetadata-dev-tools (>= ${source:Version}),
+            libkf6filemetadata-doc (= ${source:Version}),
+Multi-Arch: same
+Description: library for extracting file metadata
+ This library is for extracting file metadata.
+ .
+ kfilemetadata is part of the KDE frameworks.
+ .
+ This package contains the development files.
+
+Package: libkf6filemetadata-dev-tools
+Section: libdevel
+Architecture: any
+Multi-Arch: foreign
+Description: development tools file metadata frameworks
+ This package provides the kfilemetadata_dump6 tool for dumping file
+ metadata extracted by kfilemetadata for debugging purpose.
+ .
+ kfilemetadata is part of the KDE frameworks.
+
+Package: libkf6filemetadata-doc
+Architecture: all
+Multi-Arch: foreign
+Description: library for extracting file metadata (documentation)
+ This library is for extracting file metadata.
+ .
+ kfilemetadata is part of the KDE Plasma desktop.
+ .
+ This package contains the qch documentation files.
+Section: doc
+
+Package: libkf6filemetadata3
+Section: libs
+Architecture: any
+Depends: libkf6filemetadata-data (= ${source:Version}),
+Multi-Arch: same
+Recommends: libkf6filemetadata-bin (= ${binary:Version}),
+Description: library for extracting file metadata
+ This library is for extracting file metadata.
+ .
+ kfilemetadata is part of the KDE frameworks.

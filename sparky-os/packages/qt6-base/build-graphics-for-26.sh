@@ -41,6 +41,8 @@ cp /repo/sparky-stereo-repo.asc /etc/apt/trusted.gpg.d/sparky-stereo-repo.asc
 printf "deb [signed-by=/etc/apt/trusted.gpg.d/sparky-stereo-repo.asc] file:/repo mashtabba main\n" > /etc/apt/sources.list.d/edition.list
 printf "deb [signed-by=/usr/share/keyrings/deb-multimedia-keyring.pgp] https://www.deb-multimedia.org forky main non-free\n" > /etc/apt/sources.list.d/multimedia.list
 printf "Package: *\nPin: release o=Sparky Stereo OS\nPin-Priority: 1001\n" > /etc/apt/preferences.d/edition
+# the pin also puts the edition build back where the image holds a newer one of Debian (glib2.0); apt asks for this word first
+echo "APT::Get::allow-downgrades \"true\";" > /etc/apt/apt.conf.d/99edition-pin
 apt-get -y update > /work/apt-update.log 2>&1
 want=()
 for f in /extra/*.deb; do case $f in *-dbgsym_*|*-doc*|*-examples_*|*-lc-hr_*|*libqt6sql6-*) ;; *) want+=("$f") ;; esac; done

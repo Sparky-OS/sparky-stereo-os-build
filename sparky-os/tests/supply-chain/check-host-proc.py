@@ -648,7 +648,7 @@ def logical_lines(text):
 def findings(rel, text):
     out = []
     page = rel.endswith(('.md', '.txt', '.rst'))
-    script = rel.endswith('.py') or text.startswith('#!') and 'python' in text[:60]
+    script = rel.endswith('.py') or text.startswith('#!') and 'python' in text.partition('\n')[0]
     if not page:
         text = re.sub(r'(?m)^[ \t]*#.*$', '', text)      # the lines keep their numbers
     inside = False      # the one definition of the open array, in its home

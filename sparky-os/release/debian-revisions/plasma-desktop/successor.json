@@ -1,0 +1,17 @@
+{
+ "version": "4:6.7.4-2+stereo3d1",
+ "old": "plasma-desktop_6.7.4-1.dsc",
+ "old_sha256": "4ec41521fbf14d27a732a05f30d67ae4f45f0469ee023f522552bc096bd67a8a",
+ "new": "plasma-desktop_6.7.4-2.dsc",
+ "new_sha256": "02eda595bf6cfb5f39789b7f74b503a79acaa86ceb5e0b1f979cd9f75fb6f614",
+ "edition": "plasma-desktop_6.7.4-1+stereo3d8+lc1.dsc",
+ "edition_sha256": "547feefcefe6cda82ec0b91bb90b66633234b624f4956d5bf65427a07b5701c3",
+ "items": [
+  "Follow Debian 6.7.4-2, with every packaging change of the edition kept and one patch fewer: Debian carries the missing Qt::Qml links."
+ ],
+ "patches": {
+  "plasma-desktop-69df118b-add-missing-qt-qml-link.patch": {
+   "drop": "Debian carries the same upstream change (69df118b by Nicolas Fella, in Debian's upstream_490b4e9e.patch)"
+  }
+ }
+}

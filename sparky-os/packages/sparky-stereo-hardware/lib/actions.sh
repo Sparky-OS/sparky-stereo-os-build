@@ -319,6 +319,14 @@ package_installed() {
 nvidia_version_of() {
 	printf '%s\n' "$1" | sed -n "s/^\\(.*\\)+${2:-stereo3d}[0-9]*\\(+lc[0-9]*\\)\\{0,1\\}\$/\\1/p"
 }
+# programs_version NVIDIA_VERSION SUFFIX: the newest nvidia-driver the sources offer at that NVIDIA version with the edition's
+# suffix; nothing when they offer none.
+programs_version() {
+	local version
+	{ apt-cache show nvidia-driver 2>/dev/null || true; } | sed -n 's/^Version: //p' | sort -V | while read -r version; do
+		if [[ $(nvidia_version_of "$version" "$2") == "$1" ]]; then printf '%s\n' "$version"; fi
+	done | tail -n1
+}
 
 # purge_added PACKAGE...: what this run installed for the NVIDIA setup goes again (a removed package's conffiles, the
 # CUDA source among them, would stay)
@@ -441,10 +449,16 @@ setup_nvidia() {
 		err "$unsuffixed" "$found_version"
 		return 1
 	fi
-	# the edition carries NVIDIA's 580 user space at its module's own version (580.196.07-1+sparky2+lc1); the 615 user space
-	# is NVIDIA's, at the NVIDIA version the open module is built for (615.71.09-2)
+	# The 615 programs are NVIDIA's own, at NVIDIA's version as it is. The edition carries NVIDIA's 580 programs with its own
+	# revision, apart from their module's, so their version is read from the index.
 	userspace=$nvidia_version
-	[[ $branch != legacy-580xx ]] || userspace=$found_version
+	if [[ $branch == legacy-580xx ]]; then
+		userspace=$(programs_version "$nvidia_version" "$suffix")
+		if [[ -z $userspace ]]; then
+			err "$missing" "nvidia-driver $nvidia_version"
+			return 1
+		fi
+	fi
 	driver=nvidia-driver=$userspace
 	decoder=libnvcuvid1=$userspace
 	if foreign_i386; then

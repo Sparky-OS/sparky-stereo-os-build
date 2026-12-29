@@ -49,7 +49,7 @@ class TransactionsTest(unittest.TestCase):
             version, provides = subprocess.check_output(
                 ['/usr/bin/dpkg-query', '-W', '-f=${Version}\n${Provides}', 'dpkg'], text=True).split('\n')
             baseline = mode == '--installed-baseline'
-            expected = '1.23.11+stereo3d2+lc1' if baseline else '1.23.11+stereo3d3+lc1'
+            expected = '1.23.11+stereo3d2+lc1' if baseline else '1.23.12+stereo3d1+lc1'
             assert version == expected, version
             assert provides == ('dpkg-lean-code (= 1)' if baseline else 'dpkg-lean-code (= 2)'), provides
             stereo_version = subprocess.check_output(
