@@ -4,7 +4,7 @@ Description: Wayland: keep the newest serial when a modifiers event repeats an o
  enter event and passed it to wl_data_device.set_selection, and the compositor
  cancelled the selection as older than the one another program had set since.
  A copy made in a window that got the focus without a key was lost.
-Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Author: Daniel Campos Ramos
 Origin: vendor
 Forwarded: no
 Last-Update: 2026-12-29
