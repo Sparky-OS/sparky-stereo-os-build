@@ -75,7 +75,15 @@ LEGACY_LOCK=sparky-stereo-nvidia-legacy-580xx-driver-lock
 LEGACY_MODULE=nvidia-legacy-580xx-kernel-dkms
 DRIVER_LINE='DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-suggests install nvidia-driver=615.71.09-2 nvidia-kernel-open-dkms-stereo3d libnvcuvid1=615.71.09-2 nvidia-vaapi-driver'
 installed_packages=
-apt-cache() { [[ ${missing_module:-0} == 0 ]] || return 1; printf '%s\n' 'Package: nvidia-kernel-open-dkms-stereo3d' "Version: ${module_version:-615.71.09-2+stereo3d4}"; }
+# the module's package and, for NVIDIA's 580 programs, the versions of nvidia-driver the sources offer (their own revision)
+apt-cache() {
+	if [[ ${*: -1} == nvidia-driver ]]; then
+		printf 'Package: nvidia-driver\nVersion: %s\n\n' ${driver_versions-580.196.07-1+sparky3+lc1}
+		return 0
+	fi
+	[[ ${missing_module:-0} == 0 ]] || return 1
+	printf '%s\n' 'Package: nvidia-kernel-open-dkms-stereo3d' "Version: ${module_version:-615.71.09-2+stereo3d4}"
+}
 curl() { echo "curl $*" >>"$calls"; return 1; }
 dpkg-query() { [[ " $installed_packages " != *" ${*: -1} "* ]] || printf 'ii '; }
 dpkg() {
@@ -256,10 +264,12 @@ echo 'PASS laptop RTD3 requires a successful driver transaction and repeats with
 # index, the preflight and the exact driver, downgrades allowed (the image's 615 user space goes back to 580); the CUDA
 # repository package comes with the lock (NVIDIA's EGL platform libraries, which the 580 driver needs at NVIDIA's epoch, are
 # there), and no RTD3 (it needs Turing or newer), even with the plan's laptop line still there from the case above.
-# The edition carries NVIDIA's 580 user space at the module's own version, so the driver is named at it.
+# The edition carries NVIDIA's 580 programs with their own revision, apart from the module's, so the driver is named at the
+# version the index offers for the module's NVIDIA version.
 LEGACY_V=580.196.07-1+sparky2+lc1
-LEGACY_LINE="DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-suggests install --allow-downgrades nvidia-driver=$LEGACY_V $LEGACY_MODULE libnvcuvid1=$LEGACY_V nvidia-vaapi-driver"
-LEGACY_SIMULATE="DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-suggests --allow-downgrades --simulate install nvidia-driver=$LEGACY_V $LEGACY_MODULE libnvcuvid1=$LEGACY_V nvidia-vaapi-driver"
+LEGACY_DRIVER=580.196.07-1+sparky3+lc1
+LEGACY_LINE="DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-suggests install --allow-downgrades nvidia-driver=$LEGACY_DRIVER $LEGACY_MODULE libnvcuvid1=$LEGACY_DRIVER nvidia-vaapi-driver"
+LEGACY_SIMULATE="DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-suggests --allow-downgrades --simulate install nvidia-driver=$LEGACY_DRIVER $LEGACY_MODULE libnvcuvid1=$LEGACY_DRIVER nvidia-vaapi-driver"
 rm -f "$ROOT/etc/modprobe.d/sparky-stereo-nvidia-runtime-pm.conf" "$ROOT/etc/udev/rules.d/80-sparky-stereo-nvidia-runtime-pm.rules"
 module_version=$LEGACY_V
 : >"$calls"
@@ -272,9 +282,9 @@ driver_line=$(line_of "$LEGACY_LINE")
 ((lock_line < update_line && update_line < simulate_line && simulate_line < driver_line))
 refute grep -q "install $LOCK" "$calls"
 [[ ! -e "$ROOT/etc/modprobe.d/sparky-stereo-nvidia-runtime-pm.conf" ]]
-grep -Fq "NVIDIA $LEGACY_V userspace and the edition's build of NVIDIA's 580 kernel modules installed" "$T/log"
+grep -Fq "NVIDIA $LEGACY_DRIVER userspace and the edition's build of NVIDIA's 580 kernel modules installed" "$T/log"
 refute grep -q ':i386' "$calls"
-echo 'PASS NVIDIA 580: its lock and the CUDA repository package first, then the index, the preflight and the driver at the carried version with downgrades allowed; no RTD3, no i386 package without i386'
+echo 'PASS NVIDIA 580: its lock and the CUDA repository package first, then the index, the preflight and the driver at the version the index offers, with downgrades allowed; no RTD3, no i386 package without i386'
 # an installed CUDA repository package is not installed again: only the lock comes
 installed_packages=$REPO
 : >"$calls"
@@ -286,9 +296,9 @@ echo 'PASS NVIDIA 580: an installed CUDA repository package is not installed aga
 foreign=i386
 : >"$calls"
 setup_nvidia legacy-580xx >"$T/log"
-grep -Fxq "${LEGACY_SIMULATE} nvidia-driver-libs:i386=$LEGACY_V libcuda1:i386=$LEGACY_V" "$calls"
-grep -Fxq "${LEGACY_LINE} nvidia-driver-libs:i386=$LEGACY_V libcuda1:i386=$LEGACY_V" "$calls"
-grep -Fq "NVIDIA's i386 libraries $LEGACY_V installed" "$T/log"
+grep -Fxq "${LEGACY_SIMULATE} nvidia-driver-libs:i386=$LEGACY_DRIVER libcuda1:i386=$LEGACY_DRIVER" "$calls"
+grep -Fxq "${LEGACY_LINE} nvidia-driver-libs:i386=$LEGACY_DRIVER libcuda1:i386=$LEGACY_DRIVER" "$calls"
+grep -Fq "NVIDIA's i386 libraries $LEGACY_DRIVER installed" "$T/log"
 foreign='i386 arm64'
 : >"$calls"
 module_version=615.71.09-2+stereo3d4
@@ -303,6 +313,23 @@ refute grep -q ':i386' "$calls"
 foreign=
 module_version=$LEGACY_V
 echo 'PASS NVIDIA i386: with i386 in dpkg, nvidia-driver-libs:i386 and libcuda1:i386 at the driver version on the 580 and the 615 path; none without i386'
+# the programs' version: the newest nvidia-driver with the module's NVIDIA version and the edition's suffix, whatever the
+# module's own revision, and never another NVIDIA version or another archive's build
+module_version=580.196.07-1+sparky5+lc1
+driver_versions='615.71.09-2 580.196.07-1+sparky10+lc1 580.196.07-1+sparky9+lc1 580.200.01-1+sparky1+lc1 580.196.07-1 580.196.07-1+deb12u1'
+: >"$calls"
+setup_nvidia legacy-580xx >"$T/log"
+grep -Fxq "DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-suggests install --allow-downgrades nvidia-driver=580.196.07-1+sparky10+lc1 $LEGACY_MODULE libnvcuvid1=580.196.07-1+sparky10+lc1 nvidia-vaapi-driver" "$calls"
+# none of that NVIDIA version: said, and apt is asked for nothing
+for driver_versions in '' '615.71.09-2 580.200.01-1+sparky1+lc1 580.196.07-1'; do
+	: >"$calls"
+	fails_with "NVIDIA: apt finds no nvidia-driver 580\.196\.07-1, the edition's build of NVIDIA's 580 driver" setup_nvidia legacy-580xx
+	refute grep -q 'apt-get' "$calls"
+	refute grep -q 'dpkg' "$calls"
+done
+unset driver_versions
+module_version=$LEGACY_V
+echo 'PASS NVIDIA 580: the programs come at the newest nvidia-driver of the module'"'"'s NVIDIA version; with none, it is said and nothing is installed or removed'
 # its errors say that nouveau keeps the edition's HDMI 3D on these cards (LOCAL58), never LOCAL29's "without HDMI 3D"
 missing_module=1
 fails_with "NVIDIA: apt finds no $LEGACY_MODULE, the edition's build of NVIDIA's 580 driver" setup_nvidia legacy-580xx
@@ -323,7 +350,7 @@ grep -Fq "HDMI 3D at the card's boot clocks" "$T/out"
 fail_policy=0
 fail_preflight=1
 : >"$calls"
-fails_with "NVIDIA: apt cannot install NVIDIA's driver ${LEGACY_V//+/\\+} " setup_nvidia legacy-580xx
+fails_with "NVIDIA: apt cannot install NVIDIA's driver ${LEGACY_DRIVER//+/\\+} " setup_nvidia legacy-580xx
 refute grep -Fxq "$LEGACY_LINE" "$calls"
 grep -Fxq "dpkg --purge $LEGACY_LOCK $REPO" "$calls"
 grep -Fq "HDMI 3D at the card's boot clocks" "$T/out"
