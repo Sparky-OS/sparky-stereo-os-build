@@ -273,12 +273,15 @@ if $dry; then
 			module_version=$(sed -n 's/^Version: //p' <<<"$module_info" | head -n1)
 			nvidia_version=$(nvidia_version_of "$module_version" sparky)
 			log "Would install sparky-stereo-nvidia-legacy-580xx-driver-lock and sparky-stereo-cuda-repo (NVIDIA's CUDA repository and its pins, for NVIDIA's EGL platform libraries) first, the repository only where none is configured for NVIDIA's URI"
-			if [[ -n $nvidia_version ]]; then
-				# the edition carries NVIDIA's 580 user space at the module's own version
-				log "Would install nvidia-driver=$module_version nvidia-legacy-580xx-kernel-dkms libnvcuvid1=$module_version nvidia-vaapi-driver by name, downgrades allowed (a newer NVIDIA user space goes back to 580, and the open modules go)"
-				! foreign_i386 || log "Would install nvidia-driver-libs:i386=$module_version libcuda1:i386=$module_version with them (dpkg has i386: NVIDIA's libraries for 32-bit programs)"
-			else
+			userspace=
+			[[ -z $nvidia_version ]] || userspace=$(programs_version "$nvidia_version" sparky)
+			if [[ -z $nvidia_version ]]; then
 				log "Would stop with an ERROR: the module's version has no +sparkyN suffix, so the NVIDIA driver version it is built for is unknown"
+			elif [[ -z $userspace ]]; then
+				log "Would stop with an ERROR: apt finds no nvidia-driver $nvidia_version, the edition's build of NVIDIA's 580 driver, in the configured repositories"
+			else
+				log "Would install nvidia-driver=$userspace nvidia-legacy-580xx-kernel-dkms libnvcuvid1=$userspace nvidia-vaapi-driver by name, downgrades allowed (a newer NVIDIA user space goes back to 580, and the open modules go)"
+				! foreign_i386 || log "Would install nvidia-driver-libs:i386=$userspace libcuda1:i386=$userspace with them (dpkg has i386: NVIDIA's libraries for 32-bit programs)"
 			fi
 		fi
 	fi

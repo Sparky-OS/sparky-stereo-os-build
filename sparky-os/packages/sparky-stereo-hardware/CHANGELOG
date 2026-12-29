@@ -1,4 +1,16 @@
 -------------------------------------------------------------------------------
+  Version 0.1.61 (2026-12-29)
+-------------------------------------------------------------------------------
+  * Hardware Setup installs NVIDIA's 580 driver for Maxwell, Pascal and Volta cards again. It asked apt for NVIDIA's programs at
+    the revision of the edition's kernel module (580.196.07-1+sparky2+lc1), which no package has: the programs are at
+    580.196.07-1+sparky3+lc1. It now reads their version from the package index, the newest nvidia-driver of the module's NVIDIA
+    version; where the repositories offer none, it says so and installs nothing. --dry-run says the same. The driver for Turing
+    and newer is asked for as before.
+  * tests/request-meets-the-repository.sh TREE: whether apt can meet the request of each NVIDIA driver branch against a tree of
+    the repository.
+  * Depends, Recommends, Breaks and Pre-Depends are those of 0.1.60.
+
+-------------------------------------------------------------------------------
   Version 0.1.60 (2026-12-22)
 -------------------------------------------------------------------------------
   * LOCAL255 (OpenLogi could not be installed because Stereo APTus is not on the computer) and LOCAL257 (on a
