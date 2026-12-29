@@ -1,0 +1,201 @@
+Description: WebXR: a session is placed by its own frames, not by the canvas's before it
+ A page often draws a picture of its own into the canvas before the person
+ starts 3D, and the camera hack reads that picture's depth. The first frames of
+ the session were answered with that reading, whose numbers are depth buffer
+ values and no distances: the scene was placed for them at once and then eased
+ to its own place, and a session whose page never draws anything was taken for
+ one that had shown depth, so nothing said why it is flat.
+ .
+ The host says which of the two an answer is about, and the session takes only
+ its own.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.6
+---
+--- a/dom/canvas/ClientWebGLContext.cpp
++++ b/dom/canvas/ClientWebGLContext.cpp
+@@ -683,11 +683,13 @@ void ClientWebGLContext::AskStereoScene() {
+   child->FlushPendingCmds();
+   child->SendGetStereoScene()->Then(
+       GetMainThreadSerialEventTarget(), __func__,
+-      [self = RefPtr{this}](const std::tuple<float, float, int32_t>& aAnswer) {
++      [self = RefPtr{this}](
++          const std::tuple<float, float, int32_t, bool>& aAnswer) {
+         self->mSceneNearest = std::get<0>(aAnswer);
+         self->mSceneFarthest = std::get<1>(aAnswer);
+         self->mSceneState =
+             static_cast<webgl::StereoSceneState>(std::get<2>(aAnswer));
++        self->mSceneOfSession = std::get<3>(aAnswer);
+       },
+       [](mozilla::ipc::ResponseRejectReason) {});
+ }
+@@ -698,9 +700,9 @@ bool ClientWebGLContext::GetStereoScene(
+   *aNearest = mSceneNearest;
+   *aFarthest = mSceneFarthest;
+   if (aState) {
+-    *aState = mSceneState;
++    *aState = mSceneOfSession ? mSceneState : webgl::StereoSceneState::None;
+   }
+-  return mSceneState == webgl::StereoSceneState::Read &&
++  return mSceneOfSession && mSceneState == webgl::StereoSceneState::Read &&
+          mSceneNearest > 0.0f && mSceneFarthest >= mSceneNearest;
+ }
+ 
+--- a/dom/canvas/ClientWebGLContext.h
++++ b/dom/canvas/ClientWebGLContext.h
+@@ -797,6 +797,8 @@ class ClientWebGLContext final : public nsICanvasRenderingContextInternal,
+   float mSceneNearest = 0.0f;
+   float mSceneFarthest = 0.0f;
+   webgl::StereoSceneState mSceneState = webgl::StereoSceneState::None;
++  // The three above are what the host found in a WebXR session's frame.
++  bool mSceneOfSession = false;
+   // The host asked for the frame on screen to be presented again flat
+   // (webgl::StereoRedraw::Flat): at the next present.
+   bool mStereoFlatAgain = false;
+@@ -1156,7 +1158,9 @@ class ClientWebGLContext final : public nsICanvasRenderingContextInternal,
+   void AskStereoScene();
+   // The last answer: the nearest and the farthest pixel in metres (the
+   // farthest infinite for a pixel at the far plane) and what the host found;
+-  // false unless that is a scene.
++  // false unless that is a scene. Until the host has looked at a frame of the
++  // session the state is None: what it found in the page's own canvas before
++  // the session (the camera hack's) says nothing about the session.
+   bool GetStereoScene(float* aNearest, float* aFarthest,
+                       webgl::StereoSceneState* aState = nullptr) const;
+   // What the canvas shows of its 3D scene, for the 3D Canvas menu
+--- a/dom/canvas/HostWebGLContext.h
++++ b/dom/canvas/HostWebGLContext.h
+@@ -212,8 +212,8 @@ class HostWebGLContext final : public SupportsWeakPtr {
+ 
+   uvec2 DrawingBufferSize() { return mContext->DrawingBufferSize(); }
+   void GetStereoScene(float* const nearest, float* const farthest,
+-                      int32_t* const state) const {
+-    mContext->GetStereoScene(nearest, farthest, state);
++                      int32_t* const state, bool* const ofSession) const {
++    mContext->GetStereoScene(nearest, farthest, state, ofSession);
+   }
+ 
+   void OnMemoryPressure() { return mContext->OnMemoryPressure(); }
+--- a/dom/canvas/PWebGL.ipdl
++++ b/dom/canvas/PWebGL.ipdl
+@@ -60,7 +60,7 @@ parent:
+ 
+   async DispatchCommands(BigBuffer commands, uint64_t size);
+   async Ping() returns (void_t ok);
+-  async GetStereoScene() returns (float nearest, float farthest, int32_t state);
++  async GetStereoScene() returns (float nearest, float farthest, int32_t state, bool ofSession);
+   sync SyncPing();
+   async TexImage(uint32_t level, uint32_t respecFormat, uvec3 offset,
+                  PackingInfo pi, TexUnpackBlobDesc src);
+--- a/dom/canvas/WebGLContext.cpp
++++ b/dom/canvas/WebGLContext.cpp
+@@ -2612,6 +2612,7 @@ void WebGLContext::ApplyStereoDepthRead(const StereoDepthRead& aRead,
+         state != mSceneState ||
+         (read && (nearest != mSceneNearest || farthest != mSceneFarthest));
+     mSceneState = state;
++    mSceneOfSession = true;
+     if (read) {
+       mSceneNearest = nearest;
+       mSceneFarthest = farthest;
+@@ -2630,6 +2631,7 @@ void WebGLContext::ApplyStereoDepthRead(const StereoDepthRead& aRead,
+   if (!mStereoCamera) {
+     return;
+   }
++  mSceneOfSession = false;
+   // The frame on screen's own depth (LookAtStereoStill), when this answer is
+   // its: its own read, or that of the frame whose picture it repeats.
+   auto& still = mStereoStill;
+@@ -2841,6 +2843,7 @@ void WebGLContext::ReadStereoSceneAtClear(const GLbitfield aMask) {
+ // its scene, the read made before that clear is the frame's
+ // (ReadStereoSceneAtClear).
+ void WebGLContext::ReadStereoSceneAtPresent() {
++  mSceneOfSession = false;
+   // A frame the page drew: the canvas no longer waits for it.
+   if (mSceneState == webgl::StereoSceneState::Waiting) {
+     mSceneState = webgl::StereoSceneState::Read;
+@@ -3787,6 +3790,7 @@ void WebGLContext::ReadXRScene(const gl::MozFramebuffer& fb,
+       const bool changed =
+           mSceneState != webgl::StereoSceneState::NoDepthBuffer;
+       mSceneState = webgl::StereoSceneState::NoDepthBuffer;
++      mSceneOfSession = true;
+       MOZ_LOG(gWebGLStereoLog,
+               changed || mStereoXRPresents <= 4 ? LogLevel::Info
+                                                 : LogLevel::Verbose,
+@@ -3807,6 +3811,7 @@ void WebGLContext::ReadXRScene(const gl::MozFramebuffer& fb,
+       const bool changed =
+           mSceneState != webgl::StereoSceneState::Unreadable;
+       mSceneState = webgl::StereoSceneState::Unreadable;
++      mSceneOfSession = true;
+       MOZ_LOG(gWebGLStereoLog, changed ? LogLevel::Info : LogLevel::Verbose,
+               ("scene (flat session): frame %u, state %d, reading the depth "
+                "failed with GL error 0x%x",
+--- a/dom/canvas/WebGLContext.h
++++ b/dom/canvas/WebGLContext.h
+@@ -613,11 +613,14 @@ class WebGLContext : public VRefCounted, public SupportsWeakPtr {
+   // distance along the view (0 until one was; the farthest infinite for a
+   // pixel at the far plane), for the immersive session on the flat display,
+   // which fits its views to them, and what was found (webgl::StereoSceneState).
+-  void GetStereoScene(float* aNearest, float* aFarthest,
+-                      int32_t* aState) const {
++  // aOfSession: found in a session's frame; otherwise it is the camera hack's,
++  // whose two numbers are depth buffer values and no distances.
++  void GetStereoScene(float* aNearest, float* aFarthest, int32_t* aState,
++                      bool* aOfSession) const {
+     *aNearest = mSceneNearest;
+     *aFarthest = mSceneFarthest;
+     *aState = int32_t(mSceneState);
++    *aOfSession = mSceneOfSession;
+   }
+  private:
+   void BlitStereoRightToCurDriverFB(const gfx::IntSize& aEyeSize);
+@@ -1732,6 +1735,9 @@ class WebGLContext : public VRefCounted, public SupportsWeakPtr {
+   float mSceneNearest = 0.0f;
+   float mSceneFarthest = 0.0f;
+   webgl::StereoSceneState mSceneState = webgl::StereoSceneState::None;
++  // The three above were found in a WebXR session's frame (ReadXRScene), not
++  // in one the camera hack drew.
++  bool mSceneOfSession = false;
+   uint32_t mStereoXRPresents = 0;
+   gl::SwapChain mSnapshotSwapChain;
+ 
+--- a/dom/canvas/WebGLParent.cpp
++++ b/dom/canvas/WebGLParent.cpp
+@@ -267,9 +267,10 @@ IPCResult WebGLParent::RecvCreateOpaqueFramebuffer(
+ 
+ void WebGLParent::StereoSceneOfHost(float* const nearest,
+                                     float* const farthest,
+-                                    int32_t* const state) const {
++                                    int32_t* const state,
++                                    bool* const ofSession) const {
+   if (mHost) {
+-    mHost->GetStereoScene(nearest, farthest, state);
++    mHost->GetStereoScene(nearest, farthest, state, ofSession);
+   }
+ }
+ 
+--- a/dom/canvas/WebGLParent.h
++++ b/dom/canvas/WebGLParent.h
+@@ -44,7 +44,8 @@ class WebGLParent : public PWebGLParent, public SupportsWeakPtr {
+   }
+ 
+   IPCResult RecvSyncPing() { return IPC_OK(); }
+-  void StereoSceneOfHost(float* nearest, float* farthest, int32_t* state) const;
++  void StereoSceneOfHost(float* nearest, float* farthest, int32_t* state,
++                         bool* ofSession) const;
+ 
+   IPCResult RecvDispatchCommands(mozilla::ipc::BigBuffer&&, uint64_t);
+   IPCResult RecvTexImage(uint32_t level, uint32_t respecFormat,
+@@ -75,8 +76,10 @@ class WebGLParent : public PWebGLParent, public SupportsWeakPtr {
+   IPCResult RecvGetStereoScene(const ResolveT& Resolve) {
+     float nearest = 0, farthest = 0;
+     int32_t state = 0;
+-    StereoSceneOfHost(&nearest, &farthest, &state);
+-    Resolve(std::tuple<float, float, int32_t>(nearest, farthest, state));
++    bool ofSession = false;
++    StereoSceneOfHost(&nearest, &farthest, &state, &ofSession);
++    Resolve(std::tuple<float, float, int32_t, bool>(nearest, farthest, state,
++                                                    ofSession));
+     return IPC_OK();
+   }
+   IPCResult RecvFinish();

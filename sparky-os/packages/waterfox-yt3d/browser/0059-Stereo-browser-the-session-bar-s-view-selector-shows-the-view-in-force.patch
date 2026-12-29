@@ -1,0 +1,113 @@
+Description: Stereo browser: the session bar's view selector shows the view in force
+ The selector was set once, when the bar was built: with two windows in
+ sessions, or after a change in about:config, the view changed and the
+ selector still showed the old entry, so choosing the entry it showed did
+ nothing. It now observes dom.vr.flat.view-angle and shows the view in force
+ whatever changed it; a refused choice puts it back on that view.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.5
+---
+--- a/browser/actors/StereoXRChild.sys.mjs
++++ b/browser/actors/StereoXRChild.sys.mjs
+@@ -26,9 +26,10 @@
+ // seen from the viewing distance. The choice is kept in one preference,
+ // dom.vr.flat.view-angle, written through XRSystem.setFlatViewAngle() (this
+ // process cannot write preferences; the browser's main process keeps it), and
+-// the session shows it at its next frame without ending. A choice that could
+-// not be kept puts the selector back on the view in use and says why in the
+-// browser console.
++// the session shows it at its next frame without ending. The selector shows
++// the view in force whatever changed it (another window's selector,
++// about:config). A choice that could not be kept puts the selector back on
++// the view in force and says why in the browser console.
+ //
+ // Keys pressed while the focus is in the bar (Tab to the selector, the arrows
+ // that change it, Enter on Exit) are the bar's: the bar is anonymous content
+@@ -39,6 +40,7 @@
+ // select still takes them, in the system group. Escape there still leaves 3D.
+ 
+ const HINT_SECONDS = 9;
++const VIEW_PREF = "dom.vr.flat.view-angle";
+ const BAR_KEYS = ["keydown", "keypress", "keyup"];
+ // The selector's entries, in its order, with their texts' ids.
+ const VIEWS = [
+@@ -57,6 +59,8 @@ export class StereoXRChild extends JSWindowActorChild {
+   #bar = null;
+   #unfitted = false;
+   #inlineWarnings = 0;
++  #select = null;
++  #viewObserver = null;
+   #keysOn = null;
+ 
+   handleEvent(event) {
+@@ -177,6 +181,22 @@ export class StereoXRChild extends JSWindowActorChild {
+     this.#keysOn = handler;
+   }
+ 
++  #viewInForce() {
++    try {
++      return this.contentWindow.navigator.xr.flatViewAngle;
++    } catch (e) {
++      return "90";
++    }
++  }
++
++  // The selector shows the view in force (the preference may change from
++  // another window's selector or from about:config).
++  #showViewInForce() {
++    if (this.#select) {
++      this.#select.value = this.#viewInForce();
++    }
++  }
++
+   // The sentence in the bar, beside the mode and the Exit control.
+   #tellUnfitted() {
+     const bar = this.#bar;
+@@ -274,14 +294,8 @@ export class StereoXRChild extends JSWindowActorChild {
+       option.textContent = viewNames[i];
+       select.append(option);
+     }
+-    const shown = () => {
+-      try {
+-        return win.navigator.xr.flatViewAngle;
+-      } catch (e) {
+-        return "90";
+-      }
+-    };
+-    select.value = shown();
++    this.#select = select;
++    select.value = this.#viewInForce();
+     select.addEventListener("change", () => {
+       let kept;
+       try {
+@@ -290,13 +304,15 @@ export class StereoXRChild extends JSWindowActorChild {
+         kept = Promise.reject(e);
+       }
+       kept.catch(e => {
+-        select.value = shown();
++        this.#showViewInForce();
+         console.error("StereoXR: the view could not be kept", e);
+       });
+     });
+     view.append(viewLabel, select);
+     bar.append(label, view, button);
+     this.#bar = bar;
++    this.#viewObserver = () => this.#showViewInForce();
++    Services.prefs.addObserver(VIEW_PREF, this.#viewObserver);
+     this.#listenKeys();
+     const hintBox = doc.createElement("div");
+     hintBox.id = "stereo-xr-hint";
+@@ -343,6 +359,11 @@ export class StereoXRChild extends JSWindowActorChild {
+       }
+       this.#keysOn = null;
+     }
++    if (this.#viewObserver) {
++      Services.prefs.removeObserver(VIEW_PREF, this.#viewObserver);
++      this.#viewObserver = null;
++    }
++    this.#select = null;
+     this.#bar = null;
+     this.#popovers = [];
+   }

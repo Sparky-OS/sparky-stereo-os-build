@@ -1,0 +1,18 @@
+Description: Record the engine commit and the version +stereo3d28
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: other, Sparky Stereo OS
+Forwarded: not-needed
+---
+--- a/SOURCE.edition.json
++++ b/SOURCE.edition.json
+@@ -1,8 +1,8 @@
+ {
+-  "browser_commit": "4c092853d72c6f47f7e9448c3108030590685bde",
++  "browser_commit": "3507cd5ceca795c0747064074bfc60fb9c495fdb",
+   "locales_commit": "caf051bfc4b02d5e937bb2804b543e7b9fbf0750",
+   "packaging_commit": "d2d078971e2dc33b3a48865248983e3a6af77def",
+-  "version": "6.7.5-0+stereo3d23+lc1",
++  "version": "6.7.5-0+stereo3d28+lc1",
+   "xite_commit": "b08a60c7a6b80396f47151d9387a5c50bef733c0",
+   "build_date": "20260929212553",
+   "accepted_build_preparation_sha256": {

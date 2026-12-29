@@ -1,0 +1,66 @@
+Description: WebXR: XRSession.enabledFeatures
+ WebXR 4.1: enabledFeatures "returns the features in the set of granted
+ features as a new array of DOMStrings". Gecko has never had it (its
+ web-platform test, xrSession_enabledFeatures, is an expected failure),
+ so a page could not tell what it was granted: the group's inline-stereo
+ sample writes "enabledFeatures unavailable", and three.js's WebGPU XR
+ path stops on it. It now lists the reference space types granted
+ (viewer, and local for an immersive session, among them) and
+ inline-stereo. Gecko declares a FrozenArray attribute as a frozen,
+ cached sequence; the set does not change during a session.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.5
+---
+--- a/dom/vr/XRSession.cpp
++++ b/dom/vr/XRSession.cpp
+@@ -21,6 +21,7 @@
+ #include "XRViewerPose.h"
+ #include "mozilla/EventDispatcher.h"
+ #include "mozilla/EventListenerManager.h"
++#include "mozilla/dom/BindingUtils.h"
+ #include "mozilla/dom/DocumentInlines.h"
+ #include "mozilla/dom/Promise.h"
+ #include "mozilla/dom/XRInputSourceEvent.h"
+@@ -339,6 +340,18 @@ XRInputSourceArray* XRSession::InputSources() { return mInputSources; }
+ 
+ Nullable<float> XRSession::GetFrameRate() { return {}; }
+ 
++// WebXR 4.1, enabledFeatures: "the features in the set of granted features"
++// (3.3: the reference space types granted, viewer and, for an immersive
++// session, local among them, and inline-stereo).
++void XRSession::GetEnabledFeatures(nsTArray<nsString>& aFeatures) const {
++  for (const XRReferenceSpaceType type : mEnabledReferenceSpaceTypes) {
++    aFeatures.AppendElement(NS_ConvertASCIItoUTF16(GetEnumString(type)));
++  }
++  if (mInlineStereo) {
++    aFeatures.AppendElement(u"inline-stereo"_ns);
++  }
++}
++
+ void XRSession::GetSupportedFrameRates(JSContext*,
+                                        JS::MutableHandle<JSObject*> aRetVal) {
+   aRetVal.set(nullptr);
+--- a/dom/vr/XRSession.h
++++ b/dom/vr/XRSession.h
+@@ -70,6 +70,7 @@ class XRSession final : public DOMEventTargetHelper, public nsARefreshObserver {
+   XRRenderState* RenderState();
+   XRInputSourceArray* InputSources();
+   Nullable<float> GetFrameRate();
++  void GetEnabledFeatures(nsTArray<nsString>& aFeatures) const;
+   void GetSupportedFrameRates(JSContext* aJSContext,
+                               JS::MutableHandle<JSObject*> aRetval);
+ 
+--- a/dom/webidl/WebXR.webidl
++++ b/dom/webidl/WebXR.webidl
+@@ -49,6 +49,9 @@ interface XRSession : EventTarget {
+   [SameObject] readonly attribute XRInputSourceArray inputSources;
+   readonly attribute float? frameRate;
+   readonly attribute Float32Array? supportedFrameRates;
++  // WebXR 4.1: a FrozenArray<DOMString> of the session's granted features.
++  [Frozen, Cached, Constant]
++  readonly attribute sequence<DOMString> enabledFeatures;
+ 
+   // Methods
+   [Throws]

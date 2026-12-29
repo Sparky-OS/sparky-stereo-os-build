@@ -1,0 +1,42 @@
+Description: WebXR: an inline request asking only for inline-stereo needs no gesture
+ WebXR 13.2, "inline session request is allowed", step 1: the person's
+ intent is required when the request contains any required or optional
+ feature other than inline-stereo. Any feature was enough to require it,
+ so the Immersive Web group's inline-stereo sample, which asks for its
+ fixed session as the page loads, was refused with "A user gesture is
+ required." Every other feature, and every immersive request, still needs
+ the gesture.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.5
+---
+--- a/dom/vr/XRSystem.cpp
++++ b/dom/vr/XRSystem.cpp
+@@ -163,8 +163,24 @@ already_AddRefed<Promise> XRSystem::RequestSession(
+     return promise.forget();
+   }
+ 
+-  if (immersive || aOptions.mRequiredFeatures.WasPassed() ||
+-      aOptions.mOptionalFeatures.WasPassed()) {
++  // An immersive request always needs the person's intent (WebXR 13.2,
++  // "immersive session request is allowed"); an inline request only when it
++  // asks for a feature other than inline-stereo ("inline session request is
++  // allowed", step 1), so a page may start its two inline views as it loads.
++  const auto asksBeyondInlineStereo =
++      [](const Optional<Sequence<nsString>>& aFeatures) {
++        if (!aFeatures.WasPassed()) {
++          return false;
++        }
++        for (const nsString& feature : aFeatures.Value()) {
++          if (!feature.EqualsLiteral("inline-stereo")) {
++            return true;
++          }
++        }
++        return false;
++      };
++  if (immersive || asksBeyondInlineStereo(aOptions.mRequiredFeatures) ||
++      asksBeyondInlineStereo(aOptions.mOptionalFeatures)) {
+     if (!responsibleDocument->HasValidTransientUserGestureActivation() &&
+         aCallerType != CallerType::System &&
+         StaticPrefs::dom_vr_require_gesture()) {

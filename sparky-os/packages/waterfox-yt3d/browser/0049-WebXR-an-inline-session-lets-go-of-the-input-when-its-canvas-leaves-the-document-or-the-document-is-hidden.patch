@@ -1,0 +1,102 @@
+Description: WebXR: an inline session lets go of the input when its canvas leaves the document or the document is hidden
+ An active inline session kept the input after its canvas was taken out of
+ the document: the arrows, W, A, S, D and the gamepad still moved a view
+ nobody saw, and the arrows' and the wheel's defaults stayed prevented until
+ a click or Escape (a remote control has no Escape). The same held after the
+ document was hidden and shown again.
+ .
+ The session now becomes inactive when its canvas is not in the document, at
+ the next event or frame, and when the document is hidden (visibilitychange,
+ listened to in the system group with the other events); the keys, the
+ wheel and the gamepad are then the page's, and a click on the canvas takes
+ them back, as after a click outside it.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.5
+---
+--- a/dom/vr/XRSession.cpp
++++ b/dom/vr/XRSession.cpp
+@@ -152,8 +152,8 @@ bool FlatKeyStep(const nsAString& aKey, double* aForward, double* aRight) {
+ }
+ 
+ constexpr nsLiteralString kInlineFlatInputEvents[] = {
+-    u"mousedown"_ns, u"mousemove"_ns, u"mouseup"_ns, u"wheel"_ns,
+-    u"keydown"_ns};
++    u"mousedown"_ns, u"mousemove"_ns, u"mouseup"_ns,
++    u"wheel"_ns,     u"keydown"_ns,   u"visibilitychange"_ns};
+ 
+ // The viewer reference space of an inline session whose viewer the person
+ // moves: its native origin is the viewer (WebXR 7.1, "viewer"). The spaces
+@@ -1002,6 +1002,17 @@ void XRSession::StopInlineFlatInput() {
+   mInlineFlatDragging = false;
+ }
+ 
++bool XRSession::InlineFlatInputShown() const {
++  HTMLCanvasElement* canvas =
++      mActiveRenderState ? mActiveRenderState->GetOutputCanvas() : nullptr;
++  if (canvas && !canvas->IsInComposedDoc()) {
++    return false;
++  }
++  nsGlobalWindowInner* win = GetOwnerWindow();
++  Document* doc = win ? win->GetExtantDoc() : nullptr;
++  return !doc || !doc->Hidden();
++}
++
+ // An inline session's viewer (TakesInlineFlatInput), on a page that comes
+ // first: the listener is in the system group, so it hears each trusted event
+ // after the page did, and leaves alone any event whose default the page
+@@ -1011,8 +1022,9 @@ void XRSession::StopInlineFlatInput() {
+ // the default of the arrows and the wheel (scrolling the page) is
+ // prevented, a letter's is not (its keypress stays the page's); the page
+ // still had the event first. A
+-// click outside the canvas or Escape makes it inactive, and the keys and the
+-// wheel are the page's again; a click on the canvas makes it active again.
++// click outside the canvas, Escape, its canvas leaving the document or the
++// document being hidden makes it inactive, and the keys, the wheel and the
++// gamepad are the page's again; a click on the canvas makes it active again.
+ // No key is taken while a text field, or any other form control but a
+ // button, has the focus (the event's target). Escape never ends an inline
+ // session (WebXR 4.1 leaves ending it to the page).
+@@ -1024,7 +1036,16 @@ void XRSession::HandleInlineFlatInput(Event& aEvent) {
+   if (message == eMouseUp) {
+     mInlineFlatDragging = false;
+   }
+-  if (aEvent.DefaultPrevented()) {
++  if (!InlineFlatInputShown()) {
++    // The session lets go of the input when the person can no longer see
++    // what it moves: its canvas left the document, or the document is hidden
++    // (visibilitychange, which has no event message of its own here). A
++    // click on the canvas takes it back, as after a click outside it.
++    mInlineFlatActive = false;
++    mInlineFlatDragging = false;
++    return;
++  }
++  if (message == eUnidentifiedEvent || aEvent.DefaultPrevented()) {
+     return;
+   }
+   HTMLCanvasElement* canvas =
+@@ -1119,6 +1140,11 @@ void XRSession::StepFlatGamepad() {
+       mFlatGamepadStep.IsNull() ? 0.0 : (now - mFlatGamepadStep).ToSeconds();
+   const double seconds = gap <= 1.0 ? gap : 0.0;
+   mFlatGamepadStep = now;
++  if (mInlineFlatInput && mInlineFlatActive && !InlineFlatInputShown()) {
++    // As in HandleInlineFlatInput: nothing the person sees is moved.
++    mInlineFlatActive = false;
++    mInlineFlatDragging = false;
++  }
+   const bool takes = IsImmersive() ? bool(mFlatCanvas)
+                                    : mInlineFlatInput && mInlineFlatActive;
+   nsGlobalWindowInner* win = GetOwnerWindow();
+--- a/dom/vr/XRSession.h
++++ b/dom/vr/XRSession.h
+@@ -142,6 +142,9 @@ class XRSession final : public DOMEventTargetHelper, public nsARefreshObserver {
+   // The same viewer on an inline page, where the page comes first: see
+   // HandleInlineFlatInput in XRSession.cpp.
+   void HandleInlineFlatInput(Event& aEvent);
++  // The person can see what the inline input moves: the session's canvas is
++  // in the document (or it has none yet) and the document is not hidden.
++  bool InlineFlatInputShown() const;
+ 
+   // nsARefreshObserver
+   MOZ_CAN_RUN_SCRIPT

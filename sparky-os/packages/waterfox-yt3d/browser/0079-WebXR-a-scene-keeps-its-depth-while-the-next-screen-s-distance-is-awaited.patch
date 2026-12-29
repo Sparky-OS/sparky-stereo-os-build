@@ -1,0 +1,28 @@
+Description: WebXR: a scene keeps its depth while the next screen's distance is awaited
+ After a move to another screen the session asks for the distance that
+ screen is watched from. Until the answer came, a frame or two, the wait
+ threw the placement away and the scene was drawn flat between two screens
+ that both show it in depth. The eyes, the plane and the size of the screen
+ before now stand together until the new screen's are complete. When the
+ wait lasts, the page still gets no picture and the bar says why.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.6
+---
+--- a/dom/vr/XRSession.cpp
++++ b/dom/vr/XRSession.cpp
+@@ -1052,7 +1052,12 @@ void XRSession::PlaceFlatViews() {
+       flat(aReason);
+       return;
+     }
+-    mFlatPlacement.mMeasured = false;
++    if (aReason != FlatReason::PictureWaited || !mFlatDepth.mReady) {
++      // After a move to another screen the scene keeps the eyes and the plane
++      // of the one before until the new screen's distance is here: no frame
++      // between the two is drawn flat.
++      mFlatPlacement.mMeasured = false;
++    }
+     if (mFlatReason && *mFlatReason != aReason) {
+       // What was said before has ended.
+       SetFlatReason(Nothing(), canvas);

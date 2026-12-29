@@ -1,0 +1,125 @@
+Description: WebGL scene read: a depth that cannot be read is said as that, not as a wait
+ A read of a session's depth could be refused without an error: on a graphics
+ context without fences or buffer mapping, and on a page that leaves transform
+ feedback active at the end of its frame. The scene's state then stayed at its
+ start value, so after two seconds the session's bar said that the scene is flat
+ until the browser finds depth in what the page draws, for ever, though the page
+ draws depth. A refusal has its reason now (mStereoReadRefused), and the state is
+ Unreadable, which the bar tells with the sentence it has for it. A context that
+ can never be read is told at the first frame. A refusal that comes from what the
+ page left bound is told from the second frame in a row on, so that one such frame
+ does not turn the scene flat, and the next frame that is read takes it back. No
+ free slot is neither: the next frame reads again.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.6
+---
+--- a/dom/canvas/WebGLContext.cpp
++++ b/dom/canvas/WebGLContext.cpp
+@@ -2158,8 +2158,8 @@ bool WebGLContext::EnsureStereoReduce() {
+ // Issued at a present: the depth of aFB (its first sample where it has
+ // several) resolved into a depth texture of its own format and size,
+ // reduced, and read into a free pixel pack buffer with a fence after it.
+-// False when no read was issued (all three on their way, or an error, which
+-// mStereoReadError holds).
++// False when no read was issued: all three on their way, an error, which
++// mStereoReadError holds, or a refusal, whose reason mStereoReadRefused holds.
+ bool WebGLContext::IssueStereoDepthRead(const GLuint aFB,
+                                         const gfx::IntSize aSize,
+                                         const StereoDepthRead& aFor) {
+@@ -2184,12 +2184,14 @@ bool WebGLContext::IssueStereoDepthReadSteps(const GLuint aFB,
+                                              const gfx::IntSize aSize,
+                                              const StereoDepthRead& aFor) {
+   mStereoReadError = 0;
++  mStereoReadRefused = nullptr;
+   if (!aFB || aSize.width <= 0 || aSize.height <= 0) {
+     return false;
+   }
+   if (mBoundTransformFeedback &&
+       mBoundTransformFeedback->IsActiveAndNotPaused()) {
+-    // Its draws would capture the reduction's.
++    // It would capture the reduction's draws.
++    mStereoReadRefused = "the page left transform feedback active";
+     return false;
+   }
+   StereoDepthRead* slot = nullptr;
+@@ -2207,6 +2209,7 @@ bool WebGLContext::IssueStereoDepthReadSteps(const GLuint aFB,
+   const ScopedFBRebinder saveFB(this);
+   const ScopedStereoReduceState saveState(*gl);
+   if (!EnsureStereoReduce()) {
++    mStereoReadRefused = "this context has no fences or buffer mapping";
+     return false;
+   }
+   const bool card = mStereoReduceWay == StereoReduceWay::Card;
+@@ -2220,6 +2223,7 @@ bool WebGLContext::IssueStereoDepthReadSteps(const GLuint aFB,
+       LOCAL_GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE, &kind);
+   if (kind == LOCAL_GL_NONE) {
+     errorScope.GetError();
++    mStereoReadRefused = "the framebuffer has no depth buffer attached";
+     return false;
+   }
+   gl->fGetFramebufferAttachmentParameteriv(
+@@ -3809,17 +3813,30 @@ void WebGLContext::ReadXRScene(const gl::MozFramebuffer& fb,
+     read.depthA = options.stereoDepthA;
+     read.depthNumerator = options.stereoDepthNumerator;
+     read.pageFB = sceneFB != 0;
+-    if (!IssueStereoDepthRead(sceneFB ? sceneFB : fb.mFB,
+-                              sceneFB ? sceneSize : fb.mSize, read) &&
+-        mStereoReadError) {
++    if (IssueStereoDepthRead(sceneFB ? sceneFB : fb.mFB,
++                             sceneFB ? sceneSize : fb.mSize, read)) {
++      mStereoReadRefusals = 0;
++      return;
++    }
++    if (mStereoReadRefused) {
++      mStereoReadRefusals++;
++    }
++    // An error, or a context that can never be read, holds at once. What the
++    // page left in the way of one frame's read may be gone at the next, so
++    // that is told from the second frame in a row on.
++    if (mStereoReadError ||
++        (mStereoReadRefused && (mStereoReduceWay == StereoReduceWay::None ||
++                                mStereoReadRefusals >= 2))) {
+       const bool changed =
+           mSceneState != webgl::StereoSceneState::Unreadable;
+       mSceneState = webgl::StereoSceneState::Unreadable;
+       mSceneOfSession = true;
+       MOZ_LOG(gWebGLStereoLog, changed ? LogLevel::Info : LogLevel::Verbose,
+-              ("scene (flat session): frame %u, state %d, reading the depth "
+-               "failed with GL error 0x%x",
+-               mStereoXRPresents, int(mSceneState), mStereoReadError));
++              ("scene (flat session): frame %u, state %d, the depth cannot be "
++               "read: %s (GL error 0x%x)",
++               mStereoXRPresents, int(mSceneState),
++               mStereoReadRefused ? mStereoReadRefused : "an error",
++               mStereoReadError));
+     }
+   }
+ }
+--- a/dom/canvas/WebGLContext.h
++++ b/dom/canvas/WebGLContext.h
+@@ -1731,6 +1731,11 @@ class WebGLContext : public VRefCounted, public SupportsWeakPtr {
+   bool mStereoSceneSaid = false;
+   uint32_t mStereoSceneMisses = 0;
+   GLenum mStereoReadError = 0;
++  // Why the last read was refused before it was issued, null when it was not
++  // or when only every slot was busy; and how many frames of a session in a
++  // row were refused.
++  const char* mStereoReadRefused = nullptr;
++  uint32_t mStereoReadRefusals = 0;
+   void SaySceneUnreadable(const char* aReason);
+   float mSceneNearest = 0.0f;
+   float mSceneFarthest = 0.0f;
+--- a/dom/canvas/WebGLTypes.h
++++ b/dom/canvas/WebGLTypes.h
+@@ -836,7 +836,8 @@ enum class StereoSceneState : int32_t {
+   // The page draws with no depth buffer (XRWebGLLayer depth: false and no
+   // framebuffer of its own with one): nothing to fit the views to.
+   NoDepthBuffer = 3,
+-  // Reading the depth buffer failed (a GL error).
++  // The depth buffer cannot be read: a GL error, a graphics context without
++  // fences or buffer mapping, or a page that leaves transform feedback active.
+   Unreadable = 4,
+   // The camera hack: the frame on screen was drawn with a fit its own depth
+   // does not match, and the page has not drawn since: it is shown flat until

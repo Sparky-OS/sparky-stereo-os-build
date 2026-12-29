@@ -1,0 +1,162 @@
+Description: WebXR: the flat display's immersive view angle is the person's choice, 90 degrees by default
+ An immersive session on the flat stereo display showed the screen seen
+ from the viewing distance: 21.6 degrees vertical on a 1920x1080 screen at
+ the default distance, where The Key's own camera is 64, so a person saw
+ about a third of the scene and The Key's panel was cut. The default is 90
+ degrees, at which each page shows the whole view its author intended; 64,
+ 45 and the window view are the person's options.
+ .
+ One preference, dom.vr.flat.view-angle ("90", "64", "45" or "window";
+ default "90"), read at each frame, so a change takes effect at the next
+ frame without leaving the session. It applies to the immersive session on
+ the flat display only; an inline session keeps the page's own
+ inlineVerticalFieldOfView. The fit runs on the focal length of that view
+ (half the screen's height over the tangent of half the angle), so the
+ person's depth limits hold at every angle. A value nobody offers (typed by
+ hand) gives 90 and one warning in the browser console that says so.
+ .
+ The English texts of the view selector are added (stereo-xr-view-label,
+ -90, -64, -45, -window). The selector itself, beside "Exit 3D" in the
+ session's bar, is not in this commit: it must write the preference from the
+ parent process, which needs a parent side for the StereoXR actor.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.5
+---
+--- a/browser/locales/en-US/browser/browserContext.ftl
++++ b/browser/locales/en-US/browser/browserContext.ftl
+@@ -317,6 +317,12 @@ stereo-xr-exit = Exit 3D
+ stereo-xr-hint-flat = Esc leaves 3D. Drag with the mouse to look; W, A, S, D or the arrow keys and the wheel move you.
+ stereo-xr-mode-tv = Flat TV or output
+ stereo-xr-unfitted = This scene is shown flat: the page draws it without depth, so its two views cannot be fitted to your depth limits.
++# The selector of the immersive view's angle, beside "Exit 3D" in the session's bar.
++stereo-xr-view-label = View
++stereo-xr-view-90 = Whole scene (90°)
++stereo-xr-view-64 = Zoomed in (64°)
++stereo-xr-view-45 = Zoomed in more (45°)
++stereo-xr-view-window = Screen as a window
+ 
+ ## The access keys for "Show Controls" and "Hide Controls" are the same
+ ## because the two context-menu items are mutually exclusive.
+--- a/dom/vr/XRSession.cpp
++++ b/dom/vr/XRSession.cpp
+@@ -807,6 +807,43 @@ bool XRSession::FlatFit(const double aWidthMm, const double aViewerMm,
+   return true;
+ }
+ 
++// The immersive session's vertical view angle on the flat display, the
++// person's choice for every page (dom.vr.flat.view-angle, read at each
++// frame): 90 degrees by default (each page then shows the whole view its
++// author intended), 64 and 45 degrees zoomed in, or "window", the screen seen
++// from the viewing distance (21.6 degrees on a 1920x1080 screen at the default
++// distance).
++// Returned as the focal length that gives it, in millimetres of the screen:
++// half the screen's height over the tangent of half the angle. Any other
++// value gives 90, said once in the browser console.
++double XRSession::FlatImmersiveFocalMm(const double aHeightMm,
++                                       const double aViewerMm) const {
++  nsAutoCString value;
++  {
++    const auto pref = StaticPrefs::dom_vr_flat_view_angle();
++    value = *pref;
++  }
++  double degrees = 90.0;
++  if (value.EqualsLiteral("window")) {
++    return aViewerMm;
++  }
++  if (value.EqualsLiteral("64")) {
++    degrees = 64.0;
++  } else if (value.EqualsLiteral("45")) {
++    degrees = 45.0;
++  } else if (!value.EqualsLiteral("90") && !mFlatViewAngleTold.Equals(value)) {
++    mFlatViewAngleTold = value;
++    nsAutoString message(u"Stereo: dom.vr.flat.view-angle is \""_ns);
++    AppendUTF8toUTF16(value, message);
++    message.AppendLiteral(
++        "\", which is not one of 90, 64, 45 or window, so the immersive "
++        "view on the flat stereo display is shown at 90 degrees.");
++    nsContentUtils::LogSimpleConsoleError(message, "media"_ns, false, true,
++                                          nsIScriptError::warningFlag);
++  }
++  return aHeightMm / (2.0 * tan(degrees * kRadPerDegree / 2.0));
++}
++
+ XRSession::WindowViews XRSession::GetWindowViews() const {
+   // The window: its size in device pixels and in millimetres.
+   RefPtr<widget::Screen> screen =
+@@ -858,6 +895,8 @@ XRSession::WindowViews XRSession::GetWindowViews() const {
+     return views;
+   }
+   const double viewer = mFlatDepth.mViewingDistanceMm;
++  const double immersiveFocal =
++      IsImmersive() ? FlatImmersiveFocalMm(height, viewer) : viewer;
+   double separation, plane;
+   double windowWidth = 0.0, windowHeight = 0.0;
+   if (mInlineStereo) {
+@@ -895,19 +934,19 @@ XRSession::WindowViews XRSession::GetWindowViews() const {
+   } else if (IsImmersive() && StaticPrefs::dom_vr_flat_scene_plane()) {
+     // An immersive session: this frame's fit (FlatFit), the separation and
+     // the plane both from the person's limits and the frame's depth.
+-    FlatFit(width, viewer, &separation, &plane);
++    FlatFit(width, immersiveFocal, &separation, &plane);
+     MOZ_LOG(gWebXRFlatLog, LogLevel::Verbose,
+             ("views: separation %.3f mm, screen plane %.1f mm (screen %.1f "
+-             "mm wide seen from %.1f mm)",
+-             separation, plane, width, viewer));
++             "mm wide seen from %.1f mm, the view's focal length %.1f mm)",
++             separation, plane, width, viewer, immersiveFocal));
+   } else {
+     plane = FlatScenePlaneMm(1000.0);
+     separation = mFlatDepth.mSunkPx / 1920.0 * (width * plane / viewer);
+   }
+   if (!mInlineStereo) {
+-    // The screen, seen from the viewing distance.
+-    windowWidth = width * plane / viewer;
+-    windowHeight = height * plane / viewer;
++    // The screen, at the person's view angle (FlatImmersiveFocalMm).
++    windowWidth = width * plane / immersiveFocal;
++    windowHeight = height * plane / immersiveFocal;
+   }
+ 
+   // Each eye's frustum through the window: the window's edge on the eye's
+--- a/dom/vr/XRSession.h
++++ b/dom/vr/XRSession.h
+@@ -129,6 +129,9 @@ class XRSession final : public DOMEventTargetHelper, public nsARefreshObserver {
+   // local-floor: the person moves its viewer (XRSystem's FromFlatDisplay).
+   bool TakesInlineFlatInput() const;
+   WindowViews GetWindowViews() const;
++  // The focal length of the immersive view on the flat display, from the
++  // person's view angle (dom.vr.flat.view-angle).
++  double FlatImmersiveFocalMm(double aHeightMm, double aViewerMm) const;
+   double FlatScenePlaneMm(double aDefault) const;
+   // An immersive session on the flat display: this frame's separation and
+   // screen plane, in millimetres, fitted to the person's depth limits from
+@@ -252,6 +255,8 @@ class XRSession final : public DOMEventTargetHelper, public nsARefreshObserver {
+   mutable uint64_t mFlatDepthAsked = 0;
+   mutable double mFlatScenePlaneMm = 0;
+   mutable bool mFlatSizeNoticed = false;
++  // The last view angle value nobody offers that was told in the console.
++  mutable nsCString mFlatViewAngleTold;
+   // What the fit of an immersive session on the flat display starts from,
+   // taken once a frame (FitFlatViews) and read by GetWindowViews: the nearest
+   // and the farthest pixel of the last frame looked at, in millimetres along
+--- a/modules/libpref/init/StaticPrefList.yaml
++++ b/modules/libpref/init/StaticPrefList.yaml
+@@ -5738,6 +5738,16 @@
+   value: true
+   mirror: always
+ 
++# The immersive session's vertical view angle on the flat stereo display, the
++# person's choice for every page: "90" (the default, the whole view each
++# page's artist intended), "64" and "45" degrees (zoomed in), or "window" (the
++# screen seen from the viewing distance). Read at each frame. Any other value
++# gives 90, said in the browser console.
++- name: dom.vr.flat.view-angle
++  type: DataMutexString
++  value: "90"
++  mirror: always
++
+ - name: dom.vr.inactive.timeout
+   type: RelaxedAtomicInt32
+   value: 5000

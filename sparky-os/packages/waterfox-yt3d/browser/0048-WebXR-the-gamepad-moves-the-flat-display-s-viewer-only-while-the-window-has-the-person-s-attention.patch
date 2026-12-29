@@ -1,0 +1,112 @@
+Description: WebXR: the gamepad moves the flat display's viewer only while the window has the person's attention
+ The Gamepad specification sets a document's gamepad gesture only for a
+ "fully active descendant of a top-level traversable with user attention"
+ ("update gamepad state", step 9), and HTML gives a top-level traversable
+ user attention when it is visible and has system focus. GamepadManager hands
+ gamepad input to every listening window that is not in a background tab,
+ focused or not, and a session on the flat display made its window a
+ listener for its whole life: a stick moved for another program, with the
+ browser visible behind it, moved the view and exposed the pad to the page
+ through getGamepads().
+ .
+ The session now makes its window a reader of gamepads, and reads the pad,
+ only while it takes input and the window has the person's attention (the
+ document visible, its top-level window the active one), checked each frame;
+ when either ends, the window stops being a reader the next frame.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.5
+---
+--- a/dom/vr/XRSession.cpp
++++ b/dom/vr/XRSession.cpp
+@@ -47,6 +47,8 @@
+ #include "mozilla/dom/WheelEvent.h"
+ #include "mozilla/widget/Screen.h"
+ #include "mozilla/widget/ScreenManager.h"
++#include "mozilla/dom/BrowsingContext.h"
++#include "nsFocusManager.h"
+ #include "nsGlobalWindowInner.h"
+ #include "nsIDOMEventListener.h"
+ #include "nsIFormControl.h"
+@@ -119,6 +121,16 @@ class InlineFlatInputListener final : public nsIDOMEventListener {
+ 
+ NS_IMPL_ISUPPORTS(InlineFlatInputListener, nsIDOMEventListener)
+ 
++// HTML, "user attention": the window's top-level traversable is visible and
++// has system focus (it is the active window, nsFocusManager's
++// IsInActiveWindow); a hidden document has none.
++bool HasUserAttention(nsGlobalWindowInner& aWin) {
++  Document* doc = aWin.GetExtantDoc();
++  BrowsingContext* bc = aWin.GetBrowsingContext();
++  nsFocusManager* fm = nsFocusManager::GetFocusManager();
++  return doc && bc && fm && !doc->Hidden() && fm->IsInActiveWindow(bc);
++}
++
+ // The keys that move the viewer on the flat display, 0.1 m a press: the
+ // arrows, and W, A, S and D in either case (Caps Lock gives "W").
+ bool FlatKeyStep(const nsAString& aKey, double* aForward, double* aRight) {
+@@ -485,10 +497,8 @@ void XRSession::StartFlatPresentation(HTMLCanvasElement* aCanvas) {
+     for (const auto& type : kFlatInputEvents) {
+       win->AddEventListener(type, mFlatInput, true);
+     }
+-    if (!mFlatGamepadReader) {
+-      win->AddXRGamepadReader();
+-      mFlatGamepadReader = true;
+-    }
++    // The window becomes a reader of gamepads in StepFlatGamepad, only
++    // while it has the person's attention.
+   }
+ }
+ 
+@@ -964,10 +974,8 @@ void XRSession::StartInlineFlatInput() {
+     elm->AddEventListenerByType(mInlineFlatInput, type,
+                                 TrustedEventsAtSystemGroupBubble());
+   }
+-  if (!mFlatGamepadReader) {
+-    win->AddXRGamepadReader();
+-    mFlatGamepadReader = true;
+-  }
++  // The window becomes a reader of gamepads in StepFlatGamepad, only while
++  // the session is active and the window has the person's attention.
+   // The session the person just started takes the keys.
+   mInlineFlatActive = true;
+ }
+@@ -1114,8 +1122,23 @@ void XRSession::StepFlatGamepad() {
+   const bool takes = IsImmersive() ? bool(mFlatCanvas)
+                                    : mInlineFlatInput && mInlineFlatActive;
+   nsGlobalWindowInner* win = GetOwnerWindow();
+-  if (!takes || !mFlatGamepadReader || !win || win->PageReadsGamepads() ||
+-      !(seconds > 0.0)) {
++  // The Gamepad specification exposes a gamepad's input only to a document
++  // that is a "fully active descendant of a top-level traversable with user
++  // attention" ("update gamepad state", step 9); HTML: a top-level traversable
++  // has user attention when it is visible and has system focus, that is, can
++  // receive the operating system's keyboard input. The session reads the pad,
++  // and keeps the window a reader of gamepads (which exposes them to it), only
++  // while that holds; a pad moved for another program does nothing here.
++  const bool reads = takes && win && HasUserAttention(*win);
++  if (reads != mFlatGamepadReader && win) {
++    if (reads) {
++      win->AddXRGamepadReader();
++    } else {
++      win->RemoveXRGamepadReader();
++    }
++    mFlatGamepadReader = reads;
++  }
++  if (!reads || win->PageReadsGamepads() || !(seconds > 0.0)) {
+     return;
+   }
+   constexpr double kDeadZone = 0.2;
+--- a/dom/vr/XRSession.h
++++ b/dom/vr/XRSession.h
+@@ -164,7 +164,8 @@ class XRSession final : public DOMEventTargetHelper, public nsARefreshObserver {
+   void TurnFlatViewer(double aYaw, double aPitch);
+   // Once a frame: a gamepad the page does not read moves the viewer of an
+   // immersive session on the flat display, and of an active inline session
+-  // that takes input, by the time since the last frame.
++  // that takes input, by the time since the last frame, while the window has
++  // the person's attention (and only then is the window a gamepad reader).
+   void StepFlatGamepad();
+   bool mFlatGamepadReader = false;
+   mozilla::TimeStamp mFlatGamepadStep;

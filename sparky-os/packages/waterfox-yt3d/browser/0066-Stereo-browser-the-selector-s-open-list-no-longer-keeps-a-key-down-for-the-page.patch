@@ -1,0 +1,149 @@
+Description: Stereo browser: the selector's open list no longer keeps a key down for the page
+ The selector's list opens in the browser's main process, which has the
+ keyboard until the list closes and consumes every keyup meanwhile
+ (nsXULPopupManager::KeyUp): a key the page held when the list opened
+ (a press on the selector, or Alt with Up or Down) stayed down for the page.
+ When the list opens, the page now gets the keyup of each key it holds, at
+ that key's keydown target (trusted, as every event the browser's own code
+ dispatches is).
+ .
+ Escape with the list open never reaches the content process (the main
+ process closes the list and consumes the key, so full screen stays, as the
+ row with the list really open shows on the earlier build too): the branch
+ for it in the bar's Escape goes.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.5
+---
+--- a/browser/actors/StereoXRChild.sys.mjs
++++ b/browser/actors/StereoXRChild.sys.mjs
+@@ -50,6 +50,9 @@
+ const HINT_SECONDS = 9;
+ const VIEW_PREF = "dom.vr.flat.view-angle";
+ const BAR_KEYS = ["keydown", "keypress", "keyup"];
++// What the actor listens to at the frame's chrome event handler: the keys,
++// and the selector's list opening (HTMLSelectElement::FireDropDownEvent).
++const BAR_EVENTS = [...BAR_KEYS, "mozshowdropdown"];
+ // The selector's entries, in its order, with their texts' ids.
+ const VIEWS = [
+   ["90", "stereo-xr-view-90"],
+@@ -72,8 +75,9 @@ export class StereoXRChild extends JSWindowActorChild {
+   #viewObserver = null;
+   #keysOn = null;
+   // The physical keys (KeyboardEvent.code) down now whose keydown went to the
+-  // page, and those whose keydown was the bar's.
+-  #pageDown = new Set();
++  // page (with what a keyup of theirs needs), and those whose keydown was the
++  // bar's.
++  #pageDown = new Map();
+   #barDown = new Set();
+   // How the selector was last used: "mouse" (a press on it) or "keys".
+   #selectorBy = "";
+@@ -81,6 +85,10 @@ export class StereoXRChild extends JSWindowActorChild {
+   handleEvent(event) {
+     if (BAR_KEYS.includes(event.type)) {
+       this.#barKey(event);
++    } else if (event.type == "mozshowdropdown") {
++      if (event.originalTarget == this.#select) {
++        this.#releasePageKeys();
++      }
+     } else if (event.type == "MozStereoXRInlineUnfitted") {
+       this.#inlineWarnings++;
+       if (!this.#bar) {
+@@ -179,7 +187,12 @@ export class StereoXRChild extends JSWindowActorChild {
+       } else if (inBar && !this.#pageDown.has(code)) {
+         this.#barDown.add(code);
+       } else if (!inBar) {
+-        this.#pageDown.add(code);
++        this.#pageDown.set(code, {
++          key: event.key,
++          keyCode: event.keyCode,
++          location: event.location,
++          target: event.target,
++        });
+       }
+       if (inBar) {
+         this.#selectorBy = "keys";
+@@ -196,15 +209,10 @@ export class StereoXRChild extends JSWindowActorChild {
+       return;
+     }
+     event.stopImmediatePropagation();
++    // Escape with the selector's list open never comes here: the list is the
++    // browser's main process's, which closes it and consumes the key
++    // (nsXULPopupManager::KeyDown), so full screen stays.
+     if (inBar && event.type == "keydown" && event.key == "Escape") {
+-      if (this.#select?.openInParentProcess) {
+-        // Escape closes the selector's open list first (the select's own);
+-        // consumed here, it does not also leave full screen at its keyup
+-        // (PresShell's Escape in full screen gives way to a chrome listener
+-        // that prevented the keydown).
+-        event.preventDefault();
+-        return;
+-      }
+       try {
+         this.contentWindow.navigator.xr.exitFlatSession();
+       } catch (e) {
+@@ -213,6 +221,36 @@ export class StereoXRChild extends JSWindowActorChild {
+     }
+   }
+ 
++  // The selector's list opens in the browser's main process (a press on it,
++  // or Alt with Up or Down), which has the keyboard until the list closes and
++  // consumes every keyup meanwhile (nsXULPopupManager::KeyUp), so a key the
++  // page holds down would stay down for it: the page gets its keyup now, at
++  // its keydown's target (trusted, as an event the browser's own code
++  // dispatches is: EventDispatcher::DispatchDOMEvent).
++  #releasePageKeys() {
++    const win = this.contentWindow;
++    for (const [code, down] of this.#pageDown) {
++      const target = down.target?.isConnected ? down.target : win?.document;
++      try {
++        target.dispatchEvent(
++          new win.KeyboardEvent("keyup", {
++            bubbles: true,
++            cancelable: true,
++            composed: true,
++            view: win,
++            key: down.key,
++            code,
++            keyCode: down.keyCode,
++            location: down.location,
++          })
++        );
++      } catch (e) {
++        console.error("StereoXR: a key the page held was not released for it", e);
++      }
++    }
++    this.#pageDown.clear();
++  }
++
+   #listenKeys() {
+     let handler = null;
+     try {
+@@ -224,7 +262,7 @@ export class StereoXRChild extends JSWindowActorChild {
+       console.error("StereoXR: the bar cannot keep its keys from the page");
+       return;
+     }
+-    for (const type of BAR_KEYS) {
++    for (const type of BAR_EVENTS) {
+       handler.addEventListener(type, this, true);
+     }
+     this.#keysOn = handler;
+@@ -382,6 +420,7 @@ export class StereoXRChild extends JSWindowActorChild {
+     select.value = this.#viewInForce();
+     select.addEventListener("mousedown", () => {
+       this.#selectorBy = "mouse";
++      this.#releasePageKeys();
+     });
+     select.addEventListener("change", () => {
+       if (this.#selectorBy == "mouse") {
+@@ -451,7 +490,7 @@ export class StereoXRChild extends JSWindowActorChild {
+       this.#content = null;
+     }
+     if (this.#keysOn) {
+-      for (const type of BAR_KEYS) {
++      for (const type of BAR_EVENTS) {
+         this.#keysOn.removeEventListener(type, this, true);
+       }
+       this.#keysOn = null;

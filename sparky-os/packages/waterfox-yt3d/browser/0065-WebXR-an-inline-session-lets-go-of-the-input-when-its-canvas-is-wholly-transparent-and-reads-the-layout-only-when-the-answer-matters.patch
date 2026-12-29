@@ -1,0 +1,95 @@
+Description: WebXR: an inline session lets go of the input when its canvas is wholly transparent, and reads the layout only when the answer matters
+ A canvas faded out with opacity 0 (itself or an ancestor) kept the active
+ session's arrows: Down moved a view nobody saw and the page did not scroll.
+ InlineFlatInputShown now also asks whether the canvas or an ancestor is
+ wholly transparent. A canvas clipped away by an ancestor, or covered by
+ another element, is still taken as shown; the comment says so.
+ .
+ The check flushes the frames (GetPrimaryFrame(FlushType::Frames)), and it
+ ran for every pointer move and key on the window for the inline session's
+ whole life. It now runs only where its answer changes something: while the
+ session is active or a drag on its canvas goes on, and at a press that
+ could make it active. With MOZ_LOG WebXRFlat at Debug each check logs its
+ time.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.5
+---
+--- a/dom/vr/XRSession.cpp
++++ b/dom/vr/XRSession.cpp
+@@ -1164,10 +1164,24 @@ void XRSession::UpdateInlineFlatWheel() {
+ // and not moved into another one, such as a frame's, whose events never
+ // reach this window), that document is not hidden, and the page's style shows
+ // the canvas: it has a box (not display: none, itself or an ancestor), it is
+-// visible (not visibility: hidden or collapse) and some of it lies inside
+-// the viewport (not placed or scrolled out of it). The layout read is the
+-// last one made; a canvas not laid out yet counts as shown.
++// visible (not visibility: hidden or collapse), neither it nor an ancestor
++// is wholly transparent (opacity: 0), and some of it lies inside the
++// viewport (not placed or scrolled out of it). Not covered: a canvas clipped
++// away by an ancestor or covered by another element. The frames are flushed
++// first; a canvas not laid out yet counts as shown.
+ bool XRSession::InlineFlatInputShown() const {
++  const bool timed = MOZ_LOG_TEST(gWebXRFlatLog, LogLevel::Debug);
++  const TimeStamp start = timed ? TimeStamp::Now() : TimeStamp();
++  const bool shown = InlineFlatCanvasShown();
++  if (timed) {
++    MOZ_LOG(gWebXRFlatLog, LogLevel::Debug,
++            ("inline input: canvas shown %d, checked in %.3f ms", shown,
++             (TimeStamp::Now() - start).ToMilliseconds()));
++  }
++  return shown;
++}
++
++bool XRSession::InlineFlatCanvasShown() const {
+   HTMLCanvasElement* canvas =
+       mActiveRenderState ? mActiveRenderState->GetOutputCanvas() : nullptr;
+   nsGlobalWindowInner* win = GetOwnerWindow();
+@@ -1189,6 +1203,11 @@ bool XRSession::InlineFlatInputShown() const {
+   if (!frame->StyleVisibility()->IsVisible()) {
+     return false;
+   }
++  for (const nsIFrame* f = frame; f; f = f->GetParent()) {
++    if (f->StyleEffects()->IsTransparent()) {
++      return false;
++    }
++  }
+   if (frame->HasAnyStateBits(NS_FRAME_FIRST_REFLOW)) {
+     return true;
+   }
+@@ -1224,13 +1243,18 @@ void XRSession::HandleInlineFlatInput(Event& aEvent) {
+   if (message == eMouseUp) {
+     mInlineFlatDragging = false;
+   }
+-  if (!InlineFlatInputShown()) {
++  // The check reads the layout (a flush of the frames), so it is made only
++  // where its answer changes something: while the session is active or a
++  // drag on its canvas goes on, and at a press that could make it active.
++  if ((mInlineFlatActive || mInlineFlatDragging || message == eMouseDown) &&
++      !InlineFlatInputShown()) {
+     // The session lets go of the input when the person can no longer see
+     // what it moves: its canvas left the document (or went into another
+-    // one), or the document is hidden
++    // one), the page's style hides it, or the document is hidden
+     // (visibilitychange, which has no event message of its own here). A
+     // click on the canvas takes it back, as after a click outside it.
+     SetInlineFlatActive(false);
++    mInlineFlatDragging = false;
+     return;
+   }
+   if (message == eUnidentifiedEvent || aEvent.DefaultPrevented()) {
+--- a/dom/vr/XRSession.h
++++ b/dom/vr/XRSession.h
+@@ -147,8 +147,10 @@ class XRSession final : public DOMEventTargetHelper, public nsARefreshObserver {
+   // HandleInlineFlatInput in XRSession.cpp.
+   void HandleInlineFlatInput(Event& aEvent);
+   // The person can see what the inline input moves: the session's canvas is
+-  // in the document (or it has none yet) and the document is not hidden.
++  // in the document (or it has none yet), the document is not hidden, and
++  // the page's style shows the canvas (InlineFlatCanvasShown).
+   bool InlineFlatInputShown() const;
++  bool InlineFlatCanvasShown() const;
+ 
+   // nsARefreshObserver
+   MOZ_CAN_RUN_SCRIPT

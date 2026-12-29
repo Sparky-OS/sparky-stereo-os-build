@@ -1,0 +1,121 @@
+Description: WebXR: a wait that ended leaves nothing of its count to the next
+ The time a stereo session on the flat display had waited was counted from the
+ first wait of its cause and forgotten only for a hidden document or a screen in
+ 2D. After a window's second move to a screen of another size the wait for that
+ screen's distance had therefore "lasted" at its first frame: the page lost its
+ views at once, with the bar saying why, instead of keeping the last whole set
+ of eyes, size and distance until the new one was there.
+ .
+ The count now ends with the first frame that does not wait, and a wait for the
+ kind of display or for the distance starts again when another screen is asked
+ about. Both waits keep their length.
+ .
+ A frame without views is logged.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.6
+---
+--- a/dom/vr/XRSession.cpp
++++ b/dom/vr/XRSession.cpp
+@@ -21,6 +21,7 @@
+ #include "XRViewerPose.h"
+ #include "mozilla/EventDispatcher.h"
+ #include "mozilla/EventListenerManager.h"
++#include "mozilla/ScopeExit.h"
+ #include "mozilla/dom/BindingUtils.h"
+ #include "mozilla/dom/DocumentInlines.h"
+ #include "mozilla/dom/Promise.h"
+@@ -886,9 +887,13 @@ void XRSession::SayFlat(const FlatReason aReason) {
+   nsContentUtils::LogSimpleConsoleError(message, "media"_ns, false, true);
+ }
+ 
+-// Whether this wait has lasted long enough to be said. It starts again with
+-// another cause and after the document was hidden, never for the time between
+-// two frames: a page that draws slowly waits as long as any other.
++// Whether this wait has lasted long enough to be said. Its count starts at the
++// first frame that waits and ends with the first that does not
++// (PlaceFlatViews), so nothing of one wait's time is left for the next. It
++// starts again with another cause, with another screen asked about (a wait for
++// the page's depth goes on: the screen does not change what is awaited), and
++// after the document was hidden, never for the time between two frames: a page
++// that draws slowly waits as long as any other.
+ bool XRSession::FlatWaitLasts(const FlatReason aWait) {
+   if (!mFlatHidden) {
+     nsGlobalWindowInner* win = GetOwnerWindow();
+@@ -909,8 +914,10 @@ bool XRSession::FlatWaitLasts(const FlatReason aWait) {
+     return false;
+   }
+   const TimeStamp now = TimeStamp::Now();
+-  if (mFlatWaitSince.IsNull() || mFlatWait != aWait) {
++  if (mFlatWaitSince.IsNull() || mFlatWait != aWait ||
++      (aWait != FlatReason::DepthWaited && mFlatWaitAsked != mFlatDepthAsked)) {
+     mFlatWait = aWait;
++    mFlatWaitAsked = mFlatDepthAsked;
+     mFlatWaitSince = now;
+   }
+   return (now - mFlatWaitSince).ToSeconds() >= kFlatWaitSeconds;
+@@ -1030,6 +1037,12 @@ void XRSession::PlaceFlatViews() {
+     return;
+   }
+   const FlatScreen screen = TakeFlatScreen();
++  bool waiting = false;
++  const auto endWait = MakeScopeExit([&] {
++    if (!waiting) {
++      mFlatWaitSince = TimeStamp();
++    }
++  });
+   // On a screen that shows no 3D now a flat scene is as it should be, and no
+   // cause is given for it. A scene with no picture is told on any screen.
+   const auto toldHere = [&](const FlatReason aReason) {
+@@ -1044,18 +1057,19 @@ void XRSession::PlaceFlatViews() {
+   };
+   const auto wait = [&](const FlatReason aReason) {
+     if (!toldHere(aReason)) {
+-      mFlatWaitSince = TimeStamp();
+       flat(aReason);
+       return;
+     }
++    waiting = true;
+     if (FlatWaitLasts(aReason)) {
+       flat(aReason);
+       return;
+     }
+     if (aReason != FlatReason::PictureWaited || !mFlatDepth.mReady) {
+-      // After a move to another screen the scene keeps the eyes and the plane
+-      // of the one before until the new screen's distance is here: no frame
+-      // between the two is drawn flat.
++      // After a move to another screen, the first or any later one, the scene
++      // keeps the eyes and the plane of the one before until the new screen's
++      // distance is here or the wait for it has lasted: no frame between the
++      // two is drawn flat or without views.
+       mFlatPlacement.mMeasured = false;
+     }
+     if (mFlatReason && *mFlatReason != aReason) {
+@@ -1364,6 +1378,9 @@ XRSession::WindowViews XRSession::GetWindowViews() const {
+     // No views, so the page draws no picture (XRFrame::GetViewerPose), for a
+     // frame or two until the answer comes, or with the cause said
+     // (PlaceFlatViews).
++    MOZ_LOG(gWebXRFlatLog, LogLevel::Verbose,
++            ("views: none, the distance the screen is watched from is not "
++             "known"));
+     views.mReady = false;
+     return views;
+   }
+--- a/dom/vr/XRSession.h
++++ b/dom/vr/XRSession.h
+@@ -316,9 +316,12 @@ class XRSession final : public DOMEventTargetHelper, public nsARefreshObserver {
+   Maybe<FlatReason> mFlatReason;
+   nsWeakPtr mFlatReasonDoc;
+   uint16_t mFlatReasonsTold = 0;
+-  // Since when the wait of now lasts; null after the document was hidden or
+-  // the window was on a screen that shows no 3D, so that it starts again.
++  // Since when the wait of now lasts, for which cause and for which screen's
++  // distance (mFlatDepthAsked). Null while nothing is waited for: a wait that
++  // ended, whether what it waited for came or not, leaves nothing of its count
++  // to the next.
+   FlatReason mFlatWait = FlatReason::KindWaited;
++  uint64_t mFlatWaitAsked = 0;
+   mozilla::TimeStamp mFlatWaitSince;
+   RefPtr<nsIDOMEventListener> mFlatHidden;
+   bool FlatWaitLasts(FlatReason aWait);

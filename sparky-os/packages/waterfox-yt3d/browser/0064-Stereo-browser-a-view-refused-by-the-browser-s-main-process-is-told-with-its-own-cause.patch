@@ -1,0 +1,97 @@
+Description: Stereo browser: a view refused by the browser's main process is told with its own cause
+ The parent answered only whether the view angle was kept, so in the
+ content process a locked preference was rejected as "the VR manager does
+ not run in the browser's main process", and the console named the wrong
+ cause while the bar said the right one. SetFlatViewAngle now answers why:
+ 0 kept, 1 locked, 2 not the main process, 3 not written; each has its own
+ sentence in the rejection the actor writes to the console.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.5
+---
+--- a/dom/vr/XRSystem.cpp
++++ b/dom/vr/XRSystem.cpp
+@@ -154,13 +154,25 @@ already_AddRefed<Promise> XRSystem::SetFlatViewAngle(const nsACString& aValue,
+       ->SendSetFlatViewAngle(nsCString(aValue))
+       ->Then(
+           GetMainThreadSerialEventTarget(), __func__,
+-          [promise](bool aKept) {
+-            if (aKept) {
+-              promise->MaybeResolveWithUndefined();
+-            } else {
+-              promise->MaybeRejectWithNotAllowedError(
+-                  "The view angle could not be kept: the VR manager does "
+-                  "not run in the browser's main process.");
++          [promise](uint8_t aRefusal) {
++            switch (aRefusal) {
++              case 0:
++                promise->MaybeResolveWithUndefined();
++                break;
++              case 1:
++                promise->MaybeRejectWithNotAllowedError(
++                    "The view angle is locked by this computer's browser "
++                    "settings.");
++                break;
++              case 2:
++                promise->MaybeRejectWithNotAllowedError(
++                    "The view angle could not be kept: the VR manager does "
++                    "not run in the browser's main process.");
++                break;
++              default:
++                promise->MaybeRejectWithNotAllowedError(
++                    "The view angle could not be kept.");
++                break;
+             }
+           },
+           [promise](mozilla::ipc::ResponseRejectReason) {
+--- a/gfx/vr/ipc/PVRManager.ipdl
++++ b/gfx/vr/ipc/PVRManager.ipdl
+@@ -65,8 +65,10 @@ parent:
+   // Sparky Stereo OS: the person's view angle for the immersive session on
+   // the flat stereo display, chosen in the browser's own bar
+   // (XRSystem.setFlatViewAngle); kept in the parent process's preference
+-  // dom.vr.flat.view-angle. Answers whether it was kept.
+-  async SetFlatViewAngle(nsCString value) returns (bool kept);
++  // dom.vr.flat.view-angle. Answers 0 when it was kept, or why not: 1 the
++  // preference is locked, 2 this actor is not in the browser's main process
++  // (a GPU process), 3 the preference could not be written.
++  async SetFlatViewAngle(nsCString value) returns (uint8_t refusal);
+   async ResetPuppet();
+ 
+ child:
+--- a/gfx/vr/ipc/VRManagerParent.cpp
++++ b/gfx/vr/ipc/VRManagerParent.cpp
+@@ -240,7 +240,7 @@ mozilla::ipc::IPCResult VRManagerParent::RecvSetFlatViewAngle(
+     return IPC_FAIL(this, "not a view the selector offers");
+   }
+   if (!XRE_IsParentProcess()) {
+-    aResolve(false);
++    aResolve(uint8_t(2));
+     return IPC_OK();
+   }
+   nsCOMPtr<nsISerialEventTarget> here = GetCurrentSerialEventTarget();
+@@ -248,14 +248,17 @@ mozilla::ipc::IPCResult VRManagerParent::RecvSetFlatViewAngle(
+       "VRManagerParent::RecvSetFlatViewAngle",
+       [value = aValue, here, resolve = std::move(aResolve)]() {
+         // A locked preference takes the write without error and keeps its
+-        // value, so it is not kept.
+-        const bool kept =
+-            !Preferences::IsLocked("dom.vr.flat.view-angle") &&
+-            NS_SUCCEEDED(
+-                Preferences::SetCString("dom.vr.flat.view-angle", value));
++        // value, so it is not kept, and the answer says it was the lock.
++        uint8_t refusal = 0;
++        if (Preferences::IsLocked("dom.vr.flat.view-angle")) {
++          refusal = 1;
++        } else if (NS_FAILED(Preferences::SetCString("dom.vr.flat.view-angle",
++                                                     value))) {
++          refusal = 3;
++        }
+         here->Dispatch(NS_NewRunnableFunction(
+             "VRManagerParent::RecvSetFlatViewAngle answer",
+-            [resolve, kept]() { resolve(kept); }));
++            [resolve, refusal]() { resolve(refusal); }));
+       }));
+   return IPC_OK();
+ }

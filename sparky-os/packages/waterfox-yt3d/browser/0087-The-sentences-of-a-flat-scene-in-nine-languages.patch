@@ -1,0 +1,321 @@
+Description: The sentences of a flat scene, and of a refused view, in nine languages
+ The bar over a 3D scene says why the scene is flat, why no picture is shown, or
+ that a chosen view was refused: twelve sentences. The Spanish text is the same
+ in es-ES, es-MX, es-AR and es-CL.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: other, Sparky Stereo OS
+Forwarded: not-needed
+Assisted-by: Gemini 4 Neon, Claude Fable 5.2, Claude Opus 5.6
+---
+--- a/waterfox/browser/locales/de/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/de/browser/browser/browserContext.ftl
+@@ -289,11 +289,23 @@
+ 
+ stereo-xr-mode-tv = Flacher Fernseher oder Ausgang
+ stereo-xr-unfitted = Diese Szene wird flach gezeigt: Die Seite zeichnet sie ohne Tiefe, daher lassen sich ihre zwei Ansichten nicht an Ihre Tiefengrenzen anpassen.
++stereo-xr-flat-no-depth = Diese Szene wird flach gezeigt, weil der Browser keine Tiefe dieser Szene zum Lesen hat; daher kann er nicht feststellen, wie nahe die Szene an Sie herankommt.
++stereo-xr-flat-switch = Diese Szene wird flach gezeigt, weil das Lesen der Tiefe von Szenen in diesem Browser ausgeschaltet ist. Um es einzuschalten, öffnen Sie about:config und setzen Sie webgl.stereo-camera.scene-plane auf true.
++stereo-xr-flat-size = Diese Szene wird flach gezeigt, weil der Bildschirm, auf dem sich dieses Fenster befindet, nicht angibt, wie groß er ist; daher kann der Browser die Szene nicht für diesen Bildschirm platzieren. In einem Fenster auf einem 3D-Bildschirm, der seine Größe angibt, wird die Szene in 3D gezeigt.
++stereo-xr-flat-kind = Diese Szene wird flach gezeigt, weil die Arbeitsfläche dem Browser nicht mitteilt, auf welcher Art von 3D-Bildschirm sich dieses Fenster befindet; daher kann der Browser nicht wissen, wie weit auseinander er die beiden Augen platzieren soll.
++stereo-xr-flat-layer = Diese Szene wird flach gezeigt, weil die Stereo-Bibliothek des Systems zu alt ist, um diese Art von 3D-Bildschirm zu kennen; daher kann der Browser nicht wissen, wie weit auseinander er die beiden Augen platzieren soll.
++stereo-xr-flat-kind-wait = Diese Szene wird flach gezeigt, bis die Arbeitsfläche dem Browser mitteilt, auf welcher Art von 3D-Bildschirm sich dieses Fenster befindet.
++stereo-xr-flat-depth-wait = Diese Szene wird flach gezeigt, bis der Browser Tiefe in dem findet, was die Seite zeichnet.
++stereo-xr-no-picture-library = Von dieser Szene wird kein Bild gezeigt, weil die Stereo-Bibliothek des Systems fehlt oder nicht funktioniert; daher kann der Browser nicht wissen, aus welcher Entfernung dieser Bildschirm betrachtet wird.
++stereo-xr-no-picture-wait = Von dieser Szene wird kein Bild gezeigt, bis der Browser herausfindet, aus welcher Entfernung dieser Bildschirm betrachtet wird.
++stereo-xr-no-picture-answer = Von dieser Szene wird kein Bild gezeigt, weil der Browser nicht herausfinden konnte, aus welcher Entfernung dieser Bildschirm betrachtet wird. Der Browser fragt erneut nach, wenn das nächste Mal eine Szene in 3D gestartet wird.
+ stereo-xr-view-label = Ansicht
+ stereo-xr-view-90 = Ganze Szene (90°)
+ stereo-xr-view-64 = Herangezoomt (64°)
+ stereo-xr-view-45 = Weiter herangezoomt (45°)
+ stereo-xr-view-window = Bildschirm als Fenster
++stereo-xr-view-locked = Die Ansicht ist durch die Browsereinstellungen dieses Computers festgelegt; daher bleibt sie auf „{ $view }“.
++stereo-xr-view-not-kept = Die gewählte Ansicht konnte nicht beibehalten werden; daher bleibt die Ansicht auf „{ $view }“. In der Browser-Konsole steht, warum.
+ 
+ ## The access keys for "Show Controls" and "Hide Controls" are the same
+ ## because the two context-menu items are mutually exclusive.
+--- a/waterfox/browser/locales/es-AR/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/es-AR/browser/browser/browserContext.ftl
+@@ -287,11 +287,23 @@
+ stereo-xr-hint-flat = Esc sale de 3D. Arrastra con el ratón para mirar; W, A, S, D o las flechas y la rueda te mueven.
+ stereo-xr-mode-tv = TV o salida plana
+ stereo-xr-unfitted = Esta escena se muestra plana: la página la dibuja sin profundidad, así que sus dos vistas no se pueden ajustar a tus límites de profundidad.
++stereo-xr-flat-no-depth = Esta escena se muestra plana porque el navegador no tiene la profundidad de la escena para leer, así que no puede saber cuánto se acerca a ti.
++stereo-xr-flat-switch = Esta escena se muestra plana porque la lectura de la profundidad de las escenas está desactivada en este navegador. Para activarla, abre about:config y establece webgl.stereo-camera.scene-plane en true.
++stereo-xr-flat-size = Esta escena se muestra plana porque la pantalla en la que está esta ventana no indica qué tamaño tiene, así que el navegador no puede situar la escena para esa pantalla. En una ventana en una pantalla 3D que indique su tamaño, la escena se muestra en 3D.
++stereo-xr-flat-kind = Esta escena se muestra plana porque el escritorio no indica al navegador en qué tipo de pantalla 3D está esta ventana, así que el navegador no puede saber a qué distancia entre sí colocar los dos ojos.
++stereo-xr-flat-layer = Esta escena se muestra plana porque la biblioteca estéreo del sistema es demasiado antigua para conocer este tipo de pantalla 3D, así que el navegador no puede saber a qué distancia entre sí colocar los dos ojos.
++stereo-xr-flat-kind-wait = Esta escena se muestra plana hasta que el escritorio indique al navegador en qué tipo de pantalla 3D está esta ventana.
++stereo-xr-flat-depth-wait = Esta escena se muestra plana hasta que el navegador encuentre profundidad en lo que dibuja la página.
++stereo-xr-no-picture-library = No se muestra ninguna imagen de esta escena porque la biblioteca estéreo del sistema falta o no funciona, así que el navegador no puede saber desde qué distancia se ve esta pantalla.
++stereo-xr-no-picture-wait = No se muestra ninguna imagen de esta escena hasta que el navegador averigüe desde qué distancia se ve esta pantalla.
++stereo-xr-no-picture-answer = No se muestra ninguna imagen de esta escena porque el navegador no pudo averiguar desde qué distancia se ve esta pantalla. El navegador vuelve a preguntar la próxima vez que se inicie una escena en 3D.
+ stereo-xr-view-label = Vista
+ stereo-xr-view-90 = Escena completa (90°)
+ stereo-xr-view-64 = Con zoom (64°)
+ stereo-xr-view-45 = Con más zoom (45°)
+ stereo-xr-view-window = Pantalla como una ventana
++stereo-xr-view-locked = La vista está fijada por la configuración del navegador de este equipo, así que se mantiene en “{ $view }”.
++stereo-xr-view-not-kept = No se pudo conservar la vista elegida, así que la vista se mantiene en “{ $view }”. La Consola del navegador indica por qué.
+ 
+ ## The access keys for "Show Controls" and "Hide Controls" are the same
+ ## because the two context-menu items are mutually exclusive.
+--- a/waterfox/browser/locales/es-CL/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/es-CL/browser/browser/browserContext.ftl
+@@ -287,11 +287,23 @@
+ stereo-xr-hint-flat = Esc sale de 3D. Arrastra con el ratón para mirar; W, A, S, D o las flechas y la rueda te mueven.
+ stereo-xr-mode-tv = TV o salida plana
+ stereo-xr-unfitted = Esta escena se muestra plana: la página la dibuja sin profundidad, así que sus dos vistas no se pueden ajustar a tus límites de profundidad.
++stereo-xr-flat-no-depth = Esta escena se muestra plana porque el navegador no tiene la profundidad de la escena para leer, así que no puede saber cuánto se acerca a ti.
++stereo-xr-flat-switch = Esta escena se muestra plana porque la lectura de la profundidad de las escenas está desactivada en este navegador. Para activarla, abre about:config y establece webgl.stereo-camera.scene-plane en true.
++stereo-xr-flat-size = Esta escena se muestra plana porque la pantalla en la que está esta ventana no indica qué tamaño tiene, así que el navegador no puede situar la escena para esa pantalla. En una ventana en una pantalla 3D que indique su tamaño, la escena se muestra en 3D.
++stereo-xr-flat-kind = Esta escena se muestra plana porque el escritorio no indica al navegador en qué tipo de pantalla 3D está esta ventana, así que el navegador no puede saber a qué distancia entre sí colocar los dos ojos.
++stereo-xr-flat-layer = Esta escena se muestra plana porque la biblioteca estéreo del sistema es demasiado antigua para conocer este tipo de pantalla 3D, así que el navegador no puede saber a qué distancia entre sí colocar los dos ojos.
++stereo-xr-flat-kind-wait = Esta escena se muestra plana hasta que el escritorio indique al navegador en qué tipo de pantalla 3D está esta ventana.
++stereo-xr-flat-depth-wait = Esta escena se muestra plana hasta que el navegador encuentre profundidad en lo que dibuja la página.
++stereo-xr-no-picture-library = No se muestra ninguna imagen de esta escena porque la biblioteca estéreo del sistema falta o no funciona, así que el navegador no puede saber desde qué distancia se ve esta pantalla.
++stereo-xr-no-picture-wait = No se muestra ninguna imagen de esta escena hasta que el navegador averigüe desde qué distancia se ve esta pantalla.
++stereo-xr-no-picture-answer = No se muestra ninguna imagen de esta escena porque el navegador no pudo averiguar desde qué distancia se ve esta pantalla. El navegador vuelve a preguntar la próxima vez que se inicie una escena en 3D.
+ stereo-xr-view-label = Vista
+ stereo-xr-view-90 = Escena completa (90°)
+ stereo-xr-view-64 = Con zoom (64°)
+ stereo-xr-view-45 = Con más zoom (45°)
+ stereo-xr-view-window = Pantalla como una ventana
++stereo-xr-view-locked = La vista está fijada por la configuración del navegador de este equipo, así que se mantiene en “{ $view }”.
++stereo-xr-view-not-kept = No se pudo conservar la vista elegida, así que la vista se mantiene en “{ $view }”. La Consola del navegador indica por qué.
+ 
+ ## The access keys for "Show Controls" and "Hide Controls" are the same
+ ## because the two context-menu items are mutually exclusive.
+--- a/waterfox/browser/locales/es-ES/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/es-ES/browser/browser/browserContext.ftl
+@@ -287,11 +287,23 @@
+ stereo-xr-hint-flat = Esc sale de 3D. Arrastra con el ratón para mirar; W, A, S, D o las flechas y la rueda te mueven.
+ stereo-xr-mode-tv = TV o salida plana
+ stereo-xr-unfitted = Esta escena se muestra plana: la página la dibuja sin profundidad, así que sus dos vistas no se pueden ajustar a tus límites de profundidad.
++stereo-xr-flat-no-depth = Esta escena se muestra plana porque el navegador no tiene la profundidad de la escena para leer, así que no puede saber cuánto se acerca a ti.
++stereo-xr-flat-switch = Esta escena se muestra plana porque la lectura de la profundidad de las escenas está desactivada en este navegador. Para activarla, abre about:config y establece webgl.stereo-camera.scene-plane en true.
++stereo-xr-flat-size = Esta escena se muestra plana porque la pantalla en la que está esta ventana no indica qué tamaño tiene, así que el navegador no puede situar la escena para esa pantalla. En una ventana en una pantalla 3D que indique su tamaño, la escena se muestra en 3D.
++stereo-xr-flat-kind = Esta escena se muestra plana porque el escritorio no indica al navegador en qué tipo de pantalla 3D está esta ventana, así que el navegador no puede saber a qué distancia entre sí colocar los dos ojos.
++stereo-xr-flat-layer = Esta escena se muestra plana porque la biblioteca estéreo del sistema es demasiado antigua para conocer este tipo de pantalla 3D, así que el navegador no puede saber a qué distancia entre sí colocar los dos ojos.
++stereo-xr-flat-kind-wait = Esta escena se muestra plana hasta que el escritorio indique al navegador en qué tipo de pantalla 3D está esta ventana.
++stereo-xr-flat-depth-wait = Esta escena se muestra plana hasta que el navegador encuentre profundidad en lo que dibuja la página.
++stereo-xr-no-picture-library = No se muestra ninguna imagen de esta escena porque la biblioteca estéreo del sistema falta o no funciona, así que el navegador no puede saber desde qué distancia se ve esta pantalla.
++stereo-xr-no-picture-wait = No se muestra ninguna imagen de esta escena hasta que el navegador averigüe desde qué distancia se ve esta pantalla.
++stereo-xr-no-picture-answer = No se muestra ninguna imagen de esta escena porque el navegador no pudo averiguar desde qué distancia se ve esta pantalla. El navegador vuelve a preguntar la próxima vez que se inicie una escena en 3D.
+ stereo-xr-view-label = Vista
+ stereo-xr-view-90 = Escena completa (90°)
+ stereo-xr-view-64 = Con zoom (64°)
+ stereo-xr-view-45 = Con más zoom (45°)
+ stereo-xr-view-window = Pantalla como una ventana
++stereo-xr-view-locked = La vista está fijada por la configuración del navegador de este equipo, así que se mantiene en “{ $view }”.
++stereo-xr-view-not-kept = No se pudo conservar la vista elegida, así que la vista se mantiene en “{ $view }”. La Consola del navegador indica por qué.
+ 
+ ## The access keys for "Show Controls" and "Hide Controls" are the same
+ ## because the two context-menu items are mutually exclusive.
+--- a/waterfox/browser/locales/es-MX/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/es-MX/browser/browser/browserContext.ftl
+@@ -287,11 +287,23 @@
+ stereo-xr-hint-flat = Esc sale de 3D. Arrastra con el ratón para mirar; W, A, S, D o las flechas y la rueda te mueven.
+ stereo-xr-mode-tv = TV o salida plana
+ stereo-xr-unfitted = Esta escena se muestra plana: la página la dibuja sin profundidad, así que sus dos vistas no se pueden ajustar a tus límites de profundidad.
++stereo-xr-flat-no-depth = Esta escena se muestra plana porque el navegador no tiene la profundidad de la escena para leer, así que no puede saber cuánto se acerca a ti.
++stereo-xr-flat-switch = Esta escena se muestra plana porque la lectura de la profundidad de las escenas está desactivada en este navegador. Para activarla, abre about:config y establece webgl.stereo-camera.scene-plane en true.
++stereo-xr-flat-size = Esta escena se muestra plana porque la pantalla en la que está esta ventana no indica qué tamaño tiene, así que el navegador no puede situar la escena para esa pantalla. En una ventana en una pantalla 3D que indique su tamaño, la escena se muestra en 3D.
++stereo-xr-flat-kind = Esta escena se muestra plana porque el escritorio no indica al navegador en qué tipo de pantalla 3D está esta ventana, así que el navegador no puede saber a qué distancia entre sí colocar los dos ojos.
++stereo-xr-flat-layer = Esta escena se muestra plana porque la biblioteca estéreo del sistema es demasiado antigua para conocer este tipo de pantalla 3D, así que el navegador no puede saber a qué distancia entre sí colocar los dos ojos.
++stereo-xr-flat-kind-wait = Esta escena se muestra plana hasta que el escritorio indique al navegador en qué tipo de pantalla 3D está esta ventana.
++stereo-xr-flat-depth-wait = Esta escena se muestra plana hasta que el navegador encuentre profundidad en lo que dibuja la página.
++stereo-xr-no-picture-library = No se muestra ninguna imagen de esta escena porque la biblioteca estéreo del sistema falta o no funciona, así que el navegador no puede saber desde qué distancia se ve esta pantalla.
++stereo-xr-no-picture-wait = No se muestra ninguna imagen de esta escena hasta que el navegador averigüe desde qué distancia se ve esta pantalla.
++stereo-xr-no-picture-answer = No se muestra ninguna imagen de esta escena porque el navegador no pudo averiguar desde qué distancia se ve esta pantalla. El navegador vuelve a preguntar la próxima vez que se inicie una escena en 3D.
+ stereo-xr-view-label = Vista
+ stereo-xr-view-90 = Escena completa (90°)
+ stereo-xr-view-64 = Con zoom (64°)
+ stereo-xr-view-45 = Con más zoom (45°)
+ stereo-xr-view-window = Pantalla como una ventana
++stereo-xr-view-locked = La vista está fijada por la configuración del navegador de este equipo, así que se mantiene en “{ $view }”.
++stereo-xr-view-not-kept = No se pudo conservar la vista elegida, así que la vista se mantiene en “{ $view }”. La Consola del navegador indica por qué.
+ 
+ ## The access keys for "Show Controls" and "Hide Controls" are the same
+ ## because the two context-menu items are mutually exclusive.
+--- a/waterfox/browser/locales/fr/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/fr/browser/browser/browserContext.ftl
+@@ -289,11 +289,23 @@
+ 
+ stereo-xr-mode-tv = TV ou sortie à plat
+ stereo-xr-unfitted = Cette scène est affichée à plat : la page la dessine sans profondeur, ses deux vues ne peuvent donc pas être ajustées à vos limites de profondeur.
++stereo-xr-flat-no-depth = Cette scène est affichée à plat parce que le navigateur n’a aucune profondeur à lire pour cette scène, il ne peut donc pas savoir à quel point la scène s’approche de vous.
++stereo-xr-flat-switch = Cette scène est affichée à plat parce que la lecture de la profondeur des scènes est désactivée dans ce navigateur. Pour l’activer, ouvrez about:config et définissez webgl.stereo-camera.scene-plane sur true.
++stereo-xr-flat-size = Cette scène est affichée à plat parce que l’écran sur lequel se trouve cette fenêtre n’indique pas sa propre taille, le navigateur ne peut donc pas placer la scène pour cet écran. Dans une fenêtre sur un écran 3D qui indique sa taille, la scène est affichée en 3D.
++stereo-xr-flat-kind = Cette scène est affichée à plat parce que le bureau n’indique pas au navigateur sur quel type d’écran 3D se trouve cette fenêtre, le navigateur ne peut donc pas savoir à quelle distance l’un de l’autre placer les deux yeux.
++stereo-xr-flat-layer = Cette scène est affichée à plat parce que la bibliothèque stéréo du système est trop ancienne pour connaître ce type d’écran 3D, le navigateur ne peut donc pas savoir à quelle distance l’un de l’autre placer les deux yeux.
++stereo-xr-flat-kind-wait = Cette scène est affichée à plat jusqu’à ce que le bureau indique au navigateur sur quel type d’écran 3D se trouve cette fenêtre.
++stereo-xr-flat-depth-wait = Cette scène est affichée à plat jusqu’à ce que le navigateur trouve de la profondeur dans ce que dessine la page.
++stereo-xr-no-picture-library = Aucune image de cette scène n’est affichée parce que la bibliothèque stéréo du système est absente ou ne fonctionne pas, le navigateur ne peut donc pas savoir à quelle distance cet écran est regardé.
++stereo-xr-no-picture-wait = Aucune image de cette scène n’est affichée jusqu’à ce que le navigateur sache à quelle distance cet écran est regardé.
++stereo-xr-no-picture-answer = Aucune image de cette scène n’est affichée parce que le navigateur n’a pas pu savoir à quelle distance cet écran est regardé. Le navigateur pose de nouveau la question la prochaine fois qu’une scène est lancée en 3D.
+ stereo-xr-view-label = Vue
+ stereo-xr-view-90 = Scène entière (90°)
+ stereo-xr-view-64 = Zoomée (64°)
+ stereo-xr-view-45 = Plus zoomée (45°)
+ stereo-xr-view-window = Écran comme une fenêtre
++stereo-xr-view-locked = La vue est fixée par les paramètres du navigateur de cet ordinateur, elle reste donc sur « { $view } ».
++stereo-xr-view-not-kept = La vue choisie n’a pas pu être conservée, la vue reste donc sur « { $view } ». La Console du navigateur indique pourquoi.
+ 
+ ## The access keys for "Show Controls" and "Hide Controls" are the same
+ ## because the two context-menu items are mutually exclusive.
+--- a/waterfox/browser/locales/ja/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/ja/browser/browser/browserContext.ftl
+@@ -289,11 +289,23 @@
+ 
+ stereo-xr-mode-tv = フラット TV／出力
+ stereo-xr-unfitted = このシーンは平面で表示されます。ページが奥行きなしで描画しているため、2 つのビューを奥行きの上限に合わせられません。
++stereo-xr-flat-no-depth = このシーンは平面で表示されます。ブラウザーが読み取れる奥行きがこのシーンにないため、シーンがどれだけ手前に来るかを判断できないからです。
++stereo-xr-flat-switch = このシーンは平面で表示されます。このブラウザーではシーンの奥行きの読み取りが無効になっているためです。有効にするには、about:config を開き、webgl.stereo-camera.scene-plane を true に設定してください。
++stereo-xr-flat-size = このシーンは平面で表示されます。このウィンドウがある画面がその大きさを伝えないため、ブラウザーがその画面に合わせてシーンを配置できないからです。大きさを伝える 3D 画面上のウィンドウでは、シーンは 3D で表示されます。
++stereo-xr-flat-kind = このシーンは平面で表示されます。このウィンドウがある 3D 画面の種類をデスクトップがブラウザーに伝えないため、左右の目をどれだけ離して配置すればよいか、ブラウザーには分からないからです。
++stereo-xr-flat-layer = このシーンは平面で表示されます。システムのステレオライブラリが古すぎてこの種類の 3D 画面に対応していないため、左右の目をどれだけ離して配置すればよいか、ブラウザーには分からないからです。
++stereo-xr-flat-kind-wait = このシーンは、このウィンドウがある 3D 画面の種類をデスクトップがブラウザーに伝えるまで平面で表示されます。
++stereo-xr-flat-depth-wait = このシーンは、ページが描画するものの中からブラウザーが奥行きを見つけるまで平面で表示されます。
++stereo-xr-no-picture-library = このシーンの映像は表示されません。システムのステレオライブラリがないか動作しないため、この画面をどのくらいの距離から見ているか、ブラウザーには分からないからです。
++stereo-xr-no-picture-wait = このシーンの映像は、この画面をどのくらいの距離から見ているかがブラウザーに分かるまで表示されません。
++stereo-xr-no-picture-answer = このシーンの映像は表示されません。この画面をどのくらいの距離から見ているかがブラウザーに分からなかったためです。次に 3D でシーンが開始されるときに、ブラウザーが再び問い合わせます。
+ stereo-xr-view-label = 視野
+ stereo-xr-view-90 = シーン全体（90°）
+ stereo-xr-view-64 = ズーム（64°）
+ stereo-xr-view-45 = さらにズーム（45°）
+ stereo-xr-view-window = 窓としての画面
++stereo-xr-view-locked = 視野はこのコンピューターのブラウザー設定で固定されているため、「{ $view }」のままになります。
++stereo-xr-view-not-kept = 選択した視野を保存できなかったため、視野は「{ $view }」のままになります。理由はブラウザーコンソールに表示されます。
+ 
+ ## The access keys for "Show Controls" and "Hide Controls" are the same
+ ## because the two context-menu items are mutually exclusive.
+--- a/waterfox/browser/locales/ko/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/ko/browser/browser/browserContext.ftl
+@@ -289,11 +289,23 @@
+ 
+ stereo-xr-mode-tv = 평면 TV 또는 출력
+ stereo-xr-unfitted = 이 장면은 평면으로 표시됩니다. 페이지가 깊이 없이 그리므로 두 시점을 깊이 한도에 맞출 수 없습니다.
++stereo-xr-flat-no-depth = 이 장면은 평면으로 표시됩니다. 브라우저가 읽을 이 장면의 깊이가 없어, 장면이 사용자에게 얼마나 가까이 오는지 알 수 없기 때문입니다.
++stereo-xr-flat-switch = 이 장면은 평면으로 표시됩니다. 이 브라우저에서 장면의 깊이 읽기가 꺼져 있기 때문입니다. 이를 켜려면 about:config를 열고 webgl.stereo-camera.scene-plane을 true로 설정하십시오.
++stereo-xr-flat-size = 이 장면은 평면으로 표시됩니다. 이 창이 놓인 화면이 자신의 크기를 알리지 않아, 브라우저가 그 화면에 맞게 장면을 배치할 수 없기 때문입니다. 크기를 알리는 3D 화면 위의 창에서는 장면이 3D로 표시됩니다.
++stereo-xr-flat-kind = 이 장면은 평면으로 표시됩니다. 이 창이 놓인 3D 화면의 종류를 데스크톱이 브라우저에 알리지 않아, 브라우저가 두 눈을 얼마나 떨어뜨려 놓아야 하는지 알 수 없기 때문입니다.
++stereo-xr-flat-layer = 이 장면은 평면으로 표시됩니다. 시스템의 스테레오 라이브러리가 너무 오래되어 이 종류의 3D 화면을 알지 못하므로, 브라우저가 두 눈을 얼마나 떨어뜨려 놓아야 하는지 알 수 없기 때문입니다.
++stereo-xr-flat-kind-wait = 이 창이 놓인 3D 화면의 종류를 데스크톱이 브라우저에 알릴 때까지 이 장면은 평면으로 표시됩니다.
++stereo-xr-flat-depth-wait = 페이지가 그리는 내용에서 브라우저가 깊이를 찾을 때까지 이 장면은 평면으로 표시됩니다.
++stereo-xr-no-picture-library = 이 장면의 영상은 표시되지 않습니다. 시스템의 스테레오 라이브러리가 없거나 작동하지 않아, 이 화면을 얼마나 떨어진 거리에서 보는지 브라우저가 알 수 없기 때문입니다.
++stereo-xr-no-picture-wait = 이 화면을 얼마나 떨어진 거리에서 보는지 브라우저가 알아낼 때까지 이 장면의 영상은 표시되지 않습니다.
++stereo-xr-no-picture-answer = 이 장면의 영상은 표시되지 않습니다. 이 화면을 얼마나 떨어진 거리에서 보는지 브라우저가 알아내지 못했기 때문입니다. 다음에 장면이 3D로 시작될 때 브라우저가 다시 확인합니다.
+ stereo-xr-view-label = 시야
+ stereo-xr-view-90 = 전체 장면 (90°)
+ stereo-xr-view-64 = 줌인됨 (64°)
+ stereo-xr-view-45 = 더 줌인됨 (45°)
+ stereo-xr-view-window = 창문 같은 화면
++stereo-xr-view-locked = 시야가 이 컴퓨터의 브라우저 설정으로 고정되어 있으므로 “{ $view }” 그대로 유지됩니다.
++stereo-xr-view-not-kept = 선택한 시야를 저장하지 못해 시야가 “{ $view }” 그대로 유지됩니다. 이유는 브라우저 콘솔에 표시됩니다.
+ 
+ ## The access keys for "Show Controls" and "Hide Controls" are the same
+ ## because the two context-menu items are mutually exclusive.
+--- a/waterfox/browser/locales/pl/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/pl/browser/browser/browserContext.ftl
+@@ -289,11 +289,23 @@
+ 
+ stereo-xr-mode-tv = Płaski telewizor lub wyjście
+ stereo-xr-unfitted = Ta scena jest pokazywana płasko: strona rysuje ją bez głębi, więc jej dwóch widoków nie da się dopasować do Twoich granic głębi.
++stereo-xr-flat-no-depth = Ta scena jest pokazywana płasko, ponieważ przeglądarka nie ma do odczytania jej głębi, więc nie może określić, jak blisko Ciebie sięga scena.
++stereo-xr-flat-switch = Ta scena jest pokazywana płasko, ponieważ odczytywanie głębi scen jest w tej przeglądarce wyłączone. Aby je włączyć, otwórz about:config i ustaw webgl.stereo-camera.scene-plane na true.
++stereo-xr-flat-size = Ta scena jest pokazywana płasko, ponieważ ekran, na którym znajduje się to okno, nie podaje, jak jest duży, więc przeglądarka nie może umieścić sceny dla tego ekranu. W oknie na ekranie 3D, który podaje swój rozmiar, scena jest pokazywana w 3D.
++stereo-xr-flat-kind = Ta scena jest pokazywana płasko, ponieważ pulpit nie informuje przeglądarki, na jakim rodzaju ekranu 3D znajduje się to okno, więc przeglądarka nie może wiedzieć, jak daleko od siebie umieścić oba oczy.
++stereo-xr-flat-layer = Ta scena jest pokazywana płasko, ponieważ systemowa biblioteka stereo jest zbyt stara, aby znać ten rodzaj ekranu 3D, więc przeglądarka nie może wiedzieć, jak daleko od siebie umieścić oba oczy.
++stereo-xr-flat-kind-wait = Ta scena jest pokazywana płasko, dopóki pulpit nie poinformuje przeglądarki, na jakim rodzaju ekranu 3D znajduje się to okno.
++stereo-xr-flat-depth-wait = Ta scena jest pokazywana płasko, dopóki przeglądarka nie znajdzie głębi w tym, co rysuje strona.
++stereo-xr-no-picture-library = Obraz tej sceny nie jest pokazywany, ponieważ brakuje systemowej biblioteki stereo lub ona nie działa, więc przeglądarka nie może wiedzieć, z jakiej odległości ogląda się ten ekran.
++stereo-xr-no-picture-wait = Obraz tej sceny nie jest pokazywany, dopóki przeglądarka nie dowie się, z jakiej odległości ogląda się ten ekran.
++stereo-xr-no-picture-answer = Obraz tej sceny nie jest pokazywany, ponieważ przeglądarka nie mogła się dowiedzieć, z jakiej odległości ogląda się ten ekran. Przeglądarka zapyta ponownie przy następnym uruchomieniu sceny w 3D.
+ stereo-xr-view-label = Widok
+ stereo-xr-view-90 = Cała scena (90°)
+ stereo-xr-view-64 = Zbliżenie (64°)
+ stereo-xr-view-45 = Większe zbliżenie (45°)
+ stereo-xr-view-window = Ekran jako okno
++stereo-xr-view-locked = Widok jest na stałe określony przez ustawienia przeglądarki tego komputera, więc pozostaje ustawiony na „{ $view }”.
++stereo-xr-view-not-kept = Nie udało się zachować wybranego widoku, więc widok pozostaje ustawiony na „{ $view }”. Konsola przeglądarki podaje przyczynę.
+ 
+ ## The access keys for "Show Controls" and "Hide Controls" are the same
+ ## because the two context-menu items are mutually exclusive.
+--- a/waterfox/browser/locales/pt-BR/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/pt-BR/browser/browser/browserContext.ftl
+@@ -289,11 +289,23 @@
+ 
+ stereo-xr-mode-tv = TV ou saída plana
+ stereo-xr-unfitted = Esta cena é mostrada plana: a página a desenha sem profundidade, então suas duas vistas não podem ser ajustadas aos seus limites de profundidade.
++stereo-xr-flat-no-depth = Esta cena é mostrada plana porque o navegador não tem a profundidade dela para ler, então não consegue saber o quão perto a cena chega de você.
++stereo-xr-flat-switch = Esta cena é mostrada plana porque a leitura da profundidade das cenas está desativada neste navegador. Para ativá-la, abra about:config e defina webgl.stereo-camera.scene-plane como true.
++stereo-xr-flat-size = Esta cena é mostrada plana porque a tela em que esta janela está não informa o próprio tamanho, então o navegador não consegue posicionar a cena para essa tela. Em uma janela em uma tela 3D que informe o próprio tamanho, a cena é mostrada em 3D.
++stereo-xr-flat-kind = Esta cena é mostrada plana porque a área de trabalho não informa ao navegador em que tipo de tela 3D esta janela está, então o navegador não consegue saber a que distância um do outro posicionar os dois olhos.
++stereo-xr-flat-layer = Esta cena é mostrada plana porque a biblioteca estéreo do sistema é antiga demais para conhecer este tipo de tela 3D, então o navegador não consegue saber a que distância um do outro posicionar os dois olhos.
++stereo-xr-flat-kind-wait = Esta cena é mostrada plana até que a área de trabalho informe ao navegador em que tipo de tela 3D esta janela está.
++stereo-xr-flat-depth-wait = Esta cena é mostrada plana até que o navegador encontre profundidade no que a página desenha.
++stereo-xr-no-picture-library = Nenhuma imagem desta cena é mostrada porque a biblioteca estéreo do sistema está ausente ou não funciona, então o navegador não consegue saber a que distância esta tela é vista.
++stereo-xr-no-picture-wait = Nenhuma imagem desta cena é mostrada até que o navegador descubra a que distância esta tela é vista.
++stereo-xr-no-picture-answer = Nenhuma imagem desta cena é mostrada porque o navegador não conseguiu descobrir a que distância esta tela é vista. Ele pergunta novamente na próxima vez que uma cena for iniciada em 3D.
+ stereo-xr-view-label = Visão
+ stereo-xr-view-90 = Cena inteira (90°)
+ stereo-xr-view-64 = Com zoom (64°)
+ stereo-xr-view-45 = Com mais zoom (45°)
+ stereo-xr-view-window = Tela como uma janela
++stereo-xr-view-locked = A visão está fixada pelas configurações do navegador deste computador, então permanece em “{ $view }”.
++stereo-xr-view-not-kept = A visão escolhida não pôde ser mantida, então a visão permanece em “{ $view }”. O Console do navegador diz o porquê.
+ 
+ ## The access keys for "Show Controls" and "Hide Controls" are the same
+ ## because the two context-menu items are mutually exclusive.
+--- a/waterfox/browser/locales/zh-CN/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/zh-CN/browser/browser/browserContext.ftl
+@@ -289,11 +289,23 @@
+ 
+ stereo-xr-mode-tv = 平面电视或输出
+ stereo-xr-unfitted = 此场景以平面显示：页面绘制时没有深度，因此无法将其两个视图调整到您的深度上限之内。
++stereo-xr-flat-no-depth = 此场景以平面显示，因为浏览器没有可读取的场景深度，因此无法判断该场景离您有多近。
++stereo-xr-flat-switch = 此场景以平面显示，因为此浏览器已关闭读取场景深度的功能。要开启此功能，请打开 about:config 并将 webgl.stereo-camera.scene-plane 设为 true。
++stereo-xr-flat-size = 此场景以平面显示，因为此窗口所在的屏幕未提供自身尺寸，因此浏览器无法针对该屏幕放置场景。在提供自身尺寸的 3D 屏幕上的窗口中，场景会以 3D 显示。
++stereo-xr-flat-kind = 此场景以平面显示，因为桌面未告知浏览器此窗口位于哪种 3D 屏幕上，因此浏览器无法知道双眼的位置应相隔多远。
++stereo-xr-flat-layer = 此场景以平面显示，因为系统的立体视觉库版本过旧，无法识别这种 3D 屏幕，因此浏览器无法知道双眼的位置应相隔多远。
++stereo-xr-flat-kind-wait = 此场景以平面显示，直到桌面告知浏览器此窗口位于哪种 3D 屏幕上。
++stereo-xr-flat-depth-wait = 在浏览器从页面绘制的内容中找到深度之前，此场景以平面显示。
++stereo-xr-no-picture-library = 此场景不显示画面，因为系统的立体视觉库缺失或无法工作，因此浏览器无法知道您离此屏幕有多远。
++stereo-xr-no-picture-wait = 在浏览器查明您离此屏幕有多远之前，此场景不显示画面。
++stereo-xr-no-picture-answer = 此场景不显示画面，因为浏览器未能查明您离此屏幕有多远。下次以 3D 启动场景时，浏览器会再次查询。
+ stereo-xr-view-label = 视野
+ stereo-xr-view-90 = 完整场景（90°）
+ stereo-xr-view-64 = 已拉近（64°）
+ stereo-xr-view-45 = 已进一步拉近（45°）
+ stereo-xr-view-window = 屏幕当作窗户
++stereo-xr-view-locked = 此计算机的浏览器设置已固定视野，因此视野保持为“{ $view }”。
++stereo-xr-view-not-kept = 无法保存所选视野，因此视野保持为“{ $view }”。浏览器控制台说明了原因。
+ 
+ ## The access keys for "Show Controls" and "Hide Controls" are the same
+ ## because the two context-menu items are mutually exclusive.
+--- a/waterfox/browser/locales/zh-TW/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/zh-TW/browser/browser/browserContext.ftl
+@@ -289,11 +289,23 @@
+ 
+ stereo-xr-mode-tv = 平面電視或輸出
+ stereo-xr-unfitted = 此場景以平面顯示：頁面繪製時沒有深度，因此無法將其兩個視圖調整到您的深度上限之內。
++stereo-xr-flat-no-depth = 此場景以平面顯示，因為瀏覽器沒有可讀取的場景深度，因此無法判斷該場景離您有多近。
++stereo-xr-flat-switch = 此場景以平面顯示，因為此瀏覽器已關閉讀取場景深度的功能。要啟用此功能，請開啟 about:config 並將 webgl.stereo-camera.scene-plane 設為 true。
++stereo-xr-flat-size = 此場景以平面顯示，因為此視窗所在的螢幕未提供自身尺寸，因此瀏覽器無法針對該螢幕放置場景。在提供自身尺寸的 3D 螢幕上的視窗中，場景會以 3D 顯示。
++stereo-xr-flat-kind = 此場景以平面顯示，因為桌面未告知瀏覽器此視窗位於哪種 3D 螢幕上，因此瀏覽器無法知道雙眼的位置應相隔多遠。
++stereo-xr-flat-layer = 此場景以平面顯示，因為系統的立體視覺函式庫版本過舊，無法辨識這種 3D 螢幕，因此瀏覽器無法知道雙眼的位置應相隔多遠。
++stereo-xr-flat-kind-wait = 此場景以平面顯示，直到桌面告知瀏覽器此視窗位於哪種 3D 螢幕上。
++stereo-xr-flat-depth-wait = 在瀏覽器從頁面繪製的內容中找到深度之前，此場景以平面顯示。
++stereo-xr-no-picture-library = 此場景不顯示畫面，因為系統的立體視覺函式庫不存在或無法運作，因此瀏覽器無法知道您離此螢幕有多遠。
++stereo-xr-no-picture-wait = 在瀏覽器查明您離此螢幕有多遠之前，此場景不顯示畫面。
++stereo-xr-no-picture-answer = 此場景不顯示畫面，因為瀏覽器未能查明您離此螢幕有多遠。下次以 3D 啟動場景時，瀏覽器會再次查詢。
+ stereo-xr-view-label = 視野
+ stereo-xr-view-90 = 完整場景（90°）
+ stereo-xr-view-64 = 已拉近（64°）
+ stereo-xr-view-45 = 已進一步拉近（45°）
+ stereo-xr-view-window = 螢幕當作窗戶
++stereo-xr-view-locked = 此電腦的瀏覽器設定已固定視野，因此視野維持為「{ $view }」。
++stereo-xr-view-not-kept = 無法儲存所選視野，因此視野維持為「{ $view }」。瀏覽器主控台說明了原因。
+ 
+ ## The access keys for "Show Controls" and "Hide Controls" are the same
+ ## because the two context-menu items are mutually exclusive.

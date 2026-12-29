@@ -1,0 +1,32 @@
+Description: WebXR: the flat display's gamepad reader logs why it starts or stops reading
+ At WebXRFlat:4 and above, each time the session starts or stops reading
+ gamepads the log says whether the session takes input, whether the
+ document is hidden and what nsFocusManager::IsInActiveWindow answered, so
+ a row that gives the person's attention to another program can say which
+ of them changed.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.5
+---
+--- a/dom/vr/XRSession.cpp
++++ b/dom/vr/XRSession.cpp
+@@ -1305,6 +1305,18 @@ void XRSession::StepFlatGamepad() {
+   // while that holds; a pad moved for another program does nothing here.
+   const bool reads = takes && win && HasUserAttention(*win);
+   if (reads != mFlatGamepadReader && win) {
++    // Each change is in the log with its parts, among them what the focus
++    // manager answered.
++    if (MOZ_LOG_TEST(gWebXRFlatLog, LogLevel::Debug)) {
++      Document* doc = win->GetExtantDoc();
++      BrowsingContext* bc = win->GetBrowsingContext();
++      nsFocusManager* fm = nsFocusManager::GetFocusManager();
++      MOZ_LOG(gWebXRFlatLog, LogLevel::Debug,
++              ("gamepads %s: the session takes input %d, the document hidden "
++               "%d, nsFocusManager::IsInActiveWindow %d",
++               reads ? "read" : "not read", takes, doc ? doc->Hidden() : -1,
++               bc && fm ? fm->IsInActiveWindow(bc) : -1));
++    }
+     if (reads) {
+       win->AddXRGamepadReader();
+     } else {

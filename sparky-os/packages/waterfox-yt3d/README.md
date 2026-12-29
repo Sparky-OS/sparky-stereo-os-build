@@ -124,3 +124,11 @@ The published series is the recipe's 0001 to 0039 byte for byte, so the recipe a
 Measured in a session with a window (Stereo KWin in a container) on the published +stereo3d22: that one preference gives an adapter and a device on radv (AMD) and on NVIDIA 615 (its own EGL and Mesa's zink), and a fallback adapter on lavapipe; `gfx.webgpu.ignore-blocklist` changes nothing there, because Gecko's blocklist has no entry for these drivers.
 Only a headless browser needs it: without a window the graphics probe does not run, the WebGPU feature is blocklisted with `FEATURE_FAILURE_GLXTEST_FAILED` and `requestAdapter()` resolves `null`.
 `changelog23.top` is the entry.
+
+## Browser +stereo3d28
+
+`browser/0041` to `0085` are the engine's commits, one patch each (WebXR on the flat stereo display), `0086` and `0087` the strings of the session's bar in the nine languages, `0088` the engine commit and the version; `changelog24m1.top` to `changelog28.top` are the entries since the published +stereo3d23.
+How far apart the two eye cameras of a real 3D scene stand is libstereo-policy's own number, by the kind of display: a program asks `stereo_policy_scene_eye_distance()` and holds no value.
+`check-eye-distance.py LAYER PATCH...` reads the values from the layer's library or source and fails when an added, a context or a removed line of a patch, or its description, holds one; the build runs it first, on every patch and changelog entry of the series.
+A search for the number with its unit misses `constexpr double kName = N;`, and a net diff misses a number that one patch adds and a later one removes, so it looks at every line of every patch. `test-check-eye-distance.py LAYER` plants 26 forms in each place and eight look-alikes.
+For a branch: `git log -p --format=%B BASE..TIP | python3 -I check-eye-distance.py LAYER -`.

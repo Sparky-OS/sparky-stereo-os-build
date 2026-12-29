@@ -1,0 +1,20 @@
+Description: Stereo sentences: say when the viewing distance is asked for again
+ The note for translators named only the next start of a scene. A move to a
+ screen of another size asks again too, and takes the sentence away.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.6
+---
+--- a/browser/locales/en-US/browser/browserContext.ftl
++++ b/browser/locales/en-US/browser/browserContext.ftl
+@@ -336,6 +336,9 @@ stereo-xr-flat-depth-wait = This scene is shown flat until the browser finds dep
+ stereo-xr-no-picture-library = No picture of this scene is shown because the edition’s stereo library is missing or does not work, so the browser cannot know from how far away this screen is watched.
+ # A wait, said only when it lasts more than two seconds; it goes away by itself.
+ stereo-xr-no-picture-wait = No picture of this scene is shown until the browser finds out from how far away this screen is watched.
++# Not a wait: the browser asked and was told that there is no answer. Besides the
++# next start of a scene, it asks again when the window moves to a screen of
++# another size, and then the sentence goes away.
+ stereo-xr-no-picture-answer = No picture of this scene is shown because the browser could not find out from how far away this screen is watched. It asks again the next time a scene is started in 3D.
+ # The selector of the immersive view's angle, beside "Exit 3D" in the session's bar.
+ stereo-xr-view-label = View

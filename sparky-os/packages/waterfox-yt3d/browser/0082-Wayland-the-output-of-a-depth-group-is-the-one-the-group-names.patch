@@ -1,0 +1,411 @@
+Description: Wayland: the output of a depth group is the one the group names
+ A group of kde_stereo_depth_v1 (kind of display, limits, width) is about the
+ output a window mainly sits on. Up to version 8 of the protocol the compositor
+ did not say which, and the window worked it out from the outputs its surface
+ lies on and from what each was said to be before. For a window across two
+ screens whose limits changed meanwhile that gave one screen's kind and limits
+ with the other screen's size, and nothing the browser knows decides between
+ three screens, or two of one width.
+ .
+ Version 9 opens every group with selected_output, a wl_output of the client.
+ Where the compositor speaks it, that output is taken as it is, nothing is
+ worked out or remembered, and the wait for a group after a move is not needed:
+ the compositor says the group again when the output changes. It names each of
+ the browser's bindings of the output, of which GTK's is the one with a
+ monitor. A group that names no output the browser has leaves the kind of
+ display awaited.
+ .
+ With an older compositor everything stays as it was.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.6
+---
+--- a/widget/gtk/nsWaylandDisplay.cpp
++++ b/widget/gtk/nsWaylandDisplay.cpp
+@@ -1057,9 +1057,9 @@ static void StereoDepthLimitsEvent(void* aData, kde_stereo_depth_v1*,
+ }
+ 
+ // The output's width and the element limit say no more here than whether two
+-// groups are about one output (nsWindow::StereoGroupOutput): the width told to
+-// the pages is the screen's own (GetStereoDepthState), and pages have no
+-// element depth of the desktop's.
++// groups of a compositor that names no output are about one
++// (nsWindow::StereoGroupOutput): the width told to the pages is the screen's
++// own (GetStereoDepthState), and pages have no element depth of the desktop's.
+ static void StereoDepthOutputWidthEvent(void* aData, kde_stereo_depth_v1*,
+                                         uint32_t aWidth) {
+   static_cast<nsWindow*>(aData)->StereoDepthOutputWidthEvent(aWidth);
+@@ -1076,10 +1076,15 @@ static void StereoDepthDisplayKindEvent(void* aData, kde_stereo_depth_v1*,
+   static_cast<nsWindow*>(aData)->StereoDepthKindEvent(aKind);
+ }
+ 
++static void StereoDepthSelectedOutputEvent(void* aData, kde_stereo_depth_v1*,
++                                           wl_output* aOutput) {
++  static_cast<nsWindow*>(aData)->StereoDepthOutputEvent(aOutput);
++}
++
+ static const kde_stereo_depth_v1_listener kStereoDepthListener = {
+     StereoDepthStateEvent,        StereoDepthLimitsEvent,
+     StereoDepthOutputWidthEvent,  StereoDepthElementLimitEvent,
+-    StereoDepthDisplayKindEvent,
++    StereoDepthDisplayKindEvent,  StereoDepthSelectedOutputEvent,
+ };
+ 
+ kde_stereo_depth_v1* nsWaylandDisplay::FollowStereoDepth(wl_surface* aSurface,
+@@ -1096,7 +1101,9 @@ kde_stereo_depth_v1* nsWaylandDisplay::FollowStereoDepth(wl_surface* aSurface,
+     kde_stereo_depth_v1_add_listener(depth, &kStereoDepthListener, aWindow);
+     aWindow->StereoDepthFollowed(
+         mStereoContentManagerVersion >=
+-        KDE_STEREO_DEPTH_V1_DISPLAY_KIND_SINCE_VERSION);
++            KDE_STEREO_DEPTH_V1_DISPLAY_KIND_SINCE_VERSION,
++        mStereoContentManagerVersion >=
++            KDE_STEREO_DEPTH_V1_SELECTED_OUTPUT_SINCE_VERSION);
+   }
+   return depth;
+ }
+@@ -1266,8 +1273,8 @@ static void global_registry_handler(void* data, wl_registry* registry,
+     display->SetStereoContentManager(
+         WaylandRegistryBind<kde_stereo_content_manager_v1>(
+             registry, id, &kde_stereo_content_manager_v1_interface,
+-            std::min(version, 8u)),
+-        std::min(version, 8u));
++            std::min(version, 9u)),
++        std::min(version, 9u));
+   } else if (iface.EqualsLiteral("kde_output_device_registry_v2")) {
+     // KWin's outputs and their modes, for whether one shows stereo 3D.
+     auto* outputs = WaylandRegistryBind<kde_output_device_registry_v2>(
+--- a/widget/gtk/nsWaylandDisplay.h
++++ b/widget/gtk/nsWaylandDisplay.h
+@@ -98,7 +98,7 @@ class nsWaylandDisplay {
+   // on its own.
+   bool HasStereoContent() const { return mHasStereoContent; }
+   void SetHasStereoContent() { mHasStereoContent = true; }
+-  // The desktop's depth for a surface (kde_stereo_depth_v1, version 8): whether
++  // The desktop's depth for a surface (kde_stereo_depth_v1, version 9): whether
+   // elements drawn inside it may be shown in depth, and the limits of the
+   // output it mainly sits on, the person's own (KWin's SunkLimit and
+   // PoppedLimit) built on that display. They are kept in the preferences
+@@ -116,7 +116,8 @@ class nsWaylandDisplay {
+   void UnfollowStereoDepth(kde_stereo_depth_v1* aDepth);
+   // What the compositor says in one group about the output a window mainly
+   // sits on (kde_stereo_depth_v1's display_kind, element_limit, output_width and
+-  // depth_limits, which ends the group). The group does not name the output.
++  // depth_limits, which ends the group). Since version 9 of the protocol
++  // selected_output opens the group and names that output.
+   struct StereoDepthGroup {
+     int32_t mKind = StereoDepthState::kKindNotSaid;
+     int32_t mSunk100 = 0;
+@@ -139,7 +140,8 @@ class nsWaylandDisplay {
+   void StereoSurfaceEvent(wl_surface* aSurface, wl_output* aOutput,
+                           bool aEntered);
+   // The group last known to be about an output, for every window of the
+-  // browser (nsWindow::StereoGroupOutput); null when none is.
++  // browser (nsWindow::StereoGroupOutput); null when none is. Only for a
++  // compositor whose groups name no output.
+   void RememberStereoGroup(wl_output* aOutput, const StereoDepthGroup& aGroup);
+   const StereoDepthGroup* RememberedStereoGroup(wl_output* aOutput) const;
+   // An output's own settings changed a moment ago.
+--- a/widget/gtk/nsWindow.cpp
++++ b/widget/gtk/nsWindow.cpp
+@@ -5383,8 +5383,9 @@ nsTArray<wl_output*> nsWindow::StereoEntered() const {
+   return entered;
+ }
+ 
+-// The output a group is about. The compositor means the one the window mainly
+-// sits on and does not name it; it does say, before the group, which outputs
++// The output a group is about, for a compositor that does not name it
++// (kde_stereo_depth_v1 before version 9; mStereoGroupNamesOutput). It means the
++// one the window mainly sits on; it does say, before the group, which outputs
+ // the window lies on (wl_surface.enter and leave), and it sends a group when
+ // something in it changed or when the output did. So:
+ //  - a window on one output: that one;
+@@ -5448,7 +5449,7 @@ wl_output* nsWindow::StereoGroupOutput(const StereoDepthGroup& aGroup) const {
+ // told, both in one step, so no page ever has the one without the other.
+ void nsWindow::StereoGroupTell() {
+   mStereoEnteredSerial++;
+-  if (mStereoGroupOutput) {
++  if (mStereoGroupOutput && !mStereoGroupNamesOutput) {
+     WaylandDisplayGet()->RememberStereoGroup(mStereoGroupOutput, *mStereoGroup);
+   }
+   NS_DispatchToCurrentThread(NS_NewRunnableFunction(
+@@ -5485,7 +5486,8 @@ void nsWindow::StereoSurfaceEvent(wl_output* aOutput, bool aEntered) {
+     mStereoEntered.AppendElement(aOutput);
+   }
+   const uint32_t serial = ++mStereoEnteredSerial;
+-  if (!mStereoGroup) {
++  if (!mStereoGroup || mStereoGroupNamesOutput) {
++    // A group that names its output is said again with every change of it.
+     return;
+   }
+   const nsTArray<wl_output*> entered = StereoEntered();
+@@ -5523,7 +5525,7 @@ void nsWindow::StereoDepthStateEvent(bool aAwake, uint32_t aOutputEdges) {
+   StereoDepthTell(true);
+ }
+ 
+-void nsWindow::StereoDepthFollowed(bool aSaysKind) {
++void nsWindow::StereoDepthFollowed(bool aSaysKind, bool aNamesOutput) {
+   using State = mozilla::widget::StereoDepthState;
+   mStereoDepthState.mDisplayKind =
+       aSaysKind ? State::kKindWaited : State::kKindNotSaid;
+@@ -5532,6 +5534,17 @@ void nsWindow::StereoDepthFollowed(bool aSaysKind) {
+   mStereoGroup.reset();
+   mStereoGroupOutput = nullptr;
+   mStereoOutputTold = nullptr;
++  mStereoGroupNamesOutput = aNamesOutput;
++  mStereoGroupNextOutput = nullptr;
++}
++
++void nsWindow::StereoDepthOutputEvent(wl_output* aOutput) {
++  // Said once for each of the browser's bindings of the output: GTK's is the
++  // one with a monitor behind it, and the browser's own second one is passed
++  // over. When GTK binds the output later the compositor says the group again.
++  if (ScreenHelperGTK::GetMonitorForOutput(aOutput)) {
++    mStereoGroupNextOutput = aOutput;
++  }
+ }
+ 
+ void nsWindow::StereoDepthKindEvent(uint32_t aKind) {
+@@ -5560,14 +5573,19 @@ void nsWindow::StereoDepthLimitsEvent(double aSunk, double aPopped) {
+   // The limits end the compositor's group.
+   mStereoGroupNext.mSunk100 = int32_t(std::lround(aSunk * 100.0));
+   mStereoGroupNext.mPopped100 = int32_t(std::lround(aPopped * 100.0));
+-  mStereoGroupOutput = StereoGroupOutput(mStereoGroupNext);
++  mStereoGroupOutput = mStereoGroupNamesOutput
++                           ? mStereoGroupNextOutput
++                           : StereoGroupOutput(mStereoGroupNext);
++  // Every group names its output again.
++  mStereoGroupNextOutput = nullptr;
+   mStereoGroup = Some(mStereoGroupNext);
+   MOZ_LOG(sLog, mozilla::LogLevel::Debug,
+           ("nsWindow::StereoDepthLimitsEvent %p kind %d limits %d %d, on %zu "
+-           "outputs, about %p",
++           "outputs, about %p%s",
+            this, mStereoGroup->mKind, mStereoGroup->mSunk100,
+            mStereoGroup->mPopped100, StereoEntered().Length(),
+-           (void*)mStereoGroupOutput));
++           (void*)mStereoGroupOutput,
++           mStereoGroupNamesOutput ? ", as named" : ""));
+   StereoGroupTell();
+ }
+ 
+--- a/widget/gtk/nsWindow.h
++++ b/widget/gtk/nsWindow.h
+@@ -279,13 +279,15 @@ class nsWindow : public nsIWidget {
+   void StereoDepthKindEvent(uint32_t aKind);
+   void StereoDepthElementEvent(double aSunk, double aPopped);
+   void StereoDepthOutputWidthEvent(uint32_t aWidth);
++  // The output of the group the next limits end.
++  void StereoDepthOutputEvent(struct wl_output* aOutput);
+   // The window's surface came onto an output or left it.
+   void StereoSurfaceEvent(struct wl_output* aOutput, bool aEntered);
+   // An output's own settings changed (its mode, among others).
+   void StereoOutputsChanged();
+   // The window's depth is followed; aSaysKind: the compositor says the kind of
+-  // display it is on.
+-  void StereoDepthFollowed(bool aSaysKind);
++  // display it is on; aNamesOutput: and which output each group is about.
++  void StereoDepthFollowed(bool aSaysKind, bool aNamesOutput);
+   void StereoDepthChanged();
+   void StereoDepthTell(bool aRepaintChrome);
+   // The monitor whose size the pages are told: the one the compositor's group
+@@ -649,6 +651,10 @@ class nsWindow : public nsIWidget {
+   mozilla::Maybe<StereoDepthGroup> mStereoGroup;
+   struct wl_output* mStereoGroupOutput = nullptr;
+   struct wl_output* mStereoOutputTold = nullptr;
++  // The compositor's groups name their output, and the one the group being
++  // said names, once GTK has it.
++  bool mStereoGroupNamesOutput = false;
++  struct wl_output* mStereoGroupNextOutput = nullptr;
+   // The outputs the window's surface lies on, and how often they or the group
+   // changed.
+   nsTArray<struct wl_output*> mStereoEntered;
+--- a/widget/gtk/wayland/kde-stereo-content-v1-client-protocol.h
++++ b/widget/gtk/wayland/kde-stereo-content-v1-client-protocol.h
+@@ -28,6 +28,7 @@ extern "C" {
+ struct kde_stereo_content_manager_v1;
+ struct kde_stereo_content_v1;
+ struct kde_stereo_depth_v1;
++struct wl_output;
+ struct wl_surface;
+ 
+ #ifndef KDE_STEREO_CONTENT_MANAGER_V1_INTERFACE
+@@ -44,8 +45,8 @@ struct wl_surface;
+  * Since version 3, a program may also follow a surface's desktop depth
+  * with get_depth, to draw the elements inside the surface at their own
+  * depths; since version 7 it is also told the user's element limit, the
+- * step of depth inside a window, and since version 8 the kind of display
+- * the surface is on.
++ * step of depth inside a window, since version 8 the kind of display
++ * the surface is on, and since version 9 which output that display is.
+  *
+  * Clients may use this protocol to declare stereo content. The version 1
+  * wire values are stable; future requests must use a new interface version.
+@@ -64,8 +65,8 @@ struct wl_surface;
+  * Since version 3, a program may also follow a surface's desktop depth
+  * with get_depth, to draw the elements inside the surface at their own
+  * depths; since version 7 it is also told the user's element limit, the
+- * step of depth inside a window, and since version 8 the kind of display
+- * the surface is on.
++ * step of depth inside a window, since version 8 the kind of display
++ * the surface is on, and since version 9 which output that display is.
+  *
+  * Clients may use this protocol to declare stereo content. The version 1
+  * wire values are stable; future requests must use a new interface version.
+@@ -93,7 +94,7 @@ extern const struct wl_interface kde_stereo_content_manager_v1_interface;
+  *
+  * Version 3 changes nothing in this interface.
+  * Version 4 adds a double-buffered native source rectangle for each view.
+- * Versions 5 to 8 change nothing in this interface.
++ * Versions 5 to 9 change nothing in this interface.
+  * @section page_iface_kde_stereo_content_v1_api API
+  * See @ref iface_kde_stereo_content_v1.
+  */
+@@ -114,7 +115,7 @@ extern const struct wl_interface kde_stereo_content_manager_v1_interface;
+  *
+  * Version 3 changes nothing in this interface.
+  * Version 4 adds a double-buffered native source rectangle for each view.
+- * Versions 5 to 8 change nothing in this interface.
++ * Versions 5 to 9 change nothing in this interface.
+  */
+ extern const struct wl_interface kde_stereo_content_v1_interface;
+ #endif
+@@ -156,6 +157,13 @@ extern const struct wl_interface kde_stereo_content_v1_interface;
+  * client that draws a real 3D scene with two cameras needs it: how far
+  * apart the cameras stand follows the kind of display, not the limits.
+  *
++ * Since version 9 the compositor also names the selected output
++ * (selected_output). A surface can lie across several outputs, and
++ * wl_surface.enter and wl_surface.leave do not say which of them the group
++ * is about: a client that needs a fact of that output the group does not
++ * carry, such as its size in wl_output.geometry, takes it from the output
++ * named here.
++ *
+  * A surface may have any number of these objects. The depth state is sent
+  * to each of them. The surface is marked as desktop depth while any of
+  * its objects marks it, and its place is the one set most recently by any
+@@ -201,6 +209,13 @@ extern const struct wl_interface kde_stereo_content_v1_interface;
+  * client that draws a real 3D scene with two cameras needs it: how far
+  * apart the cameras stand follows the kind of display, not the limits.
+  *
++ * Since version 9 the compositor also names the selected output
++ * (selected_output). A surface can lie across several outputs, and
++ * wl_surface.enter and wl_surface.leave do not say which of them the group
++ * is about: a client that needs a fact of that output the group does not
++ * carry, such as its size in wl_output.geometry, takes it from the output
++ * named here.
++ *
+  * A surface may have any number of these objects. The depth state is sent
+  * to each of them. The surface is marked as desktop depth while any of
+  * its objects marks it, and its place is the one set most recently by any
+@@ -578,7 +593,8 @@ struct kde_stereo_depth_v1_listener {
+ 	 * output_width, so before every depth_limits event, and whenever
+ 	 * the value changes; depth_limits ends the group, and all three
+ 	 * describe the same selected output. Since version 8 display_kind
+-	 * comes before it.
++	 * comes before it, and since version 9 selected_output before
++	 * that.
+ 	 *
+ 	 * behind and in_front are the non-negative distances an element
+ 	 * may lie behind or in front of what it lies on. They are the
+@@ -602,7 +618,7 @@ struct kde_stereo_depth_v1_listener {
+ 	 * so it opens the group that depth_limits ends, and all four
+ 	 * events describe the same selected output. The group is sent
+ 	 * again when the kind changes, also when no other value of it
+-	 * does.
++	 * does. Since version 9 selected_output opens the group instead.
+ 	 *
+ 	 * kind is the kind of display the compositor decided for the
+ 	 * output the surface mainly sits on, the one its depth limits are
+@@ -614,6 +630,29 @@ struct kde_stereo_depth_v1_listener {
+ 	void (*display_kind)(void *data,
+ 			     struct kde_stereo_depth_v1 *kde_stereo_depth_v1,
+ 			     uint32_t kind);
++	/**
++	 * The output the group is about
++	 *
++	 * Sent to resources of version 9 or newer before display_kind,
++	 * in every group, and names the output the other events of the
++	 * group describe: the one the surface mainly sits on. It is sent
++	 * once for each wl_output object the client has bound for that
++	 * output, as wl_surface.enter is, so a client may be given an
++	 * object that another part of it bound, and leaves out the ones it
++	 * does not know.
++	 *
++	 * A group without this event is about no output the client has
++	 * bound: the surface has no output (display_kind is then unknown),
++	 * or the client has not bound it yet. The compositor sends the
++	 * group again when the client binds the output, and when the
++	 * surface's output changes, also when no other value of the group
++	 * does.
++	 * @param output a wl_output object of the client for the selected output
++	 * @since 9
++	 */
++	void (*selected_output)(void *data,
++				struct kde_stereo_depth_v1 *kde_stereo_depth_v1,
++				struct wl_output *output);
+ };
+ 
+ /**
+@@ -652,6 +691,10 @@ kde_stereo_depth_v1_add_listener(struct kde_stereo_depth_v1 *kde_stereo_depth_v1
+  * @ingroup iface_kde_stereo_depth_v1
+  */
+ #define KDE_STEREO_DEPTH_V1_DISPLAY_KIND_SINCE_VERSION 8
++/**
++ * @ingroup iface_kde_stereo_depth_v1
++ */
++#define KDE_STEREO_DEPTH_V1_SELECTED_OUTPUT_SINCE_VERSION 9
+ 
+ /**
+  * @ingroup iface_kde_stereo_depth_v1
+--- a/widget/gtk/wayland/kde-stereo-content-v1-protocol.c
++++ b/widget/gtk/wayland/kde-stereo-content-v1-protocol.c
+@@ -24,6 +24,7 @@
+ extern const struct wl_interface kde_stereo_content_v1_interface;
+ extern const struct wl_interface kde_stereo_depth_v1_interface;
+ #pragma GCC visibility push(default)
++extern const struct wl_interface wl_output_interface;
+ extern const struct wl_interface wl_surface_interface;
+ #pragma GCC visibility pop
+ 
+@@ -36,6 +37,7 @@ static const struct wl_interface *kde_stereo_content_v1_types[] = {
+ 	&wl_surface_interface,
+ 	&kde_stereo_depth_v1_interface,
+ 	&wl_surface_interface,
++	&wl_output_interface,
+ };
+ 
+ static const struct wl_message kde_stereo_content_manager_v1_requests[] = {
+@@ -45,7 +47,7 @@ static const struct wl_message kde_stereo_content_manager_v1_requests[] = {
+ };
+ 
+ WL_PRIVATE const struct wl_interface kde_stereo_content_manager_v1_interface = {
+-	"kde_stereo_content_manager_v1", 8,
++	"kde_stereo_content_manager_v1", 9,
+ 	3, kde_stereo_content_manager_v1_requests,
+ 	0, NULL,
+ };
+@@ -57,7 +59,7 @@ static const struct wl_message kde_stereo_content_v1_requests[] = {
+ };
+ 
+ WL_PRIVATE const struct wl_interface kde_stereo_content_v1_interface = {
+-	"kde_stereo_content_v1", 8,
++	"kde_stereo_content_v1", 9,
+ 	3, kde_stereo_content_v1_requests,
+ 	0, NULL,
+ };
+@@ -75,11 +77,12 @@ static const struct wl_message kde_stereo_depth_v1_events[] = {
+ 	{ "output_width", "6u", kde_stereo_content_v1_types + 0 },
+ 	{ "element_limit", "7ff", kde_stereo_content_v1_types + 0 },
+ 	{ "display_kind", "8u", kde_stereo_content_v1_types + 0 },
++	{ "selected_output", "9o", kde_stereo_content_v1_types + 8 },
+ };
+ 
+ WL_PRIVATE const struct wl_interface kde_stereo_depth_v1_interface = {
+-	"kde_stereo_depth_v1", 8,
++	"kde_stereo_depth_v1", 9,
+ 	4, kde_stereo_depth_v1_requests,
+-	5, kde_stereo_depth_v1_events,
++	6, kde_stereo_depth_v1_events,
+ };
+ 
