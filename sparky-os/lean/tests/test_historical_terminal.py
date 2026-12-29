@@ -68,3 +68,50 @@ def test_r1208a_a_classic_block_names_its_owner_once():
 ])
 def test_r1208a_later_rows_do_not_widen_the_absence_rule(owner, name):
     assert not historical.names_missing(CLASSIC, owner, name)
+
+
+UNMET = '''The following packages have unmet dependencies:
+ edition-desk : Depends: edition-theme but it is not going to be installed
+E: Unable to satisfy dependencies. Reached two conflicting assignments:
+   1. edition-plugin:amd64=1.23.6-2+edition2 is selected for install because:
+      1. edition-desk:amd64=4:26.04.0-2+edition9 is selected for install
+      2. edition-desk:amd64 Depends edition-theme
+      3. edition-theme:amd64 Depends edition-icons (>= 6.26.0~)
+      4. edition-icons:amd64 is available in versions 6.32.0-1+edition5, 6.32.0-1
+         [selected edition-icons:amd64=6.32.0-1+edition5 for install]
+      5. edition-icons:amd64=6.32.0-1+edition5 Depends edition-formats (>= 6.30.0-1+edition6)
+      6. edition-formats:amd64 Depends edition-plugin
+      7. edition-plugin:amd64 is available in versions 1.23.6-2+edition2, 1.23.7-2+b2
+         [selected edition-plugin:amd64]
+      For context, additional choices that could not be installed:
+      * In edition-plugin:amd64 is available in versions 1.23.6-2+edition2, 1.23.7-2+b2:
+        - edition-plugin:amd64=1.23.7-2+b2 is not selected for install
+   2. edition-plugin:amd64=1.23.6-2+edition2 Depends external-codec-217 (>= 1:4.3)
+      but none of the choices are installable:
+      [no choices]
+'''
+
+def test_r1229a_the_terminal_names_an_exact_previous_input_and_its_relation():
+    # round r1229a: the refusal for a desktop package ends at the published HEIF plugin, named with its version
+    # because Debian carries a package of that name too; the classic block lists only the requested package's rows
+    assert historical.names_unmet(UNMET, 'edition-plugin', '1.23.6-2+edition2', 'external-codec-217', '>=', '1:4.3')
+    assert not historical.names_missing(UNMET, 'edition-plugin', 'external-codec-217')
+    one_version = UNMET.replace('   2. edition-plugin:amd64=1.23.6-2+edition2 Depends', '   2. edition-plugin:amd64 Depends')
+    assert historical.names_unmet(one_version, 'edition-plugin', '1.23.6-2+edition2', 'external-codec-217', '>=', '1:4.3')
+    bare = UNMET.replace('external-codec-217 (>= 1:4.3)', 'external-codec-217')
+    assert historical.names_unmet(bare, 'edition-plugin', '1.23.6-2+edition2', 'external-codec-217')
+
+@pytest.mark.parametrize('owner,owner_version,name,operator,version', [
+    ('edition-plugin', '1.23.7-2+b2', 'external-codec-217', '>=', '1:4.3'),       # another version of the owner
+    ('edition-plugin', '1.23.6-2+edition2', 'external-codec-217', '>=', '1:4.4'), # another relation on the name
+    ('edition-plugin', '1.23.6-2+edition2', 'external-codec-217', None, None),    # the relation without its version
+    ('edition-plugin', '1.23.6-2+edition2', 'external-codec-21', '>=', '1:4.3'),  # a prefix of the name
+    ('edition-icons', '6.32.0-1+edition5', 'edition-formats', '>=', '6.30.0-1+edition6'),  # a row of the chain
+    ('edition-desk', '4:26.04.0-2+edition9', 'edition-theme', None, None),        # the requested package's own row
+])
+def test_r1229a_other_rows_do_not_count_as_the_terminal(owner, owner_version, name, operator, version):
+    assert not historical.names_unmet(UNMET, owner, owner_version, name, operator, version)
+
+def test_r1229a_a_terminal_that_still_lists_choices_is_not_unmet():
+    listed = UNMET.replace('      [no choices]\n', '      - external-codec-217:amd64=4.3-3 is not selected for install\n')
+    assert not historical.names_unmet(listed, 'edition-plugin', '1.23.6-2+edition2', 'external-codec-217', '>=', '1:4.3')

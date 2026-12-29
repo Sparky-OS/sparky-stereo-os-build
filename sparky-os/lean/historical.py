@@ -220,6 +220,28 @@ def names_missing(lines, owner, name):
                for row_owner, field, rest in classic_rows(lines))
 
 
+def names_unmet(lines, owner, owner_version, name, operator=None, version=None):
+    """Whether a solver attempt ends at this exact relation of owner with nothing left to choose.
+
+    APT 3 closes a refusal with the assignment it could not meet:
+
+       2. edition-plugin:amd64=1.23.6-2+edition2 Depends external-codec-217 (>= 1:4.3)
+          but none of the choices are installable:
+          [no choices]
+
+    It prints the owner's version when the view holds several; a version it prints must be owner_version.
+    A terminal that still lists choices, a row of the chain before the terminal, another version of the owner and
+    another relation on the same name do not count.
+    """
+    relation = re.escape(name) + r'(?::[a-z0-9-]+)?'
+    if operator:
+        relation += r' \(' + re.escape(operator) + r' ' + re.escape(version) + r'\)'
+    return bool(re.match(r'   2\. ' + re.escape(owner) + r'(?::[a-z0-9-]+)?(?:=' + re.escape(owner_version) + r')?'
+                         r' (?:PreDepends|Pre-Depends|Depends) ' + relation +
+                         r'\n\s+but none of the choices are installable:\n\s+\[no choices\]\s*(?:\n|$)',
+                         failure_terminal(lines)))
+
+
 class EligibilityStop(package.Invalid):
     """A recorded predecessor refusal; collection mode may continue, but never pass it."""
 
@@ -373,8 +395,11 @@ class PreviousView:
         return moved
 
     def absent_relations(self, current, deb, prior, failure):
-        """A required path through exact previous inputs, ending at a name absent in both views.
+        """A required path through exact previous inputs, ending at a relation neither view can meet.
 
+        The relation's name is absent from both views, or only outside archives offer it and it is versioned
+        while no version either view offers meets it (the versions of offered_versions, Debian Policy 7.5).
+        A name the candidate set or the previous edition set carries is never unmet here, whatever its version.
         Alternative or unparsed groups never establish a required path. APT still
         solves both complete views; this proves absence, it does not solve relations.
         """
@@ -406,12 +431,22 @@ class PreviousView:
                         unique_owner = all(p['identity'][0] == name for p in alternatives)
                         if unique_owner and (not operator or archive.version_matches(target['Version'], operator, version)):
                             pending.append((name, path))
-                    if any(name in p for p in (self.candidate_providers, previous_providers,
-                                               self.current_providers, self.dated_providers)):
+                    if name in self.candidate_providers or name in previous_providers:
                         continue
+                    now, then = self.current_providers.get(name, []), self.dated_providers.get(name, [])
+                    unmet = {}
+                    if now or then:
+                        offered = {'candidate-archives': sorted(offered_versions(now, name)),
+                                   'dated-archives': sorted(offered_versions(then, name))}
+                        if not operator or any(archive.version_matches(found, operator, version)
+                                               for versions in offered.values() for found in versions):
+                            continue
+                        unmet = {'relation': f'{operator} {version}', 'offered_versions': offered}
                     # At least one real solver attempt must identify this missing
                     # relation. Other policy attempts may terminate at a policy conflict.
-                    if not any(names_missing(a['lines'], owner, name) for a in logs):
+                    # A name still offered at other versions counts only by APT's terminal for this exact input.
+                    if not any(names_unmet(a['lines'], owner, obj['Version'], name, operator, version)
+                               or (not unmet and names_missing(a['lines'], owner, name)) for a in logs):
                         continue
                     successor = candidate_by_name.get(owner)
                     if not successor:
@@ -420,8 +455,8 @@ class PreviousView:
                     replacements = {n: self.current_providers.get(n, []) + self.candidate_providers.get(n, [])
                                     for n in sorted(new_names)}
                     absent.append({'name': name, 'required_path': path, 'candidate_relation_owner': archive.identity(successor),
-                                   'successor_dependencies': replacements,
-                                   'providers': {'candidate-set': [], 'previous-set': [], 'candidate-archives': [], 'dated-archives': []}})
+                                   'successor_dependencies': replacements, **unmet,
+                                   'providers': {'candidate-set': [], 'previous-set': [], 'candidate-archives': now, 'dated-archives': then}})
         return absent
 
     def unavailable(self, current, deb, prior, failure, affected):

@@ -317,8 +317,10 @@ def check_link(debs, previous_dir=None, smoke_table=None, archive_config=None, s
             if predecessor.get('view') == 'uninstallable-at-publication':
                 unusable.append({'input': str(_LINK['plan'][index][0]), **predecessor})
                 for row in predecessor['missing_relations']:
+                    unmet = (f' ({row["relation"]}); offered at publication {row["offered_versions"]["dated-archives"]}, '
+                             f'now {row["offered_versions"]["candidate-archives"]}' if 'relation' in row else '')
                     print(f'lc1: published predecessor not installable at its publication: '
-                          f'{Path(_LINK["plan"][index][0]).name}: missing {row["name"]}; '
+                          f'{Path(_LINK["plan"][index][0]).name}: missing {row["name"]}{unmet}; '
                           f'successor providers={json.dumps(row["successor_dependencies"], sort_keys=True)}')
             if error is not None:
                 from .historical import EligibilityStop

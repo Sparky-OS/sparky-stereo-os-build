@@ -91,14 +91,20 @@ def test_candidate_owned_exact_pin_on_a_moved_outside_package_takes_the_dated_vi
     assert moved == [{'name': 'external-framework', 'relation': '= 1', 'candidate_view': ['2'], 'publication_view': ['1']}]
 
 
-def test_candidate_owned_exact_pin_stays_red_when_the_publication_view_never_met_it(tmp_path):
+def test_candidate_owned_exact_pin_neither_view_meets_is_never_a_dated_baseline(tmp_path, capsys):
+    """A pin the publication view never met gives no baseline: the predecessor could not be installed then or now."""
     current, old, before, after, icons1, icons2 = fixture(tmp_path)
     pinned1 = deb(tmp_path/'pin1', 'edition-codec', '1', depends='external-framework (= 9)')
     pinned2 = deb(tmp_path/'pin2', 'edition-codec', '2', depends='external-framework (= 2)')
-    with pytest.raises(package.Invalid, match='not exclusively outside the candidate set'):
-        release.check_link([pinned2], archive_config=current, scratch=tmp_path/'scratch', siblings=[icons2],
-                           previous_siblings=[pinned1, icons1], previous_archive_config=old,
-                           previous_published_at='2026-10-27T00:00:00Z')
+    release.check_link([pinned2], archive_config=current, scratch=tmp_path/'scratch', siblings=[icons2],
+                       previous_siblings=[pinned1, icons1], previous_archive_config=old,
+                       previous_published_at='2026-10-27T00:00:00Z', collect_predecessor_stops=True)
+    output = capsys.readouterr().out
+    assert 'predecessor view=uninstallable-at-publication' in output
+    assert 'dated predecessor baselines: 0 of 1' in output
+    row = json.loads((tmp_path/'scratch/uninstallable-predecessors.json').read_text())[0]['missing_relations'][0]
+    assert (row['name'], row['relation']) == ('external-framework', '= 9')
+    assert row['offered_versions'] == {'candidate-archives': ['2'], 'dated-archives': ['1']}
 
 
 def test_candidate_owned_pin_on_a_name_the_edition_carries_stays_red(tmp_path):
@@ -143,13 +149,26 @@ def test_candidate_owned_pin_on_a_moved_versioned_virtual_takes_the_dated_view(t
     assert moved == [{'name': 'engine-private-abi', 'relation': '= 6.11', 'candidate_view': ['6.140'], 'publication_view': ['6.11']}]
 
 
-@pytest.mark.parametrize('before', ['Provides: engine-private-abi (= 6.10)\n', 'Provides: engine-private-abi\n'])
-def test_candidate_owned_pin_on_a_virtual_the_publication_view_never_met_stays_red(tmp_path, before):
-    """A provided version other than the pin's, and a provide with no version, never met a versioned relation (Policy 7.5)."""
+@pytest.mark.parametrize('before,then', [('Provides: engine-private-abi (= 6.10)\n', ['6.10']),
+                                         ('Provides: engine-private-abi\n', []),
+                                         ('Provides: engine-private-abi (= 6.140)\n', ['6.140'])])
+def test_candidate_owned_pin_on_a_virtual_neither_view_provides_has_no_baseline(tmp_path, capsys, before, then):
+    """A provided version other than the pin's, and a provide with no version, never met a versioned relation (Policy 7.5).
+
+    Round r1229a met the third form: the published marble-maps pins qt6-webengine-private-abi (= 6.140.0), and Debian's
+    Qt WebEngine provided 6.140.1 both when the previous round was published and in the candidate view."""
     current, old, map1, map2 = virtual_abi_fixture(tmp_path, before=before)
-    with pytest.raises(package.Invalid, match='not exclusively outside the candidate set'):
-        release.check_link([map2], archive_config=current, scratch=tmp_path/'scratch', previous_siblings=[map1],
-                           previous_archive_config=old, previous_published_at='2026-10-27T00:00:00Z')
+    release.check_link([map2], archive_config=current, scratch=tmp_path/'scratch', previous_siblings=[map1],
+                       previous_archive_config=old, previous_published_at='2026-10-27T00:00:00Z',
+                       collect_predecessor_stops=True)
+    output = capsys.readouterr().out
+    assert 'predecessor view=uninstallable-at-publication' in output
+    assert 'dated predecessor baselines: 0 of 1' in output
+    assert f'missing engine-private-abi (= 6.11); offered at publication {then}, now [\'6.140\']' in output
+    row = json.loads((tmp_path/'scratch/uninstallable-predecessors.json').read_text())[0]['missing_relations'][0]
+    assert (row['name'], row['relation']) == ('engine-private-abi', '= 6.11')
+    assert row['offered_versions'] == {'candidate-archives': ['6.140'], 'dated-archives': then}
+    assert [p['identity'][0] for p in row['providers']['dated-archives']] == ['external-engine']
 
 
 def test_candidate_owned_pin_on_a_virtual_the_candidate_set_provides_stays_red(tmp_path):
@@ -355,6 +374,85 @@ def test_external_name_available_at_publication_uses_real_baseline(tmp_path, cap
     output = capsys.readouterr().out
     assert 'predecessor view=dated' in output
     assert 'published predecessor not installable at its publication: 0 inputs' in output
+
+
+def unmet_fixture(tmp_path, then='4.3-3', owned=None, through=False):
+    """An outside library the published plugin needs from a version with an epoch on.
+
+    The archive that carried such a version dropped the library before the publication; another archive still had the
+    name then, at a version below the epoch, and no archive has it in the candidate view. An outside archive carries a
+    package named like the plugin as well, so APT prints the plugin's version in its refusal."""
+    codec = deb(tmp_path/'codec', 'external-codec-217', then)
+    following = deb(tmp_path/'following', 'external-codec-224', '4.4-4')
+    namesake = deb(tmp_path/'namesake', 'edition-plugin', '0.5')
+    def dropped(text):
+        return '\n\n'.join(p for p in text.split('\n\n') if not p.startswith('Package: external-codec-217\n'))
+    old = signed_archive(tmp_path/'archive', additional=[codec, following, namesake],
+                         variants=[('current', dropped, 'Wed, 28 Oct 2026 00:00:00 UTC')])
+    previous = [deb(tmp_path/'before', 'edition-plugin', '1', depends='external-codec-217 (>= 1:4.3)')]
+    candidates = [deb(tmp_path/'after', 'edition-plugin', '2', depends='external-codec-224')]
+    if through:
+        previous.insert(0, deb(tmp_path/'desk1', 'edition-desk', '1', depends='edition-plugin (>= 1)'))
+        candidates.insert(0, deb(tmp_path/'desk2', 'edition-desk', '2', depends='edition-plugin (>= 2)'))
+    if owned:
+        carried = deb(tmp_path/'carried', 'edition-codec', '1', extra='Provides: external-codec-217 (= 4.3)\n')
+        (candidates if owned == 'candidate' else previous).append(carried)
+    return dict(debs=candidates, archive_config=old.parent/'current/archive.json',
+                previous_archive_config=old, previous_published_at='2026-10-27T00:00:00Z',
+                previous_siblings=previous, scratch=tmp_path/'scratch', collect_predecessor_stops=True)
+
+
+def test_r1229a_versioned_relation_no_offered_version_meets_has_no_baseline(tmp_path, capsys):
+    """Round r1229a: the published HEIF plugin needs libx265-217 (>= 1:4.3). deb-multimedia, which had 1:4.3, dropped
+    the library before the previous round; Debian still had the name at 4.3-3 then, and no archive has it now."""
+    args = unmet_fixture(tmp_path)
+    unchanged = {k: v for k, v in args.items() if k not in ('previous_archive_config', 'previous_published_at', 'collect_predecessor_stops')}
+    with pytest.raises(package.Invalid, match='previous edition dependency qualification failed'):
+        release.check_link(**unchanged)
+    release.check_link(**args)
+    output = capsys.readouterr().out
+    assert 'predecessor view=uninstallable-at-publication' in output
+    assert 'published predecessor not installable at its publication: 1 inputs' in output
+    assert "missing external-codec-217 (>= 1:4.3); offered at publication ['4.3-3'], now []" in output
+    record = json.loads((tmp_path/'scratch/uninstallable-predecessors.json').read_text())[0]
+    row = record['missing_relations'][0]
+    assert (row['name'], row['relation']) == ('external-codec-217', '>= 1:4.3')
+    assert row['offered_versions'] == {'candidate-archives': [], 'dated-archives': ['4.3-3']}
+    assert [p['identity'] for p in row['providers']['dated-archives']] == [['external-codec-217', '4.3-3', 'amd64']]
+    assert row['successor_dependencies']['external-codec-224'][0]['identity'] == ['external-codec-224', '4.4-4', 'amd64']
+    assert any(historical.names_unmet(a['lines'], 'edition-plugin', '1', 'external-codec-217', '>=', '1:4.3')
+               for a in record['failure_in_publication_view'])
+
+
+def test_r1229a_an_input_whose_required_path_reaches_the_unmet_relation_has_no_baseline(tmp_path, capsys):
+    # the round's desktop packages reach the plugin through packages of the previous edition; APT's refusal then
+    # names the plugin, at its version, and not the package that was asked for
+    args = unmet_fixture(tmp_path, through=True)
+    release.check_link(**args)
+    output = capsys.readouterr().out
+    assert 'published predecessor not installable at its publication: 2 inputs' in output
+    records = json.loads((tmp_path/'scratch/uninstallable-predecessors.json').read_text())
+    desk = next(r for r in records if Path(r['input']).name.startswith('edition-desk_'))
+    row = desk['missing_relations'][0]
+    assert [edge['owner'][0] for edge in row['required_path']] == ['edition-desk', 'edition-plugin']
+    assert row['candidate_relation_owner'] == ['edition-plugin', '2', 'amd64']
+
+
+def test_versioned_relation_a_version_met_at_publication_uses_real_baseline(tmp_path, capsys):
+    args = unmet_fixture(tmp_path, then='1:4.3-1')
+    release.check_link(**args)
+    output = capsys.readouterr().out
+    assert 'predecessor view=dated' in output
+    assert 'published predecessor not installable at its publication: 0 inputs' in output
+
+
+@pytest.mark.parametrize('which', ['candidate', 'previous'])
+def test_versioned_relation_on_a_name_either_edition_carries_still_blocks(tmp_path, which):
+    # an edition package provides the name at a version that does not meet the relation: the cause may be ours
+    args = unmet_fixture(tmp_path, owned=which)
+    args['collect_predecessor_stops'] = False
+    with pytest.raises(package.Invalid, match='not exclusively outside the candidate set'):
+        release.check_link(**args)
 
 
 def test_collect_predecessor_stops_finishes_later_inputs_and_still_fails(tmp_path, capsys):
