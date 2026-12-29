@@ -57,6 +57,7 @@ import re
 import signal
 import subprocess
 import tempfile
+import types
 
 from . import archive, package, parallel
 
@@ -519,7 +520,18 @@ def compare(new_deb, previous_deb=None, extra_dirs=(), qualified=None, previous_
                 # The checked historical rule established no usable baseline.
                 # Run the existing baseline-free checks in full, without old failures
                 # excusing any candidate result. The caller still runs candidate smoke.
-                return compare(new_deb, qualified=qualified, archive_context=archive_context, siblings=siblings)
+                # What the previous build's own files call and need is read without its dependencies, so a stereo
+                # call this build lost is still found.
+                bare_findings, bare_notes = compare(new_deb, qualified=qualified, archive_context=archive_context,
+                                                    siblings=siblings)
+                with tempfile.TemporaryDirectory(prefix='inspect-old-', dir=qualified.directory) as old_root:
+                    extract(previous_deb, old_root, qualified.owner.ensure_space)
+                    alone = types.SimpleNamespace(candidate={'Architecture': control_field(previous_deb, 'Architecture')},
+                                                  arch=qualified.arch)
+                    old_needed, old_stereo = inventories(old_root, alone, findings, 'the previous build')
+                kept = []
+                carried(new_deb, previous_deb, old_needed, old_stereo, new_needed, new_stereo, findings, kept)
+                return findings + bare_findings, kept + bare_notes
             try:
                 with tempfile.TemporaryDirectory(prefix='inspect-old-', dir=previous_qualified.directory) as old_root:
                     extract(previous_deb, old_root, previous_qualified.owner.ensure_space)
@@ -602,25 +614,7 @@ def compare(new_deb, previous_deb=None, extra_dirs=(), qualified=None, previous_
                     findings.append(f'{name}: {len(items)} new {kind}: {shown} '
                                     + ('(the previous build resolved them)' if name in old_files else
                                        '(the previous build did not ship this file)'))
-            # A stereo feature that an optional build dependency switched off compiles and links
-            # cleanly (analitza 4:26.04.0-1+stereo3d2+lc1 lost stereo_declare_wayland this way).
-            retired = retired_stereo_imports(new_deb)
-            for rel in sorted(set(old_stereo) & set(new_stereo)):
-                gone = sorted(old_stereo[rel] - new_stereo[rel])
-                for symbol in [symbol for symbol in gone if symbol in retired]:
-                    notes.append(f"/{rel}: stereo import {symbol} is no longer called, as the package's lc1 record declares: {retired[symbol]}")
-                gone = [symbol for symbol in gone if symbol not in retired]
-                if gone:
-                    findings.append(f'/{rel}: stereo imports lost: {", ".join(gone[:4])}'
-                                    f'{" and more" if len(gone) > 4 else ""} (the previous build called them)')
-            for rel in sorted(set(old_needed) & set(new_needed)):
-                lost = sorted(set(old_needed[rel]) - set(new_needed[rel]))
-                if lost:
-                    notes.append(f'{rel}: NEEDED no longer lists {", ".join(lost)}')
-            old_dep = _depends(previous_deb)
-            new_dep = _depends(new_deb)
-            for name in sorted(old_dep - new_dep):
-                notes.append(f'Depends no longer names {name}')
+            carried(new_deb, previous_deb, old_needed, old_stereo, new_needed, new_stereo, findings, notes)
         else:
             library_only = {}
             for key in sorted(now):
@@ -634,6 +628,29 @@ def compare(new_deb, previous_deb=None, extra_dirs=(), qualified=None, previous_
             for name, count in sorted(library_only.items()):
                 notes.append(f'{name}: {count} symbols left to its program (no previous build to compare)')
     return findings, notes
+
+
+def carried(new_deb, previous_deb, old_needed, old_stereo, new_needed, new_stereo, findings, notes):
+    """What this build no longer calls, needs or depends on, read from the two builds' own files alone."""
+    # A stereo feature that an optional build dependency switched off compiles and links
+    # cleanly (analitza 4:26.04.0-1+stereo3d2+lc1 lost stereo_declare_wayland this way).
+    retired = retired_stereo_imports(new_deb)
+    for rel in sorted(set(old_stereo) & set(new_stereo)):
+        gone = sorted(old_stereo[rel] - new_stereo[rel])
+        for symbol in [symbol for symbol in gone if symbol in retired]:
+            notes.append(f"/{rel}: stereo import {symbol} is no longer called, as the package's lc1 record declares: {retired[symbol]}")
+        gone = [symbol for symbol in gone if symbol not in retired]
+        if gone:
+            findings.append(f'/{rel}: stereo imports lost: {", ".join(gone[:4])}'
+                            f'{" and more" if len(gone) > 4 else ""} (the previous build called them)')
+    for rel in sorted(set(old_needed) & set(new_needed)):
+        lost = sorted(set(old_needed[rel]) - set(new_needed[rel]))
+        if lost:
+            notes.append(f'{rel}: NEEDED no longer lists {", ".join(lost)}')
+    old_dep = _depends(previous_deb)
+    new_dep = _depends(new_deb)
+    for name in sorted(old_dep - new_dep):
+        notes.append(f'Depends no longer names {name}')
 
 
 def _depends(deb):
