@@ -83,7 +83,18 @@ an installed system keeps it and a new one (an image) cannot install it. `make-s
 1.6.12-1+stereo3d14+lc1 from the published source with `repo/lc-successor.py --in-place` (only the changelog changes);
 `release/build-from-lc-dsc.sh` builds it for amd64 and i386 from that one .dsc, and the AAC codec follows at
 1.6.12-1+stereo3d14+aac2+lc1 (`../pipewire-bluez5-codec-aac/build.sh 1.6.12 1.6.12-1+stereo3d14+lc1`). versions.sh
-still names the recipe's own generation, +stereo3d13: the recipe's next generation of its own is +stereo3d15.
+still names the recipe's own generation, +stereo3d13.
+
+## +stereo3d15: the published source rebuilt against ONNX Runtime 1.32
+
+Debian testing replaced libonnxruntime1.23 with libonnxruntime1.32 (onnxruntime 1.32.0+dfsg-2) and rebuilt its pipewire
+of the same source as the binNMU 1.6.12-1+b2. The published +stereo3d14's libspa-0.2-modules-extra (amd64) names
+libonnxruntime1.23, so a new system cannot install it, nor anything that depends on it (sparky-stereo-audio and the
+edition's metapackages), and an installed one keeps GStreamer updates back. `make-source-15.sh` makes
+1.6.12-1+stereo3d15+lc1 from the published source as `make-source-14.sh` does; `release/build-from-lc-dsc.sh` builds it
+for amd64 and i386 from that one .dsc, and the AAC codec follows at 1.6.12-1+stereo3d15+aac2+lc1
+(`../pipewire-bluez5-codec-aac/build.sh 1.6.12 1.6.12-1+stereo3d15+lc1`). The i386 modules-extra never depended on
+ONNX Runtime (debian/control leaves it out there). The recipe's next generation of its own is +stereo3d16.
 
 ## Upstream search
 
