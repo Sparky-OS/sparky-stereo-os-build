@@ -129,6 +129,21 @@ def test_lost_stereo_import_still_found(stereo_pair):
         linkcheck.check(after, previous_deb=before, archive_context=context)
 
 
+@needs_gate
+def test_lost_stereo_import_is_found_when_the_predecessor_has_no_baseline(stereo_pair, monkeypatch):
+    """A predecessor that cannot be installed gives no baseline for what resolves; what its own files call is read
+    all the same. The control: a rebuild that keeps the call passes without a baseline."""
+    before, after, context = stereo_pair
+    monkeypatch.setattr(context, 'qualify_previous', lambda deb, inputs: None)
+    kept = PACK['pack']('1+lc2', 'm1.c')
+    assert not any('stereo import' in note for note in linkcheck.check(kept, previous_deb=before, archive_context=context))
+    with pytest.raises(package.Invalid, match='stereo imports lost: stereo_declare_x11'):
+        linkcheck.check(after, previous_deb=before, archive_context=context)
+    recorded = PACK['pack']('2+lc1', 'm2.c', retired={'stereo_declare_x11': REASON})
+    notes = linkcheck.check(recorded, previous_deb=before, archive_context=context)
+    assert any('stereo import stereo_declare_x11 is no longer called' in note for note in notes), notes
+
+
 REASON = 'the window is declared through the toolkit now'
 
 

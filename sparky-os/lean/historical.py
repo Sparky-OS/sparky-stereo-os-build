@@ -229,7 +229,7 @@ def names_unmet(lines, owner, owner_version, name, operator=None, version=None):
           but none of the choices are installable:
           [no choices]
 
-    It prints the owner's version when the view holds several; a version it prints must be owner_version.
+    It may print the owner's version; a version it prints must be owner_version.
     A terminal that still lists choices, a row of the chain before the terminal, another version of the owner and
     another relation on the same name do not count.
     """
@@ -279,15 +279,30 @@ def offered_versions(entries, name):
     return versions
 
 
-def archive_providers(context, rows):
+RELATION_FIELDS = ('Package', 'Version', 'Architecture', 'Depends', 'Pre-Depends', 'Provides')
+
+
+def archive_controls(context, rows):
+    """The paragraphs of the signed indexes, cut to the fields a relation is read from, with each one's archive."""
     controls = []
     for row in rows:
         data = subprocess.check_output(['/usr/lib/apt/apt-helper', 'cat-file', row['Packages']], env=context.env)
         for paragraph in data.decode().split('\n\n'):
             obj = archive.fields(paragraph)
             if obj.get('Package'):
-                controls.append((obj, row['source']))
-    return providers(controls)
+                controls.append(({field: obj[field] for field in RELATION_FIELDS if field in obj}, row['source']))
+    return controls
+
+
+def archive_providers(context, rows):
+    return providers(archive_controls(context, rows))
+
+
+def by_package(controls):
+    result = {}
+    for obj, _ in controls:
+        result.setdefault(obj['Package'], []).append(obj)
+    return result
 
 
 def solver_evidence(failure):
@@ -333,8 +348,9 @@ class PreviousView:
             self.archives.append({'source': number, 'archive': label, 'view': mode, 'reason': reason,
                                   'InRelease_sha256': old[0]['InRelease_sha256'],
                                   'candidate_InRelease_sha256': new[0]['InRelease_sha256']})
-        self.current_providers = archive_providers(current, now_rows)
-        self.dated_providers = archive_providers(self.dated, old_rows)
+        now_controls, old_controls = archive_controls(current, now_rows), archive_controls(self.dated, old_rows)
+        self.current_providers, self.dated_providers = providers(now_controls), providers(old_controls)
+        self.current_packages, self.dated_packages = by_package(now_controls), by_package(old_controls)
         self.owners = {name: {p['archive'] for p in entries} for name, entries in self.current_providers.items()}
         self.dated_owners = {name: {p['archive'] for p in entries} for name, entries in self.dated_providers.items()}
         self.mode = 'mixed' if exceptions else 'dated'
@@ -394,26 +410,48 @@ class PreviousView:
                           'publication_view': then})
         return moved
 
-    def absent_relations(self, current, deb, prior, failure):
-        """A required path through exact previous inputs, ending at a relation neither view can meet.
+    def sole_outside(self, name, operator, version):
+        """The one package both views hold under this name, when the solver has no choice about it.
 
+        No other package provides the name in either view, both views hold the same single version of it with the
+        same relations, and that version meets the relation. Anything else is a choice, and a choice is not a path.
+        """
+        now, then = self.current_packages.get(name, []), self.dated_packages.get(name, [])
+        offered = self.current_providers.get(name, []) + self.dated_providers.get(name, [])
+        if not now or not then or any(p['identity'][0] != name for p in offered):
+            return None
+        if len({archive.identity(obj) for obj in now + then}) != 1:
+            return None
+        if len({(obj.get('Depends', ''), obj.get('Pre-Depends', '')) for obj in now + then}) != 1:
+            return None
+        if operator and not archive.version_matches(now[0]['Version'], operator, version):
+            return None
+        return now[0]
+
+    def absent_relations(self, current, deb, prior, failure):
+        """A required path from the exact previous input, ending at a relation neither view can meet.
+
+        The path goes through exact previous inputs, and through a package of an outside archive only where
+        sole_outside() finds the solver no choice. The relation at its end belongs to a previous input.
         The relation's name is absent from both views, or only outside archives offer it and it is versioned
         while no version either view offers meets it (the versions of offered_versions, Debian Policy 7.5).
-        A name the candidate set or the previous edition set carries is never unmet here, whatever its version.
-        Alternative or unparsed groups never establish a required path. APT still
-        solves both complete views; this proves absence, it does not solve relations.
+        A name the candidate set or the supplied previous edition set carries is never unmet here, whatever its
+        version. An archive that has only a later index cannot show what it offered then, so with one in the view
+        a versioned relation is never unmet. Alternative or unparsed groups never establish a required path.
+        APT still solves both complete views; this proves absence, it does not solve relations.
         """
         previous = {p['control']['Package']: p['control'] for p in prior}
         previous_providers = providers((obj, 'previous-set') for obj in previous.values())
         logs = solver_evidence(failure)
         seen, pending, absent = set(), [(current.input(deb)['control']['Package'], [])], []
         candidate_by_name = {obj['Package']: obj for obj in self.candidate_controls}
+        outside = {}
         while pending:
             owner, chain = pending.pop()
-            if owner in seen or owner not in previous:
+            obj = previous.get(owner) or outside.get(owner)
+            if owner in seen or obj is None:
                 continue
             seen.add(owner)
-            obj = previous[owner]
             for field in ('Depends', 'Pre-Depends'):
                 for group in obj.get(field, '').split(','):
                     if not group.strip() or '|' in group:
@@ -423,6 +461,8 @@ class PreviousView:
                     if qualifier not in (None, 'native', current.arch):
                         continue
                     edge = {'owner': archive.identity(obj), 'field': field, 'relation': group.strip()}
+                    if owner in outside:
+                        edge['set'] = 'outside-archives'
                     path = chain + [edge]
                     if name in previous:
                         target = previous[name]
@@ -440,8 +480,16 @@ class PreviousView:
                                    'dated-archives': sorted(offered_versions(then, name))}
                         if not operator or any(archive.version_matches(found, operator, version)
                                                for versions in offered.values() for found in versions):
+                            through = self.sole_outside(name, operator, version)
+                            if through is not None:
+                                outside.setdefault(name, through)
+                                pending.append((name, path))
+                            continue
+                        if self.exempt:
                             continue
                         unmet = {'relation': f'{operator} {version}', 'offered_versions': offered}
+                    if owner not in previous:
+                        continue
                     # At least one real solver attempt must identify this missing
                     # relation. Other policy attempts may terminate at a policy conflict.
                     # A name still offered at other versions counts only by APT's terminal for this exact input.

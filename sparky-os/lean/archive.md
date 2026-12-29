@@ -238,15 +238,20 @@ A round published without its archive views cannot later serve as a dated predec
 ## A published predecessor already uninstallable at publication
 
 A relation owner can be one of the selected candidate names while its missing provider is wholly external.
+Publication here is the previous round's: a build first published in an earlier round and carried unchanged may have been installable then.
 The opt-in historical mode checks concrete Package names and virtual Provides in the candidate set, the full previous edition set, and every authenticated Packages index of both views.
 A name that the candidate set or the previous edition set carries or provides is never absent, even when its version cannot satisfy the relation.
 An edition-owned provider therefore cannot enter this exception.
 A name that only outside archives offer is unmet as well when the relation is versioned and no version offered in either view meets it.
 The versions of a name are those of the packages called so and those at which a package provides it, `Provides: NAME (= VERSION)` (Debian Policy 7.5); a provide without a version meets no versioned relation.
+With an archive in the view that has only a later index, a versioned relation is never unmet: that archive cannot show what it offered then.
+The edition's sets are the ones supplied, the candidates and the previous edition's packages; a package the edition retired before the previous round stands only in the older published tree of the dated view and counts as outside there.
 
 After a complete current-view solver refusal, the gate walks only mandatory single-alternative Depends and Pre-Depends through matching previous-edition controls from the requested predecessor.
-The required path and the exact missing relation must be supported by a retained solver attempt.
-For a name still offered at other versions that support is APT's own terminal for the exact previous input: `2. OWNER[=VERSION] Depends NAME (RELATION)`, `but none of the choices are installable:`, `[no choices]`.
+The walk passes through a package of an outside archive only where the solver has no choice: no other package provides the name in either view, both views hold the same single version of it with the same relations, and that version meets the relation.
+The relation at the end of the path belongs to a previous-edition package that has a successor among the candidates.
+The path is read from the control fields; the missing relation at its end must be named by a retained solver attempt.
+For a name still offered at other versions that support is APT's own terminal for that previous input: `2. OWNER[=VERSION] Depends NAME (RELATION)`, `but none of the choices are installable:`, `[no choices]`; a version the terminal prints must be the previous input's.
 A terminal that lists choices, a row of the chain before it, another version of that package and another relation on the same name are not that support.
 Other conditional-policy attempts are retained too, including a final mutually conflicting policy combination.
 It does not use a missing dependency of an unrelated previous package as evidence about this input.
@@ -259,6 +264,8 @@ The evidence records the requested input and predecessor, publication instant, r
 For a versioned relation no offered version meets, the row also holds `relation` and `offered_versions` for both views, and the summary prints them.
 The result says `predecessor view=uninstallable-at-publication`.
 The candidate must qualify in its current view and pass the existing baseline-free link checks and its own start probes in full.
+The previous build's own files are still read, without its dependencies: a stereo import this build lost is a finding, and a library it no longer needs or a dependency it no longer names is a note, as with a baseline.
+What only a resolved predecessor can show is judged without it: a program's unresolved symbol or missing library is a finding outright.
 No predecessor failure excuses a candidate failure.
 The summary lists these repairs under `published predecessor not installable at its publication`; the round description names them as repairs of already published breakage.
 
@@ -280,7 +287,8 @@ The versions of a name are those of the packages called so and those at which a 
 
 The dated solve that follows must still succeed, and it is then a real baseline: the comparison and the predecessor's start probes run in full.
 A pin on a name the edition itself carries stays a refusal.
-A pin that neither view meets is not this case: that predecessor could not be installed at its publication either, so it is checked by the section above and its successor gets no baseline.
+A pin that neither view meets is not this case: that predecessor could not be installed when the previous round was published either, so the section above checks it.
+Its successor gets no baseline when that section's conditions hold (a required path, a successor of the relation's owner among the candidates, the terminal in both views); otherwise it stays a refusal.
 The evidence (`dated-predecessor-eligibility.json`) records each such relation as `moved_outside_relations`, with the versions found in both views.
 
 Symptom (round r1127a, row 933): `predecessor failure is not exclusively outside the candidate set` for the codec and for the two metapackages that depend on it, after 386 inputs.
@@ -298,6 +306,7 @@ A candidate link failure, space refusal or initialization failure still stops no
 Without the option the gate still stops at its first refusal.
 The signed offline controls cover default-mode refusal, absent external-provider success, both edition-owned provider refusals, dated provider success using a real baseline, continuation after an uncovered stop, and a real missing-library candidate regression that still fails without a baseline.
 They also cover a versioned relation that no offered version meets, directly and through a previous-edition package, an exact pin on a provided name that neither view provides at that version, the same relation with a version that met it at publication (a real baseline), and the name carried by either edition set at a version that does not meet it (a refusal).
+They cover a required path through the one outside package both views hold, the two cases where that package is a choice (another version in one view, an alternative beside the relation), an archive with only a later index in the view (a refusal), and a lost stereo import found without a baseline.
 
 APT's classic unmet-dependency block names its owner once, on its first row, and aligns that package's other unmet relations under it.
 A later row supports the required path only when it is a mandatory relation of that owner and APT says of it `but it is not installable`, its plain statement that nothing provides the name.
@@ -310,8 +319,11 @@ A rehearsal's count of passes must come from each input's `predecessor view=` li
 
 Symptom (round r1229a): `release blocked: 7 uncovered predecessor eligibility stops after 35 inputs`, in a round that repairs two packages a fresh machine could not install: six inputs with `predecessor does not solve in the dated/mixed view` and `marble-maps` with `predecessor failure is not exclusively outside the candidate set`.
 Cause: the published `libheif-plugin-x265` Depends on `libx265-217 (>= 1:4.3)`; deb-multimedia, whose `1:4.3-dmo1` met it, had dropped the library before the previous round, Debian still offered the name at `4.3-3` then, and nobody offers it now. The published `marble-maps` pins `qt6-webengine-private-abi (= 6.140.0)`, and Debian's Qt WebEngine provided `6.140.1` in both views. The absence rule counted a name as present whatever its version, and the classic row for it says `not going to be installed`, so the support had to come from the terminal, which names that package with `=VERSION` when an outside archive carries a package of the same name.
+Both builds were first published in an earlier round, when deb-multimedia's `1:4.3-dmo1` and Qt WebEngine's `6.140.0` still met them.
+One input, `marble`, reaches the plugin only through Debian's `libkf6xmlgui6`, an outside package, where the walk used to end.
 How it was found: each stop's record in `predecessor-stops.json`, then every version of the two names read from the signed `Packages` files of the last three rounds' views.
 A round that repairs a published package nobody can install is rehearsed against this check before its tree is built: the stop costs a whole first part otherwise.
+The rehearsal takes its siblings from the round's own selection, one version of each package; with every file of the source folder the check stops on `conflicting supplied package` before it reaches the rule.
 
 Symptom: a published Perl binding requires an ABI name that neither the current nor its own publication-time signed indexes provides, while the successor depends on the ABI those indexes actually provide.
 Cause: the old binding was already uninstallable when published; its relation owner having a successor does not make the absent external ABI an edition package.

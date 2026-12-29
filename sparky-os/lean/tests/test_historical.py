@@ -92,7 +92,7 @@ def test_candidate_owned_exact_pin_on_a_moved_outside_package_takes_the_dated_vi
 
 
 def test_candidate_owned_exact_pin_neither_view_meets_is_never_a_dated_baseline(tmp_path, capsys):
-    """A pin the publication view never met gives no baseline: the predecessor could not be installed then or now."""
+    """A pin the view of the previous round's publication never met gives no baseline: the predecessor could not be installed at that publication or now."""
     current, old, before, after, icons1, icons2 = fixture(tmp_path)
     pinned1 = deb(tmp_path/'pin1', 'edition-codec', '1', depends='external-framework (= 9)')
     pinned2 = deb(tmp_path/'pin2', 'edition-codec', '2', depends='external-framework (= 2)')
@@ -164,7 +164,7 @@ def test_candidate_owned_pin_on_a_virtual_neither_view_provides_has_no_baseline(
     output = capsys.readouterr().out
     assert 'predecessor view=uninstallable-at-publication' in output
     assert 'dated predecessor baselines: 0 of 1' in output
-    assert f'missing engine-private-abi (= 6.11); offered at publication {then}, now [\'6.140\']' in output
+    assert f'missing engine-private-abi (= 6.11); offered when the previous round was published {then}, now [\'6.140\']' in output
     row = json.loads((tmp_path/'scratch/uninstallable-predecessors.json').read_text())[0]['missing_relations'][0]
     assert (row['name'], row['relation']) == ('engine-private-abi', '= 6.11')
     assert row['offered_versions'] == {'candidate-archives': ['6.140'], 'dated-archives': then}
@@ -376,21 +376,37 @@ def test_external_name_available_at_publication_uses_real_baseline(tmp_path, cap
     assert 'published predecessor not installable at its publication: 0 inputs' in output
 
 
-def unmet_fixture(tmp_path, then='4.3-3', owned=None, through=False):
+def unmet_fixture(tmp_path, then='4.3-3', owned=None, through=False, shell=None):
     """An outside library the published plugin needs from a version with an epoch on.
 
-    The archive that carried such a version dropped the library before the publication; another archive still had the
+    The archive that carried such a version dropped the library before the previous round's publication; another archive still had the
     name then, at a version below the epoch, and no archive has it in the candidate view. An outside archive carries a
     package named like the plugin as well, so APT prints the plugin's version in its refusal."""
     codec = deb(tmp_path/'codec', 'external-codec-217', then)
     following = deb(tmp_path/'following', 'external-codec-224', '4.4-4')
     namesake = deb(tmp_path/'namesake', 'edition-plugin', '0.5')
-    def dropped(text):
-        return '\n\n'.join(p for p in text.split('\n\n') if not p.startswith('Package: external-codec-217\n'))
-    old = signed_archive(tmp_path/'archive', additional=[codec, following, namesake],
-                         variants=[('current', dropped, 'Wed, 28 Oct 2026 00:00:00 UTC')])
+    outside = [codec, following, namesake]
+    # shell: an outside package between the asked package and the plugin. 'sole': one version of it in both views;
+    # 'moved': the views hold different versions of it; 'choice': it names the plugin beside an alternative
+    if shell:
+        needs = 'edition-plugin (>= 1)' + (' | external-other' if shell == 'choice' else '')
+        outside += [deb(tmp_path/'shell3', 'external-shell', '3', depends=needs)]
+        if shell == 'moved':
+            outside += [deb(tmp_path/'shell4', 'external-shell', '4', depends=needs)]
+    def view(shell_version):
+        def transform(text):
+            return '\n\n'.join(p for p in text.split('\n\n')
+                               if not (p.startswith('Package: external-codec-217\n') and shell_version == '4')
+                               and not (p.startswith('Package: external-shell\n') and shell == 'moved'
+                                        and f'\nVersion: {shell_version}\n' not in '\n' + p + '\n'))
+        return transform
+    old = signed_archive(tmp_path/'archive', additional=outside, transform=view('3'),
+                         variants=[('current', view('4'), 'Wed, 28 Oct 2026 00:00:00 UTC')])
     previous = [deb(tmp_path/'before', 'edition-plugin', '1', depends='external-codec-217 (>= 1:4.3)')]
     candidates = [deb(tmp_path/'after', 'edition-plugin', '2', depends='external-codec-224')]
+    if shell:
+        previous.insert(0, deb(tmp_path/'app1', 'edition-app', '1', depends='external-shell (>= 2)'))
+        candidates.insert(0, deb(tmp_path/'app2', 'edition-app', '2', depends='external-shell (>= 2)'))
     if through:
         previous.insert(0, deb(tmp_path/'desk1', 'edition-desk', '1', depends='edition-plugin (>= 1)'))
         candidates.insert(0, deb(tmp_path/'desk2', 'edition-desk', '2', depends='edition-plugin (>= 2)'))
@@ -413,7 +429,7 @@ def test_r1229a_versioned_relation_no_offered_version_meets_has_no_baseline(tmp_
     output = capsys.readouterr().out
     assert 'predecessor view=uninstallable-at-publication' in output
     assert 'published predecessor not installable at its publication: 1 inputs' in output
-    assert "missing external-codec-217 (>= 1:4.3); offered at publication ['4.3-3'], now []" in output
+    assert "missing external-codec-217 (>= 1:4.3); offered when the previous round was published ['4.3-3'], now []" in output
     record = json.loads((tmp_path/'scratch/uninstallable-predecessors.json').read_text())[0]
     row = record['missing_relations'][0]
     assert (row['name'], row['relation']) == ('external-codec-217', '>= 1:4.3')
@@ -436,6 +452,56 @@ def test_r1229a_an_input_whose_required_path_reaches_the_unmet_relation_has_no_b
     row = desk['missing_relations'][0]
     assert [edge['owner'][0] for edge in row['required_path']] == ['edition-desk', 'edition-plugin']
     assert row['candidate_relation_owner'] == ['edition-plugin', '2', 'amd64']
+
+
+def test_r1229a_a_required_path_through_the_one_outside_package_has_no_baseline(tmp_path, capsys):
+    # the round's map program reaches the plugin through an outside library that both views hold at one version
+    args = unmet_fixture(tmp_path, shell='sole')
+    release.check_link(**args)
+    output = capsys.readouterr().out
+    assert 'published predecessor not installable at its publication: 2 inputs' in output
+    records = json.loads((tmp_path/'scratch/uninstallable-predecessors.json').read_text())
+    app = next(r for r in records if Path(r['input']).name.startswith('edition-app_'))
+    path = app['missing_relations'][0]['required_path']
+    assert [edge['owner'][0] for edge in path] == ['edition-app', 'external-shell', 'edition-plugin']
+    assert [edge.get('set') for edge in path] == [None, 'outside-archives', None]
+    assert app['missing_relations'][0]['candidate_relation_owner'] == ['edition-plugin', '2', 'amd64']
+
+
+@pytest.mark.parametrize('shell', ['moved', 'choice'])
+def test_an_outside_package_the_solver_can_choose_about_is_not_a_required_path(tmp_path, capsys, shell):
+    # two versions of the outside package between the views, or an alternative beside the plugin: the asked package
+    # stays a stop, and the plugin itself still has no baseline
+    args = unmet_fixture(tmp_path, shell=shell)
+    with pytest.raises(package.Invalid, match='1 uncovered predecessor eligibility stops after 2 inputs'):
+        release.check_link(**args)
+    output = capsys.readouterr().out
+    assert 'edition-plugin_2_amd64.deb: predecessor view=uninstallable-at-publication' in output
+    stop = json.loads((tmp_path/'scratch/predecessor-stops.json').read_text())[0]
+    assert Path(stop['input']).name == 'edition-app_2_amd64.deb'
+
+
+def test_versioned_relation_with_an_archive_that_has_only_a_later_index_still_blocks(tmp_path):
+    # such an archive cannot show what it offered when the previous round was published
+    import hashlib
+    args = unmet_fixture(tmp_path)
+    third = signed_archive(tmp_path/'third', variants=[('current', lambda x: x, 'Wed, 28 Oct 2026 00:00:00 UTC')])
+    later = json.loads((third.parent/'current/archive.json').read_text())[0]
+    candidate = json.loads(Path(args['archive_config']).read_text())
+    previous = json.loads(Path(args['previous_archive_config']).read_text())
+    (tmp_path/'current.json').write_text(json.dumps(candidate + [later]))
+    (tmp_path/'previous.json').write_text(json.dumps(previous + [later]))
+    proof = tmp_path/'search.json'; proof.write_text(json.dumps({'fixture': 'no retained older third-party indexes'}))
+    policy = {'publication': args['previous_published_at'], 'candidate_frozen': {str(len(candidate) + 1): {
+        'uri': later['uri'], 'suite': later['suite'], 'searches': [
+            {'method': method, 'result': 'no-dated-signed-copy', 'summary': 'isolated synthetic archive search',
+             'files': [{'path': str(proof), 'sha256': hashlib.sha256(proof.read_bytes()).hexdigest()}]}
+            for method in ['official-mirrors', 'retained-baseline', 'archive-search']]}}}
+    (tmp_path/'policy.json').write_text(json.dumps(policy))
+    args.update(archive_config=tmp_path/'current.json', previous_archive_config=tmp_path/'previous.json',
+                previous_archive_policy=tmp_path/'policy.json', collect_predecessor_stops=False)
+    with pytest.raises(package.Invalid, match='predecessor does not solve in the dated/mixed view'):
+        release.check_link(**args)
 
 
 def test_versioned_relation_a_version_met_at_publication_uses_real_baseline(tmp_path, capsys):
