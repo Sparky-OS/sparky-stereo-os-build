@@ -76,6 +76,8 @@ class Postinst(unittest.TestCase):
             pipe=self.work/'debconf';pipe.unlink(missing_ok=True);person=Person(str(pipe),answer);env.update(DEBIAN_FRONTEND='passthrough',DEBCONF_PIPE=str(pipe),DEBIAN_PRIORITY='critical')
         result=subprocess.run([str(self.program),'configure']+([previous] if previous else []),env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,timeout=60)
         if person:person.server.close();self.shown=person.text
+        # what the person reads in apt's output: debconf's own trace holds every sentence too
+        self.said='\n'.join(l for l in result.stdout.splitlines() if not l.startswith('debconf ('))
         self.assertNotIn('Unsupported command',result.stdout)
         self.assertEqual(result.returncode==0,ok,result.stdout)
         return result.stdout,[tag.rsplit('/',1)[1] for tag in person.seen] if person else []
@@ -112,12 +114,12 @@ class Postinst(unittest.TestCase):
         self.accepted();self.profile('2',b'Other fixture terms.\n')
         text,asked=self.configure('1',answer='false');self.assertEqual(asked[:2],['licence','consent']);self.assertEqual(asked[2:],['kept'])
         for part in ('the new licence terms were not accepted','stays as it is','sudo dpkg-reconfigure '+NAME):
-            self.assertNotIn(part,text);self.assertIn(part,' '.join(' '.join(v) for k,v in self.shown.items() if k.endswith('/kept')))
+            self.assertNotIn(part,self.said);self.assertIn(part,' '.join(' '.join(v) for k,v in self.shown.items() if k.endswith('/kept')))
         self.assertEqual((ROOT/'model.bin').read_bytes(),BODY);self.assertEqual(self.stored(),'false')
         self.profile('3',b'Other fixture terms.\n');text,asked=self.configure('2',answer='true');self.assertEqual(asked,['licence','consent']);self.assertNotIn('refused',self.record())
     def test_other_terms_with_nobody_to_answer_keep_the_model(self):
         self.accepted();self.profile('2',b'Other fixture terms.\n')
-        text,_=self.configure('1');self.assertEqual(text.count('the new licence terms were not accepted'),1);self.assertEqual((ROOT/'model.bin').read_bytes(),BODY)
+        text,_=self.configure('1');self.assertEqual(self.said.count('the new licence terms were not accepted'),1);self.assertEqual((ROOT/'model.bin').read_bytes(),BODY)
     def test_other_files_ask(self):
         self.accepted();self.profile('2',body=OTHER);self.offer(OTHER)
         text,asked=self.configure('1',answer='true');self.assertEqual(asked,['licence','consent']);self.assertEqual((ROOT/'model.bin').read_bytes(),OTHER)
@@ -126,7 +128,7 @@ class Postinst(unittest.TestCase):
     def test_a_refusal_with_a_damaged_model_stops(self):
         self.accepted();(ROOT/'model.bin').write_bytes(b'damaged');self.profile('2',b'Other fixture terms.\n');text,asked=self.configure('1',answer='false',ok=False);self.assertIn('Licence not accepted',text)
     def test_reconfigure_asks_and_a_refusal_keeps_the_model(self):
-        self.accepted();text,asked=self.configure('1',answer='false',reconfigure=True);self.assertEqual(asked,['licence','consent','kept']);self.assertNotIn('not accepted',text);self.assertIn('the licence terms were not accepted this time',str(self.shown))
+        self.accepted();text,asked=self.configure('1',answer='false',reconfigure=True);self.assertEqual(asked,['licence','consent','kept']);self.assertNotIn('not accepted',self.said);self.assertIn('the licence terms were not accepted this time',str(self.shown))
         text,asked=self.configure('1',answer='true');self.assertEqual(asked,['licence','consent'])
     def test_reconfigure_with_nobody_to_answer_keeps_the_yes(self):
         self.accepted();self.configure('1',reconfigure=True);self.assertEqual(self.stored(),'true')
