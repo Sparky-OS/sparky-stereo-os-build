@@ -30,6 +30,7 @@ override_dh_auto_build:
 	cmake --build build_cuda --target spirula --parallel 4
 
 override_dh_auto_test:
+	python3 tools/copied_plain.py --check
 	cmake --build build_vulkan --target guide_link_test
 	cd build_vulkan && ctest -R '^guide_link_test$$' --output-on-failure
 

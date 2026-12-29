@@ -62,8 +62,8 @@ class Postinst(unittest.TestCase):
             files=[dict(file='model.bin',url='https://invalid.example/fixture',bytes=len(body),sha256=hashlib.sha256(body).hexdigest())],
             licences=[dict(name='Own fixture',file=LICENCE.name,url='https://invalid.example/terms',sha256=hashlib.sha256(terms).hexdigest())])))
     def templates(self,*parts):
-        """The package's own questions: its licence in the given parts, then the consent."""
-        notes=''.join('Template: '+NAME+'/licence'+('-%d'%n if n>1 else '')+'\nType: note\nDescription: Our fixture\n '+part+'\n\n' for n,part in enumerate(parts,1))
+        """The package's own questions: its licence in the given parts, titled as the packages title them, then the consent. A part given as None is not there."""
+        notes=''.join('Template: '+NAME+'/licence'+('-%d'%n if n>1 else '')+'\nType: note\nDescription: Our fixture'+(' (%d/%d)'%(n,len(parts)) if len(parts)>1 else '')+'\n '+part+'\n\n' for n,part in enumerate(parts,1) if part is not None)
         (self.work/'postinst.templates').write_text(notes+'Template: '+NAME+'/consent\nType: boolean\nDefault: false\nDescription: '+QUESTION+'\n')
     def configure(self,previous='',answer=None,reconfigure=False,ok=True):
         """answer: what a person says, or None when nobody can answer. Returns the text and the questions shown."""
@@ -101,9 +101,30 @@ class Postinst(unittest.TestCase):
             text,asked=self.configure(answer='false',ok=False);self.assertEqual(asked,['licence','licence-2','licence-3','consent'])
             for tag,word in (('licence','First'),('licence-2','Second'),('licence-3','Third')):self.assertIn(word+' part of our terms.',' '.join(self.shown[NAME+'/'+tag]))
         text,asked=self.configure(answer='true');self.assertEqual(asked,['licence','licence-2','licence-3','consent']);self.assertEqual(self.stored(),'true')
-    def test_a_preseeded_yes_is_kept(self):
+    def test_a_part_of_the_licence_missing_stops_before_the_question(self):
+        for parts,missing in (((None,'Second part.','Third part.'),'licence'),(('First part.',None,'Third part.'),'licence-2'),(('First part.','Second part.',None),'licence-3'),((None,),'licence')):
+            with self.subTest(missing=missing,parts=len(parts)):
+                self.clean();self.offer(BODY);self.profile('1');self.templates(*parts)
+                text,asked=self.configure(answer='true',ok=False);self.assertEqual(asked,[]);self.assertIn('Model installation failed: '+NAME+'/'+missing+'. Check the licence',self.said)
+                self.assertNotEqual(self.stored(),'true');self.assertFalse(ROOT.exists());self.assertFalse((STATE/'consents'/(NAME+'.json')).exists())
+    def test_the_parts_of_an_earlier_longer_licence_are_not_asked(self):
+        self.templates('Old first.','Old second.','Old third.');self.configure(answer='false',ok=False)
+        for parts,tags in ((('New first.','New second.'),['licence','licence-2','consent']),(('New alone.',),['licence','consent'])):
+            with self.subTest(parts=len(parts)):
+                self.templates(*parts);text,asked=self.configure(answer='false',ok=False);self.assertEqual(asked,tags);self.assertNotIn('Old ',str(self.shown))
+    def test_a_part_left_by_an_earlier_licence_does_not_stand_in(self):
+        self.templates('Old first.','Old second.','Old third.');self.configure(answer='false',ok=False)
+        self.templates('New first.',None);text,asked=self.configure(answer='true',ok=False);self.assertEqual(asked,[]);self.assertIn(NAME+'/licence-2',self.said)
+    def test_a_yes_with_no_record_asks_once(self):
+        """Put there by hand, or left by a package from before the record whose program was purged."""
+        for reply,ok in (('false',False),('true',True)):
+            with self.subTest(reply=reply):
+                subprocess.run(['debconf-set-selections'],input='%s %s/consent boolean true\n'%(NAME,NAME),text=True,check=True)
+                text,asked=self.configure(answer=reply,ok=ok);self.assertEqual(asked,['licence','consent']);self.assertEqual(self.stored(),reply);self.assertEqual((ROOT/'model.bin').exists(),ok)
+        self.profile('2');text,asked=self.configure('1',answer='false');self.assertEqual(asked,[])
+    def test_a_yes_with_no_record_and_nobody_to_answer_accepts_nothing(self):
         subprocess.run(['debconf-set-selections'],input='%s %s/consent boolean true\n'%(NAME,NAME),text=True,check=True)
-        text,_=self.configure();self.assertTrue((ROOT/'model.bin').exists());self.assertEqual(self.stored(),'true')
+        self.configure(ok=False);self.assertFalse(ROOT.exists());self.assertFalse((STATE/'consents'/(NAME+'.json')).exists())
     def test_update_with_the_same_terms_asks_nothing(self):
         self.accepted();self.profile('2')
         text,asked=self.configure('1',answer='false');self.assertEqual(asked,[]);self.assertIn('nothing to download',text);self.assertNotIn('Our own generated fixture terms',text);self.assertNotIn('metered',text);self.assertEqual(self.stored(),'true')

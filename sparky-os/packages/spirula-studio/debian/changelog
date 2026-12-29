@@ -1,3 +1,21 @@
+spirula-studio (2026.11.12-1+stereo3d15) UNRELEASED; urgency=medium
+
+  * Say "copied to the clipboard" only when the clipboard was read back and
+    holds the path or the address: for the guide's page, a model's licence
+    page and the page of a graphics card's known fault. Where the copy was
+    refused, because another program copied last, the same sentence comes
+    without those words, in every language, in the window and in the log; the
+    other program's text stays in the clipboard.
+  * Write to the log that the guide's path "is copied when this window is next
+    in front" only while the window is not in front.
+  * Ask for sparky-stereo-apt 20261229.2 in the program and the model packages:
+    it does not ask for a licence with a part missing, shows no part of an
+    earlier licence, and asks once where no record says what a stored yes was
+    given to.
+  * No other runtime dependency changes.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Tue, 29 Dec 2026 20:09:42 +0000
+
 spirula-studio (2026.11.12-1+stereo3d14) UNRELEASED; urgency=medium
 
   * Copy the guide's path also when the window got the keyboard focus without a

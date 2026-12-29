@@ -1,4 +1,17 @@
 -------------------------------------------------------------------------------
+  Version 20261229.2~sparky9~0 (2026-12-29)
+-------------------------------------------------------------------------------
+  * A licence with a part missing in its package is not asked: the installation
+    stops before the question and names the part. The question stood there
+    alone before, with nothing to read above it.
+  * The parts of an earlier, longer licence, which debconf keeps, are no longer
+    shown after a shorter new one.
+  * A yes that debconf holds is used only with our record of the licence texts
+    and files it was given to. Without the record, as after an acceptance
+    from before it whose program was purged, or a yes written there by hand,
+    the licence is asked for once.
+
+-------------------------------------------------------------------------------
   Version 20261229.1~sparky9~0 (2026-12-29)
 -------------------------------------------------------------------------------
   * A model package's licence is asked for once. A yes is recorded with a

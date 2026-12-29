@@ -142,6 +142,8 @@ Each selected profile declares its HTTPS publisher address, SHA256, byte count, 
 No model weight is part of this tool or its packages.
 A profile's postinst calls `model-postinst`; a required licence agreement is a default-No debconf question before any transfer.
 The licence is the note `PACKAGE/licence`; a text longer than debconf hands to a front end in one write (8192 bytes) goes on in `PACKAGE/licence-2` and so on, all asked in one go with `PACKAGE/consent`.
+The title of the first one ends in its count, "(1/3)" for three parts; every part is found by its own number before anything is asked, and a part that is missing stops the installation.
+A yes in debconf counts only with the record in `/var/lib/sparky-install-models/consents` of what it was given to; an answer written there beforehand is asked for once.
 The installer refuses changed sizes, hashes, HTTP redirects and symbolic-link ownership paths.
 It stages all transfers before replacing any file and records ownership before optional offline postprocessing.
 Removal keeps data; purge removes only receipted files not shared by another installed profile.

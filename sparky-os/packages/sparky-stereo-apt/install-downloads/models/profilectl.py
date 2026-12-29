@@ -330,10 +330,11 @@ def forget(identifier):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('operation', choices=['plan', 'terms', 'consent', 'refuse', 'install', 'purge', 'purge-group'])
+    parser.add_argument('operation', choices=['plan', 'terms', 'consent', 'incomplete', 'refuse', 'install', 'purge', 'purge-group'])
     parser.add_argument('profile')
     parser.add_argument('--consented', action='store_true')
     parser.add_argument('--previous', default='', help='the version configured before (consent, refuse)')
+    parser.add_argument('--part', default='', help='the part of the licence that is not there (incomplete)')
     parser.add_argument('--again', action='store_true', help='the terms were shown again unchanged (refuse)')
     args = parser.parse_args()
     if args.operation in ('refuse', 'install', 'purge', 'purge-group') and os.geteuid() != 0:
@@ -355,6 +356,8 @@ def main():
             describe(p, absent(p))
         elif args.operation == 'consent':
             print(consent_state(p, args.previous))
+        elif args.operation == 'incomplete':
+            raise ValueError(args.part)
         elif args.operation == 'refuse':
             if refuse(p, args.previous):
                 return 1
