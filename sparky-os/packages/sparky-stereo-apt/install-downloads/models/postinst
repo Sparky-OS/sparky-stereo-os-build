@@ -1,7 +1,7 @@
 #!/bin/sh
 # Sourced by a model package's postinst: it asks for the licence, then installs the files.
-# A yes given to the same licence texts and files is not asked for again (Debian Policy 3.9.1: "an upgrade should not ask the same questions
-# again"); other terms or files, a yes with no record of what it was given to, no yes, and dpkg-reconfigure ask.
+# A yes given to the same licence texts and files is not asked for again, as Debian Policy 3.9.1 wants of an upgrade.
+# Other terms or files, a yes with no record of what it was given to, no yes, and dpkg-reconfigure ask.
 set -eu
 profile=${DPKG_MAINTSCRIPT_PACKAGE:?}
 helper=/usr/lib/sparky-stereo-apt/model-profilectl
