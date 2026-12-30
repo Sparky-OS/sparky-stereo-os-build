@@ -9,6 +9,7 @@ if os.geteuid()!=0 or not (Path('/.dockerenv').exists() or os.environ.get('MODEL
 POSTINST=Path(sys.argv.pop(1)).resolve()
 NAME='sp501-own-postinst-fixture';DATA=Path('/usr/share/sparky-install-models');ROOT=Path('/var/lib')/NAME;STATE=Path('/var/lib/sparky-install-models')
 HELPER='/usr/lib/sparky-stereo-apt/model-profilectl'
+INSTALLED=Path('/var/lib/dpkg/info')/(NAME+'.templates')
 LICENCE=DATA/'licences'/(NAME+'.txt');PROFILE=DATA/'profiles'/(NAME+'.json')
 TERMS=b'Our own generated fixture terms. No third-party model or acceptance.\n'
 BODY=b'our own fixture model';OTHER=b'our own fixture model, second edition'
@@ -45,11 +46,11 @@ class Postinst(unittest.TestCase):
         self.templates('Our own generated fixture terms.')
         # the installer's own claim on the file it places, which the stand-in makes for it
         (self.work/'owned').write_text(json.dumps(dict(root=str(ROOT),files=['model.bin'])))
-        self.offer(BODY);self.profile('1')
+        self.offer(BODY);self.profile('1');self.want=self.expected_digest()
     def tearDown(self):
         self.clean();shutil.rmtree(self.work)
     def clean(self):
-        for path in (PROFILE,LICENCE,STATE/'receipts'/(NAME+'.json'),STATE/'consents'/(NAME+'.json')):path.unlink(missing_ok=True)
+        for path in (PROFILE,LICENCE,INSTALLED,STATE/'receipts'/(NAME+'.json'),STATE/'consents'/(NAME+'.json')):path.unlink(missing_ok=True)
         if ROOT.exists():shutil.rmtree('/var/lib/sp501-own-postinst-fixture')
         # a program outside dpkg registers its questions under the owner 'unknown'
         for owner in (NAME,'unknown'):subprocess.run(['debconf-communicate',owner],input='PURGE\n',text=True,capture_output=True)
@@ -67,6 +68,7 @@ class Postinst(unittest.TestCase):
         (self.work/'postinst.templates').write_text(notes+'Template: '+NAME+'/consent\nType: boolean\nDefault: false\nDescription: '+QUESTION+'\n')
     def configure(self,previous='',answer=None,reconfigure=False,ok=True):
         """answer: what a person says, or None when nobody can answer. Returns the text and the questions shown."""
+        shutil.copyfile(self.work/'postinst.templates',INSTALLED)
         (self.work/'calls').write_text('')
         env=dict(os.environ,DPKG_MAINTSCRIPT_PACKAGE=NAME,DEBIAN_FRONTEND='noninteractive',DEBCONF_DEBUG='.',LANGUAGE='en',LC_ALL='C.UTF-8')
         for key in ('DEBCONF_RECONFIGURE','DEBCONF_NONINTERACTIVE_SEEN'):env.pop(key,None)
@@ -87,6 +89,104 @@ class Postinst(unittest.TestCase):
     def accepted(self):
         text,asked=self.configure(answer='true');self.assertEqual(asked,['licence','consent']);self.assertEqual((ROOT/'model.bin').read_bytes(),BODY);self.offer(None)
     def record(self):return json.loads((STATE/'consents'/(NAME+'.json')).read_text())
+
+    def expected_digest(self):
+        p=json.loads(PROFILE.read_text())
+        subject=dict(licences=[hashlib.sha256(LICENCE.read_bytes()).hexdigest()],
+                     files=[[x[k] for k in ('file','url','bytes','sha256')] for x in p['files']])
+        return hashlib.sha256(json.dumps(subject,sort_keys=True).encode()).hexdigest()
+
+    def prepare(self,digest='',yes=True):
+        lines=(f'{NAME} {NAME}/consent boolean true\n' if yes else '')
+        if digest:lines+=f'{NAME} {NAME}/consent-terms string {digest}\n'
+        subprocess.run(['debconf-set-selections'],input=lines,text=True,check=True)
+
+    def test_digest_before_install(self):
+        dest=self.work/'data'
+        for item in (PROFILE,LICENCE):
+            path=dest/item.relative_to(DATA);path.parent.mkdir(parents=True,exist_ok=True);item.rename(path)
+        result=subprocess.run([HELPER,'digest',NAME,'--data-dir',str(dest)],text=True,capture_output=True)
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertEqual(result.stdout,self.want+'\n')
+
+    def test_prepared_yes_before_first_configure(self):
+        self.prepare(self.want)
+        self.configure()
+        self.assertIn(f'Used the prepared yes for {NAME} with licence digest {self.want}.',self.said)
+        self.assertEqual(self.record()['accepted']['digest'],self.want)
+        self.assertEqual(self.stored(),'true')
+        self.assertEqual((ROOT/'model.bin').read_bytes(),BODY)
+
+    def test_prepared_yes_at_a_terminal(self):
+        self.prepare(self.want)
+        _,asked=self.configure(answer='false')
+        self.assertEqual(asked,[])
+        self.assertIn(self.want,self.said)
+
+    def test_prepared_yes_for_new_terms(self):
+        self.accepted();self.profile('2',b'Changed licence.\n')
+        digest=self.expected_digest();self.prepare(digest)
+        self.configure('1')
+        self.assertIn(digest,self.said)
+        self.assertEqual(self.record()['accepted']['digest'],digest)
+
+    def test_unused_yes_survives_and_can_be_completed(self):
+        for digest,reason in [('', 'does not name the licence terms'),('a'*64,'names different licence terms')]:
+            with self.subTest(reason=reason):
+                self.clean();self.profile('1');self.prepare(digest)
+                self.configure(ok=False)
+                self.assertEqual(self.stored(),'true')
+                self.assertFalse(ROOT.exists())
+                self.assertFalse((STATE/'consents'/(NAME+'.json')).exists())
+                line=next(l for l in self.said.splitlines() if 'The prepared yes was not used' in l)
+                for part in (reason,'dpkg-reconfigure '+NAME,NAME+'/consent-terms','sparky-install-models digest '+NAME):
+                    self.assertIn(part,line)
+                self.prepare(self.want,yes=False);self.configure()
+                self.assertEqual(self.record()['accepted']['digest'],self.want)
+
+    def test_wrong_terms_keep_an_earlier_model_and_allow_retry(self):
+        self.accepted();self.profile('2',b'Other terms.\n')
+        self.prepare(self.want);self.configure('1')
+        self.assertEqual(self.stored(),'true')
+        self.assertIn('names different licence terms',self.said)
+        self.assertEqual((ROOT/'model.bin').read_bytes(),BODY)
+        self.assertEqual(self.record()['accepted']['digest'],self.want)
+        digest=self.expected_digest();self.prepare(digest,yes=False);self.configure('2')
+        self.assertEqual(self.record()['accepted']['digest'],digest)
+
+    def test_malformed_count_stops_before_consent(self):
+        for title in ('',' (1/0)',' (1/one)',' (1/1)',' (1/-2)'):
+            with self.subTest(title=title):
+                self.templates('First.','Second.')
+                f=self.work/'postinst.templates'
+                f.write_text(f.read_text().replace(' (1/2)',title))
+                _,asked=self.configure(answer='false',ok=False)
+                self.assertEqual(asked,[])
+                self.assertIn('Model installation failed: '+NAME+'/licence.',self.said)
+
+    def test_old_part_with_same_count_is_missing(self):
+        self.templates('Old first.','Old second.');self.configure(answer='false',ok=False)
+        self.templates('New first.',None)
+        _,asked=self.configure(answer='false',ok=False)
+        self.assertEqual(asked,[])
+        self.assertIn(NAME+'/licence-2',self.said)
+
+    def test_reversed_parts_stop_before_consent(self):
+        self.templates('First.','Second.')
+        f=self.work/'postinst.templates'
+        a,b,c=f.read_text().split('\n\n')
+        f.write_text('\n\n'.join((b,a,c)))
+        _,asked=self.configure(answer='false',ok=False)
+        self.assertEqual(asked,[])
+        self.assertIn(NAME+'/licence',self.said)
+
+    def test_missing_part_stops_even_with_prepared_terms(self):
+        self.templates('Old first.','Old second.');self.configure(answer='false',ok=False)
+        self.prepare(self.want);self.templates('First.',None)
+        self.configure(ok=False)
+        self.assertEqual(self.stored(),'true')
+        self.assertIn(NAME+'/licence-2',self.said)
+        self.assertFalse(ROOT.exists())
 
     def test_first_install_with_nobody_to_answer(self):
         text,_=self.configure(ok=False);self.assertIn('Licence not accepted; no models were downloaded.',text);self.assertFalse(ROOT.exists());self.assertFalse((STATE/'consents'/(NAME+'.json')).exists())
