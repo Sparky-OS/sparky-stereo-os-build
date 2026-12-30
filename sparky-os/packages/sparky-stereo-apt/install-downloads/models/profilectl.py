@@ -1,4 +1,4 @@
-#!/usr/bin/python3
+#!/usr/bin/python3 -I
 # Copyright 2026 Daniel Ramos (Capitain Jack), GPL-3.0-or-later.
 """Installer-owned, pinned model profiles. The package's debconf question owns consent."""
 import argparse
@@ -34,10 +34,10 @@ def words(key, **values):
     return texts.get(notice.language(), texts['en'])[key].format(**values)
 
 
-def profile(identifier):
+def profile(identifier, data=None):
     if not re.fullmatch(r'[a-z0-9][a-z0-9-]*', identifier):
         raise ValueError(identifier)
-    p = json.loads((DATA / 'profiles' / (identifier + '.json')).read_text())
+    p = json.loads(((data or DATA) / 'profiles' / (identifier + '.json')).read_text())
     if p['package'] != identifier or not re.fullmatch(r'[a-z0-9][a-z0-9+.-]*', p['package']):
         raise ValueError(identifier)
     root = Path(p['root'])
@@ -100,26 +100,60 @@ def describe(p, missing):
         print(line, flush=True)
 
 
-def licence_body(licence):
-    body = (DATA / 'licences' / licence['file']).read_bytes()
+def licence_body(licence, data=None):
+    body = ((data or DATA) / 'licences' / licence['file']).read_bytes()
     if licence.get('sha256') and hashlib.sha256(body).hexdigest() != licence['sha256']:
         raise ValueError(licence['file'] + ': SHA256')
     return body
 
 
-def terms(p):
+def licence_parts(package):
+    """Check the ordered notes shipped by dpkg. Debconf can still know notes from earlier versions."""
+    first = package + '/licence'
+    try:
+        text = (Path('/var/lib/dpkg/info') / (package + '.templates')).read_text()
+    except FileNotFoundError:
+        raise ValueError(first) from None
+    notes = [s for s in text.split('\n\n') if s.startswith('Template: ' + first)]
+    if not notes:
+        raise ValueError(first)
+    for number, note in enumerate(notes, 1):
+        part = first if number == 1 else f'{first}-{number}'
+        lines = note.splitlines()
+        if lines[0] != 'Template: ' + part or 'Type: note' not in lines:
+            raise ValueError(part)
+        titles = re.findall(r'^Description(?:-[^:\n]+)?: (.+)$', note, re.M)
+        if not titles or not re.search(r'^Description: .+\n[ \t]+\S', note, re.M):
+            raise ValueError(part)
+        if number == 1:
+            suffix = re.search(r' \(1/([1-9][0-9]*)\)$', titles[0])
+            if not suffix:
+                if len(notes) != 1 or re.search(r'\(\d+/', titles[0]):
+                    raise ValueError(first)
+                return 1
+            count = int(suffix[1])
+            if count < len(notes):
+                raise ValueError(first)
+        if any(not title.endswith(f' ({number}/{count})') for title in titles):
+            raise ValueError(part)
+    if count != len(notes):
+        raise ValueError(f'{first}-{len(notes)+1}')
+    return len(notes)
+
+
+def terms(p, data=None):
     notes = p.get('licence_notes', {})
     if notes:
         print(notes.get(notice.language(), notes['en']), flush=True)
     for licence in p['licences']:
         print(licence['name'] + '\n' + licence['url'], flush=True)
-        print(licence_body(licence).decode('utf-8'), flush=True)
+        print(licence_body(licence, data).decode('utf-8'), flush=True)
 
 
-def consented_to(p):
+def consented_to(p, data=None):
     """What a yes is given to: the licence texts and the files. The package's version is not part of it, so an update that changes
     neither asks nothing."""
-    subject = dict(licences=sorted(hashlib.sha256(licence_body(x)).hexdigest() for x in p['licences']),
+    subject = dict(licences=sorted(hashlib.sha256(licence_body(x, data)).hexdigest() for x in p['licences']),
                    files=sorted([f['file'], f['url'], f['bytes'], f['sha256']] for f in p['files']))
     return dict(digest=hashlib.sha256(json.dumps(subject, sort_keys=True).encode()).hexdigest(), root=p['root'], **subject)
 
@@ -189,7 +223,7 @@ def refuse(p, previous):
     return 0
 
 
-def install(p, consent):
+def install(p, consent, prepared=False):
     missing = absent(p)
     describe(p, missing)
     if missing or not consent:
@@ -199,7 +233,10 @@ def install(p, consent):
         return 1
     if p['consent_required']:
         # recorded before the transfer: a download that fails is tried again without asking again
-        write_json('consents', p['package'], dict(accepted=consented_to(p)))
+        accepted = consented_to(p)
+        write_json('consents', p['package'], dict(accepted=accepted))
+        if prepared:
+            print(words('prepared', package=p['package'], digest=accepted['digest']), flush=True)
     root = owned_directory(p['root'])
     owned_directory(STATE / 'receipts')
     with (STATE / 'install.lock').open('a') as lock:
@@ -330,13 +367,18 @@ def forget(identifier):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('operation', choices=['plan', 'terms', 'consent', 'incomplete', 'refuse', 'install', 'purge', 'purge-group'])
+    parser.add_argument('operation', choices=['plan', 'terms', 'digest', 'parts', 'consent', 'incomplete', 'refuse', 'install', 'purge', 'purge-group'])
     parser.add_argument('profile')
+    parser.add_argument('--data-dir', type=Path, help='unpacked sparky-install-models directory (terms, digest)')
+    parser.add_argument('--prepared', action='store_true')
+    parser.add_argument('--unused', choices=['unnamed', 'different'])
     parser.add_argument('--consented', action='store_true')
     parser.add_argument('--previous', default='', help='the version configured before (consent, refuse)')
     parser.add_argument('--part', default='', help='the part of the licence that is not there (incomplete)')
     parser.add_argument('--again', action='store_true', help='the terms were shown again unchanged (refuse)')
     args = parser.parse_args()
+    if args.data_dir and args.operation not in ('terms', 'digest'):
+        parser.error('--data-dir requires terms or digest')
     if args.operation in ('refuse', 'install', 'purge', 'purge-group') and os.geteuid() != 0:
         print(words('root'), file=sys.stderr)
         return 1
@@ -348,10 +390,14 @@ def main():
             if json.loads(path.read_text())['group'] == args.profile:
                 purge(path.stem)
     else:
-        p = profile(args.profile)
-        if args.operation == 'terms':
+        p = profile(args.profile, args.data_dir)
+        if args.operation == 'digest':
+            print(consented_to(p, args.data_dir)['digest'])
+        elif args.operation == 'parts':
+            print(licence_parts(p['package']))
+        elif args.operation == 'terms':
             print(words('consent', profile=p['title']))
-            terms(p)
+            terms(p, args.data_dir)
         elif args.operation == 'plan':
             describe(p, absent(p))
         elif args.operation == 'consent':
@@ -359,11 +405,13 @@ def main():
         elif args.operation == 'incomplete':
             raise ValueError(args.part)
         elif args.operation == 'refuse':
+            if args.unused:
+                print(words(args.unused), words('prepare', package=p['package']), file=sys.stderr)
             if refuse(p, args.previous):
                 return 1
             print(words('kept_again' if args.again else 'kept', profile=p['title'], package=p['package']))
         else:
-            return install(p, args.consented)
+            return install(p, args.consented, args.prepared)
     return 0
 
 

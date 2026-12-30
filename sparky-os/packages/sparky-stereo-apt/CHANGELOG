@@ -1,4 +1,15 @@
 -------------------------------------------------------------------------------
+  Version 20261230.1~sparky9~0 (2026-12-30)
+-------------------------------------------------------------------------------
+  * An administrator can prepare a yes for specific licence texts and files.
+    The digest command works before installation with the unpacked application.
+    Apt reports which terms were accepted. If the digest is missing or differs,
+    an unattended installation keeps the answer and explains how to continue.
+  * The installer reads the licence notes from the installed package. It stops
+    before the question if the numbers or count disagree, even when debconf
+    remembers an older note with the same number.
+
+-------------------------------------------------------------------------------
   Version 20261229.2~sparky9~0 (2026-12-29)
 -------------------------------------------------------------------------------
   * A licence with a part missing in its package is not asked: the installation
@@ -6,10 +17,8 @@
     alone before, with nothing to read above it.
   * The parts of an earlier, longer licence, which debconf keeps, are no longer
     shown after a shorter new one.
-  * A yes that debconf holds is used only with our record of the licence texts
-    and files it was given to. Without the record, as after an acceptance
-    from before it whose program was purged, or a yes written there by hand,
-    the licence is asked for once.
+  * With a person present, a yes without a record or matching terms
+    prompts once. With nobody to answer, a yes alone grants no consent.
 
 -------------------------------------------------------------------------------
   Version 20261229.1~sparky9~0 (2026-12-29)
@@ -18,8 +27,9 @@
     digest of the licence texts and of the files it was given to (name,
     address, bytes, SHA-256); an update that changes neither asks nothing,
     fetches nothing and no longer ends with the package half configured when
-    nobody is there to answer. A preseeded answer is not overwritten.
-  * Asked again: other licence texts or files, no yes, dpkg-reconfigure.
+    nobody is there to answer.
+  * A change of terms or files requires fresh consent. With no yes,
+    or on an explicit reconfiguration, the installer requests an answer.
     A model installed before consent was recorded counts as accepted when its
     receipt matches the version it came from and its files are whole.
   * New terms refused, or not answered, at an update: the model installed

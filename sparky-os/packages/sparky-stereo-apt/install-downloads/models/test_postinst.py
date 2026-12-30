@@ -196,7 +196,7 @@ class Postinst(unittest.TestCase):
     def test_first_install_accepted(self):
         self.accepted();self.assertEqual(self.stored(),'true');self.assertEqual(self.record()['accepted']['files'][0][0],'model.bin')
     def test_a_licence_in_parts_is_asked_whole_before_the_question(self):
-        self.templates('First part of our terms.','Second part of our terms.','Third part of our terms.')
+        self.templates('First part of our terms.','   Second part of our terms.','Third part of our terms.')
         for _ in range(2):
             text,asked=self.configure(answer='false',ok=False);self.assertEqual(asked,['licence','licence-2','licence-3','consent'])
             for tag,word in (('licence','First'),('licence-2','Second'),('licence-3','Third')):self.assertIn(word+' part of our terms.',' '.join(self.shown[NAME+'/'+tag]))
@@ -237,6 +237,7 @@ class Postinst(unittest.TestCase):
         for part in ('the new licence terms were not accepted','stays as it is','sudo dpkg-reconfigure '+NAME):
             self.assertNotIn(part,self.said);self.assertIn(part,' '.join(' '.join(v) for k,v in self.shown.items() if k.endswith('/kept')))
         self.assertEqual((ROOT/'model.bin').read_bytes(),BODY);self.assertEqual(self.stored(),'false')
+        self.prepare()  # a yes alone cannot undo the recorded refusal
         self.profile('3',b'Other fixture terms.\n');text,asked=self.configure('2',answer='true');self.assertEqual(asked,['licence','consent']);self.assertNotIn('refused',self.record())
     def test_other_terms_with_nobody_to_answer_keep_the_model(self):
         self.accepted();self.profile('2',b'Other fixture terms.\n')
