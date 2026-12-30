@@ -1,22 +1,34 @@
 The two base configurations in this directory are Debian's own, byte for byte, unpacked from the Debian package
-linux-config-7.3 7.3.6-1 (the amd64 file of that source package):
+linux-config-7.4 7.4-1~exp1 (the amd64 file of that source package).
 
-  debian-7.3.6-amd64.config      = usr/src/linux-config-7.3/config.amd64_none_amd64.xz      (baseline and v3 flavours)
-      xz sha256 29e498cdd349835a18813bb6156c946d4a03e080f1e5dd9d871614a4807e577d
-      sha256    d51150c9e9980c62ce18432b569d19013c8994544b0a31f1b5f53bb31fabfa8b
-  debian-7.3.6-rt-amd64.config   = usr/src/linux-config-7.3/config.amd64_none_rt-amd64.xz   (rt flavour)
-      xz sha256 7934e1f90ce5506b1a6d5cf3d51342a26bab1aba31134fe1528181e2ecb562dc
-      sha256    8c35d0ade8807a10201e03783a82f97bf00c7fd7e5897a53ea8011d287df2467
+  debian-7.4-amd64.config      = usr/src/linux-config-7.4/config.amd64_none_amd64.xz      (baseline and v3 flavours)
+      xz sha256 43fb2a90ddec7813ef974f50ace1ab58e15c2886300daf4f23d6261a4196e9c5
+      sha256    683d0afdf5ef46db8600e46e9847eee67c6eaf3190ea9146badde23bc7554286
+  debian-7.4-rt-amd64.config   = usr/src/linux-config-7.4/config.amd64_none_rt-amd64.xz   (rt flavour)
+      xz sha256 50ab7db963de76820aa7239740057d32d891d0699af9462ab94f627cfd5fc8a5
+      sha256    8da2126db5a0547542ea93169c1c8fa3d01bed388d77c5574f3466b49ede6f01
 
-  package   pool/main/l/linux/linux-config-7.3_7.3.6-1_amd64.deb   (Debian forky/testing on 2026-12-03: InRelease of
-            2026-12-03 20:27:56 UTC, signed by the archive keys 4CB50190207B4758A3F73A796ED0E7B82643E131 and
-            B8E5F13176D2A7A75220028078DBA3BC47EF2265; Packages.xz and the package checked against it)
-  sha256    c051ac732139fdb98984e6724146e65aa5e83ba7f41e19f2a66dd4a0de9a7922
-  source    Debian kernel team, https://salsa.debian.org/kernel-team/linux (tag debian/7.3.6-1), GPL-2.0
-  Debian's debian/config is the same in 7.3.7-1 (unstable, 2026-12-03); its only change since 7.3.4-1 is
-  CONFIG_SERIAL_8250_HUB6 m -> y (7.3.6-1).
+  package   pool/main/l/linux/linux-config-7.4_7.4-1~exp1_amd64.deb   (Debian experimental: InRelease of
+            2026-12-25 02:29:30 UTC, signed by the archive keys 4CB50190207B4758A3F73A796ED0E7B82643E131 and
+            B8E5F13176D2A7A75220028078DBA3BC47EF2265; Packages.xz sha256 1dd0a8e63e63ed3eba8ecadae9a9a3af023681cb52893e5d41435679df7f73ce
+            and the package checked against them)
+  sha256    a9969ba4867594cc826d3f568b29eb1d44ca16a292b6182b55d1b1fff7715d49
+  source    Debian kernel team, https://salsa.debian.org/kernel-team/linux (tag debian/7.4-1_exp1), GPL-2.0
+  Against 7.4~rc6-1~exp1, amd64 and rt-amd64 alike: the coreboot drivers are back (COREBOOT_FIRMWARE=y; COREBOOT_TABLE, COREBOOT_FRAMEBUFFER,
+  COREBOOT_MEMCONSOLE, GOOGLE_SMI and GOOGLE_VPD m; Tim Pambor, Debian #1157585: the options of drivers/firmware/google were renamed in 7.4 and the
+  configuration had lost them), DELL_UART_BACKLIGHT and INTEL_CHTDC_TI_PWRBTN off -> m, DMABUF_HEAPS_SYSTEM_CC_SHARED off -> y, and one compiler
+  probe more (CC_OPT_WNO_UNSEQUENCED_VOLATILE).
 
-History: build 19 (ORDER 606) moves to linux-config-7.3 7.3.6-1, the configuration Debian builds 7.3 with in testing.
+History: 7.4~rc6-1~exp1 (tag debian/7.4_rc6-1_exp1, package sha256 a2482016c1e092356ac6eb3c16de9eb1fb1d9a1a0611bc7998c3dbfb41ae33cf) against 7.4~rc4-1~exp1,
+  amd64: 1 option new (CC_OPT_WNO_CONSTANT_LOGICAL_OPERAND), 2 gone (PHY_GOOGLE_USB, VME_BUS, both off before), none changed; rt-amd64: the same and
+  DRM_AST_DISABLE_WRITECOMBINE new, off.
+History: the port to 7.4 started on linux-config-7.4 7.4~rc4-1~exp1 (tag debian/7.4_rc4-1_exp1, package sha256 53df40af6726b848f16c996351aae7ec450dac313d36832ac83855091e3f02f9).
+  Against linux-config-7.3 7.3.6-1, amd64: 98 options new (50 of them on), 42 gone, 3 changed (ANDROID_BINDER_IPC_RUST
+  n -> m, DRM_PANEL y -> m, SND_HDA_SCODEC_TAS2781_SPI n -> m); rt-amd64: 97 new, 42 gone, the same 3 changed.
+History: build 19 moves to linux-config-7.3 7.3.6-1, the configuration Debian builds 7.3 with in testing.
+  debian-7.3.6-amd64.config      xz sha256 29e498cdd349835a18813bb6156c946d4a03e080f1e5dd9d871614a4807e577d, sha256 d51150c9e9980c62ce18432b569d19013c8994544b0a31f1b5f53bb31fabfa8b
+  debian-7.3.6-rt-amd64.config   xz sha256 7934e1f90ce5506b1a6d5cf3d51342a26bab1aba31134fe1528181e2ecb562dc, sha256 8c35d0ade8807a10201e03783a82f97bf00c7fd7e5897a53ea8011d287df2467
+  package pool/main/l/linux/linux-config-7.3_7.3.6-1_amd64.deb, sha256 c051ac732139fdb98984e6724146e65aa5e83ba7f41e19f2a66dd4a0de9a7922 (tag debian/7.3.6-1)
 Builds 11 to 18 used linux-config-7.2 7.2.11-1 (testing had no 7.3 configuration until after build 18):
   debian-7.2.11-amd64.config      xz sha256 05e8040e58c193b8a537081929b33102c2594dced9dd6e0562bf0bf3d5f967f1, sha256 34b952865cf82ade4190a65b2fd5311a6ab002fd7260a9a12bff551e82a6ff4e
   debian-7.2.11-rt-amd64.config   xz sha256 7a9fc90c7322254c55a2bbb0b043843322a411bbc618a4221d37801ea86b6d9b, sha256 4a82f072bb270101f3e6be1b03b51d2f24bb21ce6a6a1c7d051dd93809c336e7
@@ -28,3 +40,5 @@ Build 10 and earlier used linux-config-7.2 7.2.9-1 (xz sha256 247d3e6a63e853d874
 To move to a newer Debian configuration: unpack the new linux-config-7.x package, replace the two files, run
 kernel/tests/config-proof.sh for every flavour, and read the table it prints (options that stopped holding, options gone
 from the tree, new defaults).
+Then run kernel/tests/gone-options.py OLD.config NEW.config TREE on the final configurations of the last published build and of
+the new one: an option that was renamed, or whose driver was replaced by another one, is off without any message.

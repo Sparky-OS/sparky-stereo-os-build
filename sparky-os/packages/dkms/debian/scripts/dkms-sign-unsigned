@@ -112,7 +112,7 @@ signature_needed() {
 	return 1
 }
 
-# dkms's own running_in_chroot (dkms 3.4.4, dkms.in), unchanged: a port of the Linux part of Debian's ischroot.
+# dkms's own running_in_chroot (dkms 3.5.2, dkms.in), unchanged: a port of the Linux part of Debian's ischroot.
 # dkms signs nothing in a chroot unless try_sign_modules is "true".
 running_in_chroot() {
 	# shellcheck disable=SC2076
@@ -291,7 +291,7 @@ kernel_files() {
 
 # Whether kernel $1's boot image holds an older copy of one of the files $2...: initramfs-tools' hooks copy modules into
 # it (sparky-stereo-boot's NVIDIA hook, zfs-initramfs, /etc/initramfs-tools/modules), and dkms writes no boot image
-# (dkms 3.4.4 never runs update-initramfs), so a copy made before the module was signed stays unsigned there, and
+# (dkms 3.5.2 never runs update-initramfs), so a copy made before the module was signed stays unsigned there, and
 # Secure Boot refuses it while the machine starts. The image is listed (lsinitramfs) only when one of the files is
 # newer than it.
 boot_image_stale() {

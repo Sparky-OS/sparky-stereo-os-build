@@ -22,4 +22,10 @@ licensed as NVIDIA's copyright file says ("Except where noted otherwise, the
 individual kernel module source files (but not the blobs) are licensed as MIT
 (aka Expat)"), each with its notice; see debian/copyright.
 
-No patch: the tree builds on the edition's 7.3 kernels as NVIDIA ships it.
+One patch, to the kernel interface files only: NVIDIA's tree as shipped builds
+on the edition's 7.3 kernels and not on Linux 7.4. debian/patches/0001 is the
+one CachyOS carries for this driver, by Peter Jung: NVIDIA's own 7.4 forms from
+its open modules, with the conftest.sh checks that choose them. A later
+kernel is met the same way: list every error with "make -k", take the form
+from the newest tag of NVIDIA/open-gpu-kernel-modules, and compare the macros
+in conftest/*.h with that version's.

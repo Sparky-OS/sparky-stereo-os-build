@@ -1,3 +1,20 @@
+scx-scheds (1.1.5+ds-1+sparky1) unstable; urgency=medium
+
+  * New upstream version 1.1.5 (commit 9e28779f6560, 2026-11-24, signed by Andrea Righi with key
+    EE2B8DAB1F6D1AA9DD1A4475AD851C1B71DF8FBF), its crates vendored by cargo vendor --locked as before.
+  * New schedulers: scx_panda, and scx_tickless in its new experimental place. Upstream removed scx_rustland with its framework.
+  * scx_reevdf, scx_rburst, scx_rlocal and scx_rvtime are not built: their BPF side is Rust and needs bpf-linker, which Debian does not have;
+    without it upstream's build gives programs that refuse to start.
+  * scxcli and scxtui are upstream's new tools for choosing a scheduler; the package installs the catalogue and the polkit policy that upstream's
+    own install step installs with them, and Recommends pkexec for scxcli. The service stays off until it is enabled.
+  * The polkit policy is upstream's, unchanged: the person at the machine, in the active local session, may start a scheduler with the
+    catalogue's settings and stop it without a password; options of one's own and changes to the catalogue ask for an administrator's
+    password, and from any other session so do starting and stopping.
+  * /usr/bin/scxtui comes from here: upstream moved the program from scx-loader to this source, where it manages scx.service instead of the
+    loader. Breaks and Replaces the scx-tools that still had it.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Thu, 24 Dec 2026 12:00:00 -0300
+
 scx-scheds (1.1.4+ds-1+sparky1) unstable; urgency=medium
 
   * sched_ext schedulers for the edition: sched-ext/scx at the tag v1.1.4 (commit

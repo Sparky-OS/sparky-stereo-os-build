@@ -11,13 +11,13 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 REPRO=$HERE/../../repo/reproducible.py
 SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(python3 "$REPRO" epoch "$HERE")}
 export SOURCE_DATE_EPOCH
-: "${ORIG:?published cachyos-ananicy-rules_1.1.49.orig.tar.xz}"
+: "${ORIG:?published cachyos-ananicy-rules_1.1.50.orig.tar.xz}"
 : "${WORK:?empty build directory}"
 mkdir -p "$WORK"
 [ -z "$(ls -A "$WORK")" ] || { echo "$WORK is not empty" >&2; exit 1; }
-cp "$ORIG" "$WORK/cachyos-ananicy-rules_1.1.49.orig.tar.xz"
+cp "$ORIG" "$WORK/cachyos-ananicy-rules_1.1.50.orig.tar.xz"
 tar -xf "$ORIG" -C "$WORK"
-SOURCE=$WORK/cachyos-ananicy-rules-1.1.49
+SOURCE=$WORK/cachyos-ananicy-rules-1.1.50
 [ -d "$SOURCE" ]
 # The orig archive has no Debian packaging; this recipe owns it.
 python3 "$HERE/../../../tools/copy-recipe.py" "$HERE/debian" "$SOURCE/debian"

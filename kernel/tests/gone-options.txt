@@ -1,0 +1,38 @@
+# gone-options.txt: options that left the kernel tree, read by gone-options.py. One per line: OPTION SUCCESSOR REASON.
+# SUCCESSOR is the option that does the same work now and has to be on; "-" means none is needed, and REASON says why. An option without a
+# line here fails the check: before adding one, read the commit that removed it (its message says whether another driver took its place).
+# An option that was built in and is a module now has a line too: OPTION, the option that is the module (itself when the name stayed), and what
+# loads the module. For a driver of the early start, read the file list of a default boot image (lsinitramfs) before adding one.
+#
+# Left between 7.3 and 7.4: drivers and functions.
+ANDROID_BINDER_IPC ANDROID_BINDER_IPC_RUST fd2bc059ed46 removed the C driver; the Rust driver has the same devices
+ANDROID_BINDERFS ANDROID_BINDER_IPC_RUST binderfs is part of the Rust driver
+RTL8723BS RTW88_8723BS c520f3af7d removed the staging driver; rtw88 drives the same SDIO card and is not switched on by itself
+DEBUG_WX CHECK_WX 2e83e2ce34ff renamed the check for writable and executable mappings
+KVM_GENERIC_MEMORY_ATTRIBUTES KVM_VM_MEMORY_ATTRIBUTES the memory attributes of a virtual machine under their new name
+BFS_FS - e36781a626b2 removed the SCO boot file system; no other driver reads it
+LLC2 - 003f21868b2b moved the 802.2 type 2 sockets out of the tree
+MMC_VUB300 - ddcec9ed9f24 removed the driver of an obsolete USB to SDIO adapter
+MOXA_INTELLIO - de7f683ff9e0 removed the driver of ISA and PCI multiport serial cards
+TEST_BPF - 4532e525b2 removed the test module; its instruction tests are in the BPF self-tests, its segmentation tests in KUnit
+#
+# Left between 7.3 and 7.4: symbols without a prompt, which only told other code what the architecture or the compiler has.
+ARCH_HAS_DEBUG_WX ARCH_HAS_CHECK_WX renamed with CHECK_WX
+ARCH_SUPPORTS_PER_VMA_LOCK - lock_vma_under_rcu() is built without a condition
+PER_VMA_LOCK - lock_vma_under_rcu() is built without a condition
+ARCH_WANT_HUGETLB_VMEMMAP_PREINIT - the early vmemmap set-up of huge pages is gone from mm/
+SPARSEMEM_VMEMMAP_PREINIT - the early vmemmap set-up of huge pages is gone from mm/
+HAVE_KVM_MSI - the x86 header says it now (__KVM_HAVE_MSI)
+HAVE_KVM_NO_POLL - the x86 header says it now (__KVM_HAVE_NO_POLL)
+HAVE_KVM_READONLY_MEM - the x86 header says it now (__KVM_HAVE_READONLY_MEM)
+KVM_MMIO - coalesced_mmio.o is built without a condition
+HAVE_PREEMPT_DYNAMIC PREEMPT_DYNAMIC the option no longer asks the architecture for it
+HAVE_PREEMPT_DYNAMIC_CALL PREEMPT_DYNAMIC the option no longer asks the architecture for it
+MMU_GATHER_TABLE_FREE - mm/mmu_gather.c frees page tables this way without a condition
+MMU_GATHER_RCU_TABLE_FREE - mm/mmu_gather.c frees page tables this way without a condition
+RUSTC_HAS_SPAN_FILE - a compiler probe that rust/ no longer makes
+#
+# Built in with 7.3, a module with 7.4.
+GOOGLE_COREBOOT_TABLE COREBOOT_TABLE Debian's value; coreboot_table.ko comes into the boot image as the framebuffer module's dependency with initramfs-tools, by name with dracut
+GOOGLE_FRAMEBUFFER_COREBOOT COREBOOT_FRAMEBUFFER Debian's value; initramfs-tools takes framebuffer-coreboot.ko with MODULES=most (with MODULES=dep only where a device uses it), dracut by sparky-stereo-boot's configuration file; udev loads it by its coreboot alias; simplefb is built in
+DRM_PANEL DRM_PANEL Debian's value; the display drivers that use a panel name the module as their dependency

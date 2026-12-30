@@ -1,0 +1,350 @@
+From: Rob Norris <rob.norris@truenas.com>
+Date: Fri, 3 Jul 2026 14:55:02 +1000
+Subject: Linux: add idmap versions of zfs_zaccess and zfs_zaccess_rwx
+
+The calls from the core to zfs_zaccess() and zfs_zaccess_rwx() are
+always with zfs_init_idmap, so we can make that the "generic" interface
+by having those call extended internal versions that take an idmap arg.
+
+Existing uses in the Linux platform code that use zfs_init_idmap just
+remove that arg, while others that pass down an idmap parameter use the
+_idmap() variants.
+
+Sponsored-by: TrueNAS
+Reviewed-by: Brian Behlendorf <behlendorf1@llnl.gov>
+Signed-off-by: Rob Norris <rob.norris@truenas.com>
+Closes #18736
+
+Origin: backport, https://github.com/openzfs/zfs/commit/3814d2b085d7d567dfd98d2ffc2fe00409cb80c6
+Applied-Upstream: commit:3814d2b085d7d567dfd98d2ffc2fe00409cb80c6
+Last-Update: 2026-12-24
+Comment: On 2.4.5 its hunks take the place of the older Linux and FreeBSD branches around the same calls.
+---
+diff --git a/include/os/linux/zfs/sys/zfs_acl_impl.h b/include/os/linux/zfs/sys/zfs_acl_impl.h
+index 6293c2b2f..1a297a968 100644
+--- a/include/os/linux/zfs/sys/zfs_acl_impl.h
++++ b/include/os/linux/zfs/sys/zfs_acl_impl.h
+@@ -42,6 +42,9 @@ boolean_t zfs_acl_ids_overquota(struct zfsvfs *, zfs_acl_ids_t *, uint64_t);
+ int zfs_fastaccesschk_execute(struct znode *, cred_t *);
+ int zfs_zaccess_unix(void *, int, cred_t *);
+ int zfs_acl_chmod_setattr(struct znode *, zfs_acl_t **, uint64_t);
++int zfs_zaccess_idmap(struct znode *, int, int, boolean_t, cred_t *,
++    zidmap_t *);
++int zfs_zaccess_rwx_idmap(struct znode *, mode_t, int, cred_t *, zidmap_t *);
+ int zfs_zaccess_delete(struct znode *, struct znode *, cred_t *, zidmap_t *);
+ int zfs_zaccess_rename(struct znode *, struct znode *,
+     struct znode *, struct znode *, cred_t *cr, zidmap_t *mnt_ns);
+diff --git a/include/sys/zfs_acl.h b/include/sys/zfs_acl.h
+index bec1424cb..a6800084b 100644
+--- a/include/sys/zfs_acl.h
++++ b/include/sys/zfs_acl.h
+@@ -211,9 +211,8 @@ struct zfsvfs;
+ /* Platform-specific implementations called by core. */
+ int zfs_getacl(struct znode *, vsecattr_t *, boolean_t, cred_t *);
+ int zfs_setacl(struct znode *, vsecattr_t *, boolean_t, cred_t *);
+-int zfs_zaccess(struct znode *, int, int, boolean_t, cred_t *,
+-    zidmap_t *);
+-int zfs_zaccess_rwx(struct znode *, mode_t, int, cred_t *, zidmap_t *);
++int zfs_zaccess(struct znode *, int, int, boolean_t, cred_t *);
++int zfs_zaccess_rwx(struct znode *, mode_t, int, cred_t *);
+ uint64_t zfs_external_acl(struct znode *);
+ void zfs_acl_xform(struct znode *, zfs_acl_t *, cred_t *);
+ void zfs_acl_data_locator(void **, uint32_t *, uint32_t, boolean_t, void *);
+diff --git a/module/os/linux/zfs/zfs_acl.c b/module/os/linux/zfs/zfs_acl.c
+index 8b1b4a0d7..1b26e834d 100644
+--- a/module/os/linux/zfs/zfs_acl.c
++++ b/module/os/linux/zfs/zfs_acl.c
+@@ -23,6 +23,7 @@
+  * Copyright (c) 2005, 2010, Oracle and/or its affiliates. All rights reserved.
+  * Copyright (c) 2013 by Delphix. All rights reserved.
+  * Copyright 2014 Nexenta Systems, Inc.  All rights reserved.
++ * Copyright (c) 2026, TrueNAS.
+  */
+ 
+ 
+@@ -1980,8 +1981,7 @@ zfs_getacl(znode_t *zp, vsecattr_t *vsecp, boolean_t skipaclchk, cred_t *cr)
+ 	if (mask == 0)
+ 		return (SET_ERROR(ENOSYS));
+ 
+-	if ((error = zfs_zaccess(zp, ACE_READ_ACL, 0, skipaclchk, cr,
+-	    zfs_init_idmap)))
++	if ((error = zfs_zaccess(zp, ACE_READ_ACL, 0, skipaclchk, cr)))
+ 		return (error);
+ 
+ 	mutex_enter(&zp->z_acl_lock);
+@@ -2140,8 +2140,7 @@ zfs_setacl(znode_t *zp, vsecattr_t *vsecp, boolean_t skipaclchk, cred_t *cr)
+ 	if (zp->z_pflags & ZFS_IMMUTABLE)
+ 		return (SET_ERROR(EPERM));
+ 
+-	if ((error = zfs_zaccess(zp, ACE_WRITE_ACL, 0, skipaclchk, cr,
+-	    zfs_init_idmap)))
++	if ((error = zfs_zaccess(zp, ACE_WRITE_ACL, 0, skipaclchk, cr)))
+ 		return (error);
+ 
+ 	error = zfs_vsec_2_aclp(zfsvfs, ZTOI(zp)->i_mode, vsecp, cr, &fuidp,
+@@ -2589,8 +2588,7 @@ slow:
+ 	DTRACE_PROBE(zfs__fastpath__execute__access__miss);
+ 	if ((error = zfs_enter(ZTOZSB(zdp), FTAG)) != 0)
+ 		return (error);
+-	error = zfs_zaccess(zdp, ACE_EXECUTE, 0, B_FALSE, cr,
+-	    zfs_init_idmap);
++	error = zfs_zaccess(zdp, ACE_EXECUTE, 0, B_FALSE, cr);
+ 	zfs_exit(ZTOZSB(zdp), FTAG);
+ 	return (error);
+ }
+@@ -2602,8 +2600,8 @@ slow:
+  * can define any form of access.
+  */
+ int
+-zfs_zaccess(znode_t *zp, int mode, int flags, boolean_t skipaclchk, cred_t *cr,
+-    zidmap_t *mnt_ns)
++zfs_zaccess_idmap(znode_t *zp, int mode, int flags, boolean_t skipaclchk,
++    cred_t *cr, zidmap_t *mnt_ns)
+ {
+ 	uint32_t	working_mode;
+ 	int		error;
+@@ -2746,16 +2744,30 @@ zfs_zaccess(znode_t *zp, int mode, int flags, boolean_t skipaclchk, cred_t *cr,
+ 	return (error);
+ }
+ 
++int
++zfs_zaccess(znode_t *zp, int mode, int flags, boolean_t skipaclchk,
++    cred_t *cr)
++{
++	return (zfs_zaccess_idmap(zp, mode, flags, skipaclchk, cr,
++	    zfs_init_idmap));
++}
++
+ /*
+  * Translate traditional unix S_IRUSR/S_IWUSR/S_IXUSR mode into
+  * NFSv4-style ZFS ACL format and call zfs_zaccess()
+  */
+ int
+-zfs_zaccess_rwx(znode_t *zp, mode_t mode, int flags, cred_t *cr,
++zfs_zaccess_rwx_idmap(znode_t *zp, mode_t mode, int flags, cred_t *cr,
+     zidmap_t *mnt_ns)
+ {
+-	return (zfs_zaccess(zp, zfs_unix_to_v4(mode >> 6), flags, B_FALSE, cr,
+-	    mnt_ns));
++	return (zfs_zaccess_idmap(zp, zfs_unix_to_v4(mode >> 6), flags,
++	    B_FALSE, cr, mnt_ns));
++}
++
++int
++zfs_zaccess_rwx(znode_t *zp, mode_t mode, int flags, cred_t *cr)
++{
++	return (zfs_zaccess_rwx_idmap(zp, mode, flags, cr, zfs_init_idmap));
+ }
+ 
+ /*
+@@ -2766,7 +2778,7 @@ zfs_zaccess_unix(void *zp, int mode, cred_t *cr)
+ {
+ 	int v4_mode = zfs_unix_to_v4(mode >> 6);
+ 
+-	return (zfs_zaccess(zp, v4_mode, 0, B_FALSE, cr, zfs_init_idmap));
++	return (zfs_zaccess(zp, v4_mode, 0, B_FALSE, cr));
+ }
+ 
+ /* See zfs_zaccess_delete() */
+@@ -3010,7 +3022,7 @@ zfs_zaccess_rename(znode_t *sdzp, znode_t *szp, znode_t *tdzp,
+ 	/*
+ 	 * Now check for add permissions
+ 	 */
+-	error = zfs_zaccess(tdzp, add_perm, 0, B_FALSE, cr, mnt_ns);
++	error = zfs_zaccess_idmap(tdzp, add_perm, 0, B_FALSE, cr, mnt_ns);
+ 
+ 	return (error);
+ }
+diff --git a/module/os/linux/zfs/zfs_dir.c b/module/os/linux/zfs/zfs_dir.c
+index 1ee0cf06a..60e60717b 100644
+--- a/module/os/linux/zfs/zfs_dir.c
++++ b/module/os/linux/zfs/zfs_dir.c
+@@ -1284,8 +1284,7 @@ zfs_sticky_remove_access(znode_t *zdp, znode_t *zp, cred_t *cr)
+ 	    cr, ZFS_OWNER);
+ 
+ 	if ((uid = crgetuid(cr)) == downer || uid == fowner ||
+-	    zfs_zaccess(zp, ACE_WRITE_DATA, 0, B_FALSE, cr,
+-	    zfs_init_idmap) == 0)
++	    zfs_zaccess(zp, ACE_WRITE_DATA, 0, B_FALSE, cr) == 0)
+ 		return (0);
+ 	else
+ 		return (secpolicy_vnode_remove(cr));
+diff --git a/module/os/linux/zfs/zfs_vnops_os.c b/module/os/linux/zfs/zfs_vnops_os.c
+index d772e7eaa..2c9363b5d 100644
+--- a/module/os/linux/zfs/zfs_vnops_os.c
++++ b/module/os/linux/zfs/zfs_vnops_os.c
+@@ -26,6 +26,7 @@
+  * Copyright (c) 2015 by Chunwei Chen. All rights reserved.
+  * Copyright 2017 Nexenta Systems, Inc.
+  * Copyright (c) 2025, Klara, Inc.
++ * Copyright (c) 2026, TrueNAS.
+  */
+ 
+ /* Portions Copyright 2007 Jeremy Teo */
+@@ -515,8 +516,7 @@ zfs_lookup(znode_t *zdp, char *nm, znode_t **zpp, int flags, cred_t *cr,
+ 		 * Do we have permission to get into attribute directory?
+ 		 */
+ 
+-		if ((error = zfs_zaccess(*zpp, ACE_EXECUTE, 0,
+-		    B_TRUE, cr, zfs_init_idmap))) {
++		if ((error = zfs_zaccess(*zpp, ACE_EXECUTE, 0, B_TRUE, cr))) {
+ 			zrele(*zpp);
+ 			*zpp = NULL;
+ 		}
+@@ -534,8 +534,7 @@ zfs_lookup(znode_t *zdp, char *nm, znode_t **zpp, int flags, cred_t *cr,
+ 	 * Check accessibility of directory.
+ 	 */
+ 
+-	if ((error = zfs_zaccess(zdp, ACE_EXECUTE, 0, B_FALSE, cr,
+-	    zfs_init_idmap))) {
++	if ((error = zfs_zaccess(zdp, ACE_EXECUTE, 0, B_FALSE, cr))) {
+ 		zfs_exit(zfsvfs, FTAG);
+ 		return (error);
+ 	}
+@@ -708,8 +707,8 @@ top:
+ 		 * Create a new file object and update the directory
+ 		 * to reference it.
+ 		 */
+-		if ((error = zfs_zaccess(dzp, ACE_ADD_FILE, 0, skip_acl, cr,
+-		    mnt_ns))) {
++		if ((error = zfs_zaccess_idmap(dzp, ACE_ADD_FILE, 0, skip_acl,
++		    cr, mnt_ns))) {
+ 			if (have_acl)
+ 				zfs_acl_ids_free(&acl_ids);
+ 			goto out;
+@@ -821,8 +820,8 @@ top:
+ 		/*
+ 		 * Verify requested access to file.
+ 		 */
+-		if (mode && (error = zfs_zaccess_rwx(zp, mode, aflags, cr,
+-		    mnt_ns))) {
++		if (mode && (error = zfs_zaccess_rwx_idmap(zp, mode, aflags,
++		    cr, mnt_ns))) {
+ 			goto out;
+ 		}
+ 
+@@ -914,7 +913,8 @@ top:
+ 	 * Create a new file object and update the directory
+ 	 * to reference it.
+ 	 */
+-	if ((error = zfs_zaccess(dzp, ACE_ADD_FILE, 0, B_FALSE, cr, mnt_ns))) {
++	if ((error = zfs_zaccess_idmap(dzp, ACE_ADD_FILE, 0, B_FALSE,
++	    cr, mnt_ns))) {
+ 		if (have_acl)
+ 			zfs_acl_ids_free(&acl_ids);
+ 		goto out;
+@@ -1326,8 +1326,8 @@ top:
+ 		return (error);
+ 	}
+ 
+-	if ((error = zfs_zaccess(dzp, ACE_ADD_SUBDIRECTORY, 0, B_FALSE, cr,
+-	    mnt_ns))) {
++	if ((error = zfs_zaccess_idmap(dzp, ACE_ADD_SUBDIRECTORY, 0, B_FALSE,
++	    cr, mnt_ns))) {
+ 		zfs_acl_ids_free(&acl_ids);
+ 		zfs_dirent_unlock(dl);
+ 		zfs_exit(zfsvfs, FTAG);
+@@ -2081,8 +2081,8 @@ top:
+ 	 */
+ 
+ 	if (mask & ATTR_SIZE) {
+-		err = zfs_zaccess(zp, ACE_WRITE_DATA, 0, skipaclchk, cr,
+-		    mnt_ns);
++		err = zfs_zaccess_idmap(zp, ACE_WRITE_DATA, 0, skipaclchk,
++		    cr, mnt_ns);
+ 		if (err)
+ 			goto out3;
+ 
+@@ -2106,7 +2106,7 @@ top:
+ 	    XVA_ISSET_REQ(xvap, XAT_SPARSE) ||
+ 	    XVA_ISSET_REQ(xvap, XAT_CREATETIME) ||
+ 	    XVA_ISSET_REQ(xvap, XAT_SYSTEM)))) {
+-		need_policy = zfs_zaccess(zp, ACE_WRITE_ATTRIBUTES, 0,
++		need_policy = zfs_zaccess_idmap(zp, ACE_WRITE_ATTRIBUTES, 0,
+ 		    skipaclchk, cr, mnt_ns);
+ 	}
+ 
+@@ -2150,7 +2150,7 @@ top:
+ 		    take_owner && take_group) ||
+ 		    ((idmask == ATTR_UID) && take_owner) ||
+ 		    ((idmask == ATTR_GID) && take_group)) {
+-			if (zfs_zaccess(zp, ACE_WRITE_OWNER, 0,
++			if (zfs_zaccess_idmap(zp, ACE_WRITE_OWNER, 0,
+ 			    skipaclchk, cr, mnt_ns) == 0) {
+ 				/*
+ 				 * Remove setuid/setgid for non-privileged users
+@@ -2264,7 +2264,7 @@ top:
+ 	mutex_exit(&zp->z_lock);
+ 
+ 	if (mask & ATTR_MODE) {
+-		if (zfs_zaccess(zp, ACE_WRITE_ACL, 0, skipaclchk, cr,
++		if (zfs_zaccess_idmap(zp, ACE_WRITE_ACL, 0, skipaclchk, cr,
+ 		    mnt_ns) == 0) {
+ 			err = secpolicy_setid_setsticky_clear(ip, vap,
+ 			    &oldva, cr, mnt_ns, zfs_i_user_ns(ip));
+@@ -3062,7 +3062,8 @@ top:
+ 		/* Match zfs_create(): the whiteout joins its directory. */
+ 		uint64_t wo_projid = zfs_inherit_projid(sdzp);
+ 
+-		error = zfs_zaccess(sdzp, ACE_ADD_FILE, 0, B_FALSE, cr, mnt_ns);
++		error = zfs_zaccess_idmap(sdzp, ACE_ADD_FILE, 0, B_FALSE,
++		    cr, mnt_ns);
+ 		if (error)
+ 			goto out;
+ 
+@@ -3381,7 +3382,8 @@ top:
+ 		return (error);
+ 	}
+ 
+-	if ((error = zfs_zaccess(dzp, ACE_ADD_FILE, 0, B_FALSE, cr, mnt_ns))) {
++	if ((error = zfs_zaccess_idmap(dzp, ACE_ADD_FILE, 0, B_FALSE,
++	    cr, mnt_ns))) {
+ 		zfs_acl_ids_free(&acl_ids);
+ 		zfs_dirent_unlock(dl);
+ 		zfs_exit(zfsvfs, FTAG);
+@@ -3635,8 +3637,7 @@ zfs_link(znode_t *tdzp, znode_t *szp, char *name, cred_t *cr,
+ 		return (SET_ERROR(EPERM));
+ 	}
+ 
+-	if ((error = zfs_zaccess(tdzp, ACE_ADD_FILE, 0, B_FALSE, cr,
+-	    zfs_init_idmap))) {
++	if ((error = zfs_zaccess(tdzp, ACE_ADD_FILE, 0, B_FALSE, cr))) {
+ 		zfs_exit(zfsvfs, FTAG);
+ 		return (error);
+ 	}
+@@ -4380,8 +4381,7 @@ zfs_space(znode_t *zp, int cmd, flock64_t *bfp, int flag,
+ 	 * On Linux we can get here through truncate_range() which
+ 	 * operates directly on inodes, so we need to check access rights.
+ 	 */
+-	if ((error = zfs_zaccess(zp, ACE_WRITE_DATA, 0, B_FALSE, cr,
+-	    zfs_init_idmap))) {
++	if ((error = zfs_zaccess(zp, ACE_WRITE_DATA, 0, B_FALSE, cr))) {
+ 		zfs_exit(zfsvfs, FTAG);
+ 		return (error);
+ 	}
+diff --git a/module/zfs/zfs_vnops.c b/module/zfs/zfs_vnops.c
+index 971d6e47f..45f882336 100644
+--- a/module/zfs/zfs_vnops.c
++++ b/module/zfs/zfs_vnops.c
+@@ -213,19 +213,9 @@ zfs_access(znode_t *zp, int mode, int flag, cred_t *cr)
+ 		return (error);
+ 
+ 	if (flag & V_ACE_MASK)
+-#if defined(__linux__)
+-		error = zfs_zaccess(zp, mode, flag, B_FALSE, cr,
+-		    zfs_init_idmap);
+-#else
+-		error = zfs_zaccess(zp, mode, flag, B_FALSE, cr,
+-		    NULL);
+-#endif
++		error = zfs_zaccess(zp, mode, flag, B_FALSE, cr);
+ 	else
+-#if defined(__linux__)
+-		error = zfs_zaccess_rwx(zp, mode, flag, cr, zfs_init_idmap);
+-#else
+-		error = zfs_zaccess_rwx(zp, mode, flag, cr, NULL);
+-#endif
++		error = zfs_zaccess_rwx(zp, mode, flag, cr);
+ 
+ 	zfs_exit(zfsvfs, FTAG);
+ 	return (error);

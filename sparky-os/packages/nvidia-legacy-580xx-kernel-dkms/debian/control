@@ -13,10 +13,10 @@ Architecture: amd64
 Multi-Arch: foreign
 Pre-Depends: nvidia-installer-cleanup
 Depends: dkms (>= 3.1.8), gcc, nvidia-kernel-support, sparky-stereo-nvidia-legacy-580xx-driver-lock (>= ${source:Version}), ${misc:Depends}
-Recommends: nvidia-driver (= ${binary:Version}) | nvidia-driver-cuda (= ${binary:Version})
+Recommends: nvidia-driver (= ${nvidia:Userspace}) | nvidia-driver-cuda (= ${nvidia:Userspace})
 Conflicts: nvidia-kernel-dkms, nvidia-kernel-open-dkms
 Replaces: nvidia-kernel-dkms
-Provides: nvidia-kernel-dkms (= ${binary:Version}), nvidia-kernel-dkms-any (= ${nvidia:Upstream}), nvidia-kernel-${nvidia:Upstream}
+Provides: nvidia-kernel-dkms (= ${binary:Version}), nvidia-kernel-dkms (= ${nvidia:Userspace-Module}), nvidia-kernel-dkms-any (= ${nvidia:Upstream}), nvidia-kernel-${nvidia:Upstream}
 XB-Original-Maintainer: NVIDIA <cudatools@nvidia.com>
 XB-Bugs: https://github.com/Sparky-OS/sparky-stereo-os/issues
 Description: NVIDIA's 580 kernel modules (DKMS) for Maxwell, Pascal and Volta cards
@@ -26,9 +26,10 @@ Description: NVIDIA's 580 kernel modules (DKMS) for Maxwell, Pascal and Volta ca
  module will be built for your running kernel and automatically rebuilt for
  any new kernel headers that are installed.
  .
- Sparky Stereo OS: NVIDIA's nvidia-kernel-dkms ${nvidia:Version}, unmodified,
- for the cards the edition's open modules (Turing and newer) do not run:
- NVIDIA's 580 branch is the last that supports Maxwell, Pascal and Volta.
+ Sparky Stereo OS: NVIDIA's nvidia-kernel-dkms ${nvidia:Version}, with one patch
+ to its kernel interface files for Linux 7.4, for the cards the edition's
+ open modules (Turing and newer) do not run: NVIDIA's 580 branch is the last
+ that supports Maxwell, Pascal and Volta.
  NVIDIA's display code is closed in this driver, so it has none of the
  edition's HDMI 3D and deep colour patches; Stereo KWin's other outputs
  (anaglyph, interleaved, side by side and top and bottom for screens

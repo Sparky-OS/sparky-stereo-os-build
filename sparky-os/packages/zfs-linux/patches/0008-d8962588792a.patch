@@ -1,0 +1,256 @@
+From: Rob Norris <rob.norris@truenas.com>
+Date: Thu, 9 Jul 2026 10:27:17 +1000
+Subject: zpl_inode: move zpl_set_acl/zpl_get_acl from zpl_xattr
+
+These are inode operations functions, better here than there. This will
+make it easier to clean them up with the rest, and keeps the actual
+implementation functions tidier.
+
+Sponsored-by: TrueNAS
+Reviewed-by: Brian Behlendorf <behlendorf1@llnl.gov>
+Signed-off-by: Rob Norris <rob.norris@truenas.com>
+Closes #18769
+
+Origin: upstream, https://github.com/openzfs/zfs/commit/d8962588792ad2b0fb6991c1f7aa1f8ef3622f92
+Applied-Upstream: commit:d8962588792ad2b0fb6991c1f7aa1f8ef3622f92
+Last-Update: 2026-12-24
+---
+diff --git a/include/os/linux/zfs/sys/zpl.h b/include/os/linux/zfs/sys/zpl.h
+index 8994aab88..9e657d940 100644
+--- a/include/os/linux/zfs/sys/zpl.h
++++ b/include/os/linux/zfs/sys/zpl.h
+@@ -65,25 +65,8 @@ extern int zpl_xattr_security_init(struct inode *ip, struct inode *dip,
+     const struct qstr *qstr);
+ 
+ #if defined(CONFIG_FS_POSIX_ACL)
+-
+-#if defined(HAVE_SET_ACL_IDMAP_DENTRY)
+-extern int zpl_set_acl(struct mnt_idmap *idmap, struct dentry *dentry,
+-    struct posix_acl *acl, int type);
+-#elif defined(HAVE_SET_ACL_USERNS)
+-extern int zpl_set_acl(struct user_namespace *userns, struct inode *ip,
+-    struct posix_acl *acl, int type);
+-#elif defined(HAVE_SET_ACL_USERNS_DENTRY_ARG2)
+-extern int zpl_set_acl(struct user_namespace *userns, struct dentry *dentry,
+-    struct posix_acl *acl, int type);
+-#else
+-extern int zpl_set_acl(struct inode *ip, struct posix_acl *acl, int type);
+-#endif /* HAVE_SET_ACL_USERNS */
+-
+-#if defined(HAVE_GET_ACL_RCU) || defined(HAVE_GET_INODE_ACL)
+-extern struct posix_acl *zpl_get_acl(struct inode *ip, int type, bool rcu);
+-#elif defined(HAVE_GET_ACL)
+-extern struct posix_acl *zpl_get_acl(struct inode *ip, int type);
+-#endif
++extern int zpl_set_posix_acl(struct inode *ip, struct posix_acl *acl, int type);
++extern struct posix_acl *zpl_get_posix_acl(struct inode *ip, int type);
+ extern int zpl_init_acl(struct inode *ip, struct inode *dir);
+ extern int zpl_chmod_acl(struct inode *ip);
+ #else
+diff --git a/module/os/linux/zfs/zpl_inode.c b/module/os/linux/zfs/zpl_inode.c
+index f06e92d89..5840a93cd 100644
+--- a/module/os/linux/zfs/zpl_inode.c
++++ b/module/os/linux/zfs/zpl_inode.c
+@@ -831,6 +831,48 @@ out:
+ 	return (error);
+ }
+ 
++static int
++#ifdef HAVE_SET_ACL_USERNS
++zpl_set_acl(struct user_namespace *userns, struct inode *ip,
++    struct posix_acl *acl, int type)
++#elif defined(HAVE_SET_ACL_IDMAP_DENTRY)
++zpl_set_acl(struct mnt_idmap *userns, struct dentry *dentry,
++    struct posix_acl *acl, int type)
++#elif defined(HAVE_SET_ACL_USERNS_DENTRY_ARG2)
++zpl_set_acl(struct user_namespace *userns, struct dentry *dentry,
++    struct posix_acl *acl, int type)
++#else
++zpl_set_acl(struct inode *ip, struct posix_acl *acl, int type)
++#endif /* HAVE_SET_ACL_USERNS */
++{
++#ifdef HAVE_SET_ACL_USERNS_DENTRY_ARG2
++	return (zpl_set_posix_acl(d_inode(dentry), acl, type));
++#elif defined(HAVE_SET_ACL_IDMAP_DENTRY)
++	return (zpl_set_posix_acl(d_inode(dentry), acl, type));
++#else
++	return (zpl_set_posix_acl(ip, acl, type));
++#endif /* HAVE_SET_ACL_USERNS_DENTRY_ARG2 */
++}
++
++#if defined(HAVE_GET_ACL_RCU) || defined(HAVE_GET_INODE_ACL)
++static struct posix_acl *
++zpl_get_acl(struct inode *ip, int type, bool rcu)
++{
++	if (rcu)
++		return (ERR_PTR(-ECHILD));
++
++	return (zpl_get_posix_acl(ip, type));
++}
++#elif defined(HAVE_GET_ACL)
++static struct posix_acl *
++zpl_get_acl(struct inode *ip, int type)
++{
++	return (zpl_get_posix_acl(ip, type));
++}
++#else
++#error "Unsupported iops->get_acl() implementation"
++#endif /* HAVE_GET_ACL_RCU */
++
+ const struct inode_operations zpl_inode_operations = {
+ 	.setattr	= zpl_setattr,
+ 	.getattr	= zpl_getattr,
+diff --git a/module/os/linux/zfs/zpl_xattr.c b/module/os/linux/zfs/zpl_xattr.c
+index 74c007dd3..080cef271 100644
+--- a/module/os/linux/zfs/zpl_xattr.c
++++ b/module/os/linux/zfs/zpl_xattr.c
+@@ -962,8 +962,8 @@ static xattr_handler_t zpl_xattr_security_handler = {
+  * attribute implemented by filesystems in the kernel." - xattr(7)
+  */
+ #ifdef CONFIG_FS_POSIX_ACL
+-static int
+-zpl_set_acl_impl(struct inode *ip, struct posix_acl *acl, int type)
++int
++zpl_set_posix_acl(struct inode *ip, struct posix_acl *acl, int type)
+ {
+ 	char *name, *value = NULL;
+ 	int error = 0;
+@@ -1036,31 +1036,8 @@ zpl_set_acl_impl(struct inode *ip, struct posix_acl *acl, int type)
+ 	return (error);
+ }
+ 
+-int
+-#ifdef HAVE_SET_ACL_USERNS
+-zpl_set_acl(struct user_namespace *userns, struct inode *ip,
+-    struct posix_acl *acl, int type)
+-#elif defined(HAVE_SET_ACL_IDMAP_DENTRY)
+-zpl_set_acl(struct mnt_idmap *userns, struct dentry *dentry,
+-    struct posix_acl *acl, int type)
+-#elif defined(HAVE_SET_ACL_USERNS_DENTRY_ARG2)
+-zpl_set_acl(struct user_namespace *userns, struct dentry *dentry,
+-    struct posix_acl *acl, int type)
+-#else
+-zpl_set_acl(struct inode *ip, struct posix_acl *acl, int type)
+-#endif /* HAVE_SET_ACL_USERNS */
+-{
+-#ifdef HAVE_SET_ACL_USERNS_DENTRY_ARG2
+-	return (zpl_set_acl_impl(d_inode(dentry), acl, type));
+-#elif defined(HAVE_SET_ACL_IDMAP_DENTRY)
+-	return (zpl_set_acl_impl(d_inode(dentry), acl, type));
+-#else
+-	return (zpl_set_acl_impl(ip, acl, type));
+-#endif /* HAVE_SET_ACL_USERNS_DENTRY_ARG2 */
+-}
+-
+-static struct posix_acl *
+-zpl_get_acl_impl(struct inode *ip, int type)
++struct posix_acl *
++zpl_get_posix_acl(struct inode *ip, int type)
+ {
+ 	struct posix_acl *acl;
+ 	void *value = NULL;
+@@ -1097,25 +1074,6 @@ zpl_get_acl_impl(struct inode *ip, int type)
+ 	return (acl);
+ }
+ 
+-#if defined(HAVE_GET_ACL_RCU) || defined(HAVE_GET_INODE_ACL)
+-struct posix_acl *
+-zpl_get_acl(struct inode *ip, int type, bool rcu)
+-{
+-	if (rcu)
+-		return (ERR_PTR(-ECHILD));
+-
+-	return (zpl_get_acl_impl(ip, type));
+-}
+-#elif defined(HAVE_GET_ACL)
+-struct posix_acl *
+-zpl_get_acl(struct inode *ip, int type)
+-{
+-	return (zpl_get_acl_impl(ip, type));
+-}
+-#else
+-#error "Unsupported iops->get_acl() implementation"
+-#endif /* HAVE_GET_ACL_RCU */
+-
+ int
+ zpl_init_acl(struct inode *ip, struct inode *dir)
+ {
+@@ -1126,7 +1084,7 @@ zpl_init_acl(struct inode *ip, struct inode *dir)
+ 		return (0);
+ 
+ 	if (!S_ISLNK(ip->i_mode)) {
+-		acl = zpl_get_acl_impl(dir, ACL_TYPE_DEFAULT);
++		acl = zpl_get_posix_acl(dir, ACL_TYPE_DEFAULT);
+ 		if (IS_ERR(acl))
+ 			return (PTR_ERR(acl));
+ 		if (!acl) {
+@@ -1141,7 +1099,7 @@ zpl_init_acl(struct inode *ip, struct inode *dir)
+ 		umode_t mode;
+ 
+ 		if (S_ISDIR(ip->i_mode)) {
+-			error = zpl_set_acl_impl(ip, acl, ACL_TYPE_DEFAULT);
++			error = zpl_set_posix_acl(ip, acl, ACL_TYPE_DEFAULT);
+ 			if (error)
+ 				goto out;
+ 		}
+@@ -1152,7 +1110,7 @@ zpl_init_acl(struct inode *ip, struct inode *dir)
+ 			ip->i_mode = ITOZ(ip)->z_mode = mode;
+ 			zfs_mark_inode_dirty(ip);
+ 			if (error > 0) {
+-				error = zpl_set_acl_impl(ip, acl,
++				error = zpl_set_posix_acl(ip, acl,
+ 				    ACL_TYPE_ACCESS);
+ 			}
+ 		}
+@@ -1175,13 +1133,13 @@ zpl_chmod_acl(struct inode *ip)
+ 	if (S_ISLNK(ip->i_mode))
+ 		return (-EOPNOTSUPP);
+ 
+-	acl = zpl_get_acl_impl(ip, ACL_TYPE_ACCESS);
++	acl = zpl_get_posix_acl(ip, ACL_TYPE_ACCESS);
+ 	if (IS_ERR(acl) || !acl)
+ 		return (PTR_ERR(acl));
+ 
+ 	error = __posix_acl_chmod(&acl, GFP_KERNEL, ip->i_mode);
+ 	if (!error)
+-		error = zpl_set_acl_impl(ip, acl, ACL_TYPE_ACCESS);
++		error = zpl_set_posix_acl(ip, acl, ACL_TYPE_ACCESS);
+ 
+ 	zpl_posix_acl_release(acl);
+ 
+@@ -1233,7 +1191,7 @@ __zpl_xattr_acl_get_access(struct inode *ip, const char *name,
+ 	if (ITOZSB(ip)->z_acl_type != ZFS_ACLTYPE_POSIX)
+ 		return (-EOPNOTSUPP);
+ 
+-	acl = zpl_get_acl_impl(ip, type);
++	acl = zpl_get_posix_acl(ip, type);
+ 	if (IS_ERR(acl))
+ 		return (PTR_ERR(acl));
+ 	if (acl == NULL)
+@@ -1257,7 +1215,7 @@ __zpl_xattr_acl_get_default(struct inode *ip, const char *name,
+ 	if (ITOZSB(ip)->z_acl_type != ZFS_ACLTYPE_POSIX)
+ 		return (-EOPNOTSUPP);
+ 
+-	acl = zpl_get_acl_impl(ip, type);
++	acl = zpl_get_posix_acl(ip, type);
+ 	if (IS_ERR(acl))
+ 		return (PTR_ERR(acl));
+ 	if (acl == NULL)
+@@ -1305,7 +1263,7 @@ __zpl_xattr_acl_set_access(zidmap_t *mnt_ns,
+ 	} else {
+ 		acl = NULL;
+ 	}
+-	error = zpl_set_acl_impl(ip, acl, type);
++	error = zpl_set_posix_acl(ip, acl, type);
+ 	zpl_posix_acl_release(acl);
+ 
+ 	return (error);
+@@ -1348,7 +1306,7 @@ __zpl_xattr_acl_set_default(zidmap_t *mnt_ns,
+ 		acl = NULL;
+ 	}
+ 
+-	error = zpl_set_acl_impl(ip, acl, type);
++	error = zpl_set_posix_acl(ip, acl, type);
+ 	zpl_posix_acl_release(acl);
+ 
+ 	return (error);

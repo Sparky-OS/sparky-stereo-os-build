@@ -1,4 +1,9 @@
 -------------------------------------------------------------------------------
+  Version 20261224.1~sparky9~0 (2026-12-24)
+-------------------------------------------------------------------------------
+  * khugepaged/max_ptes_none is no longer set to 409, as CachyOS-Settings removed its thp-shrinker.conf (commit a0b6dc1ee0f9, sigdie, 2026-12-04, #328): Linux 7.4's collapse to sizes below 2 MiB takes only 0 or 511, warns once about any other value and uses 0 for them. The kernel's own value, 511, stays
+
+-------------------------------------------------------------------------------
   Version 20261127.1~sparky9~0 (2026-11-27)
 -------------------------------------------------------------------------------
   * Blacklist automatic snd_pcsp loads so pcspkr can claim the PC Speaker.

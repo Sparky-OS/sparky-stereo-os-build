@@ -1,0 +1,492 @@
+From: Rob Norris <rob.norris@truenas.com>
+Date: Wed, 14 Oct 2026 13:29:54 +1100
+Subject: Linux: pass zidmap_t around as const
+
+Linux 7.4 makes the struct mnt_idmap * const throughout the VFS, as
+there is never a reason to modify it. Since we don't ever modify the
+zidmap_t we derive from mnt_idmap or user_namespace, it's worth also
+making those pointers const throughout the ZPL. There's no change for
+release kernels, and it sidesteps the need for a bunch of casting for
+7.4.
+
+Sponsored-by: TrueNAS
+Reviewed-by: Brian Behlendorf <behlendorf1@llnl.gov>
+Reviewed-by: Tony Hutter <hutter2@llnl.gov>
+Signed-off-by: Rob Norris <rob.norris@truenas.com>
+Closes #19507
+
+Origin: upstream, https://github.com/openzfs/zfs/commit/af02225b305037d1fb3f6dde474f6ef65ba84922
+Applied-Upstream: commit:af02225b305037d1fb3f6dde474f6ef65ba84922
+Last-Update: 2026-12-24
+---
+diff --git a/include/os/linux/kernel/linux/idmap_compat.h b/include/os/linux/kernel/linux/idmap_compat.h
+index 76cd67283..15f152992 100644
+--- a/include/os/linux/kernel/linux/idmap_compat.h
++++ b/include/os/linux/kernel/linux/idmap_compat.h
+@@ -91,13 +91,14 @@ extern zidmap_t *zfs_init_idmap;
+  * This emits a trampoline function for the inode_operations table, with
+  * first arg appropriate to the idmap type, one of:
+  *
++ *   static int zpl_create(const struct mnt_idmap *, [args...])
+  *   static int zpl_create(struct mnt_idmap *, [args...])
+  *   static int zpl_create(struct user_namespace *, [args...])
+  *   static int zpl_create([args...])
+  *
+  * and the header for the implementing function:
+  *
+- * static int __zpl_create(zidmap_t *idmap, struct inode * dir,
++ * static int __zpl_create(const zidmap_t *idmap, struct inode * dir,
+  *   struct dentry * dentry, umode_t mode, bool flag)
+  *
+  * The trampoline function calls the implementing function with the first arg
+@@ -151,9 +152,10 @@ static rty fn(__ZPL_ARGS_##n(__VA_ARGS__))				\
+  * (most of them) to have to silence the compiler warning.
+  */
+ #define	_ZPL_IDMAP_IOP_DEFINE(rty, fn, n, ...)				\
+-static rty __##fn(zidmap_t *idmap, __ZPL_ARGS_##n(__VA_ARGS__));	\
++static rty __##fn(const zidmap_t *idmap, __ZPL_ARGS_##n(__VA_ARGS__));	\
+ _ZPL_IDMAP_IOP_WRAPPER(rty, fn, n, __VA_ARGS__)				\
+-static rty __##fn(zidmap_t *idmap __maybe_unused, __ZPL_ARGS_##n(__VA_ARGS__))
++static rty __##fn(const zidmap_t *idmap __maybe_unused,			\
++    __ZPL_ARGS_##n(__VA_ARGS__))
+ 
+ #define	ZPL_IDMAP_IOP_DEFINE(rty, fn, n, ...)	\
+ 	_ZPL_IDMAP_IOP_DEFINE(rty, fn, n, ##__VA_ARGS__)
+diff --git a/include/os/linux/kernel/linux/vfs_compat.h b/include/os/linux/kernel/linux/vfs_compat.h
+index 9080526ae..e87f900cb 100644
+--- a/include/os/linux/kernel/linux/vfs_compat.h
++++ b/include/os/linux/kernel/linux/vfs_compat.h
+@@ -192,7 +192,7 @@ zpl_is_32bit_api(void)
+ }
+ 
+ static inline void
+-zpl_generic_fillattr(zidmap_t *idmap, u32 request_mask, struct inode *ip,
++zpl_generic_fillattr(const zidmap_t *idmap, u32 request_mask, struct inode *ip,
+     struct kstat *stat)
+ {
+ #if defined(HAVE_IDMAP_MNTIDMAP)
+@@ -212,7 +212,8 @@ zpl_generic_fillattr(zidmap_t *idmap, u32 request_mask, struct inode *ip,
+ }
+ 
+ static inline int
+-zpl_setattr_prepare(zidmap_t *idmap, struct dentry *dentry, struct iattr *ia)
++zpl_setattr_prepare(const zidmap_t *idmap, struct dentry *dentry,
++    struct iattr *ia)
+ {
+ #if defined(HAVE_IDMAP_MNTIDMAP)
+ 	return (setattr_prepare((struct mnt_idmap *)idmap, dentry, ia));
+@@ -225,7 +226,7 @@ zpl_setattr_prepare(zidmap_t *idmap, struct dentry *dentry, struct iattr *ia)
+ }
+ 
+ static inline bool
+-zpl_inode_owner_or_capable(zidmap_t *idmap, struct inode *ip)
++zpl_inode_owner_or_capable(const zidmap_t *idmap, struct inode *ip)
+ {
+ #if defined(HAVE_IDMAP_MNTIDMAP)
+ 	return (inode_owner_or_capable((struct mnt_idmap *)idmap, ip));
+@@ -238,7 +239,7 @@ zpl_inode_owner_or_capable(zidmap_t *idmap, struct inode *ip)
+ }
+ 
+ static inline int
+-zpl_generic_permission(zidmap_t *idmap, struct inode *ip, int mask)
++zpl_generic_permission(const zidmap_t *idmap, struct inode *ip, int mask)
+ {
+ #if defined(HAVE_IDMAP_MNTIDMAP)
+ 	return (generic_permission((struct mnt_idmap *)idmap, ip, mask));
+diff --git a/include/os/linux/spl/sys/cred.h b/include/os/linux/spl/sys/cred.h
+index 85ffa0217..36420ba0e 100644
+--- a/include/os/linux/spl/sys/cred.h
++++ b/include/os/linux/spl/sys/cred.h
+@@ -96,7 +96,7 @@ static inline boolean_t zfs_no_idmapping(struct user_namespace *mnt_userns,
+ 	    mnt_userns == fs_userns);
+ }
+ 
+-static inline uid_t zfs_uid_to_vfsuid(zidmap_t *idmap,
++static inline uid_t zfs_uid_to_vfsuid(const zidmap_t *idmap,
+     struct user_namespace *fs_userns, uid_t uid)
+ {
+ 	struct user_namespace *owner;
+@@ -120,7 +120,7 @@ static inline uid_t zfs_uid_to_vfsuid(zidmap_t *idmap,
+ 	return (__kuid_val(make_kuid(owner, uid)));
+ }
+ 
+-static inline gid_t zfs_gid_to_vfsgid(zidmap_t *idmap,
++static inline gid_t zfs_gid_to_vfsgid(const zidmap_t *idmap,
+     struct user_namespace *fs_userns, gid_t gid)
+ {
+ 	struct user_namespace *owner;
+@@ -144,7 +144,7 @@ static inline gid_t zfs_gid_to_vfsgid(zidmap_t *idmap,
+ 	return (__kgid_val(make_kgid(owner, gid)));
+ }
+ 
+-static inline uid_t zfs_vfsuid_to_uid(zidmap_t *idmap,
++static inline uid_t zfs_vfsuid_to_uid(const zidmap_t *idmap,
+     struct user_namespace *fs_userns, uid_t uid)
+ {
+ 	struct user_namespace *owner;
+@@ -169,7 +169,7 @@ static inline uid_t zfs_vfsuid_to_uid(zidmap_t *idmap,
+ 	return (__kuid_val(make_kuid(fs_userns, uid)));
+ }
+ 
+-static inline gid_t zfs_vfsgid_to_gid(zidmap_t *idmap,
++static inline gid_t zfs_vfsgid_to_gid(const zidmap_t *idmap,
+     struct user_namespace *fs_userns, gid_t gid)
+ {
+ 	struct user_namespace *owner;
+diff --git a/include/os/linux/zfs/sys/policy.h b/include/os/linux/zfs/sys/policy.h
+index 466d83990..45c764015 100644
+--- a/include/os/linux/zfs/sys/policy.h
++++ b/include/os/linux/zfs/sys/policy.h
+@@ -45,13 +45,13 @@ int secpolicy_vnode_create_gid(const cred_t *);
+ int secpolicy_vnode_remove(const cred_t *);
+ int secpolicy_vnode_setdac(const cred_t *, uid_t);
+ int secpolicy_vnode_setid_retain(struct znode *, const cred_t *, boolean_t);
+-int secpolicy_vnode_setids_setgids(const cred_t *, gid_t, zidmap_t *,
++int secpolicy_vnode_setids_setgids(const cred_t *, gid_t, const zidmap_t *,
+     struct user_namespace *);
+ int secpolicy_zinject(const cred_t *);
+ int secpolicy_zfs(const cred_t *);
+ void secpolicy_setid_clear(vattr_t *, cred_t *);
+ int secpolicy_setid_setsticky_clear(struct inode *, vattr_t *,
+-    const vattr_t *, cred_t *, zidmap_t *, struct user_namespace *);
++    const vattr_t *, cred_t *, const zidmap_t *, struct user_namespace *);
+ int secpolicy_xvattr(xvattr_t *, uid_t, cred_t *, mode_t);
+ int secpolicy_vnode_setattr(cred_t *, struct inode *, struct vattr *,
+     const struct vattr *, int, int (void *, int, cred_t *), void *);
+diff --git a/include/os/linux/zfs/sys/zfs_acl_impl.h b/include/os/linux/zfs/sys/zfs_acl_impl.h
+index b1bc61b43..9ceaaab3f 100644
+--- a/include/os/linux/zfs/sys/zfs_acl_impl.h
++++ b/include/os/linux/zfs/sys/zfs_acl_impl.h
+@@ -36,18 +36,20 @@
+  */
+ 
+ int zfs_acl_ids_create(struct znode *, int, vattr_t *,
+-    cred_t *, vsecattr_t *, zfs_acl_ids_t *, zidmap_t *);
++    cred_t *, vsecattr_t *, zfs_acl_ids_t *, const zidmap_t *);
+ void zfs_acl_ids_free(zfs_acl_ids_t *);
+ boolean_t zfs_acl_ids_overquota(struct zfsvfs *, zfs_acl_ids_t *, uint64_t);
+ int zfs_fastaccesschk_execute(struct znode *, cred_t *);
+ int zfs_zaccess_unix(void *, int, cred_t *);
+ int zfs_acl_chmod_setattr(struct znode *, zfs_acl_t **, uint64_t);
+ int zfs_zaccess_idmap(struct znode *, int, int, boolean_t, cred_t *,
+-    zidmap_t *);
+-int zfs_zaccess_rwx_idmap(struct znode *, mode_t, int, cred_t *, zidmap_t *);
+-int zfs_zaccess_delete(struct znode *, struct znode *, cred_t *, zidmap_t *);
++    const zidmap_t *);
++int zfs_zaccess_rwx_idmap(struct znode *, mode_t, int, cred_t *,
++    const zidmap_t *);
++int zfs_zaccess_delete(struct znode *, struct znode *, cred_t *,
++    const zidmap_t *);
+ int zfs_zaccess_rename(struct znode *, struct znode *,
+-    struct znode *, struct znode *, cred_t *cr, zidmap_t *idmap);
++    struct znode *, struct znode *, cred_t *cr, const zidmap_t *idmap);
+ void zfs_acl_free(zfs_acl_t *);
+ int zfs_vsec_2_aclp(struct zfsvfs *, umode_t, vsecattr_t *, cred_t *,
+     struct zfs_fuid_info **, zfs_acl_t **);
+diff --git a/include/os/linux/zfs/sys/zfs_vnops_os.h b/include/os/linux/zfs/sys/zfs_vnops_os.h
+index 37574d42f..effde743e 100644
+--- a/include/os/linux/zfs/sys/zfs_vnops_os.h
++++ b/include/os/linux/zfs/sys/zfs_vnops_os.h
+@@ -57,8 +57,8 @@ extern int zfs_mkdir(znode_t *dzp, char *dirname, vattr_t *vap,
+ extern int zfs_rmdir(znode_t *dzp, char *name, znode_t *cwd,
+     cred_t *cr, int flags);
+ extern int zfs_readdir(struct inode *ip, struct dir_context *ctx, cred_t *cr);
+-extern int zfs_getattr_fast(zidmap_t *, u32 request_mask, struct inode *ip,
+-    struct kstat *sp);
++extern int zfs_getattr_fast(const zidmap_t *, u32 request_mask,
++    struct inode *ip, struct kstat *sp);
+ extern int zfs_setattr(znode_t *zp, vattr_t *vap, int flag, cred_t *cr);
+ extern int zfs_rename(znode_t *sdzp, char *snm, znode_t *tdzp,
+     char *tnm, cred_t *cr, int flags, uint64_t rflags, vattr_t *wo_vap);
+@@ -81,19 +81,21 @@ extern void zfs_zrele_async(znode_t *zp);
+ 
+ extern int zfs_create_idmap(znode_t *dzp, char *name, vattr_t *vap, int excl,
+     int mode, znode_t **zpp, cred_t *cr, int flag, vsecattr_t *vsecp,
+-    zidmap_t *idmap);
++    const zidmap_t *idmap);
+ extern int zfs_tmpfile_idmap(struct inode *dip, vattr_t *vapzfs, int excl,
+     int mode, struct inode **ipp, cred_t *cr, int flag, vsecattr_t *vsecp,
+-    zidmap_t *idmap);
++    const zidmap_t *idmap);
+ extern int zfs_mkdir_idmap(znode_t *dzp, char *dirname, vattr_t *vap,
+-    znode_t **zpp, cred_t *cr, int flags, vsecattr_t *vsecp, zidmap_t *idmap);
++    znode_t **zpp, cred_t *cr, int flags, vsecattr_t *vsecp,
++    const zidmap_t *idmap);
+ extern int zfs_setattr_idmap(znode_t *zp, vattr_t *vap, int flag, cred_t *cr,
+-    zidmap_t *idmap);
++    const zidmap_t *idmap);
+ extern int zfs_rename_idmap(znode_t *sdzp, char *snm, znode_t *tdzp,
+     char *tnm, cred_t *cr, int flags, uint64_t rflags, vattr_t *wo_vap,
+-    zidmap_t *idmap);
++    const zidmap_t *idmap);
+ extern int zfs_symlink_idmap(znode_t *dzp, char *name, vattr_t *vap,
+-    char *link, znode_t **zpp, cred_t *cr, int flags, zidmap_t *idmap);
++    char *link, znode_t **zpp, cred_t *cr, int flags,
++    const zidmap_t *idmap);
+ 
+ #ifdef	__cplusplus
+ }
+diff --git a/include/os/linux/zfs/sys/zpl.h b/include/os/linux/zfs/sys/zpl.h
+index 8508de602..5eda44ba9 100644
+--- a/include/os/linux/zfs/sys/zpl.h
++++ b/include/os/linux/zfs/sys/zpl.h
+@@ -40,7 +40,7 @@
+ 
+ /* zpl_inode.c */
+ extern void zpl_vap_init(vattr_t *vap, struct inode *dir,
+-    umode_t mode, cred_t *cr, zidmap_t *idmap);
++    umode_t mode, cred_t *cr, const zidmap_t *idmap);
+ 
+ extern const struct inode_operations zpl_inode_operations;
+ extern const struct inode_operations zpl_dir_inode_operations;
+diff --git a/module/os/linux/zfs/policy.c b/module/os/linux/zfs/policy.c
+index 41cc00568..90e2bf173 100644
+--- a/module/os/linux/zfs/policy.c
++++ b/module/os/linux/zfs/policy.c
+@@ -216,8 +216,8 @@ secpolicy_vnode_setid_retain(struct znode *zp __maybe_unused, const cred_t *cr,
+  * Determine that subject can set the file setgid flag.
+  */
+ int
+-secpolicy_vnode_setids_setgids(const cred_t *cr, gid_t gid, zidmap_t *idmap,
+-    struct user_namespace *fs_ns)
++secpolicy_vnode_setids_setgids(const cred_t *cr, gid_t gid,
++    const zidmap_t *idmap, struct user_namespace *fs_ns)
+ {
+ 	gid = zfs_gid_to_vfsgid(idmap, fs_ns, gid);
+ #if defined(CONFIG_USER_NS)
+@@ -277,8 +277,8 @@ secpolicy_setid_clear(vattr_t *vap, cred_t *cr)
+  * Determine that subject can set the file setid flags.
+  */
+ static int
+-secpolicy_vnode_setid_modify(const cred_t *cr, uid_t owner, zidmap_t *idmap,
+-    struct user_namespace *fs_ns)
++secpolicy_vnode_setid_modify(const cred_t *cr, uid_t owner,
++    const zidmap_t *idmap, struct user_namespace *fs_ns)
+ {
+ 	owner = zfs_uid_to_vfsuid(idmap, fs_ns, owner);
+ 
+@@ -306,7 +306,7 @@ secpolicy_vnode_stky_modify(const cred_t *cr)
+ 
+ int
+ secpolicy_setid_setsticky_clear(struct inode *ip, vattr_t *vap,
+-    const vattr_t *ovap, cred_t *cr, zidmap_t *idmap,
++    const vattr_t *ovap, cred_t *cr, const zidmap_t *idmap,
+     struct user_namespace *fs_ns)
+ {
+ 	int error;
+diff --git a/module/os/linux/zfs/zfs_acl.c b/module/os/linux/zfs/zfs_acl.c
+index 62276bcc4..c65edc23b 100644
+--- a/module/os/linux/zfs/zfs_acl.c
++++ b/module/os/linux/zfs/zfs_acl.c
+@@ -1803,7 +1803,7 @@ zfs_acl_inherit(zfsvfs_t *zfsvfs, umode_t va_mode, zfs_acl_t *paclp,
+  */
+ int
+ zfs_acl_ids_create(znode_t *dzp, int flag, vattr_t *vap, cred_t *cr,
+-    vsecattr_t *vsecp, zfs_acl_ids_t *acl_ids, zidmap_t *idmap)
++    vsecattr_t *vsecp, zfs_acl_ids_t *acl_ids, const zidmap_t *idmap)
+ {
+ 	int		error;
+ 	zfsvfs_t	*zfsvfs = ZTOZSB(dzp);
+@@ -2285,7 +2285,7 @@ zfs_zaccess_dataset_check(znode_t *zp, uint32_t v4_mode)
+  */
+ static int
+ zfs_zaccess_aces_check(znode_t *zp, uint32_t *working_mode,
+-    boolean_t anyaccess, cred_t *cr, zidmap_t *idmap)
++    boolean_t anyaccess, cred_t *cr, const zidmap_t *idmap)
+ {
+ 	zfsvfs_t	*zfsvfs = ZTOZSB(zp);
+ 	zfs_acl_t	*aclp;
+@@ -2430,7 +2430,7 @@ zfs_zaccess_aces_check(znode_t *zp, uint32_t *working_mode,
+  */
+ static int
+ zfs_zaccess_trivial(znode_t *zp, uint32_t *working_mode, cred_t *cr,
+-    zidmap_t *idmap)
++    const zidmap_t *idmap)
+ {
+ 	int err, mask;
+ 	int unmapped = 0;
+@@ -2455,7 +2455,8 @@ zfs_zaccess_trivial(znode_t *zp, uint32_t *working_mode, cred_t *cr,
+ 
+ static int
+ zfs_zaccess_common(znode_t *zp, uint32_t v4_mode, uint32_t *working_mode,
+-    boolean_t *check_privs, boolean_t skipaclchk, cred_t *cr, zidmap_t *idmap)
++    boolean_t *check_privs, boolean_t skipaclchk, cred_t *cr,
++    const zidmap_t *idmap)
+ {
+ 	zfsvfs_t *zfsvfs = ZTOZSB(zp);
+ 	int err;
+@@ -2512,7 +2513,7 @@ zfs_zaccess_common(znode_t *zp, uint32_t v4_mode, uint32_t *working_mode,
+ 
+ static int
+ zfs_zaccess_append(znode_t *zp, uint32_t *working_mode, boolean_t *check_privs,
+-    cred_t *cr, zidmap_t *idmap)
++    cred_t *cr, const zidmap_t *idmap)
+ {
+ 	if (*working_mode != ACE_WRITE_DATA)
+ 		return (SET_ERROR(EACCES));
+@@ -2596,7 +2597,7 @@ slow:
+  */
+ int
+ zfs_zaccess_idmap(znode_t *zp, int mode, int flags, boolean_t skipaclchk,
+-    cred_t *cr, zidmap_t *idmap)
++    cred_t *cr, const zidmap_t *idmap)
+ {
+ 	uint32_t	working_mode;
+ 	int		error;
+@@ -2753,7 +2754,7 @@ zfs_zaccess(znode_t *zp, int mode, int flags, boolean_t skipaclchk,
+  */
+ int
+ zfs_zaccess_rwx_idmap(znode_t *zp, mode_t mode, int flags, cred_t *cr,
+-    zidmap_t *idmap)
++    const zidmap_t *idmap)
+ {
+ 	return (zfs_zaccess_idmap(zp, zfs_unix_to_v4(mode >> 6), flags,
+ 	    B_FALSE, cr, idmap));
+@@ -2850,7 +2851,7 @@ static const boolean_t zfs_write_implies_delete_child = B_TRUE;
+  * zfs_write_implies_delete_child
+  */
+ int
+-zfs_zaccess_delete(znode_t *dzp, znode_t *zp, cred_t *cr, zidmap_t *idmap)
++zfs_zaccess_delete(znode_t *dzp, znode_t *zp, cred_t *cr, const zidmap_t *idmap)
+ {
+ 	uint32_t wanted_dirperms;
+ 	uint32_t dzp_working_mode = 0;
+@@ -2981,7 +2982,7 @@ zfs_zaccess_delete(znode_t *dzp, znode_t *zp, cred_t *cr, zidmap_t *idmap)
+ 
+ int
+ zfs_zaccess_rename(znode_t *sdzp, znode_t *szp, znode_t *tdzp,
+-    znode_t *tzp, cred_t *cr, zidmap_t *idmap)
++    znode_t *tzp, cred_t *cr, const zidmap_t *idmap)
+ {
+ 	int add_perm;
+ 	int error;
+diff --git a/module/os/linux/zfs/zfs_vnops_os.c b/module/os/linux/zfs/zfs_vnops_os.c
+index 99bb581ee..73e4ad17a 100644
+--- a/module/os/linux/zfs/zfs_vnops_os.c
++++ b/module/os/linux/zfs/zfs_vnops_os.c
+@@ -619,7 +619,7 @@ zfs_get_name(znode_t *dzp, char *name, znode_t *zp)
+ int
+ zfs_create_idmap(znode_t *dzp, char *name, vattr_t *vap, int excl,
+     int mode, znode_t **zpp, cred_t *cr, int flag, vsecattr_t *vsecp,
+-    zidmap_t *idmap)
++    const zidmap_t *idmap)
+ {
+ 	znode_t		*zp;
+ 	zfsvfs_t	*zfsvfs = ZTOZSB(dzp);
+@@ -873,7 +873,7 @@ zfs_create(znode_t *dzp, char *name, vattr_t *vap, int excl,
+ int
+ zfs_tmpfile_idmap(struct inode *dip, vattr_t *vap, int excl,
+     int mode, struct inode **ipp, cred_t *cr, int flag, vsecattr_t *vsecp,
+-    zidmap_t *idmap)
++    const zidmap_t *idmap)
+ {
+ 	(void) excl, (void) mode, (void) flag;
+ 	znode_t		*zp = NULL, *dzp = ITOZ(dip);
+@@ -1262,7 +1262,7 @@ out:
+  */
+ int
+ zfs_mkdir_idmap(znode_t *dzp, char *dirname, vattr_t *vap, znode_t **zpp,
+-    cred_t *cr, int flags, vsecattr_t *vsecp, zidmap_t *idmap)
++    cred_t *cr, int flags, vsecattr_t *vsecp, const zidmap_t *idmap)
+ {
+ 	znode_t		*zp;
+ 	zfsvfs_t	*zfsvfs = ZTOZSB(dzp);
+@@ -1744,7 +1744,7 @@ out:
+  *	RETURN:	0 (always succeeds)
+  */
+ int
+-zfs_getattr_fast(zidmap_t *idmap, u32 request_mask, struct inode *ip,
++zfs_getattr_fast(const zidmap_t *idmap, u32 request_mask, struct inode *ip,
+     struct kstat *sp)
+ {
+ 	znode_t *zp = ITOZ(ip);
+@@ -1949,7 +1949,7 @@ next:
+  */
+ int
+ zfs_setattr_idmap(znode_t *zp, vattr_t *vap, int flags, cred_t *cr,
+-    zidmap_t *idmap)
++    const zidmap_t *idmap)
+ {
+ 	struct inode	*ip;
+ 	zfsvfs_t	*zfsvfs = ZTOZSB(zp);
+@@ -2807,7 +2807,8 @@ zfs_rename_lock(znode_t *szp, znode_t *tdzp, znode_t *sdzp, zfs_zlock_t **zlpp)
+  */
+ int
+ zfs_rename_idmap(znode_t *sdzp, char *snm, znode_t *tdzp, char *tnm,
+-    cred_t *cr, int flags, uint64_t rflags, vattr_t *wo_vap, zidmap_t *idmap)
++    cred_t *cr, int flags, uint64_t rflags, vattr_t *wo_vap,
++    const zidmap_t *idmap)
+ {
+ 	znode_t		*szp, *tzp;
+ 	zfsvfs_t	*zfsvfs = ZTOZSB(sdzp);
+@@ -3354,7 +3355,7 @@ zfs_rename(znode_t *sdzp, char *snm, znode_t *tdzp, char *tnm,
+  */
+ int
+ zfs_symlink_idmap(znode_t *dzp, char *name, vattr_t *vap, char *link,
+-    znode_t **zpp, cred_t *cr, int flags, zidmap_t *idmap)
++    znode_t **zpp, cred_t *cr, int flags, const zidmap_t *idmap)
+ {
+ 	znode_t		*zp;
+ 	zfs_dirlock_t	*dl;
+diff --git a/module/os/linux/zfs/zpl_inode.c b/module/os/linux/zfs/zpl_inode.c
+index d389ea0ce..9e6e7a6f3 100644
+--- a/module/os/linux/zfs/zpl_inode.c
++++ b/module/os/linux/zfs/zpl_inode.c
+@@ -137,7 +137,7 @@ zpl_lookup(struct inode *dir, struct dentry *dentry, unsigned int flags)
+ 
+ void
+ zpl_vap_init(vattr_t *vap, struct inode *dir, umode_t mode, cred_t *cr,
+-    zidmap_t *idmap)
++    const zidmap_t *idmap)
+ {
+ 	vap->va_mask = ATTR_MODE;
+ 	vap->va_mode = mode;
+diff --git a/module/os/linux/zfs/zpl_xattr.c b/module/os/linux/zfs/zpl_xattr.c
+index 34420c4a3..07141a361 100644
+--- a/module/os/linux/zfs/zpl_xattr.c
++++ b/module/os/linux/zfs/zpl_xattr.c
+@@ -737,7 +737,7 @@ __zpl_xattr_user_get(struct inode *ip, const char *name,
+ ZPL_XATTR_GET_WRAPPER(zpl_xattr_user_get);
+ 
+ static int
+-__zpl_xattr_user_set(zidmap_t *idmap,
++__zpl_xattr_user_set(const zidmap_t *idmap,
+     struct inode *ip, const char *name,
+     const void *value, size_t size, int flags)
+ {
+@@ -839,7 +839,7 @@ __zpl_xattr_trusted_get(struct inode *ip, const char *name,
+ ZPL_XATTR_GET_WRAPPER(zpl_xattr_trusted_get);
+ 
+ static int
+-__zpl_xattr_trusted_set(zidmap_t *idmap,
++__zpl_xattr_trusted_set(const zidmap_t *idmap,
+     struct inode *ip, const char *name,
+     const void *value, size_t size, int flags)
+ {
+@@ -901,7 +901,7 @@ __zpl_xattr_security_get(struct inode *ip, const char *name,
+ ZPL_XATTR_GET_WRAPPER(zpl_xattr_security_get);
+ 
+ static int
+-__zpl_xattr_security_set(zidmap_t *idmap,
++__zpl_xattr_security_set(const zidmap_t *idmap,
+     struct inode *ip, const char *name,
+     const void *value, size_t size, int flags)
+ {
+@@ -1229,7 +1229,7 @@ __zpl_xattr_acl_get_default(struct inode *ip, const char *name,
+ ZPL_XATTR_GET_WRAPPER(zpl_xattr_acl_get_default);
+ 
+ static int
+-__zpl_xattr_acl_set_access(zidmap_t *idmap,
++__zpl_xattr_acl_set_access(const zidmap_t *idmap,
+     struct inode *ip, const char *name,
+     const void *value, size_t size, int flags)
+ {
+@@ -1265,7 +1265,7 @@ __zpl_xattr_acl_set_access(zidmap_t *idmap,
+ ZPL_XATTR_SET_WRAPPER(zpl_xattr_acl_set_access);
+ 
+ static int
+-__zpl_xattr_acl_set_default(zidmap_t *idmap,
++__zpl_xattr_acl_set_default(const zidmap_t *idmap,
+     struct inode *ip, const char *name,
+     const void *value, size_t size, int flags)
+ {

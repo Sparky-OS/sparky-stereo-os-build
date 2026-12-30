@@ -7,10 +7,10 @@
 prepare-kernel-source.py has already written SPARKY_MIGRATION_WORK/kernel-sources/FLAVOUR. The packages stay unsigned
 (no SPARKY_SIGNING_KEY_DIR is mounted): the release coordinator signs the image afterwards (kernel/qualification/sign-kernel-image.py).
 Module signing uses Kbuild's own key, which exists only during the build. The tree of a finished build is pruned by
-the caller once its packages are retained. SPARKY_MIGRATION_WORK may be on any local solid-state disk with room (ORDER 638;
-a hard disk or a network mount is refused), so two flavours can use two disks; the build stops when it has less than
+the caller once its packages are retained. SPARKY_MIGRATION_WORK may be on any local solid-state disk with room
+(a hard disk or a network mount is refused), so two flavours can use two disks; the build stops when it has less than
 --floor-gb free (default the house floor of its disk: 1 GiB on the root file system, 2 GiB on another).
-The Lean Code link gate (lean.debhelper, ORDER 198) runs inside the package build: it resolves the packages' runtime
+The Lean Code link gate (lean.debhelper) runs inside the package build: it resolves the packages' runtime
 dependencies from the public archives of --archive-config (default sparky-os/lean/archive.example.json, Debian forky main)
 and starts their programs in bubblewrap. Root's container has bubblewrap installed and keeps Docker's default rights; the package
 build runs in the build user's own container, the only one with open system paths (sparky-os/repo/run-build-container.sh; skill
@@ -21,10 +21,10 @@ container) 1 GiB.
 CPU quota (default every processor of the host) and --jobs its make jobs (default what nproc grants inside the container, the
 quota; more jobs than CPUs let a quota raised later with docker update --cpus be used). --detach
 starts the container detached and waits on its state, then writes docker logs to build.log: a Docker socket proxy can cut the
-attached output of a long run while the build goes on (ORDER 627).
+attached output of a long run while the build goes on.
 The container gets the host's provenance facts as sparky-os/repo/build-provenance.sh gives them (the build repository's commit
 and whether sparky-os is dirty, the builder image's id and digests, an invocation id, the start time), so the job's
-`lean.release check-debs` writes the build record (ORDER 394b, 412); the source date stays the prepared source's own.
+`lean.release check-debs` writes the build record; the source date stays the prepared source's own.
 """
 from pathlib import Path
 import argparse

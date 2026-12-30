@@ -1,0 +1,55 @@
+From: Rob Norris <rob.norris@truenas.com>
+Date: Wed, 8 Jul 2026 14:20:06 +1000
+Subject: zpl_generic_permission: generic over idmap style
+
+Sponsored-by: TrueNAS
+Reviewed-by: Brian Behlendorf <behlendorf1@llnl.gov>
+Signed-off-by: Rob Norris <rob.norris@truenas.com>
+Closes #18769
+
+Origin: upstream, https://github.com/openzfs/zfs/commit/1f9f7f6efb2c1a07cab2538aa8537d6b239d1669
+Applied-Upstream: commit:1f9f7f6efb2c1a07cab2538aa8537d6b239d1669
+Last-Update: 2026-12-24
+---
+diff --git a/include/os/linux/kernel/linux/vfs_compat.h b/include/os/linux/kernel/linux/vfs_compat.h
+index 1e5eadee6..9080526ae 100644
+--- a/include/os/linux/kernel/linux/vfs_compat.h
++++ b/include/os/linux/kernel/linux/vfs_compat.h
+@@ -237,6 +237,19 @@ zpl_inode_owner_or_capable(zidmap_t *idmap, struct inode *ip)
+ #endif
+ }
+ 
++static inline int
++zpl_generic_permission(zidmap_t *idmap, struct inode *ip, int mask)
++{
++#if defined(HAVE_IDMAP_MNTIDMAP)
++	return (generic_permission((struct mnt_idmap *)idmap, ip, mask));
++#elif defined(HAVE_IDMAP_USERNS)
++	return (generic_permission((struct user_namespace *)idmap, ip, mask));
++#else
++	(void) idmap;
++	return (generic_permission(ip, mask));
++#endif
++}
++
+ #ifdef HAVE_INODE_GENERIC_DROP
+ /* 6.18 API change. These were renamed, alias the old names to the new. */
+ #define	generic_delete_inode(ip)	inode_just_drop(ip)
+diff --git a/module/os/linux/zfs/zfs_acl.c b/module/os/linux/zfs/zfs_acl.c
+index cc0fd062d..62276bcc4 100644
+--- a/module/os/linux/zfs/zfs_acl.c
++++ b/module/os/linux/zfs/zfs_acl.c
+@@ -2443,12 +2443,7 @@ zfs_zaccess_trivial(znode_t *zp, uint32_t *working_mode, cred_t *cr,
+ 		return (unmapped ? SET_ERROR(EPERM) : 0);
+ 	}
+ 
+-#if (defined(HAVE_IOPS_PERMISSION_USERNS) || \
+-	defined(HAVE_IOPS_PERMISSION_IDMAP))
+-	err = generic_permission(idmap, ZTOI(zp), mask);
+-#else
+-	err = generic_permission(ZTOI(zp), mask);
+-#endif
++	err = zpl_generic_permission(idmap, ZTOI(zp), mask);
+ 	if (err != 0) {
+ 		return (SET_ERROR(EPERM));
+ 	}
