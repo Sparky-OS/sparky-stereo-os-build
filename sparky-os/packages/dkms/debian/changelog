@@ -1,3 +1,12 @@
+dkms (3.5.2-1+sparky1) unstable; urgency=medium
+
+  * New upstream version 3.5.2. A module that builds against another DKMS module gets that module's exported symbols (KBUILD_EXTRA_SYMBOLS), a
+    dkms.conf that cannot be read is named in the error, a module package installs for all kernels in one step, and every copy of a kernel module
+    that DKMS replaces is counted and put back at its removal (Simone Caronni, Daniel Dadap, Aurelien Aptel, Andreas Beckmann, Leonid Bloch, jfhs).
+  * Debian's packaging and its two patches, dkms-sign-unsigned and its unit, and the patches and scripts read from /etc/dkms/<module>/ are as before.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Thu, 24 Dec 2026 12:00:00 -0300
+
 dkms (3.4.4-1+sparky6) unstable; urgency=medium
 
   * dkms-sign-unsigned.service no longer holds the start. +sparky5 (staged,

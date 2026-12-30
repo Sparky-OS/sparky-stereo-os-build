@@ -1,3 +1,16 @@
+nvidia-kmod-legacy-580xx (580.196.07-1+sparky5) unstable; urgency=medium
+
+  * Build on Linux 7.4: planes and CRTCs take atomic_create_state in place
+    of their reset callbacks, and drm/clients/drm_fbdev_helper.h stands in
+    for drm/drm_fb_helper.h. Patch 0001 is Peter Jung's, from CachyOS's 580
+    package: NVIDIA's own forms from its 620 branch, with their conftests. A
+    kernel that has both callbacks, such as 7.3.7, takes the new one.
+  * Provide nvidia-kernel-dkms at the version the edition's 580 user space
+    asks for as well as at this one, and recommend that user space at its
+    own version: the two no longer share a version.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sat, 26 Dec 2026 07:53:54 +0000
+
 nvidia-kmod-legacy-580xx (580.196.07-1+sparky4) unstable; urgency=medium
 
   * Keep Debian's real nvidia-detect under this lock. The lock's records for

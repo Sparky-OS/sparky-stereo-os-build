@@ -1,0 +1,165 @@
+From: Rob Norris <rob.norris@truenas.com>
+Date: Fri, 3 Jul 2026 11:30:28 +1000
+Subject: idmap_compat: types and defines for idmap/userns compat
+
+Setting up the header where we'll do all our idmap compat stuff. To
+start, lift zidmap_t and zfs_init_idmap out from sys/types.h, and switch
+zidmap_t type switch to use the generic checks.
+
+Sponsored-by: TrueNAS
+Reviewed-by: Brian Behlendorf <behlendorf1@llnl.gov>
+Signed-off-by: Rob Norris <rob.norris@truenas.com>
+Closes #18769
+
+Origin: upstream, https://github.com/openzfs/zfs/commit/0cfe9dcdef1c279af35ec4335ba9e348dab60fad
+Applied-Upstream: commit:0cfe9dcdef1c279af35ec4335ba9e348dab60fad
+Last-Update: 2026-12-24
+---
+diff --git a/include/os/linux/Makefile.am b/include/os/linux/Makefile.am
+index 63fc5e5d5..800e4b880 100644
+--- a/include/os/linux/Makefile.am
++++ b/include/os/linux/Makefile.am
+@@ -5,6 +5,7 @@ kernel_linux_HEADERS = \
+ 	%D%/kernel/linux/blkdev_compat.h \
+ 	%D%/kernel/linux/compiler_compat.h \
+ 	%D%/kernel/linux/dcache_compat.h \
++	%D%/kernel/linux/idmap_compat.h \
+ 	%D%/kernel/linux/kmap_compat.h \
+ 	%D%/kernel/linux/kthread_compat.h \
+ 	%D%/kernel/linux/mm_compat.h \
+diff --git a/include/os/linux/kernel/linux/idmap_compat.h b/include/os/linux/kernel/linux/idmap_compat.h
+new file mode 100644
+index 000000000..b77bbacd0
+--- /dev/null
++++ b/include/os/linux/kernel/linux/idmap_compat.h
+@@ -0,0 +1,78 @@
++// SPDX-License-Identifier: CDDL-1.0
++/*
++ * This file and its contents are supplied under the terms of the
++ * Common Development and Distribution License ("CDDL"), version 1.0.
++ * You may only use this file in accordance with the terms of version
++ * 1.0 of the CDDL.
++ *
++ * A full copy of the text of the CDDL should have accompanied this
++ * source.  A copy of the CDDL is also available via the Internet at
++ * http://www.illumos.org/license/CDDL.
++ */
++
++/*
++ * Copyright (c) 2026, TrueNAS.
++ */
++
++#ifndef _ZFS_IDMAP_COMPAT_H
++#define	_ZFS_IDMAP_COMPAT_H
++
++/*
++ * Linux has a notion of a "user namespace", the set of users & groups.
++ * Processes and mounts can exist in different namespaces, such that an
++ * operation performed by a user in one namespace may need to be applied
++ * as a user in a different namespace.
++ *
++ * Example: a regular user (id=1000) runs a program in a container. A host
++ * filesystem is mounted into the container. Inside the container, the
++ * filesystem is written to by the "root" user (id=0). So, the id needs to
++ * be "mapped" to the other namespace.
++ *
++ * The VFS takes care of most of this for us, however, inode operations can
++ * access the object representing the id mapping in case they need to do
++ * further work (eg permission checks), or pass it back into the kernel when
++ * using generic helper functions.
++ *
++ * The type and method for accessing the mapping object has changed over the
++ * years:
++ *
++ * - 3.8: user namespaces were introduce in 3.8. the "active" user namespace
++ *        was bound to the current task credential, available to the inode
++ *        operation via kcred->user_ns.
++ *
++ * - 5.12: to distinguish between the user namespace the current task is
++ *         operating in vs the user namespace of the target inode (mount),
++ *         a struct user_namespace is passed to the inode operation in the
++ *         first arg.
++ *
++ * - 6.3: to allow the id mapping process to be changed in the future to
++ *        consider more than just the user namespaces, inode operations now
++ *        now get passed a struct mnt_idmap, an abstract object with methods
++ *        to request the "mapped" value for particular things.
++ *
++ * We currently support kernels that span this range, so we need to support all
++ * three methods. Fortunately, the kernel core switched in its entirety in the
++ * same release, so we don't need to handle conversions between eg
++ * user_namespace and mnt_idmap or anything like that.
++ *
++ * This file contains the types and macros needed for this support.
++ */
++
++/*
++ * zidmap_t will always match the type of the thing carrying the mapping for
++ * the current context. It can't ever be used directly, but we can name it
++ * and cast to and from it safely in prototypes and calls.
++ */
++#ifdef HAVE_IDMAP_MNTIDMAP
++typedef struct mnt_idmap	zidmap_t;
++#else
++typedef struct user_namespace	zidmap_t;
++#endif
++
++/*
++ * The "identity" idmap, typically that of "host" namespace, "root" mount or
++ * similar. Prepared in advance by the SPL.
++ */
++extern zidmap_t *zfs_init_idmap;
++
++#endif
+diff --git a/include/os/linux/spl/sys/cred.h b/include/os/linux/spl/sys/cred.h
+index cd0fe96c8..fb89e729a 100644
+--- a/include/os/linux/spl/sys/cred.h
++++ b/include/os/linux/spl/sys/cred.h
+@@ -28,6 +28,7 @@
+ #include <linux/module.h>
+ #include <linux/cred.h>
+ #include <linux/sched.h>
++#include <linux/idmap_compat.h>
+ #include <sys/types.h>
+ #include <sys/vfs.h>
+ 
+diff --git a/include/os/linux/spl/sys/types.h b/include/os/linux/spl/sys/types.h
+index f0133394e..09aa6f416 100644
+--- a/include/os/linux/spl/sys/types.h
++++ b/include/os/linux/spl/sys/types.h
+@@ -67,23 +67,18 @@ struct mnt_idmap {
+ 	struct uid_gid_map gid_map;
+ 	refcount_t count;
+ };
+-typedef struct mnt_idmap	zidmap_t;
+ #define	idmap_owner(p)	(NULL)
+ #else
+ struct mnt_idmap {
+ 	struct user_namespace *owner;
+ 	refcount_t count;
+ };
+-typedef struct mnt_idmap	zidmap_t;
+ #define	idmap_owner(p)	(((struct mnt_idmap *)p)->owner)
+ #endif
+ #else
+-typedef struct user_namespace	zidmap_t;
+ #define	idmap_owner(p)	((struct user_namespace *)p)
+ #endif
+ 
+-extern zidmap_t *zfs_init_idmap;
+-
+ #ifdef HAVE_1ARG_ASSIGN_STR
+ #define	__assign_str_impl(a, b)		__assign_str(a)
+ #else
+diff --git a/include/os/linux/zfs/sys/zpl.h b/include/os/linux/zfs/sys/zpl.h
+index 9e657d940..bb9cc3ff9 100644
+--- a/include/os/linux/zfs/sys/zpl.h
++++ b/include/os/linux/zfs/sys/zpl.h
+@@ -35,6 +35,7 @@
+ #include <linux/parser.h>
+ #include <linux/vfs_compat.h>
+ #include <linux/writeback.h>
++#include <linux/idmap_compat.h>
+ #include <linux/xattr_compat.h>
+ 
+ /* zpl_inode.c */

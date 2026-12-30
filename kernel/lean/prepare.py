@@ -73,20 +73,27 @@ def main(root, recipe, counter, smoke, packaging_revision=None):
     # Breaks are Debian's. Headers: the compiler the kernel was built with is read from its configuration by stage.sh
     # (${kernel:Compiler}); the toolchain is otherwise ours because our headers carry the tools compiled in (Debian's
     # linux-kbuild package is not needed).
+    # The module sources that do not compile against this kernel are ours to break, in both packages. In the headers:
+    # a DKMS build that fails stops their postinst, so APT takes the fixed source first. In the image: with the headers
+    # alone kept back, a full upgrade installs the image without its module, and the next start has no NVIDIA driver or
+    # no ZFS; with both kept back the machine stays on the kernel it has until a module that compiles is there.
+    # NVIDIA's open modules up to 615.71.09-2+stereo3d11 do not know Linux 7.4 (vma_is_hugetlb() for
+    # is_vm_hugetlb_page(), the atomic_create_state callbacks for reset), and zfs-dkms before 2.4.5-1+stereo3d1
+    # does not know its const struct mnt_idmap callbacks and page flags. The 580 module for older cards
+    # lacks the same plane and CRTC callbacks and drm/drm_fb_helper.h's new place before 580.196.07-1+sparky5.
+    old_modules = ('nvidia-kernel-open-dkms-stereo3d (<< 615.71.09-2+stereo3d12~), '
+                   'nvidia-legacy-580xx-kernel-dkms (<< 580.196.07-1+sparky5~), zfs-dkms (<< 2.4.5-1+stereo3d1~)')
     doc_series = '.'.join(kernel_version.split('.')[:2])  # 7.3 for 7.3.7: Debian's linux-doc-7.3
     image_fields = (
         'Pre-Depends: linux-base (>= 4.17~)\n'
         'Depends: kmod, dracut | initramfs-tools (>= 0.120+deb8u2) | linux-initramfs-tool, ${misc:Depends}\n'
         'Recommends: apparmor\n'
         f'Suggests: debian-kernel-handbook, firmware-linux-free, grub-pc | grub-efi-amd64 | extlinux, linux-doc-{doc_series}\n'
-        'Breaks: fwupdate (<< 12-7), initramfs-tools (<< 0.120+deb8u2), wireless-regdb (<< 2019.06.03-1~)\n')
-    # The Breaks is ours (build 13): with CONFIG_CGROUP_DMEM=y, NVIDIA's open modules before the edition's
-    # 615.71.09-2+stereo3d6 do not compile against Linux 7.3's dmem_cgroup_register_region(), and a DKMS build that
-    # fails stops the headers' postinst; the Breaks makes APT take the fixed module source first.
+        f'Breaks: {old_modules}, fwupdate (<< 12-7), initramfs-tools (<< 0.120+deb8u2), wireless-regdb (<< 2019.06.03-1~)\n')
     headers_fields = (
         'Depends: ${kernel:Compiler}, make, kmod, libelf1t64, libssl3t64, pahole | dwarves, libc6-dev, '
         'linux-base (>= 4.17~), ${misc:Depends}\n'
-        'Breaks: nvidia-kernel-open-dkms-stereo3d (<< 615.71.09-2+stereo3d6~)\n')
+        f'Breaks: {old_modules}\n')
     for kind, fields in (('image', image_fields), ('headers', headers_fields)):
         control += (f'Package: linux-{kind}-{release}\nArchitecture: amd64\n{fields}'
                     f'Description: Sparky Stereo Linux {kind}, version {release}\n'

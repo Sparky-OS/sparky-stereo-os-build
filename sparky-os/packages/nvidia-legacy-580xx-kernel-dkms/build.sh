@@ -5,10 +5,11 @@
 # not build on Linux 7.3.
 # This builds a Debian source package, nvidia-kmod-legacy-580xx: the upstream tarball is the DKMS tree of NVIDIA's own
 # nvidia-kernel-dkms at the version in debian/changelog (580.196.07-1 for 580.196.07-1+sparky1), unmodified, taken from
-# NVIDIA's CUDA repository for Debian 12 (the only one where NVIDIA publishes 580 for Debian); debian/ is ours. The .deb's
+# NVIDIA's CUDA repository for Debian 12 (the only one where NVIDIA publishes 580 for Debian); debian/ is ours, with the patch
+# that builds the interface files on Linux 7.4. The .deb's
 # SHA-256 is fixed below and checked against NVIDIA's signed index. Two binary packages come out:
-# nvidia-legacy-580xx-kernel-dkms (provides nvidia-kernel-dkms at its own version, the version at which the edition carries
-# NVIDIA's 580 user space, because NVIDIA's nvidia-driver depends on exactly that version) and
+# nvidia-legacy-580xx-kernel-dkms (provides nvidia-kernel-dkms at its own version and at the one the edition's 580 user space
+# names, because its nvidia-driver depends on exactly that version) and
 # sparky-stereo-nvidia-legacy-580xx-driver-lock (the APT lock generated from the same version, see its README.Debian).
 # NVIDIA's 580 user space is not in this source: ../nvidia-legacy-580xx-userspace carries it at this version.
 # The build goes through the Lean Code toolkit (release/build-dh-lean.sh); the tree's two precompiled objects, under the
@@ -37,6 +38,11 @@ SRC=nvidia-kmod-legacy-580xx
 python3 -c 'import json, sys; sys.exit(json.load(open(sys.argv[1])) != {sys.argv[2]: "."})' \
 	"$HERE/debian/sparky-lean-payload-sources.json" "/usr/src/nvidia-$UPV" ||
 	{ echo "debian/sparky-lean-payload-sources.json does not map /usr/src/nvidia-$UPV" >&2; exit 1; }
+for pair in USERSPACE_MODULE:MODV USERSPACE:VERSION; do      # debian/rules names the user space's versions: they must be its recipe's
+	mine=$(sed -n "s/^${pair%:*} := //p" "$HERE/debian/rules")
+	theirs=$(sed -n "s/^${pair#*:}=//p" "$HERE/../nvidia-legacy-580xx-userspace/build.sh" | sed 's/[ \t]*#.*//; s/^[$]{CARRY_VERSION:-\(.*\)}$/\1/')
+	[ -n "$mine" ] && [ "${mine%+lc1}" = "${theirs%+lc1}" ] || { echo "debian/rules has ${pair%:*} $mine, the user space's recipe has $theirs" >&2; exit 1; }
+done
 WORK=$(mktemp -d "${SPARKY_SCRATCH:?}/$SRC.XXXXXX")
 export IMAGE=${IMAGE:-sparky-lc-migration:20261020}      # build-dh-lean.sh's: it stops, before root writes anything here, when the image is not on this machine
 cleanup() {      # a build that was stopped can leave files of root in WORK: root in the build's own image gives them back first

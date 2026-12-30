@@ -1,7 +1,7 @@
 # EFI mixed mode boot rig (32-bit UEFI, 64-bit kernel)
 
 Boots a kernel many times in QEMU under 32-bit OVMF and the other firmware, headless, and records for each boot whether it reached userspace with EFI runtime services, the physical address of `_text` and of `__efi64_thunk_ret_tramp`, and at a fault the oops and the page-table entry.
-It is the proof of series group 35 (ORDER 246): unfixed kernels fault in about half of the KASLR boots through GRUB on 32-bit UEFI, every time with the trampoline above 4 GiB; fixed kernels pass every boot.
+It is the proof of series group 35: unfixed kernels fault in about half of the KASLR boots through GRUB on 32-bit UEFI, every time with the trampoline above 4 GiB; fixed kernels pass every boot.
 
 Everything runs in containers (`--device /dev/kvm`); nothing touches a display.
 

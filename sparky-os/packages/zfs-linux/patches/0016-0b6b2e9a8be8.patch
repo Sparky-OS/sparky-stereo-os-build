@@ -1,0 +1,86 @@
+From: Rob Norris <rob.norris@truenas.com>
+Date: Tue, 7 Jul 2026 13:07:08 +1000
+Subject: zfs_getattr_fast: single version
+
+The caller always has an idmap of some sort, so we can just call it directly.
+
+Sponsored-by: TrueNAS
+Reviewed-by: Brian Behlendorf <behlendorf1@llnl.gov>
+Signed-off-by: Rob Norris <rob.norris@truenas.com>
+Closes #18769
+
+Origin: upstream, https://github.com/openzfs/zfs/commit/0b6b2e9a8be85f2abd4b6b4531e5fedeb8efca81
+Applied-Upstream: commit:0b6b2e9a8be85f2abd4b6b4531e5fedeb8efca81
+Last-Update: 2026-12-24
+---
+diff --git a/include/os/linux/zfs/sys/zfs_vnops_os.h b/include/os/linux/zfs/sys/zfs_vnops_os.h
+index 087167a51..37574d42f 100644
+--- a/include/os/linux/zfs/sys/zfs_vnops_os.h
++++ b/include/os/linux/zfs/sys/zfs_vnops_os.h
+@@ -57,12 +57,8 @@ extern int zfs_mkdir(znode_t *dzp, char *dirname, vattr_t *vap,
+ extern int zfs_rmdir(znode_t *dzp, char *name, znode_t *cwd,
+     cred_t *cr, int flags);
+ extern int zfs_readdir(struct inode *ip, struct dir_context *ctx, cred_t *cr);
+-#ifdef HAVE_GENERIC_FILLATTR_IDMAP_REQMASK
+ extern int zfs_getattr_fast(zidmap_t *, u32 request_mask, struct inode *ip,
+     struct kstat *sp);
+-#else
+-extern int zfs_getattr_fast(zidmap_t *, struct inode *ip, struct kstat *sp);
+-#endif
+ extern int zfs_setattr(znode_t *zp, vattr_t *vap, int flag, cred_t *cr);
+ extern int zfs_rename(znode_t *sdzp, char *snm, znode_t *tdzp,
+     char *tnm, cred_t *cr, int flags, uint64_t rflags, vattr_t *wo_vap);
+diff --git a/module/os/linux/zfs/zfs_vnops_os.c b/module/os/linux/zfs/zfs_vnops_os.c
+index 675c342e6..f182d8def 100644
+--- a/module/os/linux/zfs/zfs_vnops_os.c
++++ b/module/os/linux/zfs/zfs_vnops_os.c
+@@ -1744,12 +1744,8 @@ out:
+  *	RETURN:	0 (always succeeds)
+  */
+ int
+-#ifdef HAVE_GENERIC_FILLATTR_IDMAP_REQMASK
+ zfs_getattr_fast(zidmap_t *idmap, u32 request_mask, struct inode *ip,
+     struct kstat *sp)
+-#else
+-zfs_getattr_fast(zidmap_t *idmap, struct inode *ip, struct kstat *sp)
+-#endif
+ {
+ 	znode_t *zp = ITOZ(ip);
+ 	zfsvfs_t *zfsvfs = ITOZSB(ip);
+diff --git a/module/os/linux/zfs/zpl_ctldir.c b/module/os/linux/zfs/zpl_ctldir.c
+index 0a2fddb97..0a16813f9 100644
+--- a/module/os/linux/zfs/zpl_ctldir.c
++++ b/module/os/linux/zfs/zpl_ctldir.c
+@@ -550,14 +550,8 @@ ZPL_IDMAP_IOP_DEFINE(int, zpl_shares_getattr, 4,
+ 
+ 	error = -zfs_zget(zfsvfs, zfsvfs->z_shares_dir, &dzp);
+ 	if (error == 0) {
+-#ifdef HAVE_GENERIC_FILLATTR_IDMAP_REQMASK
+ 		error = -zfs_getattr_fast(idmap, request_mask, ZTOI(dzp),
+ 		    stat);
+-#elif (defined(HAVE_USERNS_IOPS_GETATTR) || defined(HAVE_IDMAP_IOPS_GETATTR))
+-		error = -zfs_getattr_fast(idmap, ZTOI(dzp), stat);
+-#else
+-		error = -zfs_getattr_fast(kcred->user_ns, ZTOI(dzp), stat);
+-#endif
+ 		iput(ZTOI(dzp));
+ 	}
+ 
+diff --git a/module/os/linux/zfs/zpl_inode.c b/module/os/linux/zfs/zpl_inode.c
+index 51c332814..dc6dbeb7f 100644
+--- a/module/os/linux/zfs/zpl_inode.c
++++ b/module/os/linux/zfs/zpl_inode.c
+@@ -440,13 +440,7 @@ ZPL_IDMAP_IOP_DEFINE(int, zpl_getattr, 4,
+ 	 * XXX query_flags currently ignored.
+ 	 */
+ 
+-#ifdef HAVE_GENERIC_FILLATTR_IDMAP_REQMASK
+ 	error = -zfs_getattr_fast(idmap, request_mask, ip, stat);
+-#elif (defined(HAVE_USERNS_IOPS_GETATTR) || defined(HAVE_IDMAP_IOPS_GETATTR))
+-	error = -zfs_getattr_fast(idmap, ip, stat);
+-#else
+-	error = -zfs_getattr_fast(kcred->user_ns, ip, stat);
+-#endif
+ 
+ #ifdef STATX_BTIME
+ 	if (request_mask & STATX_BTIME) {

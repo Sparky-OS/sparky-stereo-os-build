@@ -96,6 +96,9 @@ To see the plan: sudo /usr/lib/sparky-stereo-boot/kernel-keep.py --dry-run
 Boot images: every update-initramfs -u writes the boot image of every installed kernel, not only the newest's (update_initramfs=all in /etc/initramfs-tools/update-initramfs.conf.sparky-stereo; initramfs-tools' own file is kept as update-initramfs.conf.debian and comes back when the package is removed).
 So a boot splash, firmware or module change reaches the older kernel too, and after every kernel removal every kept kernel's boot image and GRUB's menu are written again.
 
+Early screen on coreboot: a machine that coreboot starts without UEFI shows the start through the modules coreboot_table and framebuffer-coreboot (Linux 7.4; built in before).
+initramfs-tools puts them in the boot image by itself; for dracut /usr/lib/dracut/dracut.conf.d/50-sparky-stereo-boot.conf names them. To check: lsinitrd /boot/initrd.img-VERSION | grep coreboot
+
 ## The anti-cheat start (0.1.17)
 
 Easy Anti-Cheat for Linux, version 2, asks for kernel lockdown in integrity mode, kexec disabled from the kernel's start, the IOMMU on without passthrough and the BPF security module, beside Secure Boot with well-known keys, TPM 2.0 and measured boot.

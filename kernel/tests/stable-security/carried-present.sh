@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: GPL-2.0-only
 # carried-present.sh SOURCE_DIR [PATCH...]: is each carried fix in a kernel source tree?
 #
-# For every patch (default: the files that series.txt lists from a *-security-beyond-* group, the security fixes no 7.3.y release has:
-# group 47 in build 18, none since build 19), "present" when the patch applies in reverse on SOURCE_DIR (its change is
+# For every patch (default: the files that series.txt lists from a *-security-beyond-* or *-stable-beyond-* group, the fixes no release of
+# the kernel's line has: groups 52 and 53 in build 20), "present" when the patch applies in reverse on SOURCE_DIR (its change is
 # there), "MISSING" when it applies forward (its change is not), "UNCLEAR" when neither (the tree has other code there).
 # Reads the tree only (git apply --check), builds nothing.
 # A patch that builds on an earlier one of the list (build 19's 0004 on 0003, 0012 on 0011, 0015 on 0014) cannot be tested
@@ -18,8 +18,8 @@ shift
 HERE=$(cd "$(dirname "$0")/../../series" && pwd)
 if [ "$#" -eq 0 ]; then
     # shellcheck disable=SC2046
-    set -- $(grep -E '^[0-9]+-security-beyond-[^/]+/' "$HERE/series.txt" | sed "s|^|$HERE/|")
-    [ "$#" -gt 0 ] || { echo "carried-present: series.txt lists no *-security-beyond-* group (none since build 19): give the patches to check" >&2; exit 2; }
+    set -- $(grep -E '^[0-9]+-(security|stable)-beyond-[^/]+/' "$HERE/series.txt" | sed "s|^|$HERE/|")
+    [ "$#" -gt 0 ] || { echo "carried-present: series.txt lists no *-security-beyond-* or *-stable-beyond-* group: give the patches to check" >&2; exit 2; }
 fi
 # chain_check DIRECTION PATCH LIST...: copy the files LIST and PATCH touch from SRC, apply LIST in DIRECTION there (-R or
 # nothing), then check PATCH in the same direction; exit 0 when it would apply.

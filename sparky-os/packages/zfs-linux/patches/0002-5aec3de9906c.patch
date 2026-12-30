@@ -1,0 +1,89 @@
+From: Rob Norris <rob.norris@truenas.com>
+Date: Fri, 3 Jul 2026 13:46:18 +1000
+Subject: zfs_acl: remove zfs_has_access
+
+Last use on the Linux side was removed in 3558fd73b5 (2011). Briefly
+returned when FreeBSD came home in 9f0a21e641 (2020), but that use was
+removed again in 3f400b0f58 (2022).
+
+Sponsored-by: TrueNAS
+Reviewed-by: Brian Behlendorf <behlendorf1@llnl.gov>
+Signed-off-by: Rob Norris <rob.norris@truenas.com>
+Closes #18736
+
+Origin: upstream, https://github.com/openzfs/zfs/commit/5aec3de9906c9163c7b259ab7a8f8ec727c38bfb
+Applied-Upstream: commit:5aec3de9906c9163c7b259ab7a8f8ec727c38bfb
+Last-Update: 2026-12-24
+---
+diff --git a/include/sys/zfs_acl.h b/include/sys/zfs_acl.h
+index d6586212b..a1654d755 100644
+--- a/include/sys/zfs_acl.h
++++ b/include/sys/zfs_acl.h
+@@ -214,7 +214,6 @@ int zfs_getacl(struct znode *, vsecattr_t *, boolean_t, cred_t *);
+ int zfs_setacl(struct znode *, vsecattr_t *, boolean_t, cred_t *);
+ void zfs_oldace_byteswap(ace_t *, int);
+ void zfs_ace_byteswap(void *, size_t, boolean_t);
+-extern boolean_t zfs_has_access(struct znode *zp, cred_t *cr);
+ extern int zfs_zaccess(struct znode *, int, int, boolean_t, cred_t *,
+     zidmap_t *);
+ int zfs_fastaccesschk_execute(struct znode *, cred_t *);
+diff --git a/module/os/freebsd/zfs/zfs_acl.c b/module/os/freebsd/zfs/zfs_acl.c
+index c98ccd756..1afebc03c 100644
+--- a/module/os/freebsd/zfs/zfs_acl.c
++++ b/module/os/freebsd/zfs/zfs_acl.c
+@@ -2218,24 +2218,6 @@ zfs_zaccess_aces_check(znode_t *zp, uint32_t *working_mode,
+ 	return (0);
+ }
+ 
+-/*
+- * Return true if any access whatsoever granted, we don't actually
+- * care what access is granted.
+- */
+-boolean_t
+-zfs_has_access(znode_t *zp, cred_t *cr)
+-{
+-	uint32_t have = ACE_ALL_PERMS;
+-
+-	if (zfs_zaccess_aces_check(zp, &have, B_TRUE, cr) != 0) {
+-		uid_t owner;
+-
+-		owner = zfs_fuid_map_id(zp->z_zfsvfs, zp->z_uid, cr, ZFS_OWNER);
+-		return (secpolicy_vnode_any_access(cr, ZTOV(zp), owner) == 0);
+-	}
+-	return (B_TRUE);
+-}
+-
+ static int
+ zfs_zaccess_common(znode_t *zp, uint32_t v4_mode, uint32_t *working_mode,
+     boolean_t *check_privs, boolean_t skipaclchk, cred_t *cr)
+diff --git a/module/os/linux/zfs/zfs_acl.c b/module/os/linux/zfs/zfs_acl.c
+index 4c929a464..9a9e85a8f 100644
+--- a/module/os/linux/zfs/zfs_acl.c
++++ b/module/os/linux/zfs/zfs_acl.c
+@@ -2410,26 +2410,6 @@ zfs_zaccess_aces_check(znode_t *zp, uint32_t *working_mode,
+ 	return (0);
+ }
+ 
+-/*
+- * Return true if any access whatsoever granted, we don't actually
+- * care what access is granted.
+- */
+-boolean_t
+-zfs_has_access(znode_t *zp, cred_t *cr)
+-{
+-	uint32_t have = ACE_ALL_PERMS;
+-
+-	if (zfs_zaccess_aces_check(zp, &have, B_TRUE, cr,
+-	    zfs_init_idmap) != 0) {
+-		uid_t owner;
+-
+-		owner = zfs_fuid_map_id(ZTOZSB(zp),
+-		    KUID_TO_SUID(ZTOI(zp)->i_uid), cr, ZFS_OWNER);
+-		return (secpolicy_vnode_any_access(cr, ZTOI(zp), owner) == 0);
+-	}
+-	return (B_TRUE);
+-}
+-
+ /*
+  * Simplified access check for case where ACL is known to not contain
+  * information beyond what is defined in the mode. In this case, we

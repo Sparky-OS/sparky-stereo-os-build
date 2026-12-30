@@ -1,0 +1,202 @@
+From: Rob Norris <rob.norris@truenas.com>
+Date: Tue, 7 Jul 2026 12:15:34 +1000
+Subject: zpl_inode: use ZPL_IDMAP_IOP_DEFINE for getattr/setattr callbacks
+
+ZPL_GETATTR_WRAPPER and ZPL_SETATTR_WRAPPER were earlier concept of
+these defines that didn't actually do enough. Since these are just
+regular inode_operations callbacks, we can use ZPL_IDMAP_IOP_DEFINE for
+those too and remove the old wrappers.
+
+Sponsored-by: TrueNAS
+Reviewed-by: Brian Behlendorf <behlendorf1@llnl.gov>
+Signed-off-by: Rob Norris <rob.norris@truenas.com>
+Closes #18769
+
+Origin: upstream, https://github.com/openzfs/zfs/commit/0011703e9a2a457ae072c2fe6138feb71fdd0015
+Applied-Upstream: commit:0011703e9a2a457ae072c2fe6138feb71fdd0015
+Last-Update: 2026-12-24
+---
+diff --git a/include/os/linux/kernel/linux/vfs_compat.h b/include/os/linux/kernel/linux/vfs_compat.h
+index ba24d6a39..f27a26ec1 100644
+--- a/include/os/linux/kernel/linux/vfs_compat.h
++++ b/include/os/linux/kernel/linux/vfs_compat.h
+@@ -178,34 +178,6 @@ static inline void zfs_gid_write(struct inode *ip, gid_t gid)
+ #define	AT_STATX_SYNC_AS_STAT	0
+ #endif
+ 
+-#if defined(HAVE_USERNS_IOPS_GETATTR)
+-#define	ZPL_GETATTR_WRAPPER(func)					\
+-static int								\
+-func(struct user_namespace *user_ns, const struct path *path,	\
+-    struct kstat *stat, u32 request_mask, unsigned int query_flags)	\
+-{									\
+-	return (func##_impl(user_ns, path, stat, request_mask, \
+-	    query_flags));	\
+-}
+-#elif defined(HAVE_IDMAP_IOPS_GETATTR)
+-#define	ZPL_GETATTR_WRAPPER(func)					\
+-static int								\
+-func(struct mnt_idmap *user_ns, const struct path *path,	\
+-    struct kstat *stat, u32 request_mask, unsigned int query_flags)	\
+-{									\
+-	return (func##_impl(user_ns, path, stat, request_mask,	\
+-	    query_flags));	\
+-}
+-#else
+-#define	ZPL_GETATTR_WRAPPER(func)					\
+-static int								\
+-func(const struct path *path, struct kstat *stat, u32 request_mask,	\
+-    unsigned int query_flags)						\
+-{									\
+-	return (func##_impl(path, stat, request_mask, query_flags));	\
+-}
+-#endif
+-
+ /*
+  * Returns true when called in the context of a 32-bit system call.
+  */
+diff --git a/module/os/linux/zfs/zpl_ctldir.c b/module/os/linux/zfs/zpl_ctldir.c
+index d3d8f877d..0a2fddb97 100644
+--- a/module/os/linux/zfs/zpl_ctldir.c
++++ b/module/os/linux/zfs/zpl_ctldir.c
+@@ -92,19 +92,9 @@ out:
+ /*
+  * Get root directory attributes.
+  */
+-static int
+-#ifdef HAVE_IDMAP_IOPS_GETATTR
+-zpl_root_getattr_impl(struct mnt_idmap *idmap,
+-    const struct path *path, struct kstat *stat, u32 request_mask,
+-    unsigned int query_flags)
+-#elif defined(HAVE_USERNS_IOPS_GETATTR)
+-zpl_root_getattr_impl(struct user_namespace *idmap,
+-    const struct path *path, struct kstat *stat, u32 request_mask,
+-    unsigned int query_flags)
+-#else
+-zpl_root_getattr_impl(const struct path *path, struct kstat *stat,
+-    u32 request_mask, unsigned int query_flags)
+-#endif
++ZPL_IDMAP_IOP_DEFINE(int, zpl_root_getattr, 4,
++    const struct path *, path, struct kstat *, stat, u32, request_mask,
++    unsigned int, query_flags)
+ {
+ 	(void) request_mask, (void) query_flags;
+ 	struct inode *ip = path->dentry->d_inode;
+@@ -126,7 +116,6 @@ zpl_root_getattr_impl(const struct path *path, struct kstat *stat,
+ 
+ 	return (0);
+ }
+-ZPL_GETATTR_WRAPPER(zpl_root_getattr);
+ 
+ static struct dentry *
+ zpl_root_lookup(struct inode *dip, struct dentry *dentry, unsigned int flags)
+@@ -391,19 +380,9 @@ ZPL_IDMAP_IOP_DEFINE(int, zpl_snapdir_mkdir, 3,
+ /*
+  * Get snapshot directory attributes.
+  */
+-static int
+-#ifdef HAVE_IDMAP_IOPS_GETATTR
+-zpl_snapdir_getattr_impl(struct mnt_idmap *idmap,
+-    const struct path *path, struct kstat *stat, u32 request_mask,
+-    unsigned int query_flags)
+-#elif defined(HAVE_USERNS_IOPS_GETATTR)
+-zpl_snapdir_getattr_impl(struct user_namespace *idmap,
+-    const struct path *path, struct kstat *stat, u32 request_mask,
+-    unsigned int query_flags)
+-#else
+-zpl_snapdir_getattr_impl(const struct path *path, struct kstat *stat,
+-    u32 request_mask, unsigned int query_flags)
+-#endif
++ZPL_IDMAP_IOP_DEFINE(int, zpl_snapdir_getattr, 4,
++    const struct path *, path, struct kstat *, stat, u32, request_mask,
++    unsigned int, query_flags)
+ {
+ 	(void) request_mask, (void) query_flags;
+ 	struct inode *ip = path->dentry->d_inode;
+@@ -447,7 +426,6 @@ zpl_snapdir_getattr_impl(const struct path *path, struct kstat *stat,
+ 
+ 	return (0);
+ }
+-ZPL_GETATTR_WRAPPER(zpl_snapdir_getattr);
+ 
+ /*
+  * The '.zfs/snapshot' directory file operations.  These mainly control
+@@ -537,19 +515,9 @@ out:
+ 	return (error);
+ }
+ 
+-static int
+-#ifdef HAVE_USERNS_IOPS_GETATTR
+-zpl_shares_getattr_impl(struct user_namespace *idmap,
+-    const struct path *path, struct kstat *stat, u32 request_mask,
+-    unsigned int query_flags)
+-#elif defined(HAVE_IDMAP_IOPS_GETATTR)
+-zpl_shares_getattr_impl(struct mnt_idmap *idmap,
+-    const struct path *path, struct kstat *stat, u32 request_mask,
+-    unsigned int query_flags)
+-#else
+-zpl_shares_getattr_impl(const struct path *path, struct kstat *stat,
+-    u32 request_mask, unsigned int query_flags)
+-#endif
++ZPL_IDMAP_IOP_DEFINE(int, zpl_shares_getattr, 4,
++    const struct path *, path, struct kstat *, stat, u32, request_mask,
++    unsigned int, query_flags)
+ {
+ 	(void) request_mask, (void) query_flags;
+ 	struct inode *ip = path->dentry->d_inode;
+@@ -598,7 +566,6 @@ zpl_shares_getattr_impl(const struct path *path, struct kstat *stat,
+ 
+ 	return (error);
+ }
+-ZPL_GETATTR_WRAPPER(zpl_shares_getattr);
+ 
+ /*
+  * The '.zfs/shares' directory file operations.
+diff --git a/module/os/linux/zfs/zpl_inode.c b/module/os/linux/zfs/zpl_inode.c
+index 7a477b0a6..14e4f6e5b 100644
+--- a/module/os/linux/zfs/zpl_inode.c
++++ b/module/os/linux/zfs/zpl_inode.c
+@@ -425,19 +425,9 @@ zpl_rmdir(struct inode *dir, struct dentry *dentry)
+ 	return (error);
+ }
+ 
+-static int
+-#ifdef HAVE_USERNS_IOPS_GETATTR
+-zpl_getattr_impl(struct user_namespace *idmap,
+-    const struct path *path, struct kstat *stat, u32 request_mask,
+-    unsigned int query_flags)
+-#elif defined(HAVE_IDMAP_IOPS_GETATTR)
+-zpl_getattr_impl(struct mnt_idmap *idmap,
+-    const struct path *path, struct kstat *stat, u32 request_mask,
+-    unsigned int query_flags)
+-#else
+-zpl_getattr_impl(const struct path *path, struct kstat *stat, u32 request_mask,
+-    unsigned int query_flags)
+-#endif
++ZPL_IDMAP_IOP_DEFINE(int, zpl_getattr, 4,
++    const struct path *, path, struct kstat *, stat, u32, request_mask,
++    unsigned int, query_flags)
+ {
+ 	int error;
+ 	fstrans_cookie_t cookie;
+@@ -525,18 +515,9 @@ zpl_getattr_impl(const struct path *path, struct kstat *stat, u32 request_mask,
+ 
+ 	return (error);
+ }
+-ZPL_GETATTR_WRAPPER(zpl_getattr);
+ 
+-static int
+-#ifdef HAVE_USERNS_IOPS_SETATTR
+-zpl_setattr(struct user_namespace *idmap, struct dentry *dentry,
+-    struct iattr *ia)
+-#elif defined(HAVE_IDMAP_IOPS_SETATTR)
+-zpl_setattr(struct mnt_idmap *idmap, struct dentry *dentry,
+-    struct iattr *ia)
+-#else
+-zpl_setattr(struct dentry *dentry, struct iattr *ia)
+-#endif
++ZPL_IDMAP_IOP_DEFINE(int, zpl_setattr, 2,
++    struct dentry *, dentry, struct iattr *, ia)
+ {
+ 	struct inode *ip = dentry->d_inode;
+ 	cred_t *cr = CRED();

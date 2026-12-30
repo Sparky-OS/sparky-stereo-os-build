@@ -10,14 +10,17 @@ per pixel value specified in vesa vendor-specific block.
 Signed-off-by: Yaroslav Bolyukin <iam@lach.pw>
 Reviewed-by: Jani Nikula <jani.nikula@intel.com>
 (cherry picked from commit 05b31ff1e2938b8f39bf2b8f40283bb0d967b28e)
+[On Linux 7.4: CachyOS's own form, branch 7.4/vesa-dsc-bpp commit ce5310bd8a3c: v7.4 has 8de994c733 ("drm/edid: Don't mark DisplayID
+ Type VII YCbCr 4:2:0 timings preferred", Arun Iyengar), which passes the block revision to drm_mode_displayid_detailed(); the
+ function now reads it from the block, as it reads the type.]
 ---
  drivers/gpu/drm/drm_displayid_internal.h |  2 ++
- drivers/gpu/drm/drm_edid.c               | 12 ++++++++----
+ drivers/gpu/drm/drm_edid.c               | 14 +++++++++-----
  include/drm/drm_modes.h                  | 10 ++++++++++
- 3 files changed, 20 insertions(+), 4 deletions(-)
+ 3 files changed, 21 insertions(+), 5 deletions(-)
 
 diff --git a/drivers/gpu/drm/drm_displayid_internal.h b/drivers/gpu/drm/drm_displayid_internal.h
-index 53db13806015238a794383934623d7cf438fd84e..78655e236d392e1413d03e8c34d291230fde2ebb 100644
+index 53db138060..78655e236d 100644
 --- a/drivers/gpu/drm/drm_displayid_internal.h
 +++ b/drivers/gpu/drm/drm_displayid_internal.h
 @@ -97,6 +97,7 @@ struct displayid_header {
@@ -37,38 +40,39 @@ index 53db13806015238a794383934623d7cf438fd84e..78655e236d392e1413d03e8c34d29123
  	struct displayid_block base;
  	struct displayid_detailed_timings_1 timings[];
 diff --git a/drivers/gpu/drm/drm_edid.c b/drivers/gpu/drm/drm_edid.c
-index a47966b087ea90be9ad7da69726810759596d663..b75660dbc4785d82071e096f87626fc82674ee4f 100644
+index 4896c068fd..83291dfc34 100644
 --- a/drivers/gpu/drm/drm_edid.c
 +++ b/drivers/gpu/drm/drm_edid.c
-@@ -6969,8 +6969,8 @@ static void update_display_info(struct drm_connector *connector,
+@@ -7071,8 +7071,8 @@ static void update_display_info(struct drm_connector *connector,
  }
  
  static struct drm_display_mode *drm_mode_displayid_detailed(struct drm_device *dev,
 -							    const struct displayid_detailed_timings_1 *timings,
--							    bool type_7)
+-							    bool type_7, int block_rev)
 +							    const struct displayid_block *block,
 +							    const struct displayid_detailed_timings_1 *timings)
  {
  	struct drm_display_mode *mode;
  	unsigned int pixel_clock = (timings->pixel_clock[0] |
-@@ -6986,11 +6986,16 @@ static struct drm_display_mode *drm_mode_displayid_detailed(struct drm_device *d
+@@ -7088,11 +7088,17 @@ static struct drm_display_mode *drm_mode_displayid_detailed(struct drm_device *d
  	unsigned int vsync_width = le16_to_cpu(timings->vsw) + 1;
  	bool hsync_positive = le16_to_cpu(timings->hsync) & (1 << 15);
  	bool vsync_positive = le16_to_cpu(timings->vsync) & (1 << 15);
 +	bool type_7 = block->tag == DATA_BLOCK_2_TYPE_7_DETAILED_TIMING;
++	int block_rev = FIELD_GET(DISPLAYID_BLOCK_REV, block->rev);
  
  	mode = drm_mode_create(dev);
  	if (!mode)
  		return NULL;
  
-+	if (type_7 && FIELD_GET(DISPLAYID_BLOCK_REV, block->rev) >= 1)
++	if (type_7 && block_rev >= 1)
 +		mode->dsc_passthrough_timings_support =
 +			block->rev & DISPLAYID_BLOCK_PASSTHROUGH_TIMINGS_SUPPORT;
 +
  	/* resolution is kHz for type VII, and 10 kHz for type I */
  	mode->clock = type_7 ? pixel_clock : pixel_clock * 10;
  	mode->hdisplay = hactive;
-@@ -7023,7 +7028,6 @@ static int add_displayid_detailed_1_modes(struct drm_connector *connector,
+@@ -7126,7 +7132,6 @@ static int add_displayid_detailed_1_modes(struct drm_connector *connector,
  	int num_timings;
  	struct drm_display_mode *newmode;
  	int num_modes = 0;
@@ -76,17 +80,18 @@ index a47966b087ea90be9ad7da69726810759596d663..b75660dbc4785d82071e096f87626fc8
  	/* blocks must be multiple of 20 bytes length */
  	if (block->num_bytes % 20)
  		return 0;
-@@ -7032,7 +7036,7 @@ static int add_displayid_detailed_1_modes(struct drm_connector *connector,
+@@ -7135,8 +7140,7 @@ static int add_displayid_detailed_1_modes(struct drm_connector *connector,
  	for (i = 0; i < num_timings; i++) {
  		struct displayid_detailed_timings_1 *timings = &det->timings[i];
  
--		newmode = drm_mode_displayid_detailed(connector->dev, timings, type_7);
+-		newmode = drm_mode_displayid_detailed(connector->dev, timings, type_7,
+-						      block->rev & 0x7);
 +		newmode = drm_mode_displayid_detailed(connector->dev, block, timings);
  		if (!newmode)
  			continue;
  
 diff --git a/include/drm/drm_modes.h b/include/drm/drm_modes.h
-index 809597258695127b7e9c3b638cda1f6f662da1a4..3c3717116e7e2b3dc1440843d032711a3f54de39 100644
+index 8095972586..3c3717116e 100644
 --- a/include/drm/drm_modes.h
 +++ b/include/drm/drm_modes.h
 @@ -418,6 +418,16 @@ struct drm_display_mode {

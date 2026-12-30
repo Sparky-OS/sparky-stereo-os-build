@@ -5,6 +5,11 @@ include /usr/share/dpkg/pkg-info.mk
 # APT lock are generated from it.
 NV_VERSION := $(firstword $(subst +sparky, ,$(DEB_VERSION)))
 NV_UPSTREAM := $(DEB_VERSION_UPSTREAM)
+# The 580 user space (nvidia-legacy-580xx-userspace) is released apart from this module. Its nvidia-driver depends on
+# nvidia-kernel-dkms at exactly USERSPACE_MODULE, so this module provides that version too, and recommends the user space at
+# USERSPACE; build.sh compares both with that recipe.
+USERSPACE_MODULE := 580.196.07-1+sparky2+lc1
+USERSPACE := 580.196.07-1+sparky3+lc1
 MOD := debian/nvidia-legacy-580xx-kernel-dkms
 LOCK := debian/sparky-stereo-nvidia-legacy-580xx-driver-lock
 
@@ -27,4 +32,5 @@ override_dh_dkms-arch:
 	dh_dkms -p nvidia-legacy-580xx-kernel-dkms -V $(NV_UPSTREAM)
 
 override_dh_gencontrol:
-	dh_gencontrol -- -Vnvidia:Version=$(NV_VERSION) -Vnvidia:Upstream=$(NV_UPSTREAM)
+	dh_gencontrol -- -Vnvidia:Version=$(NV_VERSION) -Vnvidia:Upstream=$(NV_UPSTREAM) \
+		-Vnvidia:Userspace-Module=$(USERSPACE_MODULE) -Vnvidia:Userspace=$(USERSPACE)

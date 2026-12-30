@@ -1,3 +1,18 @@
+nvidia-kmod-open (615.71.09-2+stereo3d12) unstable; urgency=medium
+
+  * Build on Linux 7.4 with NVIDIA's own forms from 620.85.02 and their
+    conftests (patch 0013): vma_is_hugetlb() in place of
+    is_vm_hugetlb_page(), the four VMA flags VM_SPECIAL stood for, the
+    atomic_create_state callbacks of connectors, planes and CRTCs, and
+    drm/clients/drm_fbdev_helper.h in place of drm/drm_fb_helper.h.
+    Every kernel gets the four flags in place of VM_SPECIAL; they are the
+    same flags, so nothing changes with them. A 7.3 kernel has the new
+    callbacks beside the old ones and gets the new ones too; it keeps
+    is_vm_hugetlb_page() and drm/drm_fb_helper.h. Kernels before 7.3 keep
+    their other calls.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Tue, 29 Dec 2026 20:05:09 +0000
+
 nvidia-kmod-open (615.71.09-2+stereo3d11) unstable; urgency=medium
 
   * Keep Debian's real nvidia-detect under this lock. The lock's records for

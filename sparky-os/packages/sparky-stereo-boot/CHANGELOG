@@ -1,4 +1,12 @@
 -------------------------------------------------------------------------------
+  Version 0.1.18 (2026-12-30)
+-------------------------------------------------------------------------------
+  * The early screen of a machine that coreboot starts without UEFI, where dracut builds the boot images: Linux 7.4 has
+    coreboot_table and framebuffer-coreboot as modules, and dracut took neither, so the screen came only once the root
+    disk was there. /usr/lib/dracut/dracut.conf.d/50-sparky-stereo-boot.conf names both. A kernel that has them built in
+    is not changed by it, and neither are initramfs-tools' boot images.
+
+-------------------------------------------------------------------------------
   Version 0.1.17 (2026-11-27)
 -------------------------------------------------------------------------------
   * The anti-cheat start. On a UEFI start GRUB's menu has, right before 90_sparky_stereo_start, Debian's own

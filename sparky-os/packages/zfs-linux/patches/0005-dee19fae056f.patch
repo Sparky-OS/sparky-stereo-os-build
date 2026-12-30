@@ -1,0 +1,465 @@
+From: Rob Norris <rob.norris@truenas.com>
+Date: Fri, 3 Jul 2026 17:11:10 +1000
+Subject: Linux: add idmap versions of verious znode operations
+
+Calls from the core to znode operations (primarily in zfs_replay) are
+always with zfs_init_idmap, so make the "generic" interface wrap the
+idmap version, setting that as the namespace internally.
+
+This lets us supply a uniform interface znode interface to the core for
+all platforms.
+
+Sponsored-by: TrueNAS
+Reviewed-by: Brian Behlendorf <behlendorf1@llnl.gov>
+Signed-off-by: Rob Norris <rob.norris@truenas.com>
+Closes #18736
+
+Origin: backport, https://github.com/openzfs/zfs/commit/dee19fae056f891f317d669e19d288c774622e88
+Applied-Upstream: commit:dee19fae056f891f317d669e19d288c774622e88
+Last-Update: 2026-12-24
+Comment: On 2.4.5 its hunks take the place of the older Linux and FreeBSD branches around the same calls.
+---
+diff --git a/include/os/linux/zfs/sys/zfs_vnops_os.h b/include/os/linux/zfs/sys/zfs_vnops_os.h
+index b41ffcc17..cec82345c 100644
+--- a/include/os/linux/zfs/sys/zfs_vnops_os.h
++++ b/include/os/linux/zfs/sys/zfs_vnops_os.h
+@@ -21,6 +21,7 @@
+  */
+ /*
+  * Copyright (c) 2010, Oracle and/or its affiliates. All rights reserved.
++ * Copyright (c) 2026, TrueNAS.
+  */
+ 
+ #ifndef	_SYS_FS_ZFS_VNOPS_OS_H
+@@ -47,14 +48,12 @@ extern int zfs_lookup(znode_t *dzp, char *nm, znode_t **zpp, int flags,
+     cred_t *cr, int *direntflags, pathname_t *realpnp);
+ extern int zfs_get_name(znode_t *dzp, char *name, znode_t *zp);
+ extern int zfs_create(znode_t *dzp, char *name, vattr_t *vap, int excl,
+-    int mode, znode_t **zpp, cred_t *cr, int flag, vsecattr_t *vsecp,
+-    zidmap_t *mnt_ns);
++    int mode, znode_t **zpp, cred_t *cr, int flag, vsecattr_t *vsecp);
+ extern int zfs_tmpfile(struct inode *dip, vattr_t *vapzfs, int excl,
+-    int mode, struct inode **ipp, cred_t *cr, int flag, vsecattr_t *vsecp,
+-    zidmap_t *mnt_ns);
++    int mode, struct inode **ipp, cred_t *cr, int flag, vsecattr_t *vsecp);
+ extern int zfs_remove(znode_t *dzp, char *name, cred_t *cr, int flags);
+ extern int zfs_mkdir(znode_t *dzp, char *dirname, vattr_t *vap,
+-    znode_t **zpp, cred_t *cr, int flags, vsecattr_t *vsecp, zidmap_t *mnt_ns);
++    znode_t **zpp, cred_t *cr, int flags, vsecattr_t *vsecp);
+ extern int zfs_rmdir(znode_t *dzp, char *name, znode_t *cwd,
+     cred_t *cr, int flags);
+ extern int zfs_readdir(struct inode *ip, struct dir_context *ctx, cred_t *cr);
+@@ -64,13 +63,11 @@ extern int zfs_getattr_fast(zidmap_t *, u32 request_mask, struct inode *ip,
+ #else
+ extern int zfs_getattr_fast(zidmap_t *, struct inode *ip, struct kstat *sp);
+ #endif
+-extern int zfs_setattr(znode_t *zp, vattr_t *vap, int flag, cred_t *cr,
+-    zidmap_t *mnt_ns);
++extern int zfs_setattr(znode_t *zp, vattr_t *vap, int flag, cred_t *cr);
+ extern int zfs_rename(znode_t *sdzp, char *snm, znode_t *tdzp,
+-    char *tnm, cred_t *cr, int flags, uint64_t rflags, vattr_t *wo_vap,
+-    zidmap_t *mnt_ns);
++    char *tnm, cred_t *cr, int flags, uint64_t rflags, vattr_t *wo_vap);
+ extern int zfs_symlink(znode_t *dzp, char *name, vattr_t *vap,
+-    char *link, znode_t **zpp, cred_t *cr, int flags, zidmap_t *mnt_ns);
++    char *link, znode_t **zpp, cred_t *cr, int flags);
+ extern int zfs_readlink(struct inode *ip, zfs_uio_t *uio, cred_t *cr);
+ extern int zfs_link(znode_t *tdzp, znode_t *szp,
+     char *name, cred_t *cr, int flags);
+@@ -86,6 +83,22 @@ extern int zfs_map(struct inode *ip, offset_t off, caddr_t *addrp,
+     size_t len, unsigned long vm_flags);
+ extern void zfs_zrele_async(znode_t *zp);
+ 
++extern int zfs_create_idmap(znode_t *dzp, char *name, vattr_t *vap, int excl,
++    int mode, znode_t **zpp, cred_t *cr, int flag, vsecattr_t *vsecp,
++    zidmap_t *mnt_ns);
++extern int zfs_tmpfile_idmap(struct inode *dip, vattr_t *vapzfs, int excl,
++    int mode, struct inode **ipp, cred_t *cr, int flag, vsecattr_t *vsecp,
++    zidmap_t *mnt_ns);
++extern int zfs_mkdir_idmap(znode_t *dzp, char *dirname, vattr_t *vap,
++    znode_t **zpp, cred_t *cr, int flags, vsecattr_t *vsecp, zidmap_t *mnt_ns);
++extern int zfs_setattr_idmap(znode_t *zp, vattr_t *vap, int flag, cred_t *cr,
++    zidmap_t *mnt_ns);
++extern int zfs_rename_idmap(znode_t *sdzp, char *snm, znode_t *tdzp,
++    char *tnm, cred_t *cr, int flags, uint64_t rflags, vattr_t *wo_vap,
++    zidmap_t *mnt_ns);
++extern int zfs_symlink_idmap(znode_t *dzp, char *name, vattr_t *vap,
++    char *link, znode_t **zpp, cred_t *cr, int flags, zidmap_t *mnt_ns);
++
+ #ifdef	__cplusplus
+ }
+ #endif
+diff --git a/module/os/linux/zfs/zfs_vnops_os.c b/module/os/linux/zfs/zfs_vnops_os.c
+index 2c9363b5d..8a45bdbeb 100644
+--- a/module/os/linux/zfs/zfs_vnops_os.c
++++ b/module/os/linux/zfs/zfs_vnops_os.c
+@@ -617,7 +617,7 @@ zfs_get_name(znode_t *dzp, char *name, znode_t *zp)
+  *	 zp - ctime|mtime always, atime if new
+  */
+ int
+-zfs_create(znode_t *dzp, char *name, vattr_t *vap, int excl,
++zfs_create_idmap(znode_t *dzp, char *name, vattr_t *vap, int excl,
+     int mode, znode_t **zpp, cred_t *cr, int flag, vsecattr_t *vsecp,
+     zidmap_t *mnt_ns)
+ {
+@@ -862,9 +862,16 @@ out:
+ 	zfs_exit(zfsvfs, FTAG);
+ 	return (error);
+ }
++int
++zfs_create(znode_t *dzp, char *name, vattr_t *vap, int excl,
++    int mode, znode_t **zpp, cred_t *cr, int flag, vsecattr_t *vsecp)
++{
++	return (zfs_create_idmap(dzp, name, vap, excl, mode, zpp, cr, flag,
++	    vsecp, zfs_init_idmap));
++}
+ 
+ int
+-zfs_tmpfile(struct inode *dip, vattr_t *vap, int excl,
++zfs_tmpfile_idmap(struct inode *dip, vattr_t *vap, int excl,
+     int mode, struct inode **ipp, cred_t *cr, int flag, vsecattr_t *vsecp,
+     zidmap_t *mnt_ns)
+ {
+@@ -984,6 +991,13 @@ out:
+ 	zfs_exit(zfsvfs, FTAG);
+ 	return (error);
+ }
++int
++zfs_tmpfile(struct inode *dip, vattr_t *vap, int excl,
++    int mode, struct inode **ipp, cred_t *cr, int flag, vsecattr_t *vsecp)
++{
++	return (zfs_tmpfile_idmap(dip, vap, excl, mode, ipp, cr, flag, vsecp,
++	    zfs_init_idmap));
++}
+ 
+ /*
+  * Remove an entry from a directory.
+@@ -1247,7 +1261,7 @@ out:
+  *	zpp - ctime|mtime|atime updated
+  */
+ int
+-zfs_mkdir(znode_t *dzp, char *dirname, vattr_t *vap, znode_t **zpp,
++zfs_mkdir_idmap(znode_t *dzp, char *dirname, vattr_t *vap, znode_t **zpp,
+     cred_t *cr, int flags, vsecattr_t *vsecp, zidmap_t *mnt_ns)
+ {
+ 	znode_t		*zp;
+@@ -1420,6 +1434,13 @@ out:
+ 	zfs_exit(zfsvfs, FTAG);
+ 	return (error);
+ }
++int
++zfs_mkdir(znode_t *dzp, char *dirname, vattr_t *vap, znode_t **zpp,
++    cred_t *cr, int flags, vsecattr_t *vsecp)
++{
++	return (zfs_mkdir_idmap(dzp, dirname, vap, zpp, cr, flags, vsecp,
++	    zfs_init_idmap));
++}
+ 
+ /*
+  * Remove a directory subdir entry.  If the current working
+@@ -1934,7 +1955,8 @@ next:
+  *	ip - ctime updated, mtime updated if size changed.
+  */
+ int
+-zfs_setattr(znode_t *zp, vattr_t *vap, int flags, cred_t *cr, zidmap_t *mnt_ns)
++zfs_setattr_idmap(znode_t *zp, vattr_t *vap, int flags, cred_t *cr,
++    zidmap_t *mnt_ns)
+ {
+ 	struct inode	*ip;
+ 	zfsvfs_t	*zfsvfs = ZTOZSB(zp);
+@@ -2668,6 +2690,11 @@ out3:
+ 	zfs_exit(zfsvfs, FTAG);
+ 	return (err);
+ }
++int
++zfs_setattr(znode_t *zp, vattr_t *vap, int flags, cred_t *cr)
++{
++	return (zfs_setattr_idmap(zp, vap, flags, cr, zfs_init_idmap));
++}
+ 
+ typedef struct zfs_zlock {
+ 	krwlock_t	*zl_rwlock;	/* lock we acquired */
+@@ -2786,7 +2813,7 @@ zfs_rename_lock(znode_t *szp, znode_t *tdzp, znode_t *sdzp, zfs_zlock_t **zlpp)
+  *	sdzp,tdzp - ctime|mtime updated
+  */
+ int
+-zfs_rename(znode_t *sdzp, char *snm, znode_t *tdzp, char *tnm,
++zfs_rename_idmap(znode_t *sdzp, char *snm, znode_t *tdzp, char *tnm,
+     cred_t *cr, int flags, uint64_t rflags, vattr_t *wo_vap, zidmap_t *mnt_ns)
+ {
+ 	znode_t		*szp, *tzp;
+@@ -3306,6 +3333,13 @@ commit_link_szp:
+ 		VERIFY0(zfs_drop_nlink(szp, tx, NULL));
+ 	goto commit;
+ }
++int
++zfs_rename(znode_t *sdzp, char *snm, znode_t *tdzp, char *tnm,
++    cred_t *cr, int flags, uint64_t rflags, vattr_t *wo_vap)
++{
++	return (zfs_rename_idmap(sdzp, snm, tdzp, tnm, cr, flags, rflags,
++	    wo_vap, zfs_init_idmap));
++}
+ 
+ /*
+  * Insert the indicated symbolic reference entry into the directory.
+@@ -3326,7 +3360,7 @@ commit_link_szp:
+  *	dip - ctime|mtime updated
+  */
+ int
+-zfs_symlink(znode_t *dzp, char *name, vattr_t *vap, char *link,
++zfs_symlink_idmap(znode_t *dzp, char *name, vattr_t *vap, char *link,
+     znode_t **zpp, cred_t *cr, int flags, zidmap_t *mnt_ns)
+ {
+ 	znode_t		*zp;
+@@ -3479,6 +3513,13 @@ top:
+ 	zfs_exit(zfsvfs, FTAG);
+ 	return (error);
+ }
++int
++zfs_symlink(znode_t *dzp, char *name, vattr_t *vap, char *link,
++    znode_t **zpp, cred_t *cr, int flags)
++{
++	return (zfs_symlink_idmap(dzp, name, vap, link, zpp, cr, flags,
++	    zfs_init_idmap));
++}
+ 
+ /*
+  * Return, in the buffer contained in the provided uio structure,
+diff --git a/module/os/linux/zfs/zpl_file.c b/module/os/linux/zfs/zpl_file.c
+index a971aabf2..17229fb55 100644
+--- a/module/os/linux/zfs/zpl_file.c
++++ b/module/os/linux/zfs/zpl_file.c
+@@ -993,7 +993,7 @@ zpl_ioctl_setflags(struct file *filp, void __user *arg)
+ 
+ 	crhold(cr);
+ 	cookie = spl_fstrans_mark();
+-	err = -zfs_setattr(ITOZ(ip), (vattr_t *)&xva, 0, cr, zfs_init_idmap);
++	err = -zfs_setattr(ITOZ(ip), (vattr_t *)&xva, 0, cr);
+ 	spl_fstrans_unmark(cookie);
+ 	crfree(cr);
+ 
+@@ -1041,7 +1041,7 @@ zpl_ioctl_setxattr(struct file *filp, void __user *arg)
+ 
+ 	crhold(cr);
+ 	cookie = spl_fstrans_mark();
+-	err = -zfs_setattr(ITOZ(ip), (vattr_t *)&xva, 0, cr, zfs_init_idmap);
++	err = -zfs_setattr(ITOZ(ip), (vattr_t *)&xva, 0, cr);
+ 	spl_fstrans_unmark(cookie);
+ 	crfree(cr);
+ 
+@@ -1129,7 +1129,7 @@ zpl_ioctl_setdosflags(struct file *filp, void __user *arg)
+ 
+ 	crhold(cr);
+ 	cookie = spl_fstrans_mark();
+-	err = -zfs_setattr(ITOZ(ip), (vattr_t *)&xva, 0, cr, zfs_init_idmap);
++	err = -zfs_setattr(ITOZ(ip), (vattr_t *)&xva, 0, cr);
+ 	spl_fstrans_unmark(cookie);
+ 	crfree(cr);
+ 
+diff --git a/module/os/linux/zfs/zpl_inode.c b/module/os/linux/zfs/zpl_inode.c
+index 115737874..f06e92d89 100644
+--- a/module/os/linux/zfs/zpl_inode.c
++++ b/module/os/linux/zfs/zpl_inode.c
+@@ -23,6 +23,7 @@
+  * Copyright (c) 2011, Lawrence Livermore National Security, LLC.
+  * Copyright (c) 2015 by Chunwei Chen. All rights reserved.
+  * Copyright (c) 2025, Rob Norris <robn@despairlabs.com>
++ * Copyright (c) 2026, TrueNAS.
+  */
+ 
+ 
+@@ -196,7 +197,7 @@ zpl_create(struct inode *dir, struct dentry *dentry, umode_t mode, bool flag)
+ 	zpl_vap_init(vap, dir, mode, cr, user_ns);
+ 
+ 	cookie = spl_fstrans_mark();
+-	error = -zfs_create(ITOZ(dir), dname(dentry), vap, 0,
++	error = -zfs_create_idmap(ITOZ(dir), dname(dentry), vap, 0,
+ 	    mode, &zp, cr, 0, NULL, user_ns);
+ 	if (error == 0) {
+ 		error = zpl_xattr_security_init(ZTOI(zp), dir, &dentry->d_name);
+@@ -258,7 +259,7 @@ zpl_mknod(struct inode *dir, struct dentry *dentry, umode_t mode,
+ 	vap->va_rdev = rdev;
+ 
+ 	cookie = spl_fstrans_mark();
+-	error = -zfs_create(ITOZ(dir), dname(dentry), vap, 0,
++	error = -zfs_create_idmap(ITOZ(dir), dname(dentry), vap, 0,
+ 	    mode, &zp, cr, 0, NULL, user_ns);
+ 	if (error == 0) {
+ 		error = zpl_xattr_security_init(ZTOI(zp), dir, &dentry->d_name);
+@@ -318,7 +319,7 @@ zpl_tmpfile(struct inode *dir, struct dentry *dentry, umode_t mode)
+ 	zpl_vap_init(vap, dir, mode, cr, userns);
+ 
+ 	cookie = spl_fstrans_mark();
+-	error = -zfs_tmpfile(dir, vap, 0, mode, &ip, cr, 0, NULL, userns);
++	error = -zfs_tmpfile_idmap(dir, vap, 0, mode, &ip, cr, 0, NULL, userns);
+ 	if (error == 0) {
+ 		/* d_tmpfile will do drop_nlink, so we should set it first */
+ 		set_nlink(ip, 1);
+@@ -414,8 +415,8 @@ zpl_mkdir(struct inode *dir, struct dentry *dentry, umode_t mode)
+ 	zpl_vap_init(vap, dir, mode | S_IFDIR, cr, user_ns);
+ 
+ 	cookie = spl_fstrans_mark();
+-	error = -zfs_mkdir(ITOZ(dir), dname(dentry), vap, &zp, cr, 0, NULL,
+-	    user_ns);
++	error = -zfs_mkdir_idmap(ITOZ(dir), dname(dentry), vap, &zp, cr, 0,
++	    NULL, user_ns);
+ 	if (error == 0) {
+ 		error = zpl_xattr_security_init(ZTOI(zp), dir, &dentry->d_name);
+ 		if (error == 0)
+@@ -627,11 +628,11 @@ zpl_setattr(struct dentry *dentry, struct iattr *ia)
+ 
+ 	cookie = spl_fstrans_mark();
+ #ifdef HAVE_USERNS_IOPS_SETATTR
+-	error = -zfs_setattr(ITOZ(ip), vap, 0, cr, user_ns);
++	error = -zfs_setattr_idmap(ITOZ(ip), vap, 0, cr, user_ns);
+ #elif defined(HAVE_IDMAP_IOPS_SETATTR)
+-	error = -zfs_setattr(ITOZ(ip), vap, 0, cr, user_ns);
++	error = -zfs_setattr_idmap(ITOZ(ip), vap, 0, cr, user_ns);
+ #else
+-	error = -zfs_setattr(ITOZ(ip), vap, 0, cr, zfs_init_idmap);
++	error = -zfs_setattr(ITOZ(ip), vap, 0, cr);
+ #endif
+ 	if (!error && (ia->ia_valid & ATTR_MODE))
+ 		error = zpl_chmod_acl(ip);
+@@ -678,7 +679,7 @@ zpl_rename(struct inode *sdip, struct dentry *sdentry,
+ 	}
+ 
+ 	cookie = spl_fstrans_mark();
+-	error = -zfs_rename(ITOZ(sdip), dname(sdentry), ITOZ(tdip),
++	error = -zfs_rename_idmap(ITOZ(sdip), dname(sdentry), ITOZ(tdip),
+ 	    dname(tdentry), cr, 0, rflags, wo_vap, user_ns);
+ 	spl_fstrans_unmark(cookie);
+ 	if (wo_vap)
+@@ -718,7 +719,7 @@ zpl_symlink(struct inode *dir, struct dentry *dentry, const char *name)
+ 	zpl_vap_init(vap, dir, S_IFLNK | S_IRWXUGO, cr, user_ns);
+ 
+ 	cookie = spl_fstrans_mark();
+-	error = -zfs_symlink(ITOZ(dir), dname(dentry), vap,
++	error = -zfs_symlink_idmap(ITOZ(dir), dname(dentry), vap,
+ 	    (char *)name, &zp, cr, 0, user_ns);
+ 	if (error == 0) {
+ 		error = zpl_xattr_security_init(ZTOI(zp), dir, &dentry->d_name);
+diff --git a/module/os/linux/zfs/zpl_xattr.c b/module/os/linux/zfs/zpl_xattr.c
+index d93282db8..74c007dd3 100644
+--- a/module/os/linux/zfs/zpl_xattr.c
++++ b/module/os/linux/zfs/zpl_xattr.c
+@@ -502,7 +502,7 @@ zpl_xattr_set_dir(struct inode *ip, const char *name, const void *value,
+ 		vap->va_gid = crgetgid(cr);
+ 
+ 		error = -zfs_create(dxzp, (char *)name, vap, 0, 0644, &xzp,
+-		    cr, ATTR_NOACLCHECK, NULL, zfs_init_idmap);
++		    cr, ATTR_NOACLCHECK, NULL);
+ 		if (error)
+ 			goto out;
+ 	}
+diff --git a/module/zfs/zfs_replay.c b/module/zfs/zfs_replay.c
+index 78be046f2..03e00b7cd 100644
+--- a/module/zfs/zfs_replay.c
++++ b/module/zfs/zfs_replay.c
+@@ -389,14 +389,8 @@ zfs_replay_create_acl(void *arg1, void *arg2, boolean_t byteswap)
+ 			    (void *)&name, lracl->lr_fuidcnt, lracl->lr_domcnt,
+ 			    lr->lr_uid, lr->lr_gid);
+ 		}
+-
+-#if defined(__linux__)
+-		error = zfs_create(dzp, name, &xva.xva_vattr,
+-		    0, 0, &zp, kcred, vflg, &vsec, zfs_init_idmap);
+-#else
+ 		error = zfs_create(dzp, name, &xva.xva_vattr,
+-		    0, 0, &zp, kcred, vflg, &vsec, NULL);
+-#endif
++		    0, 0, &zp, kcred, vflg, &vsec);
+ 		break;
+ 	case TX_MKDIR_ACL:
+ 		aclstart = &lracl->lr_data[0];
+@@ -424,13 +418,8 @@ zfs_replay_create_acl(void *arg1, void *arg2, boolean_t byteswap)
+ 			    (void *)&name, lracl->lr_fuidcnt, lracl->lr_domcnt,
+ 			    lr->lr_uid, lr->lr_gid);
+ 		}
+-#if defined(__linux__)
+-		error = zfs_mkdir(dzp, name, &xva.xva_vattr,
+-		    &zp, kcred, vflg, &vsec, zfs_init_idmap);
+-#else
+ 		error = zfs_mkdir(dzp, name, &xva.xva_vattr,
+-		    &zp, kcred, vflg, &vsec, NULL);
+-#endif
++		    &zp, kcred, vflg, &vsec);
+ 		break;
+ 	default:
+ 		error = SET_ERROR(ENOTSUP);
+@@ -541,14 +530,8 @@ zfs_replay_create(void *arg1, void *arg2, boolean_t byteswap)
+ 	case TX_CREATE:
+ 		if (name == NULL)
+ 			name = (char *)start;
+-
+-#if defined(__linux__)
+-		error = zfs_create(dzp, name, &xva.xva_vattr,
+-		    0, 0, &zp, kcred, vflg, NULL, zfs_init_idmap);
+-#else
+ 		error = zfs_create(dzp, name, &xva.xva_vattr,
+-		    0, 0, &zp, kcred, vflg, NULL, NULL);
+-#endif
++		    0, 0, &zp, kcred, vflg, NULL);
+ 		break;
+ 	case TX_MKDIR_ATTR:
+ 		lrattr = (lr_attr_t *)&lrc->lr_data[0];
+@@ -564,15 +547,8 @@ zfs_replay_create(void *arg1, void *arg2, boolean_t byteswap)
+ 	case TX_MKDIR:
+ 		if (name == NULL)
+ 			name = (char *)&lrc->lr_data[0];
+-
+-#if defined(__linux__)
+ 		error = zfs_mkdir(dzp, name, &xva.xva_vattr,
+-		    &zp, kcred, vflg, NULL, zfs_init_idmap);
+-#else
+-		error = zfs_mkdir(dzp, name, &xva.xva_vattr,
+-		    &zp, kcred, vflg, NULL, NULL);
+-#endif
+-
++		    &zp, kcred, vflg, NULL);
+ 		break;
+ 	case TX_MKXATTR:
+ 		error = zfs_make_xattrdir(dzp, &xva.xva_vattr, &zp, kcred);
+@@ -580,13 +556,8 @@ zfs_replay_create(void *arg1, void *arg2, boolean_t byteswap)
+ 	case TX_SYMLINK:
+ 		name = &lrc->lr_data[0];
+ 		link = &lrc->lr_data[strlen(name) + 1];
+-#if defined(__linux__)
+-		error = zfs_symlink(dzp, name, &xva.xva_vattr,
+-		    link, &zp, kcred, vflg, zfs_init_idmap);
+-#else
+ 		error = zfs_symlink(dzp, name, &xva.xva_vattr,
+-		    link, &zp, kcred, vflg, NULL);
+-#endif
++		    link, &zp, kcred, vflg);
+ 		break;
+ 	default:
+ 		error = SET_ERROR(ENOTSUP);
+@@ -705,13 +676,8 @@ do_zfs_replay_rename(zfsvfs_t *zfsvfs, _lr_rename_t *lr, char *sname,
+ 	if (lr->lr_common.lrc_txtype & TX_CI)
+ 		vflg |= FIGNORECASE;
+ 
+-#if defined(__linux__)
+-	error = zfs_rename(sdzp, sname, tdzp, tname, kcred, vflg, rflags,
+-	    wo_vap, zfs_init_idmap);
+-#else
+ 	error = zfs_rename(sdzp, sname, tdzp, tname, kcred, vflg, rflags,
+-	    wo_vap, NULL);
+-#endif
++	    wo_vap);
+ 
+ 	zrele(tdzp);
+ 	zrele(sdzp);
+@@ -1004,11 +970,7 @@ zfs_replay_setattr(void *arg1, void *arg2, boolean_t byteswap)
+ 	zfsvfs->z_fuid_replay = zfs_replay_fuid_domain(start, &start,
+ 	    lr->lr_uid, lr->lr_gid);
+ 
+-#if defined(__linux__)
+-	error = zfs_setattr(zp, vap, 0, kcred, zfs_init_idmap);
+-#else
+-	error = zfs_setattr(zp, vap, 0, kcred, NULL);
+-#endif
++	error = zfs_setattr(zp, vap, 0, kcred);
+ 
+ 	zfs_fuid_info_free(zfsvfs->z_fuid_replay);
+ 	zfsvfs->z_fuid_replay = NULL;

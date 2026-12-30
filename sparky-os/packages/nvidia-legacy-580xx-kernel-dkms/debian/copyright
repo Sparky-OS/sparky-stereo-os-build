@@ -3,7 +3,8 @@ Upstream-Name: NVIDIA Linux kernel modules, 580.196.07
 Upstream-Contact: NVIDIA Corporation <linux-bugs@nvidia.com>
 Source:
  https://developer.download.nvidia.com/compute/cuda/repos/debian12/x86_64/nvidia-kernel-dkms_580.196.07-1_amd64.deb
- (the DKMS tree /usr/src/nvidia-580.196.07, unmodified; see debian/README.source)
+ (the DKMS tree /usr/src/nvidia-580.196.07; debian/patches changes its kernel
+ interface files for Linux 7.4, see debian/README.source)
  https://download.nvidia.com/XFree86/Linux-x86_64/580.196.07/
 Disclaimer:
  The two precompiled objects nvidia/nv-kernel.o_binary and
@@ -20,6 +21,9 @@ Comment:
  are licensed as MIT (aka Expat)." Each source file carries the notice; when
  linked together to form a Linux kernel module, the module is dual licensed as
  MIT/GPLv2.
+ .
+ The patch for Linux 7.4 is by Peter Jung, from CachyOS's package of this
+ driver; the lines it adds are NVIDIA's own, from its open modules (MIT).
 
 Files: nvidia/nv-kernel.o_binary nvidia-modeset/nv-modeset-kernel.o_binary
 Copyright: 1993-2025 NVIDIA Corporation. All rights reserved.
