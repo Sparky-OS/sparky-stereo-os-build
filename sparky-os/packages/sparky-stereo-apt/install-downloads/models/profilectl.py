@@ -111,10 +111,18 @@ def licence_parts(package):
     """Check the ordered notes shipped by dpkg. Debconf can still know notes from earlier versions."""
     first = package + '/licence'
     try:
-        text = (Path('/var/lib/dpkg/info') / (package + '.templates')).read_text()
+        text = (Path('/var/lib/dpkg/info') / (package + '.templates')).read_bytes().decode('utf-8')
     except FileNotFoundError:
         raise ValueError(first) from None
-    notes = [s for s in text.split('\n\n') if s.startswith('Template: ' + first)]
+    notes = []
+    seen = set()
+    for stanza in re.split(r'\n{2,}', text.lstrip('\n')):
+        name = stanza.partition('\n')[0].removeprefix('Template: ').rstrip('\r')
+        if '\r' in stanza or name in seen:
+            raise ValueError(name if name.startswith(first) else first)
+        if stanza.startswith('Template: ' + first):
+            seen.add(name)
+            notes.append(stanza)
     if not notes:
         raise ValueError(first)
     for number, note in enumerate(notes, 1):
@@ -151,9 +159,10 @@ def terms(p, data=None):
 
 
 def consented_to(p, data=None):
-    """What a yes is given to: the licence texts and the files. The package's version is not part of it, so an update that changes
-    neither asks nothing."""
-    subject = dict(licences=sorted(hashlib.sha256(licence_body(x, data)).hexdigest() for x in p['licences']),
+    """Include every language of the note, each licence name, URL and text hash, and each file name, URL, size and hash.
+    The session language, package version, title and order of parts do not affect the digest."""
+    subject = dict(notes=p.get('licence_notes', {}),
+                   licences=sorted([x['name'], x['url'], hashlib.sha256(licence_body(x, data)).hexdigest()] for x in p['licences']),
                    files=sorted([f['file'], f['url'], f['bytes'], f['sha256']] for f in p['files']))
     return dict(digest=hashlib.sha256(json.dumps(subject, sort_keys=True).encode()).hexdigest(), root=p['root'], **subject)
 
@@ -175,7 +184,7 @@ def consent_state(p, previous):
     """How an earlier answer stands towards this profile:
     same: consent was recorded for these licence texts and files; receipt: installed before consent was recorded, from a profile
     that differed in its version alone, with its files whole; changed: consent or an installation exists for other terms or files;
-    refused: these or other terms were refused since; none: nothing was installed."""
+    damaged: a matching receipt has missing or damaged files; refused: these or other terms were refused since; none: nothing was installed."""
     record = read_json('consents', p['package'])
     if record.get('refused'):
         return 'refused'
@@ -184,7 +193,10 @@ def consent_state(p, previous):
     receipt = read_json('receipts', p['package'])
     if not receipt:
         return 'none'
-    return 'receipt' if from_receipt(p, receipt, previous) and not absent(p) else 'changed'
+    if not from_receipt(p, receipt, previous):
+        return 'changed'
+    # A matching receipt with damaged files cannot establish consent or a change of terms.
+    return 'damaged' if absent(p) else 'receipt'
 
 
 def from_receipt(p, receipt, previous):
@@ -371,7 +383,7 @@ def main():
     parser.add_argument('profile')
     parser.add_argument('--data-dir', type=Path, help='unpacked sparky-install-models directory (terms, digest)')
     parser.add_argument('--prepared', action='store_true')
-    parser.add_argument('--unused', choices=['unnamed', 'different'])
+    parser.add_argument('--unused', choices=['unnamed', 'different', 'changed', 'terms_only', 'unanswered'])
     parser.add_argument('--consented', action='store_true')
     parser.add_argument('--previous', default='', help='the version configured before (consent, refuse)')
     parser.add_argument('--part', default='', help='the part of the licence that is not there (incomplete)')
@@ -405,10 +417,19 @@ def main():
         elif args.operation == 'incomplete':
             raise ValueError(args.part)
         elif args.operation == 'refuse':
+            result = refuse(p, args.previous)
             if args.unused:
-                print(words(args.unused), words('prepare', package=p['package']), file=sys.stderr)
-            if refuse(p, args.previous):
-                return 1
+                if not result:
+                    key = 'retained' if args.unused == 'changed' else 'unchanged'
+                    print(words(key, profile=p['title']), file=sys.stderr)
+                print(words(args.unused), file=sys.stderr)
+                print(words('prepare', package=p['package']), file=sys.stderr)
+                print(words('retry_first' if result else 'retry_update', package=p['package']), file=sys.stderr)
+                command = 'dpkg --configure' if result else 'apt-get install --reinstall'
+                print(command, p['package'], file=sys.stderr)
+                return result
+            if result:
+                return result
             print(words('kept_again' if args.again else 'kept', profile=p['title'], package=p['package']))
         else:
             return install(p, args.consented, args.prepared)

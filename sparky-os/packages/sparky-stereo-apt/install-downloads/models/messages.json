@@ -18,7 +18,14 @@
     "prepared": "Used the prepared yes for {package} with licence digest {digest}.",
     "unnamed": "The prepared yes was not used because it does not name the licence terms.",
     "different": "The prepared yes was not used because it names different licence terms.",
-    "prepare": "To answer in a terminal, run sudo dpkg-reconfigure {package} (sudo dpkg --configure {package} if configuration is incomplete), or review the terms and set {package}/consent-terms to the output of sparky-install-models digest {package}."
+    "prepare": "Answer in a terminal with sudo dpkg-reconfigure {package} (sudo dpkg --configure {package} if package configuration is incomplete), or review the terms with sparky-install-models terms {package} and, if you accept, set {package}/consent boolean true and {package}/consent-terms string to the digest from sparky-install-models digest {package}.",
+    "changed": "The licence terms changed and nobody could be asked.",
+    "unanswered": "Nobody could be asked to accept the licence terms.",
+    "terms_only": "A licence digest was supplied without a yes.",
+    "retained": "{profile}: the new licence terms were not accepted, so the installed model stays as it is.",
+    "unchanged": "{profile}: the installed model stays as it is.",
+    "retry_first": "After setting both entries, finish configuration as root with",
+    "retry_update": "After setting both entries, repeat the installation as root with"
   },
   "pl": {
     "plan": "{profile}: {size} do pobrania podczas instalacji.",
@@ -39,7 +46,14 @@
     "prepared": "Użyto przygotowanej odpowiedzi „tak” dla pakietu {package} i warunków licencji o skrócie {digest}.",
     "unnamed": "Nie użyto przygotowanej odpowiedzi „tak”, ponieważ nie wskazuje warunków licencji.",
     "different": "Nie użyto przygotowanej odpowiedzi „tak”, ponieważ wskazuje inne warunki licencji.",
-    "prepare": "Aby odpowiedzieć w terminalu, uruchom sudo dpkg-reconfigure {package} (sudo dpkg --configure {package}, jeśli konfiguracja jest niepełna) lub przeczytaj warunki i ustaw {package}/consent-terms na wynik polecenia sparky-install-models digest {package}."
+    "prepare": "Odpowiedz w terminalu poleceniem sudo dpkg-reconfigure {package} (sudo dpkg --configure {package}, jeśli konfiguracja pakietu jest niedokończona) lub przeczytaj warunki poleceniem sparky-install-models terms {package} i jeśli je akceptujesz, ustaw {package}/consent boolean true oraz jako wartość {package}/consent-terms string podaj skrót z polecenia sparky-install-models digest {package}.",
+    "changed": "Warunki licencji zmieniły się i nie można było nikogo zapytać o zgodę.",
+    "unanswered": "Nie można było nikogo zapytać o zgodę na warunki licencji.",
+    "terms_only": "Podano skrót warunków licencji bez odpowiedzi „tak”.",
+    "retained": "{profile}: nie zaakceptowano nowych warunków licencji, więc zainstalowany model pozostaje bez zmian.",
+    "unchanged": "{profile}: zainstalowany model pozostaje bez zmian.",
+    "retry_first": "Po ustawieniu obu wpisów dokończ konfigurację jako root poleceniem",
+    "retry_update": "Po ustawieniu obu wpisów powtórz instalację jako root poleceniem"
   },
   "pt_BR": {
     "plan": "{profile}: {size} para baixar durante a instalação.",
@@ -57,10 +71,17 @@
     "present": "{profile}: nada a baixar, todos os arquivos já estão instalados.",
     "kept": "{profile}: os novos termos da licença não foram aceitos. O modelo instalado antes continua como está. Para que a pergunta apareça de novo, execute este comando em um terminal: sudo dpkg-reconfigure {package}",
     "kept_again": "{profile}: os termos da licença não foram aceitos desta vez. O modelo instalado continua como está. Para que a pergunta apareça de novo, execute este comando em um terminal: sudo dpkg-reconfigure {package}",
-    "prepared": "A resposta “sim” preparada para {package} foi usada para os termos de licença com o resumo {digest}.",
+    "prepared": "A resposta “sim” preparada para {package} foi usada para os termos de licença com o resumo criptográfico {digest}.",
     "unnamed": "A resposta “sim” preparada não foi usada porque não indica os termos da licença.",
     "different": "A resposta “sim” preparada não foi usada porque indica outros termos de licença.",
-    "prepare": "Para responder no terminal, execute sudo dpkg-reconfigure {package} (sudo dpkg --configure {package} se a configuração estiver incompleta) ou leia os termos e defina {package}/consent-terms com o resultado de sparky-install-models digest {package}."
+    "prepare": "Responda em um terminal com sudo dpkg-reconfigure {package} (sudo dpkg --configure {package} se a configuração do pacote estiver incompleta) ou consulte os termos com sparky-install-models terms {package} e, se os aceitar, defina {package}/consent boolean true e atribua a {package}/consent-terms string o resumo criptográfico obtido com sparky-install-models digest {package}.",
+    "changed": "Os termos da licença mudaram e não foi possível pedir a confirmação de ninguém.",
+    "unanswered": "Não foi possível perguntar se alguém aceita os termos da licença.",
+    "terms_only": "Foi fornecido um resumo criptográfico da licença sem uma resposta “sim”.",
+    "retained": "{profile}: os novos termos da licença não foram aceitos e o modelo instalado permanece como está.",
+    "unchanged": "{profile}: o modelo instalado permanece como está.",
+    "retry_first": "Depois de definir as duas entradas, conclua a configuração como root com",
+    "retry_update": "Depois de definir as duas entradas, repita a instalação como root com"
   },
   "fr": {
     "plan": "{profile} : {size} à télécharger pendant l’installation.",
@@ -78,10 +99,17 @@
     "present": "{profile} : rien à télécharger, tous les fichiers sont déjà installés.",
     "kept": "{profile} : les nouveaux termes de la licence n’ont pas été acceptés. Le modèle installé auparavant reste tel quel. Pour que la question soit posée à nouveau, exécutez cette commande dans un terminal : sudo dpkg-reconfigure {package}",
     "kept_again": "{profile} : les termes de la licence n’ont pas été acceptés cette fois. Le modèle installé reste tel quel. Pour que la question soit posée à nouveau, exécutez cette commande dans un terminal : sudo dpkg-reconfigure {package}",
-    "prepared": "La réponse « oui » préparée pour {package} a été utilisée pour les conditions de licence d’empreinte {digest}.",
-    "unnamed": "La réponse « oui » préparée n’a pas été utilisée car elle ne précise pas les conditions de licence.",
-    "different": "La réponse « oui » préparée n’a pas été utilisée car elle désigne d’autres conditions de licence.",
-    "prepare": "Pour répondre dans un terminal, lancez sudo dpkg-reconfigure {package} (sudo dpkg --configure {package} si la configuration est incomplète) ou lisez les conditions et donnez à {package}/consent-terms la valeur renvoyée par sparky-install-models digest {package}."
+    "prepared": "La réponse « oui » préparée pour {package} a été utilisée pour les termes de la licence d’empreinte {digest}.",
+    "unnamed": "La réponse « oui » préparée n’a pas été utilisée car elle ne précise pas les termes de la licence.",
+    "different": "La réponse « oui » préparée n’a pas été utilisée car elle désigne d’autres termes de la licence.",
+    "prepare": "Répondez dans un terminal avec sudo dpkg-reconfigure {package} (sudo dpkg --configure {package} si la configuration du paquet est inachevée) ou consultez les termes de la licence avec sparky-install-models terms {package} et, si vous les acceptez, définissez {package}/consent boolean true et donnez à {package}/consent-terms string la valeur de l’empreinte obtenue avec sparky-install-models digest {package}.",
+    "changed": "Les termes de la licence ont changé et personne n’a pu être interrogé.",
+    "unanswered": "Personne n’a pu être invité à accepter les termes de la licence.",
+    "terms_only": "Une empreinte de la licence a été fournie sans réponse « oui ».",
+    "retained": "{profile} : les nouveaux termes de la licence n’ont pas été acceptés et le modèle installé reste en l’état.",
+    "unchanged": "{profile} : le modèle installé reste en l’état.",
+    "retry_first": "Une fois les deux entrées définies, terminez la configuration en tant que root avec",
+    "retry_update": "Une fois les deux entrées définies, relancez l’installation en tant que root avec"
   },
   "de": {
     "plan": "{profile}: {size} Download während der Installation.",
@@ -102,7 +130,14 @@
     "prepared": "Für {package} wurde das vorbereitete Ja zu den Lizenzbedingungen mit dem Prüfwert {digest} verwendet.",
     "unnamed": "Das vorbereitete Ja wurde nicht verwendet, weil es keine Lizenzbedingungen nennt.",
     "different": "Das vorbereitete Ja wurde nicht verwendet, weil es andere Lizenzbedingungen nennt.",
-    "prepare": "Zum Antworten im Terminal führen Sie sudo dpkg-reconfigure {package} aus (bei unvollständiger Konfiguration sudo dpkg --configure {package}) oder lesen Sie die Bedingungen und setzen Sie {package}/consent-terms auf die Ausgabe von sparky-install-models digest {package}."
+    "prepare": "Antworten Sie im Terminal mit sudo dpkg-reconfigure {package} (sudo dpkg --configure {package} bei unvollständiger Paketkonfiguration) oder lesen Sie die Bedingungen mit sparky-install-models terms {package} und setzen Sie bei Zustimmung {package}/consent boolean true und für {package}/consent-terms string den Prüfwert aus sparky-install-models digest {package}.",
+    "changed": "Die Lizenzbedingungen haben sich geändert und niemand konnte gefragt werden.",
+    "unanswered": "Niemand konnte um Zustimmung zu den Lizenzbedingungen gebeten werden.",
+    "terms_only": "Ein Prüfwert für die Lizenz wurde ohne ein Ja angegeben.",
+    "retained": "{profile}: Die neuen Lizenzbedingungen wurden nicht angenommen, daher bleibt das installierte Modell unverändert.",
+    "unchanged": "{profile}: Das installierte Modell bleibt unverändert.",
+    "retry_first": "Schließen Sie nach dem Setzen beider Einträge die Konfiguration als root ab mit",
+    "retry_update": "Wiederholen Sie nach dem Setzen beider Einträge die Installation als root mit"
   },
   "es": {
     "plan": "{profile}: {size} para descargar durante la instalación.",
@@ -120,10 +155,17 @@
     "present": "{profile}: nada que descargar, todos los archivos ya están instalados.",
     "kept": "{profile}: no se aceptaron los nuevos términos de la licencia. El modelo instalado antes queda como está. Para que se le pregunte de nuevo, ejecute este comando en un terminal: sudo dpkg-reconfigure {package}",
     "kept_again": "{profile}: esta vez no se aceptaron los términos de la licencia. El modelo instalado queda como está. Para que se le pregunte de nuevo, ejecute este comando en un terminal: sudo dpkg-reconfigure {package}",
-    "prepared": "Se usó el «sí» preparado para {package} con las condiciones de licencia cuya huella es {digest}.",
-    "unnamed": "No se usó el «sí» preparado porque no indica las condiciones de licencia.",
-    "different": "No se usó el «sí» preparado porque indica otras condiciones de licencia.",
-    "prepare": "Para responder en una terminal, ejecute sudo dpkg-reconfigure {package} (sudo dpkg --configure {package} si la configuración está incompleta) o lea las condiciones y asigne a {package}/consent-terms el resultado de sparky-install-models digest {package}."
+    "prepared": "Se usó el «sí» preparado para {package} con los términos de la licencia cuya huella es {digest}.",
+    "unnamed": "No se usó el «sí» preparado porque no indica los términos de la licencia.",
+    "different": "No se usó el «sí» preparado porque indica otros términos de la licencia.",
+    "prepare": "Responda en un terminal con sudo dpkg-reconfigure {package} (sudo dpkg --configure {package} si no se ha completado la configuración del paquete) o consulte los términos de la licencia con sparky-install-models terms {package} y, si los acepta, establezca {package}/consent boolean true y asigne a {package}/consent-terms string la huella obtenida con sparky-install-models digest {package}.",
+    "changed": "Los términos de la licencia han cambiado y no se pudo preguntar a nadie.",
+    "unanswered": "No se pudo preguntar a nadie si aceptaba los términos de la licencia.",
+    "terms_only": "Se proporcionó una huella de la licencia sin una respuesta afirmativa.",
+    "retained": "{profile}: no se aceptaron los nuevos términos de la licencia y el modelo instalado queda como está.",
+    "unchanged": "{profile}: el modelo instalado queda como está.",
+    "retry_first": "Tras definir ambas entradas, termine la configuración como root con",
+    "retry_update": "Tras definir ambas entradas, repita la instalación como root con"
   },
   "ja": {
     "plan": "{profile}: インストール時に {size} をダウンロードします。",
@@ -144,7 +186,14 @@
     "prepared": "{package} のライセンス条項（ハッシュ値 {digest}）に対して、事前に設定された「はい」を使用しました。",
     "unnamed": "事前に設定された「はい」は、どのライセンス条項に同意するかが指定されていないため使用しませんでした。",
     "different": "事前に設定された「はい」は、別のライセンス条項を指定しているため使用しませんでした。",
-    "prepare": "端末で sudo dpkg-reconfigure {package}（設定が未完了の場合は sudo dpkg --configure {package}）を実行して回答するか、条項を確認してから sparky-install-models digest {package} の出力を {package}/consent-terms に設定してください。"
+    "prepare": "端末で sudo dpkg-reconfigure {package}（パッケージの設定が完了していない場合は sudo dpkg --configure {package}）を実行して回答するか、sparky-install-models terms {package} で条項を確認し、同意する場合は {package}/consent boolean true を設定して、{package}/consent-terms string に sparky-install-models digest {package} で得たハッシュ値を指定してください。",
+    "changed": "ライセンス条項が変更されましたが、同意を確認できる人がいませんでした。",
+    "unanswered": "ライセンス条項への同意を確認できる人がいませんでした。",
+    "terms_only": "ライセンスのハッシュ値が指定されましたが、「はい」という回答がありません。",
+    "retained": "{profile}：新しいライセンス条項に同意が得られなかったため、インストール済みのモデルはそのまま残ります。",
+    "unchanged": "{profile}：インストール済みのモデルはそのまま残ります。",
+    "retry_first": "両方の項目を設定したら、root で次のコマンドを実行して設定を完了してください。",
+    "retry_update": "両方の項目を設定したら、root で次のコマンドを実行して再インストールしてください。"
   },
   "ko": {
     "plan": "{profile}: 설치 중 {size} 다운로드.",
@@ -164,8 +213,15 @@
     "kept_again": "{profile}: 이번에는 라이선스 조건에 동의하지 않았습니다. 설치된 모델은 그대로 유지됩니다. 다시 질문을 받으려면 터미널에서 다음 명령을 실행하세요: sudo dpkg-reconfigure {package}",
     "prepared": "{package}의 라이선스 조건(해시값 {digest})에 대해 미리 설정한 ‘예’를 사용했습니다.",
     "unnamed": "미리 설정한 ‘예’에 동의할 라이선스 조건이 지정되지 않아 이 답변을 사용하지 않았습니다.",
-    "different": "미리 설정한 ‘예’가 다른 라이선스 조건을 가리켜 이 답변을 사용하지 않았습니다.",
-    "prepare": "터미널에서 sudo dpkg-reconfigure {package} 명령을 실행하여 답하거나(설정이 끝나지 않은 경우 sudo dpkg --configure {package}), 조건을 확인한 후 sparky-install-models digest {package} 명령의 출력값을 {package}/consent-terms 에 설정하세요."
+    "different": "미리 설정한 ‘예’가 다른 라이선스 조건을 지정하고 있어 이 답변을 사용하지 않았습니다.",
+    "prepare": "터미널에서 sudo dpkg-reconfigure {package}(패키지 설정이 완료되지 않은 경우 sudo dpkg --configure {package}) 명령으로 답하거나, sparky-install-models terms {package} 명령으로 조건을 검토하고 동의하면 {package}/consent boolean true 를 설정하고 {package}/consent-terms string 에 sparky-install-models digest {package} 명령으로 얻은 해시값을 지정하세요.",
+    "changed": "라이선스 조건이 변경되었지만 동의 여부를 물어볼 사람이 없었습니다.",
+    "unanswered": "라이선스 조건에 동의하는지 물어볼 사람이 없었습니다.",
+    "terms_only": "라이선스 해시값은 지정했지만 ‘예’라는 답변은 없습니다.",
+    "retained": "{profile}: 새 라이선스 조건에 동의하지 않아 설치된 모델은 그대로 유지됩니다.",
+    "unchanged": "{profile}: 설치된 모델은 그대로 유지됩니다.",
+    "retry_first": "두 항목을 설정한 후 root 권한으로 다음 명령을 실행하여 설정을 완료하세요.",
+    "retry_update": "두 항목을 설정한 후 root 권한으로 다음 명령을 실행하여 다시 설치하세요."
   },
   "zh_CN": {
     "plan": "{profile}：安装时需下载 {size}。",
@@ -185,8 +241,15 @@
     "kept_again": "{profile}：本次未接受许可条款。已安装的模型保持不变。如需系统再次询问，请在终端中运行此命令：sudo dpkg-reconfigure {package}",
     "prepared": "已对 {package} 的许可条款（摘要值 {digest}）使用预设的“是”。",
     "unnamed": "预设的“是”未指定所接受的许可条款，因此未使用此答复。",
-    "different": "预设的“是”指定了其他许可条款，因此未使用此答复。",
-    "prepare": "请在终端运行 sudo dpkg-reconfigure {package}（如配置未完成，请运行 sudo dpkg --configure {package}）来回答，或阅读条款后将 {package}/consent-terms 设为 sparky-install-models digest {package} 的输出值。"
+    "different": "预设的“是”指定了不同的许可条款，因此未使用此答复。",
+    "prepare": "请在终端中运行 sudo dpkg-reconfigure {package}（若软件包配置未完成，请运行 sudo dpkg --configure {package}）来答复，或运行 sparky-install-models terms {package} 查看许可条款，若同意，请设置 {package}/consent boolean true 并将 {package}/consent-terms string 设为运行 sparky-install-models digest {package} 得到的摘要值。",
+    "changed": "许可条款已更改，无法询问任何人是否同意。",
+    "unanswered": "无法询问任何人是否同意许可条款。",
+    "terms_only": "已提供许可条款的摘要值，但没有“是”的答复。",
+    "retained": "{profile}：新的许可条款未被接受，已安装的模型保持不变。",
+    "unchanged": "{profile}：已安装的模型保持不变。",
+    "retry_first": "设置这两项后，请以 root 身份运行以下命令完成配置。",
+    "retry_update": "设置这两项后，请以 root 身份运行以下命令重新安装。"
   },
   "zh_TW": {
     "plan": "{profile}：安裝時需下載 {size}。",
@@ -204,9 +267,16 @@
     "present": "{profile}：無需下載，所有檔案均已安裝。",
     "kept": "{profile}：未接受新的授權條款。先前安裝的模型維持不變。如需系統再次詢問，請在終端機中執行此指令：sudo dpkg-reconfigure {package}",
     "kept_again": "{profile}：這次未接受授權條款。已安裝的模型維持不變。如需系統再次詢問，請在終端機中執行此指令：sudo dpkg-reconfigure {package}",
-    "prepared": "已對 {package} 的授權條款（摘要值 {digest}）使用預先設定的「是」。",
+    "prepared": "已對 {package} 的授權條款（雜湊值 {digest}）使用預先設定的「是」。",
     "unnamed": "預先設定的「是」未指定接受哪些授權條款，因此未使用此答覆。",
     "different": "預先設定的「是」指定了其他授權條款，因此未使用此答覆。",
-    "prepare": "請在終端機執行 sudo dpkg-reconfigure {package}（若設定尚未完成，請執行 sudo dpkg --configure {package}）來回答，或閱讀條款後將 {package}/consent-terms 設為 sparky-install-models digest {package} 的輸出值。"
+    "prepare": "請在終端機執行 sudo dpkg-reconfigure {package}（若套件設定尚未完成，請執行 sudo dpkg --configure {package}）來答覆，或執行 sparky-install-models terms {package} 查閱授權條款，若同意，請設定 {package}/consent boolean true 並將 {package}/consent-terms string 設為執行 sparky-install-models digest {package} 取得的雜湊值。",
+    "changed": "授權條款已變更，無法詢問任何人是否同意。",
+    "unanswered": "無法詢問任何人是否同意授權條款。",
+    "terms_only": "已提供授權條款的雜湊值，但沒有「是」的答覆。",
+    "retained": "{profile}：新的授權條款未獲接受，已安裝的模型維持原狀。",
+    "unchanged": "{profile}：已安裝的模型維持原狀。",
+    "retry_first": "設定這兩個項目後，請以 root 身分執行下列指令完成設定。",
+    "retry_update": "設定這兩個項目後，請以 root 身分執行下列指令重新安裝。"
   }
 }

@@ -8,12 +8,13 @@ helper=/usr/lib/sparky-stereo-apt/model-profilectl
 [ "${1:-}" = configure ] || exit 0
 required=$(python3 -I -c 'import json,sys; p=json.load(open("/usr/share/sparky-install-models/profiles/"+sys.argv[1]+".json")); print(int(p["consent_required"]))' "$profile")
 if [ "$required" = 1 ]; then
+    # Check before debconf loads the file so a malformed stanza can be named.
+    parts=$("$helper" parts "$profile")
     . /usr/share/debconf/confmodule
 fi
 "$helper" plan "$profile" >&2
 if [ "$required" = 1 ]; then
     "$helper" terms "$profile" >/dev/null
-    parts=$("$helper" parts "$profile")
     state=$("$helper" consent "$profile" --previous "${2:-}")
     db_get "$profile/consent"
     answer=$RET
@@ -24,19 +25,19 @@ if [ "$required" = 1 ]; then
             receipt) db_set "$profile/consent" true; ask=no ;;
             same) [ "$answer" != true ] || ask=no ;;
         esac
-        if [ "$ask" = yes ] && [ "$answer" = true ]; then
-            # debconf-set-selections can register this string before the first configure.
-            if db_get "$profile/consent-terms"; then
-                prepared=$RET
-            else
-                [ "$?" = 10 ] || exit 1
-            fi
-            if [ -n "$prepared" ]; then
-                current=$("$helper" digest "$profile")
-                if [ "$prepared" = "$current" ]; then
-                    used=--prepared
-                    ask=no
-                fi
+    fi
+    if [ "$ask" = yes ]; then
+        # A person can change a prepared answer at reconfiguration.
+        if db_get "$profile/consent-terms"; then
+            prepared=$RET
+        else
+            [ "$?" = 10 ] || exit 1
+        fi
+        if [ "$answer" = true ] && [ -n "$prepared" ]; then
+            current=$("$helper" digest "$profile")
+            if [ "$prepared" = "$current" ]; then
+                used=--prepared
+                [ "${DEBCONF_RECONFIGURE:-}" = 1 ] || ask=no
             fi
         fi
     fi
@@ -52,6 +53,7 @@ if [ "$required" = 1 ]; then
             number=$((number + 1))
         done
         if db_input critical "$profile/consent"; then
+            used=
             db_set "$profile/consent" false
             db_go || db_set "$profile/consent" false
             db_get "$profile/consent"
@@ -66,17 +68,29 @@ if [ "$required" = 1 ]; then
             [ "$?" = 30 ] || exit 1
             db_go || exit 1
             db_fset "$profile/consent" seen "$seen"
-            case $state in
-                receipt) db_set "$profile/consent" true; answer=true ;;
-                same) ;; # an unanswered reconfiguration leaves the recorded choice alone
-                *)
-                    if [ "$answer" = true ]; then
-                        unused=--unused=unnamed
-                        [ -z "$prepared" ] || unused=--unused=different
+            # Only a skipped question can use the pair at reconfiguration.
+            # A stored yes can also be an earlier answer or come from a receipt.
+            if [ -n "$used" ]; then
+                answer=true
+            elif [ "$state" = receipt ]; then
+                db_set "$profile/consent" true
+                answer=true
+            elif [ "$state" = same ] && [ "${DEBCONF_RECONFIGURE:-}" = 1 ]; then
+                exit 0
+            else
+                if [ -n "$prepared" ]; then
+                    if [ "$answer" = true ]; then unused=--unused=different
+                    else unused=--unused=terms_only
                     fi
-                    # Refuse this installation without changing a prepared answer in debconf.
-                    answer=false ;;
-            esac
+                elif [ "$answer" = true ] && [ "$state" = none ]; then
+                    unused=--unused=unnamed
+                elif [ "$state" = changed ]; then
+                    unused=--unused=changed
+                else
+                    unused=--unused=unanswered
+                fi
+                answer=false
+            fi
         fi
     else
         answer=true
@@ -85,6 +99,7 @@ if [ "$required" = 1 ]; then
         again=
         case $state in same|receipt) again=--again ;; esac
         if kept=$("$helper" refuse "$profile" --previous "${2:-}" $again $unused); then
+            [ -z "$unused" ] || exit 0
             db_x_loadtemplatefile /var/lib/dpkg/info/sparky-stereo-apt.templates sparky-stereo-apt
             db_register sparky-install-models/kept "$profile/kept"
             db_subst "$profile/kept" MESSAGE "$kept"

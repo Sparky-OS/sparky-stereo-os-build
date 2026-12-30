@@ -1,4 +1,18 @@
 -------------------------------------------------------------------------------
+  Version 20261230.2~sparky9~0 (2026-12-30)
+-------------------------------------------------------------------------------
+  * An unattended reconfiguration now accepts a yes for the current
+    licence digest. At a terminal you can still change your answer.
+  * When nobody can be asked, the installer explains why it needs an
+    answer and how to retry. A yes left by an earlier acceptance is
+    no longer described as a prepared answer.
+  * The digest now includes every translation of the licence note and
+    each licence's name and address. Digests from earlier unpublished
+    versions no longer match. Review the terms before preparing a new yes.
+  * Validate the licence pages before debconf reads them, including extra
+    blank lines, repeated pages and carriage returns.
+
+-------------------------------------------------------------------------------
   Version 20261230.1~sparky9~0 (2026-12-30)
 -------------------------------------------------------------------------------
   * An administrator can prepare a yes for specific licence texts and files.
@@ -8,6 +22,8 @@
   * The installer reads the licence notes from the installed package. It stops
     before the question if the numbers or count disagree, even when debconf
     remembers an older note with the same number.
+  * The model installer starts Python with -I, including the profile check
+    in postinst, to isolate it from the caller's Python environment.
 
 -------------------------------------------------------------------------------
   Version 20261229.2~sparky9~0 (2026-12-29)
@@ -17,7 +33,7 @@
     alone before, with nothing to read above it.
   * The parts of an earlier, longer licence, which debconf keeps, are no longer
     shown after a shorter new one.
-  * With a person present, a yes without a record or matching terms
+  * With a person present, a yes without a record
     prompts once. With nobody to answer, a yes alone grants no consent.
 
 -------------------------------------------------------------------------------

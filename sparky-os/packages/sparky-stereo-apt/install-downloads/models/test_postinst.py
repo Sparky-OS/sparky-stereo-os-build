@@ -450,6 +450,15 @@ class Postinst(unittest.TestCase):
         self.earlier();self.profile('2');text,asked=self.configure('1',answer='false');self.assertEqual(asked,[]);self.assertEqual(self.stored(),'true');self.assertTrue(self.record()['accepted'])
     def test_an_earlier_installation_with_other_terms_asks(self):
         self.earlier();self.profile('2',b'Other fixture terms.\n');text,asked=self.configure('1',answer='false');self.assertEqual(asked,['licence','consent','kept'])
+    def test_damaged_file_does_not_mean_new_terms(self):
+        self.earlier()
+        self.prepare()
+        (ROOT/'model.bin').write_bytes(b'damaged')
+        self.configure('1',ok=False)
+        self.assertIn('Nobody could be asked',self.said)
+        self.assertNotIn('terms changed',self.said)
+        self.assertNotIn('prepared yes',self.said)
+
     def test_an_earlier_installation_with_a_damaged_file_asks(self):
         self.earlier();(ROOT/'model.bin').write_bytes(b'damaged');self.profile('2');text,asked=self.configure('1',answer='false',ok=False);self.assertEqual(asked[:2],['licence','consent'])
     def test_an_earlier_receipt_of_another_version_asks(self):
