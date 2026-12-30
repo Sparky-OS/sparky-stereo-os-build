@@ -92,7 +92,8 @@ class Postinst(unittest.TestCase):
 
     def expected_digest(self):
         p=json.loads(PROFILE.read_text())
-        subject=dict(licences=[hashlib.sha256(LICENCE.read_bytes()).hexdigest()],
+        subject=dict(notes=p.get('licence_notes',{}),
+                     licences=[[x['name'],x['url'],hashlib.sha256((DATA/'licences'/x['file']).read_bytes()).hexdigest()] for x in p['licences']],
                      files=[[x[k] for k in ('file','url','bytes','sha256')] for x in p['files']])
         return hashlib.sha256(json.dumps(subject,sort_keys=True).encode()).hexdigest()
 
@@ -100,6 +101,191 @@ class Postinst(unittest.TestCase):
         lines=(f'{NAME} {NAME}/consent boolean true\n' if yes else '')
         if digest:lines+=f'{NAME} {NAME}/consent-terms string {digest}\n'
         subprocess.run(['debconf-set-selections'],input=lines,text=True,check=True)
+
+    def digest(self,language='en'):
+        return subprocess.check_output([HELPER,'digest',NAME],env=dict(os.environ,LANGUAGE=language),text=True).strip()
+
+    def changed_field(self,section,key,value):
+        before=self.digest()
+        p=json.loads(PROFILE.read_text())
+        p[section][0][key]=value
+        p['download_bytes']=sum(f['bytes'] for f in p['files'])
+        PROFILE.write_text(json.dumps(p))
+        self.assertNotEqual(self.digest(),before)
+
+    def test_digest_includes_each_translation_of_the_note(self):
+        p=json.loads(PROFILE.read_text())
+        p['licence_notes']={'en':'Read this','fr':'Lisez ceci'}
+        PROFILE.write_text(json.dumps(p))
+        before=self.digest()
+        p['licence_notes']['fr']='Autre texte'
+        PROFILE.write_text(json.dumps(p))
+        self.assertNotEqual(self.digest(),before)
+
+    def test_digest_includes_licence_name(self):
+        self.changed_field('licences','name','Another licence')
+
+    def test_digest_includes_licence_address(self):
+        self.changed_field('licences','url','https://invalid.example/notice')
+
+    def test_digest_includes_licence_text(self):
+        before=self.digest()
+        self.profile('1',b'Other licence text.')
+        self.assertNotEqual(self.digest(),before)
+
+    def test_digest_includes_file_name(self):
+        self.changed_field('files','file','different.bin')
+
+    def test_digest_includes_file_address(self):
+        self.changed_field('files','url','https://invalid.example/other')
+
+    def test_digest_includes_file_size(self):
+        self.changed_field('files','bytes',len(BODY)+1)
+
+    def test_digest_includes_file_sum(self):
+        self.changed_field('files','sha256','f'*64)
+
+    def test_digest_independent_of_language(self):
+        p=json.loads(PROFILE.read_text())
+        p['licence_notes']={'en':'Terms','fr':'Conditions'}
+        PROFILE.write_text(json.dumps(p))
+        self.assertEqual(self.digest('en'),self.digest('fr'))
+
+    def test_digest_independent_of_title_version_and_order(self):
+        p=json.loads(PROFILE.read_text())
+        p['licences'].append(dict(p['licences'][0],name='Second'))
+        p['files'].append(dict(p['files'][0],file='extra.bin'))
+        p['download_bytes']*=2
+        PROFILE.write_text(json.dumps(p))
+        before=self.digest()
+        p.update(version='2',title='New title')
+        p['files'].reverse()
+        p['licences'].reverse()
+        PROFILE.write_text(json.dumps(p))
+        self.assertEqual(self.digest(),before)
+
+    def test_receipt_yes_with_changed_terms_is_not_a_prepared_answer(self):
+        self.earlier()
+        self.profile('2')
+        self.configure('1')
+        self.assertEqual(self.stored(),'true')
+        self.profile('3',b'New terms.')
+        self.configure('2')
+        self.assertNotIn('prepared',self.said)
+        self.assertIn('The licence terms changed and nobody could be asked.',self.said)
+
+    def test_earlier_receipt_without_a_record_and_changed_terms(self):
+        self.earlier()
+        self.prepare()
+        self.profile('2',b'New terms.')
+        self.configure('1')
+        self.assertIn('The licence terms changed and nobody could be asked.',self.said)
+        self.assertNotIn('prepared',self.said)
+
+    def test_earlier_yes_and_changed_terms(self):
+        self.accepted()
+        self.profile('2',b'Changed.')
+        self.configure('1')
+        self.assertNotIn('prepared',self.said)
+        self.assertIn('The licence terms changed and nobody could be asked.',self.said)
+        self.assertIn('refused',self.record())
+        self.configure('2')
+        self.assertIn('Nobody could be asked',self.said)
+        self.assertNotIn('prepared',self.said)
+
+    def test_terms_without_yes(self):
+        self.prepare(self.digest(),yes=False)
+        self.configure(ok=False)
+        self.assertIn('A licence digest was supplied without a yes.',self.said)
+        self.assertNotIn('prepared yes',self.said)
+        self.assertIn('sparky-install-models terms '+NAME,self.said)
+        self.assertFalse(ROOT.exists())
+
+    def test_missing_answer_has_both_ways_forward(self):
+        self.configure(ok=False)
+        self.assertIn('Nobody could be asked to accept the licence terms.',self.said.splitlines())
+        for instruction in ('dpkg-reconfigure '+NAME,'dpkg --configure '+NAME,'sparky-install-models terms '+NAME,
+                            NAME+'/consent boolean true',NAME+'/consent-terms string','sparky-install-models digest '+NAME):
+            self.assertIn(instruction,self.said)
+
+    def test_unattended_reconfigure_of_a_matching_pair(self):
+        self.accepted()
+        self.prepare(self.digest())
+        self.configure('1',reconfigure=True)
+        self.assertIn('Used the prepared yes',self.said)
+        self.assertEqual(self.record()['accepted']['digest'],self.digest())
+
+    def test_person_can_override_pair_at_reconfigure(self):
+        self.accepted()
+        self.prepare(self.digest())
+        _,asked=self.configure('1',answer='false',reconfigure=True)
+        self.assertEqual(asked,['licence','consent','kept'])
+        self.assertIn('refused',self.record())
+
+    def test_unattended_reconfigure_with_no_new_answer(self):
+        self.accepted()
+        record=self.record()
+        self.configure('1',reconfigure=True)
+        self.assertEqual(self.record(),record)
+        self.assertNotIn('prepared',self.said)
+        self.profile('2',b'Changed.')
+        self.configure('1',reconfigure=True)
+        self.assertIn('The licence terms changed',self.said)
+        self.assertIn('refused',self.record())
+
+    def test_unattended_reconfigure_with_wrong_terms(self):
+        self.accepted()
+        self.profile('2',b'Changed.')
+        self.prepare('f'*64)
+        self.configure('1',reconfigure=True)
+        self.assertIn('names different licence terms',self.said)
+        self.assertIn('refused',self.record())
+
+    def test_prepared_yes_after_a_refusal(self):
+        self.accepted()
+        self.profile('2',b'Changed.')
+        self.configure('1',answer='false')
+        self.assertIn('refused',self.record())
+        self.prepare(self.digest())
+        self.configure('2')
+        self.assertIn('Used the prepared yes',self.said)
+        self.assertNotIn('refused',self.record())
+
+    def test_unattended_reconfigure_after_refusal(self):
+        self.accepted()
+        self.configure('1',answer='false',reconfigure=True)
+        before=self.record()
+        self.configure('1',reconfigure=True)
+        self.assertEqual(self.record(),before)
+        self.assertNotIn('prepared yes',self.said)
+        self.prepare(self.digest())
+        self.configure('1',reconfigure=True)
+        self.assertIn('Used the prepared yes',self.said)
+        self.assertNotIn('refused',self.record())
+
+    def test_extra_blank_line_does_not_hide_a_second_note(self):
+        self.templates('First.','Second.')
+        f=self.work/'postinst.templates'
+        f.write_text(f.read_text().replace(' (1/2)','').replace('\n\n','\n\n\n'))
+        _,asked=self.configure(answer='false',ok=False)
+        self.assertEqual(asked,[])
+        self.assertIn(NAME+'/licence.',self.said)
+
+    def test_duplicate_note_names_the_duplicate(self):
+        self.templates('First.','Second.')
+        f=self.work/'postinst.templates'
+        a,b,c=f.read_text().split('\n\n')
+        f.write_text('\n\n'.join((a,b,b,c)))
+        _,asked=self.configure(answer='false',ok=False)
+        self.assertEqual(asked,[])
+        self.assertIn(NAME+'/licence-2.',self.said)
+
+    def test_crlf_stops_before_debconf_reads_the_file(self):
+        f=self.work/'postinst.templates'
+        f.write_bytes(f.read_bytes().replace(b'\n',b'\r\n'))
+        _,asked=self.configure(answer='false',ok=False)
+        self.assertEqual(asked,[])
+        self.assertIn(NAME+'/licence.',self.said)
 
     def test_digest_before_install(self):
         dest=self.work/'data'
@@ -139,8 +325,10 @@ class Postinst(unittest.TestCase):
                 self.assertFalse(ROOT.exists())
                 self.assertFalse((STATE/'consents'/(NAME+'.json')).exists())
                 line=next(l for l in self.said.splitlines() if 'The prepared yes was not used' in l)
-                for part in (reason,'dpkg-reconfigure '+NAME,NAME+'/consent-terms','sparky-install-models digest '+NAME):
-                    self.assertIn(part,line)
+                self.assertIn(reason,line)
+                self.assertNotIn('dpkg-reconfigure',line)
+                for part in ('dpkg-reconfigure '+NAME,NAME+'/consent-terms','sparky-install-models digest '+NAME):
+                    self.assertIn(part,self.said)
                 self.prepare(self.want,yes=False);self.configure()
                 self.assertEqual(self.record()['accepted']['digest'],self.want)
 
@@ -184,8 +372,8 @@ class Postinst(unittest.TestCase):
         self.templates('Old first.','Old second.');self.configure(answer='false',ok=False)
         self.prepare(self.want);self.templates('First.',None)
         self.configure(ok=False)
-        self.assertEqual(self.stored(),'true')
         self.assertIn(NAME+'/licence-2',self.said)
+        self.assertEqual(self.stored(),'true')
         self.assertFalse(ROOT.exists())
 
     def test_first_install_with_nobody_to_answer(self):
