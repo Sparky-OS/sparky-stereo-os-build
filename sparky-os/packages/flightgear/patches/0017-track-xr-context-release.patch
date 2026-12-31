@@ -1,0 +1,70 @@
+Description: keep the caller's GLX context and targets across osgXR's teardown
+ osgXR makes and releases its context itself only for a threaded viewer; the
+ scoped context stays around both cases.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: no
+Last-Update: 2026-12-25
+
+---
+ 3rdparty/osgXR/src/XRState.cpp | 39 +++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 39 insertions(+)
+
+diff --git a/3rdparty/osgXR/src/XRState.cpp b/3rdparty/osgXR/src/XRState.cpp
+index f25e234..af6a303 100644
+--- a/3rdparty/osgXR/src/XRState.cpp
++++ b/3rdparty/osgXR/src/XRState.cpp
+@@ -43,8 +43,42 @@
+ #include <cmath>
+ #include <sstream>
+ 
++#ifdef OSGXR_USE_X11
++#include <GL/glx.h>
++#endif
++
+ using namespace osgXR;
+ 
++#ifdef OSGXR_USE_X11
++namespace {
++
++class ScopedGLXContext
++{
++    public:
++        ScopedGLXContext() :
++            _display(glXGetCurrentDisplay()),
++            _draw(glXGetCurrentDrawable()),
++            _read(glXGetCurrentReadDrawable()),
++            _context(glXGetCurrentContext())
++        {
++        }
++
++        ~ScopedGLXContext()
++        {
++            Display *display = _display ? _display : glXGetCurrentDisplay();
++            if (display && !glXMakeContextCurrent(display, _draw, _read, _context))
++                OSG_WARN << "osgXR: Failed to restore OpenGL context after session teardown" << std::endl;
++        }
++
++    private:
++        Display *_display;
++        GLXDrawable _draw, _read;
++        GLXContext _context;
++};
++
++}
++#endif
++
+ XRState::XRState(Settings *settings, Manager *manager) :
+     _settings(settings),
+     _settingsCopy(*settings),
+@@ -1251,6 +1285,11 @@ XRState::DownResult XRState::downSession()
+     if (_viewer.valid())
+         _viewer->stopThreading();
+ 
++#ifdef OSGXR_USE_X11
++    // ViewerBase caches its current context across frames. Preserve that binding.
++    ScopedGLXContext restoreContext;
++#endif
++
+     // Ensure the GL context is active for destruction of FBOs in XRFramebuffer
+     if (_wasThreading)
+         _window->makeCurrent();

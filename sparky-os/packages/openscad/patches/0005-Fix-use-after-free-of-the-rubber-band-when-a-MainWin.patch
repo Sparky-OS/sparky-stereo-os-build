@@ -3,6 +3,7 @@ From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Date: Mon, 23 Nov 2026 04:56:43 -0300
 Subject: [PATCH] Fix use-after-free of the rubber band when a MainWindow is
  destroyed
+Forwarded: no
 
 The window installs itself as an event filter on itself and on the find
 panel. rubberBandManager is a member QObject whose parent is the window, so

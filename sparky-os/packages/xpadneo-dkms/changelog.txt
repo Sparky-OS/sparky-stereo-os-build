@@ -1,0 +1,12 @@
+xpadneo-dkms (0.10.5-1+stereo3d1) unstable; urgency=medium
+
+  * Sparky Stereo OS: the edition's package is built on Debian's 0.10.5-1,
+    which has the driver, the udev rules and the module aliases of the same
+    controllers, with upstream's fixes since our snapshot (more GameSir
+    clones, no second start of a controller already bound).
+  * native-rumble.patch: the driver plays rumble effects itself, as in
+    upstream's development line and in our package so far, instead of through
+    the kernel's ff-memless emulation.
+  * preinst: read the installed driver's version as DKMS 3 prints it, so the
+    earlier driver is taken out before its source goes. It stayed registered
+    without a source, and the new package could not be configured.

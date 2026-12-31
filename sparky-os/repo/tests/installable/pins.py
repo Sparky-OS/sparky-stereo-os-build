@@ -1,4 +1,4 @@
-"""Exercise the installability checker's static pin selectors and record order."""
+"""Exercise the installability checker's static pin selectors, record order and designed limits."""
 import importlib.util
 import unittest
 from pathlib import Path
@@ -61,6 +61,27 @@ class MesaOpenclPair(unittest.TestCase):
         self.assertFalse(self.reason("libclc-22 but it is not going to be installed"))
         self.assertFalse(self.reason("libclang-cpp22:amd64 Conflicts libclang-cpp22:i386",
                                      versions={"amd64": "26.2.8-2+stereo3d1+lc1", "i386": "26.1.6-1+stereo3d29+lc1"}))
+
+
+class GStreamerQt6ForI386(unittest.TestCase):
+    solver_log = ("Unsatisfied dependencies:\n"
+                  " gstreamer1.0-qt6:i386 : Depends: libqt6core6t64:i386 (>= 6.11.2) but it is not installable\n")
+
+    def reason(self, **changed):
+        words = {"source": "gst-plugins-good1.0-dmo", "package": "gstreamer1.0-qt6", "architecture": "i386",
+                 "solver_log": self.solver_log} | changed
+        return ci.qt6_i386_reason(**words)
+
+    def test_missing_i386_qt6(self):
+        self.assertIn("no i386 Qt 6", self.reason())
+        self.assertTrue(self.reason(package="gstreamer1.0-qt6-dbgsym"))
+
+    def test_not_designed(self):
+        self.assertFalse(self.reason(architecture="amd64"))
+        self.assertFalse(self.reason(package="gstreamer1.0-qt5"))
+        self.assertFalse(self.reason(source="gst-plugins-good1.0"))
+        self.assertFalse(self.reason(solver_log=" gstreamer1.0-qt6:i386 : Depends: libgudev-1.0-0:i386 but it is not installable"))
+        self.assertFalse(self.reason(solver_log=self.solver_log.replace("not installable", "not going to be installed")))
 
 
 if __name__ == "__main__":

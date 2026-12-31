@@ -2,6 +2,7 @@ From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Date: Sun, 4 Oct 2026 23:54:13 -0300
 Subject: [PATCH 2/5] 3D viewer: render the OpenGL view in stereo
+Forwarded: no
 
 Add a setting to ask for a stereo (quad-buffer) visual and to set the
 eye separation.  When the canvas got a stereo visual, the OpenGL
@@ -16,26 +17,26 @@ visuals gets the mono visual as before.
 
 Assisted-by: Claude Sonnet via Claude Code
 ---
- 3d-viewer/3d_canvas/eda_3d_canvas.cpp         | 102 ++++++----
- 3d-viewer/3d_canvas/eda_3d_canvas.h           |   1 +
- 3d-viewer/3d_viewer/eda_3d_viewer_frame.cpp   |   6 +-
- .../3d_viewer/eda_3d_viewer_settings.cpp      |   5 +
- 3d-viewer/3d_viewer/eda_3d_viewer_settings.h  |   2 +
- 3d-viewer/common_ogl/ogl_attr_list.cpp        |  17 +-
- 3d-viewer/common_ogl/ogl_attr_list.h          |   5 +-
- 3d-viewer/dialogs/panel_3D_opengl_options.cpp |   4 +
- .../dialogs/panel_3D_opengl_options_base.cpp  |  15 ++
- .../dialogs/panel_3D_opengl_options_base.fbp  | 192 ++++++++++++++++++
- .../dialogs/panel_3D_opengl_options_base.h    |   4 +
- 11 files changed, 309 insertions(+), 44 deletions(-)
+ 3d-viewer/3d_canvas/eda_3d_canvas.cpp              | 104 +++++++----
+ 3d-viewer/3d_canvas/eda_3d_canvas.h                |   1 +
+ 3d-viewer/3d_viewer/eda_3d_viewer_frame.cpp        |   6 +-
+ 3d-viewer/3d_viewer/eda_3d_viewer_settings.cpp     |   5 +
+ 3d-viewer/3d_viewer/eda_3d_viewer_settings.h       |   2 +
+ 3d-viewer/common_ogl/ogl_attr_list.cpp             |  19 +-
+ 3d-viewer/common_ogl/ogl_attr_list.h               |   5 +-
+ 3d-viewer/dialogs/panel_3D_opengl_options.cpp      |   4 +
+ 3d-viewer/dialogs/panel_3D_opengl_options_base.cpp |  15 ++
+ 3d-viewer/dialogs/panel_3D_opengl_options_base.fbp | 192 +++++++++++++++++++++
+ 3d-viewer/dialogs/panel_3D_opengl_options_base.h   |   4 +
+ 11 files changed, 311 insertions(+), 46 deletions(-)
 
 diff --git a/3d-viewer/3d_canvas/eda_3d_canvas.cpp b/3d-viewer/3d_canvas/eda_3d_canvas.cpp
-index c425da79..0a6cb2e4 100644
+index b0406a5..46da1ea 100644
 --- a/3d-viewer/3d_canvas/eda_3d_canvas.cpp
 +++ b/3d-viewer/3d_canvas/eda_3d_canvas.cpp
-@@ -306,6 +306,11 @@ bool  EDA_3D_CANVAS::initializeOpenGL()
+@@ -311,6 +311,11 @@ bool  EDA_3D_CANVAS::initializeOpenGL()
+ 
      GL_UTILS::SetSwapInterval( this, -1 );
- #endif
  
 +    // The visual may be mono, even when the user asked for stereo
 +    GLboolean stereoVisual = GL_FALSE;
@@ -45,7 +46,7 @@ index c425da79..0a6cb2e4 100644
      m_is_opengl_initialized = true;
  
      return true;
-@@ -520,56 +525,79 @@ void EDA_3D_CANVAS::DoRePaint()
+@@ -525,59 +530,82 @@ void EDA_3D_CANVAS::DoRePaint()
      // It will return true if the render request a new redraw
      bool requested_redraw = false;
  
@@ -70,7 +71,7 @@ index c425da79..0a6cb2e4 100644
 +        }
  
 -            if( m_boardAdapter.m_Cfg->m_Render.engine == RENDER_ENGINE::OPENGL
--                    && m_3d_render_opengl->IsReloadRequestPending() )
+-                && ( m_3d_render_opengl->IsReloadRequestPending() || m_reload_raytracing_hit_test ) )
 +        if( m_3d_render )
 +        {
 +            try
@@ -91,9 +92,8 @@ index c425da79..0a6cb2e4 100644
 -            // reloading twice (maybe it's not too bad of an idea?) or doing a complicated
 -            // refactor.
 -            if( reloadRaytracingForCalculations )
--                m_3d_render_raytracing->Reload( nullptr, nullptr, true );
 +                if( m_boardAdapter.m_Cfg->m_Render.engine == RENDER_ENGINE::OPENGL
-+                        && m_3d_render_opengl->IsReloadRequestPending() )
++                    && ( m_3d_render_opengl->IsReloadRequestPending() || m_reload_raytracing_hit_test ) )
 +                {
 +                    reloadRaytracingForCalculations = true;
 +                }
@@ -109,10 +109,15 @@ index c425da79..0a6cb2e4 100644
 +                // reloading twice (maybe it's not too bad of an idea?) or doing a complicated
 +                // refactor.
 +                if( reloadRaytracingForCalculations )
++                {
++                    m_reload_raytracing_hit_test = false;
 +                    m_3d_render_raytracing->Reload( nullptr, nullptr, true );
++                }
 +            }
 +            catch( std::runtime_error& )
-+            {
+             {
+-                m_reload_raytracing_hit_test = false;
+-                m_3d_render_raytracing->Reload( nullptr, nullptr, true );
 +                m_is_opengl_version_supported = false;
 +                m_opengl_supports_raytracing  = false;
 +                m_is_opengl_initialized       = false;
@@ -120,7 +125,7 @@ index c425da79..0a6cb2e4 100644
 +                gl_mgr->UnlockCtx( m_glRC );
 +                m_is_currently_painting.clear();
 +                return;
-+            }
+             }
          }
 -        catch( std::runtime_error& )
 +
@@ -163,10 +168,10 @@ index c425da79..0a6cb2e4 100644
  
      // "Swaps the double-buffer of this window, making the back-buffer the
 diff --git a/3d-viewer/3d_canvas/eda_3d_canvas.h b/3d-viewer/3d_canvas/eda_3d_canvas.h
-index 7cd5752d..d8d4e715 100644
+index dc772a0..4b5abea 100644
 --- a/3d-viewer/3d_canvas/eda_3d_canvas.h
 +++ b/3d-viewer/3d_canvas/eda_3d_canvas.h
-@@ -309,6 +309,7 @@ private:
+@@ -314,6 +314,7 @@ private:
      wxGLContext*           m_glRC = nullptr;                    // Current OpenGL context
      bool                   m_is_opengl_initialized = false;
      bool                   m_is_opengl_version_supported = true;
@@ -175,7 +180,7 @@ index 7cd5752d..d8d4e715 100644
      wxTimer                m_editing_timeout_timer;   // Expires after some time signaling that
                                                        // the mouse / keyboard movements are over
 diff --git a/3d-viewer/3d_viewer/eda_3d_viewer_frame.cpp b/3d-viewer/3d_viewer/eda_3d_viewer_frame.cpp
-index 28230d5d..cbf055db 100644
+index 28230d5..cbf055d 100644
 --- a/3d-viewer/3d_viewer/eda_3d_viewer_frame.cpp
 +++ b/3d-viewer/3d_viewer/eda_3d_viewer_frame.cpp
 @@ -119,12 +119,16 @@ EDA_3D_VIEWER_FRAME::EDA_3D_VIEWER_FRAME( KIWAY* aKiway, PCB_BASE_FRAME* aParent
@@ -197,7 +202,7 @@ index 28230d5d..cbf055db 100644
  
      m_appearancePanel = new APPEARANCE_CONTROLS_3D( this, GetCanvas() );
 diff --git a/3d-viewer/3d_viewer/eda_3d_viewer_settings.cpp b/3d-viewer/3d_viewer/eda_3d_viewer_settings.cpp
-index 635d1101..ae7180a9 100644
+index 635d110..ae7180a 100644
 --- a/3d-viewer/3d_viewer/eda_3d_viewer_settings.cpp
 +++ b/3d-viewer/3d_viewer/eda_3d_viewer_settings.cpp
 @@ -271,6 +271,11 @@ EDA_3D_VIEWER_SETTINGS::EDA_3D_VIEWER_SETTINGS() :
@@ -213,7 +218,7 @@ index 635d1101..ae7180a9 100644
                                              &m_Render.opengl_AA_disableOnMove, false ) );
      m_params.emplace_back( new PARAM<bool>( "render.opengl_thickness_disableOnMove",
 diff --git a/3d-viewer/3d_viewer/eda_3d_viewer_settings.h b/3d-viewer/3d_viewer/eda_3d_viewer_settings.h
-index 8dedc85c..14a70566 100644
+index 8dedc85..14a7056 100644
 --- a/3d-viewer/3d_viewer/eda_3d_viewer_settings.h
 +++ b/3d-viewer/3d_viewer/eda_3d_viewer_settings.h
 @@ -98,6 +98,8 @@ public:
@@ -226,10 +231,10 @@ index 8dedc85c..14a70566 100644
          bool raytrace_anti_aliasing;
          bool raytrace_backfloor;
 diff --git a/3d-viewer/common_ogl/ogl_attr_list.cpp b/3d-viewer/common_ogl/ogl_attr_list.cpp
-index 45c5360e..f16cc961 100644
+index e5460a4..835fdcc 100644
 --- a/3d-viewer/common_ogl/ogl_attr_list.cpp
 +++ b/3d-viewer/common_ogl/ogl_attr_list.cpp
-@@ -33,14 +33,18 @@
+@@ -34,16 +34,20 @@
  
  
  const wxGLAttributes OGL_ATT_LIST::GetAttributesList( ANTIALIASING_MODE aAntiAliasingMode,
@@ -239,8 +244,10 @@ index 45c5360e..f16cc961 100644
  {
      wxASSERT( aAntiAliasingMode <= ANTIALIASING_MODE::AA_8X );
  
--    auto makeAttribs = [aAlpha]( int aSamplers )
-+    auto makeAttribs = [aAlpha]( int aSamplers, bool aWithStereo )
+     bool swapCopyAdded = false;
+ 
+-    auto makeAttribs = [aAlpha, &swapCopyAdded]( int aSamplers, bool aSwapCopy = false )
++    auto makeAttribs = [aAlpha, &swapCopyAdded]( int aSamplers, bool aWithStereo, bool aSwapCopy = false )
      {
          wxGLAttributes dispAttrs;
  
@@ -250,7 +257,7 @@ index 45c5360e..f16cc961 100644
          dispAttrs.RGBA()
                  .DoubleBuffer()
                  .Depth( 16 )
-@@ -53,24 +57,27 @@ const wxGLAttributes OGL_ATT_LIST::GetAttributesList( ANTIALIASING_MODE aAntiAli
+@@ -60,29 +64,32 @@ const wxGLAttributes OGL_ATT_LIST::GetAttributesList( ANTIALIASING_MODE aAntiAli
          return dispAttrs;
      };
  
@@ -278,11 +285,17 @@ index 45c5360e..f16cc961 100644
          }
      }
  
+-    wxGLAttributes copyAttribs = makeAttribs( maxSamples, true );
++    wxGLAttributes copyAttribs = makeAttribs( maxSamples, stereo, true );
+ 
+     if( swapCopyAdded && wxGLCanvas::IsDisplaySupported( copyAttribs ) )
+         return copyAttribs;
+ 
 -    return makeAttribs( maxSamples );
 +    return makeAttribs( maxSamples, stereo );
  }
 diff --git a/3d-viewer/common_ogl/ogl_attr_list.h b/3d-viewer/common_ogl/ogl_attr_list.h
-index ac9662ce..2c59eb6d 100644
+index ac9662c..2c59eb6 100644
 --- a/3d-viewer/common_ogl/ogl_attr_list.h
 +++ b/3d-viewer/common_ogl/ogl_attr_list.h
 @@ -56,10 +56,13 @@ public:
@@ -301,7 +314,7 @@ index ac9662ce..2c59eb6d 100644
  
  #endif // _OGL_ATT_LIST_H
 diff --git a/3d-viewer/dialogs/panel_3D_opengl_options.cpp b/3d-viewer/dialogs/panel_3D_opengl_options.cpp
-index cb03fef2..7f7b22bd 100644
+index cb03fef..7f7b22b 100644
 --- a/3d-viewer/dialogs/panel_3D_opengl_options.cpp
 +++ b/3d-viewer/dialogs/panel_3D_opengl_options.cpp
 @@ -43,6 +43,8 @@ void PANEL_3D_OPENGL_OPTIONS::loadSettings( EDA_3D_VIEWER_SETTINGS* aCfg )
@@ -323,7 +336,7 @@ index cb03fef2..7f7b22bd 100644
          cfg->m_Render.opengl_AA_mode = static_cast<ANTIALIASING_MODE>( m_choiceAntiAliasing->GetSelection() );
          cfg->m_Render.opengl_selection_color = m_selectionColorSwatch->GetSwatchColor();
 diff --git a/3d-viewer/dialogs/panel_3D_opengl_options_base.cpp b/3d-viewer/dialogs/panel_3D_opengl_options_base.cpp
-index ae19ad64..828d3edd 100644
+index ae19ad6..828d3ed 100644
 --- a/3d-viewer/dialogs/panel_3D_opengl_options_base.cpp
 +++ b/3d-viewer/dialogs/panel_3D_opengl_options_base.cpp
 @@ -38,6 +38,11 @@ PANEL_3D_OPENGL_OPTIONS_BASE::PANEL_3D_OPENGL_OPTIONS_BASE( wxWindow* parent, wx
@@ -356,7 +369,7 @@ index ae19ad64..828d3edd 100644
  	bSizerMargins->Add( gSizer1, 0, 0, 5 );
  
 diff --git a/3d-viewer/dialogs/panel_3D_opengl_options_base.fbp b/3d-viewer/dialogs/panel_3D_opengl_options_base.fbp
-index 12b1186d..ed61a807 100644
+index 12b1186..ed61a80 100644
 --- a/3d-viewer/dialogs/panel_3D_opengl_options_base.fbp
 +++ b/3d-viewer/dialogs/panel_3D_opengl_options_base.fbp
 @@ -395,6 +395,71 @@
@@ -566,7 +579,7 @@ index 12b1186d..ed61a807 100644
              </object>
            </object>
 diff --git a/3d-viewer/dialogs/panel_3D_opengl_options_base.h b/3d-viewer/dialogs/panel_3D_opengl_options_base.h
-index 2b2327b8..77910ca6 100644
+index 2b2327b..77910ca 100644
 --- a/3d-viewer/dialogs/panel_3D_opengl_options_base.h
 +++ b/3d-viewer/dialogs/panel_3D_opengl_options_base.h
 @@ -22,6 +22,7 @@ class COLOR_SWATCH;

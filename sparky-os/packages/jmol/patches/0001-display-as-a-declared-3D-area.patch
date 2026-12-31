@@ -15,10 +15,23 @@ Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Forwarded: not-needed
 Last-Update: 2026-11-21
 ---
-diff -ruN a/src/org/jmol/popup/MainPopupResourceBundle.java b/src/org/jmol/popup/MainPopupResourceBundle.java
+ src/org/jmol/popup/MainPopupResourceBundle.java    |   2 +-
+ src/org/jmol/viewer/TransformManager.java          |  16 ++
+ .../jmol/app/jmolpanel/DisplayPanel.java           | 116 +++++++-
+ src/org/openscience/jmol/app/jmolpanel/GuiMap.java |   2 +
+ .../openscience/jmol/app/jmolpanel/JmolPanel.java  |   2 +
+ .../jmol/app/jmolpanel/PreferencesDialog.java      |   2 +-
+ .../jmolpanel/Properties/Jmol-resources.properties |   1 +
+ .../app/jmolpanel/Properties/Stereo3D.properties   |   6 +
+ .../jmolpanel/Properties/Stereo3D_pt_BR.properties |   6 +
+ .../openscience/jmol/app/jmolpanel/Stereo3D.java   | 307 +++++++++++++++++++++
+ 10 files changed, 455 insertions(+), 5 deletions(-)
+
+diff --git a/src/org/jmol/popup/MainPopupResourceBundle.java b/src/org/jmol/popup/MainPopupResourceBundle.java
+index 5cfe512..8e12c0a 100644
 --- a/src/org/jmol/popup/MainPopupResourceBundle.java
 +++ b/src/org/jmol/popup/MainPopupResourceBundle.java
-@@ -106,7 +106,7 @@
+@@ -106,7 +106,7 @@ public class MainPopupResourceBundle extends PopupResource {
  
        {   "renderMenu",
            "renderSchemeMenu - atomMenu labelMenu bondMenu hbondMenu ssbondMenu - "
@@ -27,10 +40,11 @@ diff -ruN a/src/org/jmol/popup/MainPopupResourceBundle.java b/src/org/jmol/popup
  
        {   "renderSchemeMenu",
            "renderCpkSpacefill renderBallAndStick "
-diff -ruN a/src/org/jmol/viewer/TransformManager.java b/src/org/jmol/viewer/TransformManager.java
+diff --git a/src/org/jmol/viewer/TransformManager.java b/src/org/jmol/viewer/TransformManager.java
+index 2cc3d20..4162acd 100644
 --- a/src/org/jmol/viewer/TransformManager.java
 +++ b/src/org/jmol/viewer/TransformManager.java
-@@ -2328,6 +2328,22 @@
+@@ -2328,6 +2328,22 @@ public class TransformManager {
    float stereoDegrees = Float.NaN; // set in state manager
    float stereoRadians;
  
@@ -53,7 +67,8 @@ diff -ruN a/src/org/jmol/viewer/TransformManager.java b/src/org/jmol/viewer/Tran
    void setStereoDegrees(float stereoDegrees) {
      this.stereoDegrees = stereoDegrees;
      stereoRadians = (float) (stereoDegrees * JC.radiansPerDegree);
-diff -ruN a/src/org/openscience/jmol/app/jmolpanel/DisplayPanel.java b/src/org/openscience/jmol/app/jmolpanel/DisplayPanel.java
+diff --git a/src/org/openscience/jmol/app/jmolpanel/DisplayPanel.java b/src/org/openscience/jmol/app/jmolpanel/DisplayPanel.java
+index 617ee3a..7618d51 100644
 --- a/src/org/openscience/jmol/app/jmolpanel/DisplayPanel.java
 +++ b/src/org/openscience/jmol/app/jmolpanel/DisplayPanel.java
 @@ -24,6 +24,7 @@
@@ -64,7 +79,7 @@ diff -ruN a/src/org/openscience/jmol/app/jmolpanel/DisplayPanel.java b/src/org/o
  import java.awt.Graphics;
  import java.awt.Graphics2D;
  import java.awt.Image;
-@@ -155,7 +156,8 @@
+@@ -155,7 +156,8 @@ public class DisplayPanel extends JPanel implements JmolFrame,
        getSize(dimSize);
        if (dimSize.width == 0)
          return;
@@ -74,7 +89,7 @@ diff -ruN a/src/org/openscience/jmol/app/jmolpanel/DisplayPanel.java b/src/org/o
      } else {
        vwr.setScreenDimension(startupDim.width, startupDim.height);
      }
-@@ -170,12 +172,17 @@
+@@ -170,12 +172,17 @@ public class DisplayPanel extends JPanel implements JmolFrame,
  
    @Override
    public void paint(Graphics g) {
@@ -93,7 +108,7 @@ diff -ruN a/src/org/openscience/jmol/app/jmolpanel/DisplayPanel.java b/src/org/o
      if (showPaintTime)
        stopPaintClock();
    }
-@@ -230,6 +237,18 @@
+@@ -230,6 +237,18 @@ public class DisplayPanel extends JPanel implements JmolFrame,
        "measurementsCheck", "set showMeasurements");
    protected Action perspectiveAction = new CheckBoxMenuItemAction(
        "perspectiveCheck", "set PerspectiveDepth");
@@ -112,7 +127,7 @@ diff -ruN a/src/org/openscience/jmol/app/jmolpanel/DisplayPanel.java b/src/org/o
    protected Action axesAction = new CheckBoxMenuItemAction("axesCheck",
        "set showAxes");
    protected Action boundboxAction = new CheckBoxMenuItemAction("boundboxCheck",
-@@ -339,7 +358,8 @@
+@@ -339,7 +358,8 @@ public class DisplayPanel extends JPanel implements JmolFrame,
      Action[] a = new Action[] { deleteAction, zoomAction, xlateAction,
          frontAction, topAction, bottomAction, rightAction, leftAction,
          defineCenterAction, hydrogensAction, measurementsAction, homeAction,
@@ -122,7 +137,7 @@ diff -ruN a/src/org/openscience/jmol/app/jmolpanel/DisplayPanel.java b/src/org/o
      actions.addAll(Arrays.asList(a));
    }
  
-@@ -401,6 +421,96 @@
+@@ -401,6 +421,96 @@ public class DisplayPanel extends JPanel implements JmolFrame,
              + fmt(timeLast) + "/" + timeAverage + " ms"));
    }
  
@@ -219,10 +234,11 @@ diff -ruN a/src/org/openscience/jmol/app/jmolpanel/DisplayPanel.java b/src/org/o
    public void setJmolSize(Dimension d) {
      dimSize.width = d.width;
      dimSize.height = d.height;
-diff -ruN a/src/org/openscience/jmol/app/jmolpanel/GuiMap.java b/src/org/openscience/jmol/app/jmolpanel/GuiMap.java
+diff --git a/src/org/openscience/jmol/app/jmolpanel/GuiMap.java b/src/org/openscience/jmol/app/jmolpanel/GuiMap.java
+index ffbdcb7..a337e49 100644
 --- a/src/org/openscience/jmol/app/jmolpanel/GuiMap.java
 +++ b/src/org/openscience/jmol/app/jmolpanel/GuiMap.java
-@@ -163,6 +163,8 @@
+@@ -157,6 +157,8 @@ public class GuiMap {
      labels.put("zoom400Script", GT.o(GT.$("{0}%"), "400"));
      labels.put("zoom800Script", GT.o(GT.$("{0}%"), "800"));
      labels.put("perspectiveCheck", GT.$("&Perspective Depth"));
@@ -231,21 +247,24 @@ diff -ruN a/src/org/openscience/jmol/app/jmolpanel/GuiMap.java b/src/org/opensci
      labels.put("axesCheck", GT.$("A&xes"));
      labels.put("boundboxCheck", GT.$("B&ounding Box"));
      labels.put("hydrogensCheck", GT.$("&Hydrogens"));
-diff -ruN a/src/org/openscience/jmol/app/jmolpanel/JmolPanel.java b/src/org/openscience/jmol/app/jmolpanel/JmolPanel.java
+diff --git a/src/org/openscience/jmol/app/jmolpanel/JmolPanel.java b/src/org/openscience/jmol/app/jmolpanel/JmolPanel.java
+index 597643e..047c122 100644
 --- a/src/org/openscience/jmol/app/jmolpanel/JmolPanel.java
 +++ b/src/org/openscience/jmol/app/jmolpanel/JmolPanel.java
-@@ -1079,6 +1079,7 @@
- 
-   protected void setMenuState() {
-     guimap.setSelected("perspectiveCheck", vwr.tm.perspectiveDepth);
-+    guimap.setSelected("enable3DCheck", display.isEnable3D() && display.stereo3D != null);
-     guimap.setSelected("hydrogensCheck", vwr.getBoolean(T.showhydrogens));
-     guimap.setSelected("measurementsCheck", vwr.getBoolean(T.showmeasurements));
-     guimap.setSelected("axesCheck", vwr.getShowAxes());
-diff -ruN a/src/org/openscience/jmol/app/jmolpanel/PreferencesDialog.java b/src/org/openscience/jmol/app/jmolpanel/PreferencesDialog.java
+@@ -990,6 +990,8 @@ public class JmolPanel extends JPanel implements SplashInterface, JsonNioClient
+         switch (key) {
+         case "display":
+           guimap.setSelected("perspectiveCheck", vwr.tm.perspectiveDepth);
++          guimap.setSelected("enable3DCheck",
++              display.isEnable3D() && display.stereo3D != null);
+           guimap.setSelected("hydrogensCheck", vwr.getBoolean(T.showhydrogens));
+           guimap.setSelected("measurementsCheck",
+               vwr.getBoolean(T.showmeasurements));
+diff --git a/src/org/openscience/jmol/app/jmolpanel/PreferencesDialog.java b/src/org/openscience/jmol/app/jmolpanel/PreferencesDialog.java
+index e8e4738..296ea4e 100644
 --- a/src/org/openscience/jmol/app/jmolpanel/PreferencesDialog.java
 +++ b/src/org/openscience/jmol/app/jmolpanel/PreferencesDialog.java
-@@ -114,7 +114,7 @@
+@@ -114,7 +114,7 @@ public class PreferencesDialog extends JDialog implements ActionListener {
    private PrefsAction prefsAction = new PrefsAction();
    private Map<String, Action> commands;
  
@@ -254,10 +273,11 @@ diff -ruN a/src/org/openscience/jmol/app/jmolpanel/PreferencesDialog.java b/src/
        "showHydrogens", "true", "showMeasurements", "true", "perspectiveDepth",
        "true", "showAxes", "false", "showBoundingBox", "false",
        "antialiasDisplay", "true", "measureAngstroms", "true",
-diff -ruN a/src/org/openscience/jmol/app/jmolpanel/Properties/Jmol-resources.properties b/src/org/openscience/jmol/app/jmolpanel/Properties/Jmol-resources.properties
+diff --git a/src/org/openscience/jmol/app/jmolpanel/Properties/Jmol-resources.properties b/src/org/openscience/jmol/app/jmolpanel/Properties/Jmol-resources.properties
+index 0e3afe4..ccc7053 100644
 --- a/src/org/openscience/jmol/app/jmolpanel/Properties/Jmol-resources.properties
 +++ b/src/org/openscience/jmol/app/jmolpanel/Properties/Jmol-resources.properties
-@@ -76,6 +76,7 @@
+@@ -75,6 +75,7 @@ edit=pasteClipboard copyImage - prefs
  #
  display=selectMenu atomMenu bondMenu labelMenu vectorMenu - zoomMenu \
               - perspectiveCheck axesCheck boundboxCheck \
@@ -265,18 +285,22 @@ diff -ruN a/src/org/openscience/jmol/app/jmolpanel/Properties/Jmol-resources.pro
               - hydrogensCheck vectorsCheck measurementsCheck - resize
  
  selectMenu=selectAllScript selectNoneScript selectHydrogenScript selectCarbonScript \
-diff -ruN a/src/org/openscience/jmol/app/jmolpanel/Properties/Stereo3D.properties b/src/org/openscience/jmol/app/jmolpanel/Properties/Stereo3D.properties
---- a/src/org/openscience/jmol/app/jmolpanel/Properties/Stereo3D.properties
+diff --git a/src/org/openscience/jmol/app/jmolpanel/Properties/Stereo3D.properties b/src/org/openscience/jmol/app/jmolpanel/Properties/Stereo3D.properties
+new file mode 100644
+index 0000000..e45f68f
+--- /dev/null
 +++ b/src/org/openscience/jmol/app/jmolpanel/Properties/Stereo3D.properties
 @@ -0,0 +1,6 @@
-+# Sparky Stereo OS: the sentences of Jmol's 3D area (Stereo3D.java). The other languages are added by the translations.
++# Sparky Stereo OS: the sentences of Jmol's 3D area (Stereo3D.java).
 +enable3D=Enable 3D
 +displaySettings3D=3D display settings...
 +flatNoArea=This molecule is shown flat: this desktop does not show 3D areas inside windows.
 +flatNotX11=This molecule is shown flat: Jmol's window is not an X11 window here, so it cannot hold a 3D area.
 +settingsFailed=The display settings could not be opened.
-diff -ruN a/src/org/openscience/jmol/app/jmolpanel/Properties/Stereo3D_pt_BR.properties b/src/org/openscience/jmol/app/jmolpanel/Properties/Stereo3D_pt_BR.properties
---- a/src/org/openscience/jmol/app/jmolpanel/Properties/Stereo3D_pt_BR.properties
+diff --git a/src/org/openscience/jmol/app/jmolpanel/Properties/Stereo3D_pt_BR.properties b/src/org/openscience/jmol/app/jmolpanel/Properties/Stereo3D_pt_BR.properties
+new file mode 100644
+index 0000000..ce04269
+--- /dev/null
 +++ b/src/org/openscience/jmol/app/jmolpanel/Properties/Stereo3D_pt_BR.properties
 @@ -0,0 +1,6 @@
 +# Sparky Stereo OS: the sentences of Jmol's 3D area (Stereo3D.java), Brazilian Portuguese.
@@ -285,8 +309,10 @@ diff -ruN a/src/org/openscience/jmol/app/jmolpanel/Properties/Stereo3D_pt_BR.pro
 +flatNoArea=Esta molécula aparece plana: esta área de trabalho não mostra áreas 3D dentro de janelas.
 +flatNotX11=Esta molécula aparece plana: aqui a janela do Jmol não é uma janela X11, então não pode ter uma área 3D.
 +settingsFailed=Não foi possível abrir as configurações de tela.
-diff -ruN a/src/org/openscience/jmol/app/jmolpanel/Stereo3D.java b/src/org/openscience/jmol/app/jmolpanel/Stereo3D.java
---- a/src/org/openscience/jmol/app/jmolpanel/Stereo3D.java
+diff --git a/src/org/openscience/jmol/app/jmolpanel/Stereo3D.java b/src/org/openscience/jmol/app/jmolpanel/Stereo3D.java
+new file mode 100644
+index 0000000..bbae245
+--- /dev/null
 +++ b/src/org/openscience/jmol/app/jmolpanel/Stereo3D.java
 @@ -0,0 +1,307 @@
 +/* SPDX-License-Identifier: LGPL-2.1-or-later

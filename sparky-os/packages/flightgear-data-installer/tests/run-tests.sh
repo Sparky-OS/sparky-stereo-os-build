@@ -22,23 +22,23 @@ check() {
 }
 rm -rf "$W"
 mkdir -p "$W/fx/fgdata_2024_1/gui" "$W/fx/fgdata_2024_1/Nasal" "$W/fx/fgdata_2024_1/Aircraft/c172p" "$W/fx/fgdata_2024_1/Textures/Trees"
-echo 2024.1.5 >"$W/fx/fgdata_2024_1/version"
+echo 2024.1.8 >"$W/fx/fgdata_2024_1/version"
 echo '<x/>' >"$W/fx/fgdata_2024_1/gui/x.xml"
 echo 'print("a");' >"$W/fx/fgdata_2024_1/Nasal/a.nas"
 echo '<x/>' >"$W/fx/fgdata_2024_1/Aircraft/c172p/c172p.xml"
 echo '#!/usr/bin/perl' >"$W/fx/fgdata_2024_1/Textures/Trees/convert.pl"
 head -c 3000000 /dev/urandom >"$W/fx/fgdata_2024_1/Aircraft/c172p/model.bin"
 chmod 777 "$W/fx/fgdata_2024_1/Aircraft/c172p/c172p.xml" "$W/fx/fgdata_2024_1/Nasal"
-(cd "$W/fx" && tar -cJf "$W/FlightGear-2024.1.5-data.txz" fgdata_2024_1)
+(cd "$W/fx" && tar -cJf "$W/FlightGear-2024.1.8-data.txz" fgdata_2024_1)
 head -c 1000 /dev/urandom >"$W/bad.txz"
-SIZE=$(stat -c %s "$W/FlightGear-2024.1.5-data.txz")
-SHA=$(sha256sum "$W/FlightGear-2024.1.5-data.txz" | cut -d' ' -f1)
-UNP=$(xz --robot -l "$W/FlightGear-2024.1.5-data.txz" | awk '$1 == "totals" { print $5 }')
+SIZE=$(stat -c %s "$W/FlightGear-2024.1.8-data.txz")
+SHA=$(sha256sum "$W/FlightGear-2024.1.8-data.txz" | cut -d' ' -f1)
+UNP=$(xz --robot -l "$W/FlightGear-2024.1.8-data.txz" | awk '$1 == "totals" { print $5 }')
 cp "$LIBD/recorded" "$W/recorded.real"
 cat >"$LIBD/recorded" <<EOT
-DATA_VERSION=2024.1.5
-FILE_NAME=FlightGear-2024.1.5-data.txz
-URL=https://sourceforge.net/projects/flightgear/files/release-2024.1/FlightGear-2024.1.5-data.txz/download
+DATA_VERSION=2024.1.8
+FILE_NAME=FlightGear-2024.1.8-data.txz
+URL=https://sourceforge.net/projects/flightgear/files/release-2024.1/FlightGear-2024.1.8-data.txz/download
 SIZE=$SIZE
 SHA256=$SHA
 UNPACKED=$UNP
@@ -51,7 +51,7 @@ run() { OUTF=$W/out.txt; "$BIN" "$@" >"$OUTF" 2>&1; RC=$?; }
 rm -rf "$DATA" "$STATE" "$CACHE"
 
 # 1 no network
-conf "https://127.0.0.1:9/FlightGear-2024.1.5-data.txz"
+conf "https://127.0.0.1:9/FlightGear-2024.1.8-data.txz"
 before=$(tree_state)
 run install
 check "no network: exit status is not 0 ($RC)" test "$RC" -ne 0
@@ -82,7 +82,7 @@ check "own file with a wrong hash: message says so" grep -q "Your file was not c
 mkdir -p "$DATA/Nasal"
 echo other >"$DATA/Nasal/a.nas"
 before=$(tree_state)
-conf "file://$W/FlightGear-2024.1.5-data.txz"
+conf "file://$W/FlightGear-2024.1.8-data.txz"
 run install
 check "conflict: exit status is not 0 ($RC)" test "$RC" -ne 0
 check "conflict: message names the file" grep -q "$DATA/Nasal/a.nas already exists and does not come from this package" "$OUTF"
@@ -106,7 +106,7 @@ EOT
 chmod 755 "$W/fakebin/cp"
 before=$(tree_state)
 run_with_fake() { OUTF=$W/out.txt; PATH=$W/fakebin:$PATH "$BIN" install >"$OUTF" 2>&1; RC=$?; }
-conf "file://$W/FlightGear-2024.1.5-data.txz"
+conf "file://$W/FlightGear-2024.1.8-data.txz"
 run_with_fake
 check "failure while placing: exit status is not 0 ($RC)" test "$RC" -ne 0
 check "failure while placing: message says nothing was installed" grep -q "could not be unpacked.*nothing was installed" "$OUTF"
@@ -124,7 +124,7 @@ EOT
 chmod 755 "$W/fakebin/tar"
 mkdir -p "$DATA/Nasal"
 echo mine >"$DATA/Nasal/sparky-stereo.nas"
-conf "file://$W/FlightGear-2024.1.5-data.txz"
+conf "file://$W/FlightGear-2024.1.8-data.txz"
 PATH=$W/fakebin:$PATH setsid "$BIN" install >"$W/out.txt" 2>&1 &
 sleep 4
 pid=$!
@@ -144,7 +144,7 @@ echo other >"$DATA/gui/other.xml"
 run install
 check "install: exit status 0 ($RC)" test "$RC" -eq 0
 check "install: says it is done" grep -q "is installed in $DATA" "$OUTF"
-check "install: version file is there" test "$(cat "$DATA/version")" = 2024.1.5
+check "install: version file is there" test "$(cat "$DATA/version")" = 2024.1.8
 check "install: nested files are there" test -f "$DATA/Aircraft/c172p/c172p.xml"
 check "install: the other package's file is intact" test "$(cat "$DATA/Nasal/sparky-stereo.nas")" = mine
 check "install: nothing is world-writable" bash -c "! find $DATA -perm -0002 | grep -q ."
@@ -162,7 +162,7 @@ rm -f "$DATA/Nasal/a.nas"
 "$BIN" --check
 check "--check: exit status is not 0 when a file is missing" test $? -ne 0
 # our own damaged data is put right by the next install, not taken for someone else's (the early conflict check must not stop it)
-conf "file://$W/FlightGear-2024.1.5-data.txz"
+conf "file://$W/FlightGear-2024.1.8-data.txz"
 run install
 check "damaged data of ours: the next install repairs it (exit $RC, a.nas back)" bash -c "[ $RC -eq 0 ] && [ -f $DATA/Nasal/a.nas ] && grep -q 'is installed in' $OUTF"
 
@@ -172,7 +172,7 @@ export CURL_CA_BUNDLE=$W/srv.crt
 serve() {
 	local mode=$1 port=$2
 	rm -f "$W/srv.log"
-	python3 "${TESTSRC:-/tests}/range-server.py" "$port" "$W/FlightGear-2024.1.5-data.txz" "$mode" "$W/srv.log" "$W/srv.crt" "$W/srv.key" >"$W/srv.out" 2>&1 &
+	python3 "${TESTSRC:-/tests}/range-server.py" "$port" "$W/FlightGear-2024.1.8-data.txz" "$mode" "$W/srv.log" "$W/srv.crt" "$W/srv.key" >"$W/srv.out" 2>&1 &
 	SRV=$!
 	for _ in $(seq 1 50); do (exec 3<>/dev/tcp/127.0.0.1/"$port") 2>/dev/null && break; sleep 0.1; done
 }
@@ -180,10 +180,10 @@ unserve() { kill "$SRV" 2>/dev/null; wait "$SRV" 2>/dev/null; true; }
 purge_state() { rm -rf "$DATA" "$STATE" "$CACHE"; }
 purge_state
 serve normal 18443
-printf 'MIRROR_URL=https://127.0.0.1:18443/FlightGear-2024.1.5-data.txz\nPARALLEL=4\n' >/etc/default/flightgear-data-installer
+printf 'MIRROR_URL=https://127.0.0.1:18443/FlightGear-2024.1.8-data.txz\nPARALLEL=4\n' >/etc/default/flightgear-data-installer
 run install
 check "parallel: exit status 0 ($RC)" test "$RC" -eq 0
-check "parallel: the data is installed and the hash was checked" bash -c "[ \$(cat $DATA/version) = 2024.1.5 ] && grep -q 'Checking the file' $OUTF"
+check "parallel: the data is installed and the hash was checked" bash -c "[ \$(cat $DATA/version) = 2024.1.8 ] && grep -q 'Checking the file' $OUTF"
 check "parallel: four different byte ranges were asked for, covering the file" bash -c "[ \$(grep -c 'bytes=' $W/srv.log) -eq 4 ] && [ \$(grep -o 'bytes=[0-9]*' $W/srv.log | sort -u | wc -l) -eq 4 ] && grep -q 'bytes=0-' $W/srv.log && grep -q -- '-$((SIZE - 1))' $W/srv.log"
 check "parallel: the four requests overlapped in time (connections in parallel, not one after another)" bash -c "[ \$(awk '{print int(\$1*10)}' $W/srv.log | sort -u | wc -l) -le 4 ]"
 check "parallel: nothing of the download is left" bash -c "! ls $CACHE/*.txz $CACHE/parts.* 2>/dev/null | grep -q ."
@@ -192,17 +192,17 @@ purge_state
 
 # a connection that is cut half way: the part continues from the bytes it has
 serve cut 18444
-printf 'MIRROR_URL=https://127.0.0.1:18444/FlightGear-2024.1.5-data.txz\nPARALLEL=3\n' >/etc/default/flightgear-data-installer
+printf 'MIRROR_URL=https://127.0.0.1:18444/FlightGear-2024.1.8-data.txz\nPARALLEL=3\n' >/etc/default/flightgear-data-installer
 run install
 check "cut connections: exit status 0 ($RC)" test "$RC" -eq 0
-check "cut connections: installed, hash checked, nothing of the download is left" bash -c "[ \$(cat $DATA/version) = 2024.1.5 ] && ! ls $CACHE/parts.* 2>/dev/null | grep -q ."
+check "cut connections: installed, hash checked, nothing of the download is left" bash -c "[ \$(cat $DATA/version) = 2024.1.8 ] && ! ls $CACHE/parts.* 2>/dev/null | grep -q ."
 check "cut connections: every part was asked again from the byte it had (more requests than parts, the later ones start inside a part)" bash -c "[ \$(grep -c 'bytes=' $W/srv.log) -gt 3 ] && [ \$(grep -o 'bytes=[0-9]*' $W/srv.log | sort -u | wc -l) -gt 3 ]"
 unserve
 purge_state
 
 # a server that ignores byte ranges: the run stops and says so, nothing is installed
 serve norange 18445
-printf 'MIRROR_URL=https://127.0.0.1:18445/FlightGear-2024.1.5-data.txz\nPARALLEL=4\n' >/etc/default/flightgear-data-installer
+printf 'MIRROR_URL=https://127.0.0.1:18445/FlightGear-2024.1.8-data.txz\nPARALLEL=4\n' >/etc/default/flightgear-data-installer
 run install
 check "no ranges: exit status is not 0 ($RC)" test "$RC" -ne 0
 check "no ranges: the message says the server does not serve byte ranges and what to do" bash -c "grep -q 'does not serve byte ranges' $OUTF && grep -q 'What to do' $OUTF"
@@ -212,7 +212,7 @@ purge_state
 
 # a run that is stopped half way (as a killed apt does) continues where it was, and downloads no byte twice
 serve slow 18446
-printf 'MIRROR_URL=https://127.0.0.1:18446/FlightGear-2024.1.5-data.txz\nPARALLEL=4\n' >/etc/default/flightgear-data-installer
+printf 'MIRROR_URL=https://127.0.0.1:18446/FlightGear-2024.1.8-data.txz\nPARALLEL=4\n' >/etc/default/flightgear-data-installer
 setsid "$BIN" install >"$W/out.txt" 2>&1 &
 pid=$!
 sleep 3
@@ -228,7 +228,7 @@ check "stopped run: nothing is placed" test ! -e "$DATA/version"
 run install
 check "stopped run, run again: exit status 0 ($RC)" test "$RC" -eq 0
 check "stopped run, run again: it says it continues" grep -q "Continuing an earlier download" "$OUTF"
-check "stopped run, run again: installed" test "$(cat "$DATA/version")" = 2024.1.5
+check "stopped run, run again: installed" test "$(cat "$DATA/version")" = 2024.1.8
 asked=$(grep -o 'bytes=[0-9]*-[0-9]*' "$W/srv.log" | awk -F'[=-]' '{ s += $3 - $2 + 1 } END { print s + 0 }')
 check "stopped run, run again: the bytes asked the second time ($asked) are fewer than the file ($SIZE): nothing was downloaded twice" test "$asked" -lt "$SIZE"
 unserve
@@ -236,13 +236,13 @@ purge_state
 
 # the setting PARALLEL is checked
 for v in 0 17 abc; do
-	printf 'MIRROR_URL=file://%s/FlightGear-2024.1.5-data.txz\nPARALLEL=%s\n' "$W" "$v" >/etc/default/flightgear-data-installer
+	printf 'MIRROR_URL=file://%s/FlightGear-2024.1.8-data.txz\nPARALLEL=%s\n' "$W" "$v" >/etc/default/flightgear-data-installer
 	run install
 	check "PARALLEL=$v: refused with the message ($RC)" bash -c "[ $RC -ne 0 ] && grep -q 'PARALLEL' $OUTF && grep -q 'Nothing was installed' $OUTF"
 done
 purge_state
 unset CURL_CA_BUNDLE
-conf "file://$W/FlightGear-2024.1.5-data.txz"
+conf "file://$W/FlightGear-2024.1.8-data.txz"
 
 
 # 6c Debian's data already holds the data, and a Timezone folder that is a link out of FlightGear's folder is never followed
@@ -284,10 +284,10 @@ reset_fakes() { rm -f "$W/engine.log" "$W/apt.log" "$W/tzreport"; unset FAKE_DEB
 # Debian's three data packages at the recorded version, the data there: nothing is downloaded, nothing is removed
 reset_fakes
 mkdir -p "$DATA/Timezone"
-echo 2024.1.5 >"$DATA/version"
+echo 2024.1.8 >"$DATA/version"
 echo zone >"$DATA/Timezone/zone.tab"
 conf "https://127.0.0.1:9/none"
-FAKE_DEBIAN_VERSION=1:2024.1.5+dfsg-1 frun install
+FAKE_DEBIAN_VERSION=1:2024.1.8+dfsg-1 frun install
 check "Debian's data whole: exit status 0 ($RC) and it says so" bash -c "[ $RC -eq 0 ] && grep -q 'by Debian' $OUTF"
 check "Debian's data whole: no download was tried and the data is as it was" bash -c "! grep -q 'Downloading' $OUTF && [ -f $DATA/Timezone/zone.tab ] && [ ! -e $STATE/files.list ]"
 check "Debian's data whole: no problem was kept" bash -c "! grep -q '^keep' $W/engine.log 2>/dev/null"
@@ -306,7 +306,7 @@ echo keep >"$W/zi/America/Sao_Paulo"
 ln -s "$W/zi" "$DATA/Timezone"
 printf 'missing     /usr/share/zoneinfo/Africa/Abidjan\nmissing     /usr/share/zoneinfo/Africa/Accra\n??5??????   /usr/share/zoneinfo/Asia/Tokyo\n' >"$W/tzreport"
 cp "$W/tzreport" "$W/tzreport.keep"
-conf "file://$W/FlightGear-2024.1.5-data.txz"
+conf "file://$W/FlightGear-2024.1.8-data.txz"
 frun install
 check "link: exit status is not 0 ($RC)" test "$RC" -ne 0
 check "link: the message names the link and the repair" bash -c "grep -q 'is a link into the system.s time zone files' $OUTF && grep -q -- '--repair-timezones' $OUTF"
@@ -332,7 +332,7 @@ echo keep >"$W/zi/America/Sao_Paulo"
 ln -s "$W/zi" "$DATA/Timezone"
 printf '%s\n' "$DATA/Timezone/America/Sao_Paulo" >"$STATE/files.list"
 printf '%s\n' "$DATA/Timezone/America" "$DATA/Timezone" >"$STATE/dirs.list"
-printf '2024.1.5 x\n' >"$STATE/installed"
+printf '2024.1.8 x\n' >"$STATE/installed"
 cp -a "$STATE" "$W/state.keep"
 frun --purge
 check "purge through a link: the file under the target is intact and the left-alone path is said" bash -c "[ \$(cat $W/zi/America/Sao_Paulo) = keep ] && [ -d $W/zi/America ] && grep -q 'left alone' $OUTF"
@@ -377,7 +377,7 @@ FAKE_APT_FAIL=1 frun --repair-timezones
 check "repair with no network: exit status is not 0, the message says what to do, the link is already gone ($RC)" bash -c "[ $RC -ne 0 ] && grep -q 'could not be reinstalled' $OUTF && [ ! -L $DATA/Timezone ]"
 reset_fakes
 rm -rf "$W/zi" "$W/state.keep"
-conf "file://$W/FlightGear-2024.1.5-data.txz"
+conf "file://$W/FlightGear-2024.1.8-data.txz"
 
 # 7 messages: every language has every key and the same placeholders; a language is picked from the locale
 fail_msgs=0
@@ -398,7 +398,7 @@ for pair in de_DE.UTF-8:"Führen Sie" es_ES.UTF-8:"Ejecutar esto como" fr_FR.UTF
 	check "language $loc" bash -c 'grep -qF -- "$1" <<<"$2"' _ "$want" "$out"
 done
 # 9 remove (not only purge) takes the data away: files, state, cache; an upgrade leaves it
-conf "file://$W/FlightGear-2024.1.5-data.txz"
+conf "file://$W/FlightGear-2024.1.8-data.txz"
 rm -f "$DATA/Nasal/a.nas"
 rm -rf "$DATA" "$STATE" "$CACHE"
 run install
@@ -424,7 +424,7 @@ check "purge: a shared folder that is empty by then goes too, the one still hold
 check "purge: the other package's file stays" test "$(cat "$DATA/Nasal/sparky-stereo.nas")" = mine
 check "purge: state and cache are gone" test ! -e "$STATE" -a ! -e "$CACHE"
 # the data folder was the other package's and is empty by purge time: it goes with the data
-conf "file://$W/FlightGear-2024.1.5-data.txz"
+conf "file://$W/FlightGear-2024.1.8-data.txz"
 run install
 check "reinstall: exit status 0 ($RC)" test "$RC" -eq 0
 rm -f "$DATA/Nasal/sparky-stereo.nas"

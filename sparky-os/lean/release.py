@@ -70,15 +70,16 @@ def toolkit_identity():
         raise package.Invalid(why)
 
 
-def build_tree(root, out, preserve=None, retired=None):
+def build_tree(root, out, preserve=None, retired=None, companion=None):
     """preserve: a payload preservation plan ({installed pattern: reason}, package.preservation): those files stay as
-    their authors ship them and the manifest says why."""
+    their authors ship them and the manifest says why. companion: the relations of its companion ({Breaks, Replaces: line},
+    package.companion_relations)."""
     toolkit_identity()
     root, out = Path(root).resolve(), Path(out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='lc-build-') as work:
         hr = Path(work) / 'hr'
-        obj = package.prepare(root, hr, preserve=preserve, retired=retired)
+        obj = package.prepare(root, hr, preserve=preserve, retired=retired, companion=companion)
         trees = [root] + ([hr] if obj['hr_package'] else [])
         built = []
         for tree in trees:

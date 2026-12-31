@@ -1,4 +1,12 @@
 -------------------------------------------------------------------------------
+  Version 2024.1.8-1 (2026-12-25)
+-------------------------------------------------------------------------------
+  * FlightGear's 2024.1.8 data release: its address, its size (1886126136 bytes) and the SHA-256 FlightGear's release page
+    publishes for it; the declared download size is the new one. Provides flightgear-data-all, -base, -ai and -models at
+    1:2024.1.8. The 2024.1.5 data this package placed is taken out and replaced when the package is upgraded.
+  * Debian's flightgear-data packages are in testing again at the same version: where all three are installed the installer
+    still says so and downloads nothing.
+-------------------------------------------------------------------------------
   Version 2024.1.5-2 (2026-11-17)
 -------------------------------------------------------------------------------
   * Debian's flightgear-data packages are no longer taken away. 2024.1.5-1 Conflicted with them, so apt removed

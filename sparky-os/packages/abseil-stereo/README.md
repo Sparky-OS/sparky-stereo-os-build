@@ -1,37 +1,26 @@
-# Abseil compatibility package
+# abseil
 
-Debian testing supplied `libabsl20260526` at `20260526.0-2+b1` for amd64 and
-`20260526.0-2` for i386 on 20 October 2026. `Multi-Arch: same` requires equal
-versions. Wine reaches this dependency through libgphoto2, libgd3, libavif and
-libgav1, so the edition needs a coherent pair.
+abseil 20260817.0-1+stereo3d1+lc1: Debian testing's own source with two patches, built for amd64 and i386 from one source package.
+`Multi-Arch: same` requires equal versions of the library in both architectures, and Wine's 32-bit set reaches it through libgphoto2, libgd3, libavif and libgav1.
 
-The native i386 tests also exposed two separate compatibility problems:
+## Patches (`patches/series`)
 
-- On the edition's amd64 kernel, the 32-bit fast-syscall vDSO entry begins with
-  `0f 1f 00` where its `int $0x80; ret` alternative was removed.
-  The unwinder's decoder and interrupted
-  PC window now start after that padding. Legacy prologues and checks remain.
-- An infinite-timeout test's moving lower bound passed the 32-bit time limit.
-  The test-only fix is backported from [upstream c521584590af](https://github.com/abseil/abseil-cpp/commit/c521584590af5291ca576e625525c3b16ba05c8b).
-  The timeout implementation is unchanged.
+- `i386-vdso-entry-nop.patch` (ours): on the edition's amd64 kernel, the 32-bit fast-syscall vDSO entry begins with `0f 1f 00` where its `int $0x80; ret` alternative was removed.
+  The unwinder's decoder and its interrupted-PC window start after that padding; the legacy prologues and checks remain.
+- `timeout-tests-representable-future.patch`: upstream's [c521584590af](https://github.com/abseil/abseil-cpp/commit/c521584590af5291ca576e625525c3b16ba05c8b), which release 20260817.0 does not have.
+  An infinite-timeout test's moving lower bound passed the 32-bit time limit; the timeout implementation is unchanged.
+  Debian leaves that test out on i386; with the patch it runs again (`prepare.py`).
 
-Start with the authenticated Debian `20260526.0-2` source. Run `prepare.py SOURCE`,
-then the edition's `lean.debian_prepare` at `20260526.0-2+stereo3d1+lc1` and build
-normally. Retain the resulting source descriptor and use that exact descriptor
-for both architectures. Run the native test suites and compare every shared
-file of `Multi-Arch: same` packages before publication.
+The runtime package's name carries the release: programs built on 20260526 keep `libabsl20260526` and are not served by this package.
 
-Keep the original failures in the build evidence. The hung signal-handler test
-was stopped after its unsupported-instruction assertion; that is a failure,
-not a skipped or passing test. Do not disable these tests to obtain packages.
+## Build
 
-Revisit this edition override when Debian supplies a coherent pair with the
-required compatibility fixes. Preserve its ABI and ordinary library names.
+```sh
+packages/debian-successor/make-source.sh packages/abseil-stereo DEBIAN_SOURCE_DIR SOURCE_OUT
+SPARKY_LC_ARCHIVE_DIR=GATE SPARKY_LC_PREVIOUS_DIR=PUBLISHED_DEBS \
+	release/build-from-lc-dsc.sh SOURCE_OUT/*.dsc amd64 sparky-lc-migration:20261020 PUBLISHED_TREE OUT-amd64      # then i386
+packages/network-manager/check-twins.py OUT-amd64 OUT-i386
+```
 
-The fresh `20260526.0-2+stereo3d1+lc1` builds passed all 241 native tests on
-each architecture on 20 October 2026. Both builds passed the package payload/HR
-checks, and all 417 shared paths across the four Multi-Arch package pairs matched.
-A separate decoder fixture covered the legacy SYSENTER, SYSCALL and int80
-prologues, both padded fast-syscall prologues and rejection of an unknown
-instruction. These are candidate build results; repository publication and
-installed Wine dependency checks are separate steps.
+The builds run abseil's own test suite on each architecture; do not disable these tests to obtain packages.
+Revisit this override when Debian supplies a coherent pair with the unwinder's fix.

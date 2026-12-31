@@ -1,0 +1,11 @@
+libadlmidi (1.6.2.1+stereo3d2+dfsg-2) unstable; urgency=medium
+
+  * Sparky Stereo OS: Debian's own package of the library takes the place of
+    the edition's: its source, its embedded instrument banks (the ones
+    Debian's review accepted) and Multi-Arch: same.
+  * restore-emulator-cores.patch and debian/rules: the Opal, Java OPL3, ESFMu
+    and MAME OPL2 cores and the high-quality resampler, which Debian's build
+    leaves out and the edition's had.
+  * The upstream part of the version is 1.6.2.1+stereo3d2+dfsg over Debian's
+    unchanged tarball: Debian's 1.6.2.1+dfsg-2 sorts below the
+    1.6.2.1+stereo3d1 that installed systems have.

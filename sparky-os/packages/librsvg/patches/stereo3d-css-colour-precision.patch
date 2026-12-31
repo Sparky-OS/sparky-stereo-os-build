@@ -13,10 +13,18 @@ Description: Parse every CSS colour and draw it at more than 8 bits
  Color Adjustment 1 section 2.2); contrast-color() chooses by Oklab
  lightness with WCAG 2.1's 3:1 as its floor (CSS Color 5 section 8).
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
-Origin: vendor, Sparky Stereo OS; https://github.com/Sparky-OS/librsvg/commits/stereo3d-css-colour-2.63 (90545e38f, 96eaad9c2)
 Forwarded: no
 Last-Update: 2026-11-02
 ---
+ rsvg/src/color.rs         |  253 ++++--
+ rsvg/src/css_color.rs     | 2126 +++++++++++++++++++++++++++++++++++++++++++++
+ rsvg/src/drawing_ctx.rs   |   52 +-
+ rsvg/src/lib.rs           |    1 +
+ rsvg/src/paint_server.rs  |   12 +
+ rsvg/src/properties.rs    |    6 +
+ rsvg/src/property_defs.rs |  211 ++++-
+ 7 files changed, 2584 insertions(+), 77 deletions(-)
+
 diff --git a/rsvg/src/color.rs b/rsvg/src/color.rs
 index 470f4c0..198c326 100644
 --- a/rsvg/src/color.rs
@@ -2571,7 +2579,7 @@ index 874309c..a972157 100644
  
      Ok(cr.set_source(&g)?)
 diff --git a/rsvg/src/lib.rs b/rsvg/src/lib.rs
-index 401cebc..5d921e0 100644
+index fa26075..f4742ee 100644
 --- a/rsvg/src/lib.rs
 +++ b/rsvg/src/lib.rs
 @@ -174,6 +174,7 @@ mod aspect_ratio;
@@ -2606,19 +2614,19 @@ index cf82556..b88e740 100644
      ///
      /// `opacity` depends on `strokeOpacity` or `fillOpacity` depending on whether
 diff --git a/rsvg/src/properties.rs b/rsvg/src/properties.rs
-index 9e838d9..26a641d 100644
+index e027ace..af7fd6c 100644
 --- a/rsvg/src/properties.rs
 +++ b/rsvg/src/properties.rs
-@@ -495,6 +495,8 @@ make_properties! {
-     }
+@@ -496,6 +496,8 @@ make_properties! {
      
      longhands_not_supported_by_markup5ever: {
+         "image-orientation"           => (PresentationAttr::No,  image_orientation           : ImageOrientation),
 +        // SVG 2 section 6.6 gives color-scheme no presentation attribute
 +        "color-scheme"                => (PresentationAttr::No,  color_scheme                : ColorScheme),
          "isolation"                   => (PresentationAttr::No,  isolation                   : Isolation),
          "line-height"                 => (PresentationAttr::No,  line_height                 : LineHeight),
          "mask-type"                   => (PresentationAttr::Yes, mask_type                   : MaskType),
-@@ -695,6 +697,10 @@ impl SpecifiedValues {
+@@ -696,6 +698,10 @@ impl SpecifiedValues {
  
          compute!(FontSize, font_size);
  
@@ -2630,7 +2638,7 @@ index 9e838d9..26a641d 100644
  
          compute!(BaselineShift, baseline_shift);
 diff --git a/rsvg/src/property_defs.rs b/rsvg/src/property_defs.rs
-index 5e87fa2..6a3b4a8 100644
+index c2d9833..f36d484 100644
 --- a/rsvg/src/property_defs.rs
 +++ b/rsvg/src/property_defs.rs
 @@ -163,8 +163,107 @@ make_property!(
@@ -2800,7 +2808,7 @@ index 5e87fa2..6a3b4a8 100644
  );
  
  make_property!(
-@@ -642,8 +777,26 @@ make_property!(
+@@ -658,8 +793,26 @@ make_property!(
      /// Filter Effects 1: <https://www.w3.org/TR/filter-effects/#LightingColorProperty>
      LightingColor,
      default: crate::color::Color::Rgba(crate::color::RGBA::new(255, 255, 255, 1.0)),
@@ -2829,7 +2837,7 @@ index 5e87fa2..6a3b4a8 100644
  );
  
  make_property!(
-@@ -924,8 +1077,26 @@ make_property!(
+@@ -940,8 +1093,26 @@ make_property!(
      /// SVG2: <https://www.w3.org/TR/SVG2/pservers.html#StopColorProperty>
      StopColor,
      default: crate::color::Color::Rgba(crate::color::RGBA::new(0, 0, 0, 1.0)),
@@ -2858,7 +2866,7 @@ index 5e87fa2..6a3b4a8 100644
  );
  
  make_property!(
-@@ -944,8 +1115,26 @@ make_property!(
+@@ -960,8 +1131,26 @@ make_property!(
      /// SVG2: <https://www.w3.org/TR/SVG2/painting.html#SpecifyingStrokePaint>
      Stroke,
      default: PaintServer::None,

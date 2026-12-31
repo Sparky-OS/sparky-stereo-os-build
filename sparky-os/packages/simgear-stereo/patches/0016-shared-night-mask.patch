@@ -1,0 +1,63 @@
+Description: keep the night suppression of shared shadow passes when eye masks refresh
+ The shared pass masks are refreshed before their callbacks; a mono view is
+ unchanged.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: no
+Last-Update: 2026-12-25
+
+diff --git a/simgear/scene/viewer/Compositor.cxx b/simgear/scene/viewer/Compositor.cxx
+index e47278d..570367d 100644
+--- a/simgear/scene/viewer/Compositor.cxx
++++ b/simgear/scene/viewer/Compositor.cxx
+@@ -250,7 +250,7 @@ Compositor::update(const osg::Matrix &view_matrix,
+ void
+ Compositor::updateEye(const osg::Matrix &view_matrix, const osg::Matrix &proj_matrix)
+ {
+-    setCullMask(_cull_mask);
++    updateCullMasks(true);
+     update(view_matrix, proj_matrix, true);
+ }
+ 
+@@ -262,6 +262,7 @@ Compositor::updateShared(const osg::Matrix &view_matrix,
+                          const osg::Matrix &right_view,
+                          const osg::Matrix &right_projection)
+ {
++    updateCullMasks(false);
+     bool shared_work = false;
+     for (auto& pass : _passes) {
+         if (!pass->shared)
+@@ -586,6 +587,13 @@ void
+ Compositor::setCullMask(osg::Node::NodeMask cull_mask)
+ {
+     _cull_mask = cull_mask;
++    updateCullMasks(false);
++}
++
++void
++Compositor::updateCullMasks(bool eye_only)
++{
++    const osg::Node::NodeMask cull_mask = _cull_mask;
+     int frame_number = 0;
+     const osg::FrameStamp *frame_stamp = _view->getFrameStamp();
+     if (frame_stamp) {
+@@ -593,6 +601,8 @@ Compositor::setCullMask(osg::Node::NodeMask cull_mask)
+     }
+ 
+     for (auto &pass : _passes) {
++        if (eye_only && pass->shared)
++            continue;
+         osg::Camera *camera = pass->camera;
+         bool should_render = !pass->render_condition || pass->render_condition->test();
+         bool first_frame = !pass->render_once || frame_number == 0;
+diff --git a/simgear/scene/viewer/Compositor.hxx b/simgear/scene/viewer/Compositor.hxx
+index 90ec163..e6f8dab 100644
+--- a/simgear/scene/viewer/Compositor.hxx
++++ b/simgear/scene/viewer/Compositor.hxx
+@@ -148,6 +148,7 @@ public:
+ protected:
+     void update(const osg::Matrix &view_matrix, const osg::Matrix &proj_matrix,
+                 bool skip_shared);
++    void updateCullMasks(bool eye_only);
+     int                          _stereo_eye = -1;
+     osg::Node::NodeMask           _cull_mask = ~osg::Node::NodeMask(0);
+     PassList                     _shared_passes;

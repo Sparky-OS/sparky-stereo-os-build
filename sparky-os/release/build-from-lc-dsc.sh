@@ -20,14 +20,17 @@
 # one needs at a version the archive no longer prefers. Needed when it pins one exactly and Debian has a newer revision: apt
 # then takes Debian's, and the gate stops with "provide the matching previous sibling snapshot".
 # SPARKY_LC_INSTALL_SIBLINGS=1 (optional, with SPARKY_LC_SIBLINGS_DIR): the siblings are also installed, and kept at their
-# version, before the build dependencies, for a source whose Build-Depends names a version the repository has not published yet
-# (a staged library of the round, ORDER 61f).
+# version, before the build dependencies, for a source whose Build-Depends names a version the repository has not published yet.
+# Their maintainer scripts then run in the build container: name only the packages the build needs ("NAME NAME" instead of 1)
+# when one of the siblings does more than install files (an installer that downloads its data).
 # SPARKY_DEB_BUILD_OPTIONS (optional): more words for DEB_BUILD_OPTIONS after parallel=4 (nocheck for a source whose own
 # test suite the recipe runs elsewhere); SPARKY_DEB_BUILD_PROFILES (optional): DEB_BUILD_PROFILES (noudeb for a source
 # whose installer package cannot share a link-gate root with its own library). Both are the recipe's to name and to say why.
+# SPARKY_DEB_BUILD_FLAGS (optional): -B instead of -b for amd64, for a source whose Architecture: all packages stay Debian's.
+# SPARKY_CONTAINER_IDS (optional): a file that gets the container's full ID; MEMORY (default 8g): the container's memory limit.
 # REAL_DIR (optional, as in build-dh-lean.sh): the name of the folder the source is unpacked into, for a source that reads its
 # own version from it (plymouth-26.134.222); tree when not given.
-# Last update 2026/12/24
+# Last update 2026/12/30
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 # the https-only apt helper must be a file: Docker makes a missing bind source an empty directory, and sh given a
@@ -38,6 +41,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 DSC=$(realpath "$1") ARCH=$2 IMG=$3 REPO=$(realpath "$4") OUT=$(realpath -m "$5")
 ARCHIVE=$(realpath "${SPARKY_LC_ARCHIVE_DIR:?set SPARKY_LC_ARCHIVE_DIR to the link gate folder (sources.json and its keyrings)}")
 case $ARCH in amd64) FLAGS=-b ;; i386) FLAGS=-B ;; *) echo "unknown architecture $ARCH" >&2; exit 2 ;; esac
+case ${SPARKY_DEB_BUILD_FLAGS:-$FLAGS} in -b | -B) FLAGS=${SPARKY_DEB_BUILD_FLAGS:-$FLAGS} ;; *) echo "SPARKY_DEB_BUILD_FLAGS is -b or -B" >&2; exit 2 ;; esac
 [ -f "$ARCHIVE/sources.json" ] || { echo "no $ARCHIVE/sources.json" >&2; exit 2; }
 PREV_MOUNT=() PREV_ENV=()
 if [ -n "${SPARKY_LC_PREVIOUS_DIR:-}" ]; then
@@ -52,13 +56,14 @@ fi
 [ ! -e "$OUT" ] || [ -z "$(ls -A "$OUT")" ] || { echo "$OUT is not empty" >&2; exit 2; }
 mkdir -p "$OUT"
 # a source is dated by its own newest changelog entry, never by the clock
-tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+tmp=$(mktemp -d)
+trap '[ -z "${SPARKY_CONTAINER_IDS:-}" ] || [ ! -s "$tmp/id" ] || { cat "$tmp/id"; echo; } >> "$SPARKY_CONTAINER_IDS"; rm -rf "$tmp"' EXIT
 tar -xJOf "${DSC%.dsc}.debian.tar.xz" debian/changelog > "$tmp/changelog"
 SOURCE_DATE_EPOCH=$(python3 "$HERE/../repo/reproducible.py" changelog "$tmp/changelog")
 export SOURCE_DATE_EPOCH SPARKY_SOURCE_DATE_BASIS="the newest changelog entry of $(basename "$DSC")"
 sparky_provenance_init "$IMG" "$HERE"
 sparky_build_user_init
-sparky_build_serve docker run --ulimit core=1 --rm --name "${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINER_PREFIX-}lc-dsc-$(basename "$DSC" .dsc | tr -c 'A-Za-z0-9_.-' -)-$ARCH" --platform "linux/$ARCH" --cpus "${CPUS:-4}" --memory 8g \
+sparky_build_serve docker run --cidfile "$tmp/id" --ulimit core=1 --rm --name "${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINER_PREFIX-}lc-dsc-$(basename "$DSC" .dsc | tr -c 'A-Za-z0-9_.-' -)-$ARCH" --platform "linux/$ARCH" --cpus "${CPUS:-4}" --memory "${MEMORY:-8g}" \
 	"${SPARKY_PROV_ARGS[@]}" -e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch -v "$ARCHIVE":/archive:ro \
 	"${PREV_MOUNT[@]}" "${PREV_ENV[@]}" \
 	-e DSC="$(basename "$DSC")" -e FLAGS="$FLAGS" -e OWNER="$(id -u):$(id -g)" \
@@ -68,6 +73,7 @@ sparky_build_serve docker run --ulimit core=1 --rm --name "${SPARKY_CONTAINER_PR
 	set -euo pipefail
 	trap "chown -R $OWNER /work" EXIT
 	sh /run/https-only-apt.sh
+	echo "Acquire::Retries \"5\";" > /etc/apt/apt.conf.d/80-retries
 	export DEBIAN_FRONTEND=noninteractive DEB_BUILD_OPTIONS="parallel=4${MORE_OPTIONS:+ $MORE_OPTIONS}" DEBFULLNAME="Daniel Ramos (Capitain Jack)" DEBEMAIL=Capitain_Jack@yahoo.com
 	[ -z "${PROFILES:-}" ] || export DEB_BUILD_PROFILES="$PROFILES"
 	cp /repo/sparky-stereo-repo.asc /usr/share/keyrings/
@@ -86,20 +92,28 @@ sparky_build_serve docker run --ulimit core=1 --rm --name "${SPARKY_CONTAINER_PR
 	runuser -u builder -- dpkg-source -x /src/$DSC "$REAL_DIR" >/dev/null
 	if [ -n "${SIBLINGS:-}" ] && [ -n "${INSTALL_SIBLINGS:-}" ]; then
 		# the staged siblings first, each kept at its own version against the repository pin
-		mapfile -t staged < <(find /siblings -maxdepth 1 -name "*.deb" ! -name "*-dbgsym_*" ! -name "*-lc-hr_*" | sort)
-		for deb in "${staged[@]}"; do
-			printf "Package: %s\nPin: version %s\nPin-Priority: 1002\n\n" "$(dpkg-deb -f "$deb" Package)" "$(dpkg-deb -f "$deb" Version)"
+		mapfile -t found < <(find /siblings -maxdepth 1 -name "*.deb" ! -name "*-dbgsym_*" ! -name "*-lc-hr_*" | sort)
+		staged=()
+		for deb in "${found[@]}"; do
+			name=$(dpkg-deb -f "$deb" Package)
+			case " $INSTALL_SIBLINGS " in " 1 " | *" $name "*) staged+=("$deb") ;; *) continue ;; esac
+			printf "Package: %s\nPin: version %s\nPin-Priority: 1002\n\n" "$name" "$(dpkg-deb -f "$deb" Version)"
 		done > /etc/apt/preferences.d/staged-siblings
 		apt-get -y --no-install-recommends install "${staged[@]}" >/work/siblings-install.log 2>&1 || { tail -20 /work/siblings-install.log; exit 1; }
 	fi
-	apt-get -y --no-install-recommends build-dep "./$REAL_DIR" >/work/build-dep.log 2>&1 || { tail -20 /work/build-dep.log; exit 1; }
-	# the downloaded archives stay in the container layer, on the disk that holds Docker, for the whole build (row 1121: two
-	# builds took the root disk from 13 to 3 GB); the installed packages are all the build needs
+	# -B needs no Build-Depends-Indep (for KiCad that is TeX Live, over 2 GB)
+	arch_only=(); [ "$FLAGS" != -B ] || arch_only=(--arch-only)
+	apt-get -y --no-install-recommends "${arch_only[@]}" build-dep "./$REAL_DIR" >/work/build-dep.log 2>&1 || { tail -20 /work/build-dep.log; exit 1; }
+	# the downloaded archives would stay in the container layer, on the disk that holds Docker, for the whole build (several GB
+	# for a large source); the installed packages are all the build needs
 	apt-get clean
 	cd "$REAL_DIR"
 	sib=()
 	if [ -n "${SIBLINGS:-}" ]; then
-		find /siblings -maxdepth 1 -name "*.deb" ! -name "*-dbgsym_*" ! -name "*-lc-hr_*" | sort > /work/siblings.txt
+		# a sibling this source builds itself (the archive copy of a data package its tests need) is not for the gate: the new build is
+		find /siblings -maxdepth 1 -name "*.deb" ! -name "*-dbgsym_*" ! -name "*-lc-hr_*" | sort | while read -r deb; do
+			grep -qx "Package: $(dpkg-deb -f "$deb" Package)" debian/control || echo "$deb"
+		done > /work/siblings.txt
 		sib=(SPARKY_LC_SIBLINGS_FILE=/work/siblings.txt)
 	fi
 	if [ -n "${PREVIOUS_SIBLINGS:-}" ]; then

@@ -14,37 +14,6 @@
     ],
     "upstream_tree_tar_sha256": "33a1458666973d3a17208add9245303d4d1cafa4eb6f16fd39205cdba6e84426"
   },
-  "libADLMIDI": {
-    "repo": "Wohlstand/libADLMIDI",
-    "tag": "v1.6.2.1",
-    "commit": "99c5e03a5cf9b4fdf35b53efddb853c96320d50f",
-    "release": "https://github.com/Wohlstand/libADLMIDI/releases/tag/v1.6.2.1",
-    "rom_named_paths": [
-      "fm_banks/ail/MonopolyDeluxe.wopl",
-      "fm_banks/ail/master_of_magic.wopl",
-      "fm_banks/wopl_files/Apogee-IMF-90.wopl",
-      "fm_banks/wopl_files/DMXOPL3-by-sneakernets-GS.wopl",
-      "fm_banks/wopl_files/GM-By-J.A.Nguyen-and-Wohlstand.wopl",
-      "fm_banks/wopl_files/Unused/Apogee-IMF-90-old.wopl",
-      "fm_banks/wopl_files/Unused/lostvik.wopl",
-      "fm_banks/wopl_files/Wohlstand's-modded-FatMan.wopl",
-      "fm_banks/wopl_files/fatman-2op.wopl",
-      "fm_banks/wopl_files/fatman-4op.wopl",
-      "fm_banks/wopl_files/msadlib.wopl",
-      "test.wopl"
-    ],
-    "source": "libadlmidi",
-    "version": "1.6.2.1+stereo3d1",
-    "build": "cmake",
-    "flags": [
-      "-DlibADLMIDI_SHARED=ON",
-      "-DlibADLMIDI_STATIC=OFF",
-      "-DWITH_EMBEDDED_BANKS=OFF",
-      "-DWITH_HQ_RESAMPLER=ON",
-      "-DWITH_MIDIPLAY=OFF"
-    ],
-    "upstream_tree_tar_sha256": "5c28743c685025d76912caff380b3d426cb48a4398dd8ed3d554d79779c97c00"
-  },
   "libOPNMIDI": {
     "repo": "Wohlstand/libOPNMIDI",
     "tag": "v1.6.2",

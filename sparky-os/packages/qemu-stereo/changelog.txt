@@ -1,0 +1,9 @@
+qemu (1:11.1.4+ds-1+stereo3d1) unstable; urgency=medium
+
+  * Sparky Stereo OS: the edition's stereo series on Debian's 1:11.1.4+ds-1,
+    its 21 patches unchanged: stereo scanouts and HDMI 3D modes in
+    virtio-gpu and its EDID (the L + depth structures too), the GTK display
+    handing the compositor full side by side declared once, the stereo layout
+    told to SPICE clients, and the guarded copies and refreshes under them.
+  * Build-Depends: libstereo-declare-dev, libstereo-dibr-dev and the
+    edition's libspice-server-dev, in the control file and its template.

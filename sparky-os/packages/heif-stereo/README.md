@@ -4,12 +4,13 @@ Apply these patches to the recorded edition source packages with prepare-source.
 
 | Source baseline | Candidate |
 | --- | --- |
-| libheif 1.23.6-2 | 1.23.6-2+stereo3d1+lc1 |
 | kf6-kimageformats 6.30.0-1+stereo3d4+lc1 | 6.30.0-1+stereo3d5+lc1 |
 | kf6-kfilemetadata 6.30.0-1+stereo3d2+lc1 | 6.30.0-1+stereo3d3+lc1 |
 | stereo-layer 1.10.0-1+lc1 | 1.11.0-1+lc1 |
 | gwenview 4:26.04.0-1+stereo3d5+lc1 | 4:26.04.0-1+stereo3d6+lc1 |
 | kolourpaint 4:26.08.1-1+stereo3d1+lc1 | 4:26.08.1-1+stereo3d2+lc1 |
+
+libheif itself is Debian's source with `patches/libheif-stem.patch`; its recipe is the folder `libheif`, built as [glib2.0's](../glib2.0/README.md) (Debian's version, currently 1.23.7-2+stereo3d1+lc1, amd64 and i386 from one source package).
 
 Build libheif first and install its development and runtime packages in the disposable build SDK before the reader builds.
 The readers require that libheif revision because the preceding library defines stem but does not parse it.

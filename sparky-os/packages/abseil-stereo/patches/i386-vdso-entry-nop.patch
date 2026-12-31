@@ -4,17 +4,20 @@ Description: Handle the Linux fast-syscall entry NOP in the i386 stack unwinder
  the interrupted-PC window. The legacy syscall, sysenter and int80 handling
  and unexpected-instruction checks remain intact.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
-Origin: vendor, Sparky Stereo OS
 Forwarded: no
 Last-Update: 2026-10-20
+---
+ absl/debugging/internal/stacktrace_x86-inl.inc | 15 +++++++++++++--
+ 1 file changed, 13 insertions(+), 2 deletions(-)
 
+diff --git a/absl/debugging/internal/stacktrace_x86-inl.inc b/absl/debugging/internal/stacktrace_x86-inl.inc
+index 6aa3146..2aa3765 100644
 --- a/absl/debugging/internal/stacktrace_x86-inl.inc
 +++ b/absl/debugging/internal/stacktrace_x86-inl.inc
-@@ -73,6 +73,17 @@
- //  0xffffe401 <__kernel_vsyscall+1>:       ret
+@@ -75,6 +75,17 @@ using absl::debugging_internal::AddressIsReadable;
  //
  static const int kMaxBytes = 10;
-+
+ 
 +// New Linux vDSOs reserve a three-byte int $0x80/ret alternative at entry.
 +// With fast 32-bit system calls enabled it becomes nopl (%eax). Start both
 +// instruction decoding and the signal-context PC window at the first stack
@@ -25,10 +28,11 @@ Last-Update: 2026-10-20
 +  }
 +  return addr;
 +}
- 
++
  // We use assert()s instead of DCHECK()s -- this is too low level
  // for DCHECK().
-@@ -200,9 +211,9 @@
+ 
+@@ -201,9 +212,9 @@ static void **NextStackFrame(void **old_fp, const void *uc,
            kernel_rt_sigreturn_address =
                reinterpret_cast<const unsigned char *>(
                    rt_sigreturn_symbol_info.address);

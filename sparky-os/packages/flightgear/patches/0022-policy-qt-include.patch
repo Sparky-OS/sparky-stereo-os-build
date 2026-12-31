@@ -1,0 +1,18 @@
+Description: scope the Qt Core include path of the Display Settings shortcut
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: no
+Last-Update: 2026-12-25
+
+diff --git a/src/Viewer/CMakeLists.txt b/src/Viewer/CMakeLists.txt
+index 7f02bee..b8a6443 100644
+--- a/src/Viewer/CMakeLists.txt
++++ b/src/Viewer/CMakeLists.txt
+@@ -47,3 +47,8 @@ if (YES)
+ endif()
+ 
+ flightgear_component(Viewer "${SOURCES}" "${HEADERS}")
++
++if (HAVE_QT)
++    set_property(SOURCE StereoPolicy.cxx APPEND PROPERTY INCLUDE_DIRECTORIES
++        ${Qt${QT_VERSION_MAJOR}Core_INCLUDE_DIRS})
++endif()

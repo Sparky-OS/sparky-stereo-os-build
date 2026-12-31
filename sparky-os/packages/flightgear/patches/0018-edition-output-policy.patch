@@ -1,0 +1,258 @@
+Description: let the compositor own the desktop stereo output format
+ The program offers Enable 3D, the render resolution per eye and Display
+ Settings.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: no
+Last-Update: 2026-12-25
+
+diff --git a/src/GUI/new_gui.cxx b/src/GUI/new_gui.cxx
+index a007850..84807c9 100644
+--- a/src/GUI/new_gui.cxx
++++ b/src/GUI/new_gui.cxx
+@@ -11,6 +11,7 @@
+ #include <algorithm>
+ #include <iostream>
+ #include <cstring>
++#include <functional>
+ #include <sys/types.h>
+ 
+ #include <simgear/compiler.h>
+@@ -21,6 +22,8 @@
+ 
+ #include <Add-ons/AddonManager.hxx>
+ #include <Main/fg_props.hxx>
++#include <Main/locale.hxx>
++#include <Viewer/StereoPolicy.hxx>
+ #include <Main/sentryIntegration.hxx>
+ #include <Scripting/NasalSys.hxx>
+ 
+@@ -148,6 +151,28 @@ NewGUI::init ()
+         }
+     }
+ 
++    if (flightgear::desktopStereoOutputManaged()) {
++        SGPropertyNode_ptr dialog = new SGPropertyNode;
++        SGPropertyNode_ptr translations = new SGPropertyNode;
++        try {
++            readProperties(globals->get_fg_root() / "gui/stereo-managed.xml", dialog);
++            readProperties(globals->get_fg_root() / "Translations/stereo.xml", translations);
++            auto language = globals->get_locale()->selectLanguageNode(translations);
++            std::function<void(SGPropertyNode*)> translate = [&](SGPropertyNode* node) {
++                const auto* id = node->getChild("label-id");
++                if (id && language)
++                    node->setStringValue(node->getNameString() == "button" ? "legend" : "label",
++                                         language->getStringValue(id->getStringValue()));
++                for (int i = 0; i < node->nChildren(); ++i)
++                    translate(node->getChild(i));
++            };
++            translate(dialog);
++            newDialog(dialog);
++        } catch (const sg_exception& e) {
++            SG_LOG(SG_GUI, SG_ALERT, "Unable to load compositor stereo controls: " << e.getFormattedMessage());
++        }
++    }
++
+     // Fix for http://code.google.com/p/flightgear-bugs/issues/detail?id=947
+     fgGetNode("sim/menubar")->setAttribute(SGPropertyNode::PRESERVE, true);
+     _menubar->init();
+diff --git a/src/Viewer/CMakeLists.txt b/src/Viewer/CMakeLists.txt
+index 54ee638..1d11d65 100644
+--- a/src/Viewer/CMakeLists.txt
++++ b/src/Viewer/CMakeLists.txt
+@@ -1,6 +1,7 @@
+ include(FlightGearComponent)
+ 
+ set(SOURCES
++	StereoPolicy.cxx
+ 	CameraGroup.cxx
+     DesktopStereo.cxx
+ 	FGEventHandler.cxx
+@@ -18,6 +19,7 @@ set(SOURCES
+ 	)
+ 
+ set(HEADERS
++	StereoPolicy.hxx
+ 	CameraGroup.hxx
+     DesktopStereo.hxx
+ 	FGEventHandler.hxx
+diff --git a/src/Viewer/StereoPolicy.cxx b/src/Viewer/StereoPolicy.cxx
+new file mode 100644
+index 0000000..32afc5f
+--- /dev/null
++++ b/src/Viewer/StereoPolicy.cxx
+@@ -0,0 +1,109 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++#include "config.h"
++#include "StereoPolicy.hxx"
++
++#include <cstring>
++#include <osg/DisplaySettings>
++#include <Main/fg_props.hxx>
++#include <Main/globals.hxx>
++#include <simgear/structure/commands.hxx>
++#include "CameraGroup.hxx"
++#include "renderer.hxx"
++#include <osgViewer/GraphicsWindow>
++#ifdef HAVE_QT
++#include <QProcess>
++#include <QStringList>
++#endif
++#include <simgear/debug/logstream.hxx>
++
++#if defined(SG_UNIX) && !defined(SG_MAC)
++#include <X11/Xatom.h>
++#include <X11/Xlib.h>
++#endif
++
++namespace flightgear {
++bool desktopStereoOutputManaged()
++{
++    static const bool managed = [] {
++#if defined(SG_UNIX) && !defined(SG_MAC)
++        Display* display = XOpenDisplay(nullptr);
++        if (!display)
++            return false;
++        Atom property = XInternAtom(display, "_KDE_NET_WM_STEREO_CONTENT_SUPPORTED", True);
++        Atom type = None;
++        int format = 0;
++        unsigned long count = 0, remaining = 0;
++        unsigned char* data = nullptr;
++        bool supported = false;
++        if (property != None &&
++            XGetWindowProperty(display, DefaultRootWindow(display), property,
++                               0, 1, False, XA_CARDINAL, &type, &format,
++                               &count, &remaining, &data) == Success &&
++            type == XA_CARDINAL && format == 32 && count == 1)
++            supported = *reinterpret_cast<unsigned long*>(data) >= 3;
++        if (data)
++            XFree(data);
++        XCloseDisplay(display);
++        return supported;
++#else
++        return false;
++#endif
++    }();
++    return managed;
++}
++
++void initDesktopStereoOutputPolicy()
++{
++    const bool managed = desktopStereoOutputManaged();
++    fgSetBool("/sim/rendering/stereo-output-managed", managed);
++    if (!managed)
++        return;
++
++    auto* mode = fgGetNode("/sim/rendering/osg-displaysettings/stereo-mode");
++    auto* settings = osg::DisplaySettings::instance().get();
++    if (mode && mode->hasValue()) {
++        const char* requested = mode->getStringValue();
++        if (std::strcmp(requested, "OFF") && std::strcmp(requested, "QUAD_BUFFER")) {
++            SG_LOG(SG_VIEW, SG_WARN, "Desktop stereo output is managed by the compositor; using OFF for unsupported stereo-mode " << requested);
++            mode->setStringValue("OFF");
++        }
++        const bool enabled = std::strcmp(mode->getStringValue(), "QUAD_BUFFER") == 0;
++        settings->setStereo(enabled);
++        settings->setStereoMode(osg::DisplaySettings::QUAD_BUFFER);
++    } else if (settings->getStereo() &&
++               settings->getStereoMode() != osg::DisplaySettings::QUAD_BUFFER) {
++        SG_LOG(SG_VIEW, SG_WARN, "Desktop stereo output is managed by the compositor; ignoring unsupported OSG_STEREO_MODE");
++        settings->setStereo(false);
++        settings->setStereoMode(osg::DisplaySettings::QUAD_BUFFER);
++    }
++}
++
++void registerDesktopStereoCommands()
++{
++    if (!desktopStereoOutputManaged())
++        return;
++    globals->get_commands()->addCommand("stereo-display-settings", [](const SGPropertyNode*, SGPropertyNode*) {
++#ifdef HAVE_QT
++        return QProcess::startDetached(QStringLiteral("kcmshell6"), QStringList{QStringLiteral("kcm_kscreen")});
++#else
++        return false;
++#endif
++    });
++    globals->get_commands()->addCommand("stereo-render-resolution", [](const SGPropertyNode*, SGPropertyNode*) {
++        const int width = fgGetInt("/sim/stereo/render-width");
++        const int height = fgGetInt("/sim/stereo/render-height");
++        if (width < 64 || height < 64 || width > 16384 || height > 16384)
++            return false;
++        auto* group = CameraGroup::getDefault();
++        auto* gui = group ? getGUICamera(group) : nullptr;
++        auto* window = gui ? dynamic_cast<osgViewer::GraphicsWindow*>(gui->getGraphicsContext()) : nullptr;
++        if (!window)
++            return false;
++        int x, y, oldWidth, oldHeight;
++        window->getWindowRectangle(x, y, oldWidth, oldHeight);
++        window->setWindowRectangle(x, y, width, height);
++        window->getEventQueue()->windowResize(x, y, width, height);
++        return true;
++    });
++}
++}
+diff --git a/src/Viewer/StereoPolicy.hxx b/src/Viewer/StereoPolicy.hxx
+new file mode 100644
+index 0000000..a3d09ac
+--- /dev/null
++++ b/src/Viewer/StereoPolicy.hxx
+@@ -0,0 +1,9 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++#pragma once
++
++namespace flightgear {
++// The compositor owns desktop output formats; headset routing is independent.
++bool desktopStereoOutputManaged();
++void initDesktopStereoOutputPolicy();
++void registerDesktopStereoCommands();
++}
+diff --git a/src/Viewer/WindowBuilder.cxx b/src/Viewer/WindowBuilder.cxx
+index 787c888..209765d 100644
+--- a/src/Viewer/WindowBuilder.cxx
++++ b/src/Viewer/WindowBuilder.cxx
+@@ -17,6 +17,7 @@
+ #include "config.h"
+ 
+ #include "WindowBuilder.hxx"
++#include "StereoPolicy.hxx"
+ #include "WindowSystemAdapter.hxx"
+ #include <Main/fg_props.hxx>
+ #include <Main/globals.hxx>
+@@ -113,6 +114,7 @@ void WindowBuilder::makeDefaultTraits(bool stencil)
+         traits->stencil = 8;
+ 
+     traits->doubleBuffer = true;
++    initDesktopStereoOutputPolicy();
+     const auto* stereoMode = fgGetNode("/sim/rendering/osg-displaysettings/stereo-mode");
+     const auto* displaySettings = DisplaySettings::instance().get();
+     traits->quadBufferStereo = stereoMode && stereoMode->hasValue()
+diff --git a/src/Viewer/fg_os_osgviewer.cxx b/src/Viewer/fg_os_osgviewer.cxx
+index 7d49708..6e25316 100755
+--- a/src/Viewer/fg_os_osgviewer.cxx
++++ b/src/Viewer/fg_os_osgviewer.cxx
+@@ -52,6 +52,7 @@
+ #include "FGEventHandler.hxx"
+ #include "VRManager.hxx"
+ #include "WindowBuilder.hxx"
++#include "StereoPolicy.hxx"
+ #include "WindowSystemAdapter.hxx"
+ #include "renderer.hxx"
+ #include <Main/fg_os.hxx>
+@@ -113,6 +114,10 @@ osg::ref_ptr<osgViewer::Viewer> viewer;
+ 
+ static void setStereoMode(const char* mode)
+ {
++    if (desktopStereoOutputManaged() && strcmp(mode, "OFF") && strcmp(mode, "QUAD_BUFFER")) {
++        SG_LOG(SG_VIEW, SG_WARN, "Desktop stereo output is managed by the compositor; stereo-mode must be OFF or QUAD_BUFFER.");
++        return;
++    }
+     DisplaySettings::StereoMode stereoMode = DisplaySettings::QUAD_BUFFER;
+     bool stereoOn = true;
+ 
+@@ -544,6 +549,7 @@ void fgOSInit(int* argc, char** argv)
+ 
+     globals->get_renderer()->init();
+     WindowSystemAdapter::setWSA(new WindowSystemAdapter);
++    registerDesktopStereoCommands();
+ }
+ 
+ void fgOSCloseWindow()

@@ -1,0 +1,11 @@
+abseil (20260817.0-1+stereo3d1) unstable; urgency=medium
+
+  * Sparky Stereo OS: matching amd64 and i386 packages of Debian's
+    20260817.0-1, built from this one source.
+  * i386-vdso-entry-nop.patch: the i386 stack unwinder accepts the NOP that
+    Linux may leave at the start of the fast system call entry.
+  * timeout-tests-representable-future.patch: upstream's c521584590af, which
+    this release does not have: the infinite-timeout tests expect a time that
+    32-bit time_t can hold.
+  * debian/rules: absl_kernel_timeout_internal_test, repaired by that patch,
+    runs on i386 again.

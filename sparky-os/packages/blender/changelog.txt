@@ -1,0 +1,14 @@
+blender (5.2.3+dfsg-1+stereo3d1) unstable; urgency=medium
+
+  * Sparky Stereo OS: the edition's four patches on Debian's 5.2.3+dfsg-1:
+    the EGL multiview window, the right eye of a quad-buffer window, the mono
+    GLX window where no stereo visual exists, and Time Sequential as the
+    window's one stereo output.
+  * The right-eye and window patches follow Blender 5.2, which keeps a
+    window's GHOST handle in its runtime data.
+  * Debian moved Blender's scripts to blender-data, and their authored texts
+    with them: blender-data-lc-hr breaks and replaces the earlier
+    blender-lc-hr, which stays as an empty package that brings it.
+  * Blender 5.2 has no Hausa, Khmer and Nepali catalogue any more (upstream
+    took out languages with next to nothing translated) and gains Norwegian
+    Bokmål.

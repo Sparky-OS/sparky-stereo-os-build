@@ -1,0 +1,8 @@
+jmol (16.5.7+dfsg-1+stereo3d1) unstable; urgency=medium
+
+  * Sparky Stereo OS: the edition's four patches on Debian's 16.5.7+dfsg-1:
+    Jmol's display as a declared 3D area with Enable 3D and "3D display
+    settings...", its sentences in the edition's languages, and the menu
+    bar's menus in windows of their own over the 3D area.
+  * 0001: upstream builds the Display menu in one place now and no longer has
+    setMenuState(); Enable 3D gets its state where the menu is made.
