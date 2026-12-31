@@ -23,9 +23,9 @@
 -------------------------------------------------------------------------------
   * An unattended reconfiguration now accepts a yes for the current
     licence digest. At a terminal you can still change your answer.
-  * When nobody can be asked, the installer explains why it needs an
-    answer and how to retry. A yes left by an earlier acceptance is
-    no longer described as a prepared answer.
+  * When an installation or an update needs an answer and nobody can be
+    asked, the installer explains why and how to retry. A yes left by an
+    earlier acceptance is no longer described as a prepared answer.
   * The digest now includes every translation of the licence note and
     each licence's name and address. Digests from earlier unpublished
     versions no longer match. Review the terms before preparing a new yes.
