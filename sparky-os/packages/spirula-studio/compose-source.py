@@ -43,6 +43,7 @@ def archive_git(repository,revision,destination,arc_prefix,excluded=()):
 main=archive_git(source,base,out/f'spirula-studio_{version}.orig.tar.xz',prefix+'/')
 with tarfile.open(fileobj=io.BytesIO(main)) as tar:tar.extractall(out,filter='data')
 shutil.copytree(recipe/'debian',root/'debian',ignore=shutil.ignore_patterns('__pycache__','*.pyc'))
+shutil.copyfile(recipe.parent/'sparky-stereo-apt/install-downloads/models/messages.json',root/'debian/install-helper-messages.json')
 # Keep the generated scene out of Git. The sealed Debian source carries
 # the exact export so a rebuild never needs a GPU or another training.
 example = Path(os.environ['SPIRULA_DUCK'])
@@ -103,7 +104,7 @@ preserve=[('src/shaders/*','Shared Slang/CUDA shader input; GCC-only token quali
           ('src/backend/api/*','Generated interface text retains the header-generator marker'),
           ('src/engine/EngineColorSpace.cpp','Read by the upstream auto-header generator'),
           ('src/backend/vulkan/kernels/Visualizer.cpp','Read by the upstream auto-header generator')]
-command=['python3','-m','lean.debian_prepare',str(root),'2026.11.12-1+stereo3d15+lc1','--toolkit',str(toolkit)]
+command=['python3','-m','lean.debian_prepare',str(root),'2026.11.12-1+stereo3d16+lc1','--toolkit',str(toolkit)]
 for pattern,reason in preserve:command+=['--preserve-source',pattern,reason]
 env=__import__('os').environ.copy();env['PYTHONPATH']=str(toolkit);env['DEBFULLNAME']='Daniel Ramos (Capitain Jack)';env['DEBEMAIL']='Capitain_Jack@yahoo.com'
 subprocess.run(command,env=env,check=True)

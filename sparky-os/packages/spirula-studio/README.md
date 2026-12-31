@@ -14,6 +14,7 @@ It contains no weights: installation shows the pinned publisher, byte count, met
 A required licence answer starts at No.
 The program opens the missing profile's AppCenter installation page rather than fetching on first use.
 Removal keeps downloaded models; purge removes installer-owned data, preserving files owned by the person and data shared with another profile.
+When `sparky-stereo-apt` or Python is gone before the purge, no model file is deleted: the script says where the files stay and how to remove them later (install the package again, then purge it).
 
 Build inside an updated Debian testing container with the edition's signed repository and the house HTTPS apt helper.
 Mount the CUDA 13.5 toolkit read-only at `/opt/cuda`, or install NVIDIA's `cuda-nvcc-13-5` and `cuda-cudart-dev-13-5` and point `/opt/cuda` to that toolkit.
@@ -56,7 +57,7 @@ Choose Open an example on Home or in the File menu to view the duck or prepare a
 Stereo APTus downloads the optional La Sarraz scene by [mini99](https://huggingface.co/datasets/mini99/Gaussian-Splat) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) unchanged on request.
 The chooser reads the credit, licence, size, location and checksum from the installed Stereo APTus download record.
 
-The +stereo3d9 build carries the scanning guide, "How to capture a scene for Spirula Studio", in ten languages (en, pl, pt-BR, fr, de, es, ja, ko, zh-CN, zh-TW); +stereo3d10 says every way it can fail to open; +stereo3d11 adds its ten drawings and seven pictures and checks every bolded name against the program; +stereo3d12 shows the stereo picture as one clean view that links to the marked pair and says in every language what this build does; +stereo3d13 writes out in the English page each step that was only implied and brings the nine translations in step; +stereo3d14 corrects lines of the nine translations; +stereo3d15 says "copied to the clipboard" only for a copy that holds.
+The +stereo3d9 build carries the scanning guide, "How to capture a scene for Spirula Studio", in ten languages (en, pl, pt-BR, fr, de, es, ja, ko, zh-CN, zh-TW); +stereo3d10 says every way it can fail to open; +stereo3d11 adds its ten drawings and seven pictures and checks every bolded name against the program; +stereo3d12 shows the stereo picture as one clean view that links to the marked pair and says in every language what this build does; +stereo3d13 writes out in the English page each step that was only implied and brings the nine translations in step; +stereo3d14 corrects lines of the nine translations; +stereo3d15 says "copied to the clipboard" only for a copy that holds. +stereo3d16 changes only the removal scripts.
 From +stereo3d13 the settings file marks "Enable 3D" as the person's choice (`stereo_enabled_chosen=1`, written at every save): the versions before +stereo3d12 wrote their own "off" at every save, the one at exit among them, so an "off" without the mark becomes on at the first start, once.
 `debian/guide/` holds the ten Markdown files unchanged, the figures (`graphics/`, `pictures/`), their captions and alternative texts in ten languages (`captions.json`, `pictures.json`), the bolded phrases that are no control (`bold-phrases.json`), the controls each figure's texts name (`figure-controls.json`), `SOURCES.md` (where each comes from) and `SHA256SUMS`.
 `debian/guide.py render` makes one page per language with `python3-markdown-it` and copies the figures once, for all ten (no script, font or address to load; light and dark by the desktop's setting).
@@ -73,6 +74,9 @@ It cuts the stereo picture's left view (`07-result-in-3d-left-view.png`) from th
 `debian/patches/glfw-keep-newest-serial.patch` changes GLFW, which the program carries: a compositor may send, after the event that gives the window the focus, a modifier event with an older serial; GLFW kept the older one and the compositor refused the next copy.
 `debian/profile_templates.py` writes each model's licence question: a licence that debconf cannot hand to KDE's front end in one write of 8192 bytes becomes the notes `licence`, `licence-2` and so on, which `sparky-stereo-apt` (from 20261229.2) asks together with the question.
 `python3 -I tests/test-profile-templates.py` checks that no line of a licence is lost and that every part fits.
+`debian/removal.py` writes the removal script of the program and of each model package.
+Its sentence comes from `messages.json` of `sparky-stereo-apt`, which `compose-source.py` copies into the source as `debian/install-helper-messages.json`; the script chooses the language as that package does.
+`python3 -I tests/test-removal.py` runs both scripts without that package, as root in a disposable container, in every language.
 
 The pages are installed under `/usr/share/spirula-studio/guide/` for both backends, because the program opens them at run time.
 `python3 -I tests/test-guide.py PATH/TO/Guide.h` proves each rule of the check red.

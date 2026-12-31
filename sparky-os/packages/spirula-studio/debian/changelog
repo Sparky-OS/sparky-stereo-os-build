@@ -1,3 +1,13 @@
+spirula-studio (2026.11.12-1+stereo3d16) UNRELEASED; urgency=medium
+
+  * Purging the program or a model package no longer fails when
+    sparky-stereo-apt or Python is already gone, as when all are purged in one
+    command. No model file is deleted then: the script says in the session's
+    language, one of ten, where the files stay and how to remove them later.
+  * No runtime dependency changes.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Thu, 31 Dec 2026 21:59:52 +0000
+
 spirula-studio (2026.11.12-1+stereo3d15) UNRELEASED; urgency=medium
 
   * Say "copied to the clipboard" only when the clipboard was read back and
