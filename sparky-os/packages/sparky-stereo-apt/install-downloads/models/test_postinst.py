@@ -14,6 +14,7 @@ LICENCE=DATA/'licences'/(NAME+'.txt');PROFILE=DATA/'profiles'/(NAME+'.json')
 TERMS=b'Our own generated fixture terms. No third-party model or acceptance.\n'
 BODY=b'our own fixture model';OTHER=b'our own fixture model, second edition'
 QUESTION='Accept our own fixture?'
+CHANGED='The licence terms or the files of the new version differ from what was accepted, and nobody could be asked.'
 
 class Person(threading.Thread):
     """Answers the consent question and keeps every question it was shown."""
@@ -172,14 +173,14 @@ class Postinst(unittest.TestCase):
         self.profile('3',b'New terms.')
         self.configure('2')
         self.assertNotIn('prepared',self.said)
-        self.assertIn('The licence terms changed and nobody could be asked.',self.said)
+        self.assertIn(CHANGED,self.said)
 
     def test_earlier_receipt_without_a_record_and_changed_terms(self):
         self.earlier()
         self.prepare()
         self.profile('2',b'New terms.')
         self.configure('1')
-        self.assertIn('The licence terms changed and nobody could be asked.',self.said)
+        self.assertIn(CHANGED,self.said)
         self.assertNotIn('prepared',self.said)
 
     def test_earlier_yes_and_changed_terms(self):
@@ -187,7 +188,7 @@ class Postinst(unittest.TestCase):
         self.profile('2',b'Changed.')
         self.configure('1')
         self.assertNotIn('prepared',self.said)
-        self.assertIn('The licence terms changed and nobody could be asked.',self.said)
+        self.assertIn(CHANGED,self.said)
         self.assertIn('refused',self.record())
         self.configure('2')
         self.assertIn('Nobody could be asked',self.said)
@@ -230,7 +231,7 @@ class Postinst(unittest.TestCase):
         self.assertNotIn('prepared',self.said)
         self.profile('2',b'Changed.')
         self.configure('1',reconfigure=True)
-        self.assertIn('The licence terms changed',self.said)
+        self.assertIn(CHANGED,self.said)
         self.assertIn('refused',self.record())
 
     def test_unattended_reconfigure_with_wrong_terms(self):
@@ -286,6 +287,85 @@ class Postinst(unittest.TestCase):
         _,asked=self.configure(answer='false',ok=False)
         self.assertEqual(asked,[])
         self.assertIn(NAME+'/licence.',self.said)
+
+    def test_other_files_or_another_translation_are_told_as_what_they_are(self):
+        self.accepted()
+        for what in ('file','note'):
+            with self.subTest(what=what):
+                p=json.loads(PROFILE.read_text());p['licence_notes']={'en':'Terms','fr':'Conditions'};PROFILE.write_text(json.dumps(p))
+                self.prepare(self.digest());self.configure('1');self.prepare('');subprocess.run(['debconf-set-selections'],input=f'{NAME} {NAME}/consent-terms string \n',text=True,check=True)
+                if what=='file':p['files'][0]['sha256']='f'*64
+                else:p['licence_notes']['fr']='Autres conditions'
+                PROFILE.write_text(json.dumps(p));self.configure('2')
+                self.assertIn(CHANGED,self.said.splitlines());self.assertIn('Our fixture: the licence terms of the new version were not accepted, so the installed model stays as it is.',self.said.splitlines())
+                self.assertEqual((ROOT/'model.bin').read_bytes(),BODY)
+                self.profile('1')
+
+    def test_unattended_reconfigure_with_a_recorded_yes_repairs_the_files(self):
+        self.accepted();record=self.record()
+        for damage in (lambda f:f.write_bytes(b'damaged'),lambda f:f.unlink()):
+            damage(ROOT/'model.bin');self.offer(BODY)
+            self.configure('1',reconfigure=True)
+            self.assertEqual((ROOT/'model.bin').read_bytes(),BODY);self.assertEqual(self.record(),record);self.assertEqual(self.stored(),'true')
+        (ROOT/'model.bin').write_bytes(b'damaged');self.offer(None)
+        self.configure('1',reconfigure=True,ok=False)
+        self.assertIn('Model installation failed',self.said);self.assertEqual(self.record(),record)
+
+    def test_unattended_reconfigure_tells_a_digest_that_is_not_used(self):
+        self.accepted();record=self.record();self.prepare('f'*64)
+        self.configure('1',reconfigure=True)
+        self.assertIn('The prepared yes was not used because it names different licence terms.',self.said.splitlines());self.assertEqual(self.record(),record);self.assertEqual(self.stored(),'true')
+        (ROOT/'model.bin').write_bytes(b'damaged');self.offer(BODY)
+        self.configure('1',reconfigure=True)
+        self.assertIn('names different licence terms',self.said);self.assertEqual((ROOT/'model.bin').read_bytes(),BODY);self.assertEqual(self.record(),record)
+
+    def test_unattended_reconfigure_with_a_recorded_yes_and_a_stored_no(self):
+        """debconf's answer was set to no after the acceptance: a whole model is left alone, and a missing one is not fetched."""
+        self.accepted();record=self.record();no=lambda:subprocess.run(['debconf-set-selections'],input=f'{NAME} {NAME}/consent boolean false\n',text=True,check=True)
+        no();self.configure('1',reconfigure=True);self.assertEqual(self.record(),record);self.assertNotIn('asked',self.said)
+        self.prepare(self.digest(),yes=False);self.configure('1',reconfigure=True)
+        self.assertIn('A licence digest was supplied without a yes.',self.said.splitlines());self.assertEqual(self.record(),record)
+        subprocess.run(['debconf-set-selections'],input=f'{NAME} {NAME}/consent-terms string \n',text=True,check=True)
+        (ROOT/'model.bin').unlink();self.configure('1',reconfigure=True,ok=False)
+        self.assertIn('Nobody could be asked to accept the licence terms.',self.said.splitlines());self.assertIn('dpkg-reconfigure '+NAME,self.said.splitlines());self.assertEqual(self.record(),record)
+
+    def test_the_way_named_in_a_reconfigure_is_a_reconfigure(self):
+        self.accepted();self.profile('2',b'Changed.');self.configure('1')
+        self.assertIn('apt-get install --reinstall '+NAME,self.said.splitlines())
+        for whole in (True,False):
+            with self.subTest(whole=whole):
+                if not whole:(ROOT/'model.bin').unlink()
+                self.configure('2',reconfigure=True,ok=whole)
+                self.assertIn('After setting both entries, configure the package again as root with\ndpkg-reconfigure '+NAME,self.said)
+                for command in ('dpkg --configure ','apt-get install --reinstall '):self.assertNotIn(command+NAME,self.said.splitlines())
+        self.offer(BODY);self.prepare(self.digest());self.configure('2',reconfigure=True)
+        self.assertEqual(self.record()['accepted']['digest'],self.digest());self.assertNotIn('refused',self.record());self.assertTrue((ROOT/'model.bin').exists())
+
+    def debconf_count(self,data):
+        """What debconf's own reader makes of the file: the number of licence notes, or None where it refuses it. Nothing is kept in its database."""
+        f=self.work/'read.templates';f.write_bytes(data)
+        r=subprocess.run(['perl','-MDebconf::Db','-MDebconf::Template','-e','Debconf::Db->load; my @t=eval { Debconf::Template->load($ARGV[0],"unknown") }; if ($@) { print "refused"; exit } print scalar grep { $_->template =~ m{^\Q$ARGV[1]\E/licence} } @t',str(f),NAME],text=True,capture_output=True)
+        self.assertEqual(r.returncode,0,r.stderr);return None if r.stdout=='refused' else int(r.stdout)
+
+    def test_the_templates_are_read_as_debconf_reads_them(self):
+        self.templates('First.','Second.');a,b,c=(self.work/'postinst.templates').read_text().rstrip('\n').split('\n\n')
+        bare=a.replace(' (1/2)','');swap=lambda s:'\n'.join((s.split('\n')[1],s.split('\n')[0],*s.split('\n')[2:]));join=lambda *s:'\n\n'.join(s)+'\n'
+        path=str(INSTALLED);part=NAME+'/licence'
+        forms={'as written':(join(a,b,c),2),'no space after the colon':(join(a,b.replace('Template: ','Template:'),c),2),'lower case':(join(a,b.replace('Template','template'),c),2),
+               'another field first':(join(a,swap(b),c),2),'a space after the name':(join(a,b.replace('/licence-2','/licence-2 '),c),2),'two blank lines':(a+'\n\n\n'+b+'\n\n'+c+'\n',2),'one blank line at the end':(join(a,b,c)+'\n',2),
+               'empty lines first':('\n'+join(a,b,c),2),'Type without a space':(join(a.replace('Type: ','Type:'),b.replace('Type: ','TYPE:\t'),c),2),'an unknown field':(join(a,b+'\nOwner: nobody',c),2)}
+        for name,form in (('no space',b.replace('Template: ','Template:')),('lower case',b.replace('Template','template')),('another field first',swap(b)),('a space after the name',b.replace('/licence-2','/licence-2 '))):forms['no count, '+name]=(join(bare,form,c),part)
+        forms.update({'three blank lines':(a+'\n\n\n\n'+b+'\n\n'+c+'\n',path+' #2'),'two blank lines at the end':(join(a,b,c)+'\n\n',path+' #4'),'two empty lines first':('\n\n'+join(a,b,c),path+' #1'),
+                      'a line of one space between':(bare+'\n \n'+b+'\n\n'+c+'\n',part),'a field twice':(join(a,b+'\nType: note',c),part+'-2'),'text before a field':(join('x\n'+a,b,c),part),
+                      'no name':(join(a,b,c.split('\n',1)[1]),path+' #3'),'a question without a name first':(join('Type: boolean',a,b,c),path+' #1'),'a mark of byte order':('\ufeff'+join(a,b,c),part),'a fault in the question':(join(a,b,c+'\nxx'),path+' #3')})
+        for name,(text,want) in forms.items():
+            with self.subTest(form=name):
+                data=text.encode();INSTALLED.write_bytes(data);r=subprocess.run([HELPER,'parts',NAME],text=True,capture_output=True);debconf=self.debconf_count(data)
+                if isinstance(want,int):self.assertEqual((r.returncode,r.stdout.strip(),debconf),(0,str(want),want),r.stderr)
+                else:
+                    self.assertNotEqual(r.returncode,0,r.stdout);self.assertIn('Model installation failed: '+want+'. ',r.stderr)
+                    self.assertEqual(debconf,2 if name.startswith('no count') else None)
+        (self.work/'postinst.templates').write_text(forms['no count, lower case'][0]);_,asked=self.configure(answer='true',ok=False);self.assertEqual(asked,[]);self.assertFalse(ROOT.exists())
 
     def test_digest_before_install(self):
         dest=self.work/'data'
@@ -422,14 +502,14 @@ class Postinst(unittest.TestCase):
     def test_other_terms_ask_and_a_refusal_keeps_the_model(self):
         self.accepted();self.profile('2',b'Other fixture terms.\n')
         text,asked=self.configure('1',answer='false');self.assertEqual(asked[:2],['licence','consent']);self.assertEqual(asked[2:],['kept'])
-        for part in ('the new licence terms were not accepted','stays as it is','sudo dpkg-reconfigure '+NAME):
+        for part in ('the licence terms of the new version were not accepted','stays as it is','sudo dpkg-reconfigure '+NAME):
             self.assertNotIn(part,self.said);self.assertIn(part,' '.join(' '.join(v) for k,v in self.shown.items() if k.endswith('/kept')))
         self.assertEqual((ROOT/'model.bin').read_bytes(),BODY);self.assertEqual(self.stored(),'false')
         self.prepare()  # a yes alone cannot undo the recorded refusal
         self.profile('3',b'Other fixture terms.\n');text,asked=self.configure('2',answer='true');self.assertEqual(asked,['licence','consent']);self.assertNotIn('refused',self.record())
     def test_other_terms_with_nobody_to_answer_keep_the_model(self):
         self.accepted();self.profile('2',b'Other fixture terms.\n')
-        text,_=self.configure('1');self.assertEqual(self.said.count('the new licence terms were not accepted'),1);self.assertEqual((ROOT/'model.bin').read_bytes(),BODY)
+        text,_=self.configure('1');self.assertEqual(self.said.count('the licence terms of the new version were not accepted'),1);self.assertEqual((ROOT/'model.bin').read_bytes(),BODY)
     def test_other_files_ask(self):
         self.accepted();self.profile('2',body=OTHER);self.offer(OTHER)
         text,asked=self.configure('1',answer='true');self.assertEqual(asked,['licence','consent']);self.assertEqual((ROOT/'model.bin').read_bytes(),OTHER)
@@ -456,7 +536,7 @@ class Postinst(unittest.TestCase):
         (ROOT/'model.bin').write_bytes(b'damaged')
         self.configure('1',ok=False)
         self.assertIn('Nobody could be asked',self.said)
-        self.assertNotIn('terms changed',self.said)
+        self.assertNotIn('differ from',self.said)
         self.assertNotIn('prepared yes',self.said)
 
     def test_an_earlier_installation_with_a_damaged_file_asks(self):

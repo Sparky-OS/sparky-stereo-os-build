@@ -107,31 +107,56 @@ def licence_body(licence, data=None):
     return body
 
 
+def stanza_fields(stanza):
+    """One stanza as debconf's Debconf/Template.pm (load) reads it: each field in lower case with its value, and in `text` the fields
+    with a continuation that is not empty. None where debconf refuses the stanza."""
+    fields, text, field = {}, set(), ''
+    for line in stanza.split(b'\n'):
+        start = re.match(rb'([-_@.A-Za-z0-9]*):\s?(.*)', line)
+        if start:
+            field = start[1].decode().lower()
+            if field in fields:
+                return None
+            if field:
+                fields[field] = start[2].rstrip().decode('utf-8')
+        elif not line[:1].isspace():
+            return None
+        elif field and line.strip() not in (b'', b'.'):
+            text.add(field)
+    return (fields, text) if fields.get('template') not in (None, '', '0') else None
+
+
 def licence_parts(package):
-    """Check the ordered notes shipped by dpkg. Debconf can still know notes from earlier versions."""
+    """Check the ordered notes shipped by dpkg, read as debconf reads the file. Debconf can still know notes from earlier versions."""
     first = package + '/licence'
+    path = Path('/var/lib/dpkg/info') / (package + '.templates')
     try:
-        text = (Path('/var/lib/dpkg/info') / (package + '.templates')).read_bytes().decode('utf-8')
+        data = path.read_bytes()
     except FileNotFoundError:
         raise ValueError(first) from None
+    if b'\r' in data:
+        raise ValueError(first)
     notes = []
-    seen = set()
-    for stanza in re.split(r'\n{2,}', text.lstrip('\n')):
-        name = stanza.partition('\n')[0].removeprefix('Template: ').rstrip('\r')
-        if '\r' in stanza or name in seen:
-            raise ValueError(name if name.startswith(first) else first)
-        if stanza.startswith('Template: ' + first):
-            seen.add(name)
-            notes.append(stanza)
+    # debconf reads up to each empty line. A third one in a row, or a second one at the end, leaves it a stanza without a name.
+    for number, stanza in enumerate(re.findall(rb'(?s).*?\n\n|.+', data), 1):
+        read = stanza_fields(stanza.strip(b'\n'))
+        if not read:
+            name = re.search(rb'(?mi)^(?:\xef\xbb\xbf)?template:\s?(\S*)', stanza)
+            name = name[1].decode('utf-8', 'replace') if name else ''
+            raise ValueError(name if name.startswith(first) else f'{path} #{number}')
+        name = read[0]['template']
+        if name.startswith(first):
+            if any(name == note['template'] for note, _ in notes):
+                raise ValueError(name)
+            notes.append(read)
     if not notes:
         raise ValueError(first)
-    for number, note in enumerate(notes, 1):
+    for number, (note, text) in enumerate(notes, 1):
         part = first if number == 1 else f'{first}-{number}'
-        lines = note.splitlines()
-        if lines[0] != 'Template: ' + part or 'Type: note' not in lines:
+        if note['template'] != part or note.get('type') != 'note':
             raise ValueError(part)
-        titles = re.findall(r'^Description(?:-[^:\n]+)?: (.+)$', note, re.M)
-        if not titles or not re.search(r'^Description: .+\n[ \t]+\S', note, re.M):
+        titles = [note.get('description', '')] + [value for field, value in note.items() if field.startswith('description-')]
+        if not all(titles) or 'description' not in text:
             raise ValueError(part)
         if number == 1:
             suffix = re.search(r' \(1/([1-9][0-9]*)\)$', titles[0])
@@ -182,7 +207,7 @@ def write_json(folder, package, record):
 
 def consent_state(p, previous):
     """How an earlier answer stands towards this profile:
-    same: consent was recorded for these licence texts and files; receipt: installed before consent was recorded, from a profile
+    same: consent was recorded for this digest (see consented_to); receipt: installed before consent was recorded, from a profile
     that differed in its version alone, with its files whole; changed: consent or an installation exists for other terms or files;
     damaged: a matching receipt has missing or damaged files; refused: these or other terms were refused since; none: nothing was installed."""
     record = read_json('consents', p['package'])
@@ -224,11 +249,13 @@ def earlier_model(p, previous):
     return all(path.is_file() and not path.is_symlink() for path in paths)
 
 
-def refuse(p, previous):
+def refuse(p, previous, keep=False):
     """A refusal, or no answer: with the earlier model whole, the package stays installed with it (0) and the refusal is recorded, so the
-    next update asks; without one, nothing was installed (1)."""
+    next update asks; without one, nothing was installed (1). `keep` leaves the recorded choice as it is."""
     if not earlier_model(p, previous):
         return 1
+    if keep:
+        return 0
     record = read_json('consents', p['package'])
     record['refused'] = consented_to(p)['digest']
     write_json('consents', p['package'], record)
@@ -387,6 +414,8 @@ def main():
     parser.add_argument('--consented', action='store_true')
     parser.add_argument('--previous', default='', help='the version configured before (consent, refuse)')
     parser.add_argument('--part', default='', help='the part of the licence that is not there (incomplete)')
+    parser.add_argument('--keep', action='store_true', help='leave the recorded choice as it is (refuse)')
+    parser.add_argument('--reconfigure', action='store_true', help='inside dpkg-reconfigure: the package is configured (refuse)')
     parser.add_argument('--again', action='store_true', help='the terms were shown again unchanged (refuse)')
     args = parser.parse_args()
     if args.data_dir and args.operation not in ('terms', 'digest'):
@@ -417,21 +446,28 @@ def main():
         elif args.operation == 'incomplete':
             raise ValueError(args.part)
         elif args.operation == 'refuse':
-            result = refuse(p, args.previous)
+            result = refuse(p, args.previous, args.keep)
             if args.unused:
                 if not result:
                     key = 'retained' if args.unused == 'changed' else 'unchanged'
                     print(words(key, profile=p['title']), file=sys.stderr)
                 print(words(args.unused), file=sys.stderr)
                 print(words('prepare', package=p['package']), file=sys.stderr)
-                print(words('retry_first' if result else 'retry_update', package=p['package']), file=sys.stderr)
-                command = 'dpkg --configure' if result else 'apt-get install --reinstall'
+                if args.reconfigure:
+                    retry, command = 'retry_reconfigure', 'dpkg-reconfigure'
+                elif result:
+                    retry, command = 'retry_first', 'dpkg --configure'
+                else:
+                    retry, command = 'retry_update', 'apt-get install --reinstall'
+                print(words(retry), file=sys.stderr)
                 print(command, p['package'], file=sys.stderr)
                 return result
             if result:
                 return result
             print(words('kept_again' if args.again else 'kept', profile=p['title'], package=p['package']))
         else:
+            if args.unused:
+                print(words(args.unused), file=sys.stderr)
             return install(p, args.consented, args.prepared)
     return 0
 

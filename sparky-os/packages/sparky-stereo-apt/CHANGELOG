@@ -1,4 +1,24 @@
 -------------------------------------------------------------------------------
+  Version 20261231.1~sparky9~0 (2026-12-31)
+-------------------------------------------------------------------------------
+  * When nobody can be asked about an update, apt says that the licence
+    terms or the files differ from what was accepted. It named the terms
+    alone before, also where only a file or a translation had changed.
+  * With nobody there and a recorded yes for the same terms, a
+    reconfiguration fetches missing or damaged files again. A prepared
+    digest that names other terms is told, and the recorded choice stays.
+  * A refusal during a reconfiguration names dpkg-reconfigure as the command
+    to run after setting both entries. The package is still configured then,
+    so dpkg --configure had nothing to do.
+  * Read a model package's questions as debconf reads them: field names in
+    any case, with or without a space after the colon, and in any order.
+    A file that debconf would refuse stops the installation before the
+    question, with the part or the file named.
+  * Carry the sentence that the program and the model packages say when they
+    are purged after this package is gone.
+  * Correct sentences in nine languages.
+
+-------------------------------------------------------------------------------
   Version 20261230.2~sparky9~0 (2026-12-30)
 -------------------------------------------------------------------------------
   * An unattended reconfiguration now accepts a yes for the current
