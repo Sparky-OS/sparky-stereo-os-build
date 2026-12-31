@@ -1,0 +1,77 @@
+Description: keep the Display Settings process launcher in the Qt GUI component
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: no
+Last-Update: 2026-12-25
+
+diff --git a/src/GUI/QtHelpers.cxx b/src/GUI/QtHelpers.cxx
+index c1322dd..8c48d8a 100644
+--- a/src/GUI/QtHelpers.cxx
++++ b/src/GUI/QtHelpers.cxx
+@@ -21,9 +21,19 @@
+ #include <simgear/misc/sg_path.hxx>
+ 
+ #include "QtHelpers.hxx"
++#include <QProcess>
++#include <Viewer/StereoPolicy.hxx>
+ 
+ QDebug operator<<(QDebug debug, const SGPath& c)
+ {
+     debug << QString::fromStdString(c.utf8Str());
+     return debug;
+ }
++
++namespace flightgear {
++bool openDesktopStereoDisplaySettings()
++{
++    return QProcess::startDetached(QStringLiteral("kcmshell6"),
++                                  QStringList{QStringLiteral("kcm_kscreen")});
++}
++}
+diff --git a/src/Viewer/CMakeLists.txt b/src/Viewer/CMakeLists.txt
+index b8a6443..7f02bee 100644
+--- a/src/Viewer/CMakeLists.txt
++++ b/src/Viewer/CMakeLists.txt
+@@ -47,8 +47,3 @@ if (YES)
+ endif()
+ 
+ flightgear_component(Viewer "${SOURCES}" "${HEADERS}")
+-
+-if (HAVE_QT)
+-    set_property(SOURCE StereoPolicy.cxx APPEND PROPERTY INCLUDE_DIRECTORIES
+-        ${Qt${QT_VERSION_MAJOR}Core_INCLUDE_DIRS})
+-endif()
+diff --git a/src/Viewer/StereoPolicy.cxx b/src/Viewer/StereoPolicy.cxx
+index 32afc5f..ca3fd0d 100644
+--- a/src/Viewer/StereoPolicy.cxx
++++ b/src/Viewer/StereoPolicy.cxx
+@@ -10,10 +10,6 @@
+ #include "CameraGroup.hxx"
+ #include "renderer.hxx"
+ #include <osgViewer/GraphicsWindow>
+-#ifdef HAVE_QT
+-#include <QProcess>
+-#include <QStringList>
+-#endif
+ #include <simgear/debug/logstream.hxx>
+ 
+ #if defined(SG_UNIX) && !defined(SG_MAC)
+@@ -84,7 +80,7 @@ void registerDesktopStereoCommands()
+         return;
+     globals->get_commands()->addCommand("stereo-display-settings", [](const SGPropertyNode*, SGPropertyNode*) {
+ #ifdef HAVE_QT
+-        return QProcess::startDetached(QStringLiteral("kcmshell6"), QStringList{QStringLiteral("kcm_kscreen")});
++        return openDesktopStereoDisplaySettings();
+ #else
+         return false;
+ #endif
+diff --git a/src/Viewer/StereoPolicy.hxx b/src/Viewer/StereoPolicy.hxx
+index a3d09ac..7410d4e 100644
+--- a/src/Viewer/StereoPolicy.hxx
++++ b/src/Viewer/StereoPolicy.hxx
+@@ -6,4 +6,6 @@ namespace flightgear {
+ bool desktopStereoOutputManaged();
+ void initDesktopStereoOutputPolicy();
+ void registerDesktopStereoCommands();
++// Implemented by the Qt GUI component.
++bool openDesktopStereoDisplaySettings();
+ }

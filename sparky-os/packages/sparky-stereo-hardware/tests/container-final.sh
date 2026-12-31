@@ -27,6 +27,8 @@ echo 'PASS regression test rejects original detector for wrong NVIDIA subsystem'
 for package in sparky-stereo-hardware firmware-creative-stereo xpadneo-dkms; do
  test -z "$(dpkg -V "$package")"
  test "$(dpkg-query -W -f='${Maintainer}' "$package")" = 'Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>'
+ # xpadneo-dkms keeps the homepage, the copyright file and the changelog of Debian's source
+ [[ $package != xpadneo-dkms ]] || continue
  test "$(dpkg-query -W -f='${Homepage}' "$package")" = https://sparkylinux.org
  grep -q '^Sparky Stereo OS, an edition of SparkyLinux' "/usr/share/doc/$package/copyright"
  test ! -e "/usr/share/doc/$package/changelog.Debian.gz"

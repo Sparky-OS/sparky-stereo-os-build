@@ -1,0 +1,46 @@
+From 8730054276e65b01bd80c179c9227b1c040053c1 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Thu, 15 Oct 2026 06:18:14 -0300
+Subject: [PATCH 1/2] mesa/st: only a right-eye buffer makes a window
+ framebuffer stereo
+
+st_manager_add_color_renderbuffer() marked the framebuffer and its
+drawable stereo for any colour buffer added on demand, the left ones
+included. A double-buffered window allocates its front buffer only when
+the program first draws to or reads from it, so a mono window that read
+GL_FRONT once, as screenshot code does, was treated as a stereo drawable
+from then on and rendered at half its width.
+
+Mark the drawable stereo only when a right-eye buffer is added; those
+exist only for a stereo-capable visual.
+
+Fixes: 62a972b0d7f ("glx: defer stereo presentation until right-eye use")
+Assisted-by: Claude Opus 5.5 via Claude Code
+---
+ src/mesa/state_tracker/st_manager.c | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/src/mesa/state_tracker/st_manager.c b/src/mesa/state_tracker/st_manager.c
+index 621bb15ade9..0898edb8ae4 100644
+--- a/src/mesa/state_tracker/st_manager.c
++++ b/src/mesa/state_tracker/st_manager.c
+@@ -1280,13 +1280,14 @@ st_manager_add_color_renderbuffer(struct gl_context *ctx,
+       return true;
+ 
+    switch (idx) {
+-   case BUFFER_FRONT_LEFT:
+-   case BUFFER_BACK_LEFT:
+    case BUFFER_FRONT_RIGHT:
+    case BUFFER_BACK_RIGHT:
+       stfb->stereo_active = true;
+       stfb->drawable->stereo_active = true;
+       break;
++   case BUFFER_FRONT_LEFT:
++   case BUFFER_BACK_LEFT:
++      break;
+    default:
+       return false;
+    }
+-- 
+2.53.0
+

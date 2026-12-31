@@ -70,15 +70,16 @@ def toolkit_identity():
         raise package.Invalid(why)
 
 
-def build_tree(root, out, preserve=None, retired=None):
+def build_tree(root, out, preserve=None, retired=None, companion=None):
     """preserve: a payload preservation plan ({installed pattern: reason}, package.preservation): those files stay as
-    their authors ship them and the manifest says why."""
+    their authors ship them and the manifest says why. companion: the relations of its companion ({Breaks, Replaces: line},
+    package.companion_relations)."""
     toolkit_identity()
     root, out = Path(root).resolve(), Path(out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='lc-build-') as work:
         hr = Path(work) / 'hr'
-        obj = package.prepare(root, hr, preserve=preserve, retired=retired)
+        obj = package.prepare(root, hr, preserve=preserve, retired=retired, companion=companion)
         trees = [root] + ([hr] if obj['hr_package'] else [])
         built = []
         for tree in trees:
@@ -317,8 +318,10 @@ def check_link(debs, previous_dir=None, smoke_table=None, archive_config=None, s
             if predecessor.get('view') == 'uninstallable-at-publication':
                 unusable.append({'input': str(_LINK['plan'][index][0]), **predecessor})
                 for row in predecessor['missing_relations']:
+                    unmet = (f' ({row["relation"]}); offered when the previous round was published {row["offered_versions"]["dated-archives"]}, '
+                             f'now {row["offered_versions"]["candidate-archives"]}' if 'relation' in row else '')
                     print(f'lc1: published predecessor not installable at its publication: '
-                          f'{Path(_LINK["plan"][index][0]).name}: missing {row["name"]}; '
+                          f'{Path(_LINK["plan"][index][0]).name}: missing {row["name"]}{unmet}; '
                           f'successor providers={json.dumps(row["successor_dependencies"], sort_keys=True)}')
             if error is not None:
                 from .historical import EligibilityStop

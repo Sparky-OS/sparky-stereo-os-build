@@ -1,0 +1,70 @@
+Description: keep the GUI and splash eye matrices at zero disparity
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: no
+Last-Update: 2026-12-25
+
+diff --git a/src/Viewer/CameraGroup.cxx b/src/Viewer/CameraGroup.cxx
+index d043a54..af3f894 100644
+--- a/src/Viewer/CameraGroup.cxx
++++ b/src/Viewer/CameraGroup.cxx
+@@ -47,6 +47,7 @@
+ #include <osg/Viewport>
+ 
+ #include <osgUtil/IntersectionVisitor>
++#include <osgUtil/SceneView>
+ 
+ #include <osgViewer/Viewer>
+ #include <osgViewer/GraphicsWindow>
+@@ -56,6 +57,36 @@ using namespace osg;
+ 
+ namespace {
+ 
++struct ScreenSpaceStereoMatrices : public osgUtil::SceneView::ComputeStereoMatricesCallback {
++    osg::Matrixd computeLeftEyeProjection(const osg::Matrixd& projection) const override
++    {
++        return projection;
++    }
++    osg::Matrixd computeRightEyeProjection(const osg::Matrixd& projection) const override
++    {
++        return projection;
++    }
++    osg::Matrixd computeLeftEyeView(const osg::Matrixd& view) const override
++    {
++        return view;
++    }
++    osg::Matrixd computeRightEyeView(const osg::Matrixd& view) const override
++    {
++        return view;
++    }
++};
++
++void configureScreenSpaceStereo(Camera* camera)
++{
++    camera->setDrawBuffer(GL_BACK);
++    camera->setReadBuffer(GL_BACK);
++    auto* renderer = static_cast<osgViewer::Renderer*>(camera->getRenderer());
++    ref_ptr<ScreenSpaceStereoMatrices> matrices = new ScreenSpaceStereoMatrices;
++    // Keep the overlay flat while SceneView selects the eye buffers and viewports.
++    for (unsigned int i = 0; i < 2; ++i)
++        renderer->getSceneView(i)->setComputeStereoMatricesCallback(matrices.get());
++}
++
+ osg::Matrix
+ invert(const osg::Matrix& matrix)
+ {
+@@ -815,6 +846,7 @@ void CameraGroup::buildSplashCamera(SGPropertyNode* cameraNode,
+     // osg::Camera object, this is fine for now.
+     Compositor* compositor = new Compositor(_viewer, window->gc, viewport);
+     compositor->addPass(pass);
++    configureScreenSpaceStereo(camera);
+ 
+     const int cameraFlags = CameraInfo::SPLASH;
+     CameraInfo* info = new CameraInfo(cameraFlags);
+@@ -891,6 +923,7 @@ void CameraGroup::buildGUICamera(SGPropertyNode* cameraNode,
+     // osg::Camera object, this is fine for now.
+     Compositor *compositor = new Compositor(_viewer, window->gc, viewport);
+     compositor->addPass(pass);
++    configureScreenSpaceStereo(camera);
+ 
+     const int cameraFlags = CameraInfo::GUI | CameraInfo::DO_INTERSECTION_TEST;
+     CameraInfo* info = new CameraInfo(cameraFlags);

@@ -1,0 +1,14 @@
+libsdl3 (3.4.22+ds2-1+stereo3d1) unstable; urgency=medium
+
+  * Sparky Stereo OS: the edition's patches on Debian's 3.4.22.
+  * stereo3d-egl-multiview-window.patch: SDL_GL_STEREO works with EGL, so on
+    Wayland too: the window surface has two views, the left and right back
+    buffers (EGL_EXT_multiview_window).
+  * 0001 and 0002, Tomasz Pakuła's SDL pull request 14758: a joystick on a
+    kernel with the EV_BTN event reports every button the device has.
+  * 0003: the event's ioctl keeps its real number when the build headers do
+    not have it, _IOR('E', 0x1c, unsigned int).
+  * 0004: when the kernel has no EV_BTN and a joystick uses the last key
+    code, SDL says once that buttons can be missing.
+  * libsdl3-0 Breaks the KWin and the Mesa that map the two views of a stereo
+    window with a viewport of their own.

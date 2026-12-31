@@ -1,0 +1,9 @@
+variety (0.9.3-1+stereo3d1) unstable; urgency=medium
+
+  * Sparky Stereo OS: the edition's four patches on Debian's 0.9.3-1:
+    stereo wallpapers, the slideshow settings and notices, and the catalogues
+    of both.
+  * stereo-wallpapers.patch: filters and display modes run once per eye
+    through upstream's new command building, which splits the command before
+    the file names go in; .jxl joins the picture types beside .jps, .pns and
+    .mpo.

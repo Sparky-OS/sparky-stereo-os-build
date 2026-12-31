@@ -1,0 +1,9 @@
+vtk9 (9.6.2+ds-5+stereo3d1) unstable; urgency=medium
+
+  * Sparky Stereo OS: the edition's two patches on Debian's 9.6.2+ds-5,
+    unchanged: VTK's Qt windows set the draw buffer of their blit through
+    VTK's state cache (ParaView issue 19038), and the colour sizes of a
+    missing colour attachment are not queried, so a flat Qt view on Wayland
+    does not warn.
+  * The debug information is compressed in the objects and the linked files;
+    the -dbgsym packages carry all of it.

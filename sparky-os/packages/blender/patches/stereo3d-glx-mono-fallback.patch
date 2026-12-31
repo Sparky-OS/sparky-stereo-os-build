@@ -1,0 +1,38 @@
+Description: GHOST/X11: fall back to a mono context when GLX has no stereo configuration
+ A stereo window on X11 asked GLX for a stereo framebuffer configuration
+ only. Where none exists, the context was not created and Blender showed
+ "A graphics card and driver with support for OpenGL 4.3 or higher is
+ required" and exited, for example when choosing the Time Sequential
+ stereo display mode on a system without quad-buffer support.
+ .
+ Fall back to a mono configuration with a warning, as the WGL context
+ does, so the window opens and the Time Sequential operator can report
+ that quad-buffer is not supported.
+ .
+ Assisted-by: Claude Opus 5.5 via Claude Code
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, Sparky Stereo OS, commit 33466625a0d00891e358db53e7608f503d614e57 on branch stereo3d-5.0 of its Blender clone
+Forwarded: no
+Last-Update: 2026-10-17
+---
+diff --git a/intern/ghost/intern/GHOST_ContextGLX.cc b/intern/ghost/intern/GHOST_ContextGLX.cc
+index 35584790..d029c338 100644
+--- a/intern/ghost/intern/GHOST_ContextGLX.cc
++++ b/intern/ghost/intern/GHOST_ContextGLX.cc
+@@ -247,6 +247,16 @@ GHOST_TSuccess GHOST_ContextGLX::initializeDrawingContext()
+ 
+         framebuffer_config = glXChooseFBConfig(
+             display_, DefaultScreen(display_), glx_attribs, &fbcount);
++
++        if (framebuffer_config == nullptr && context_params_.is_stereo_visual) {
++          fprintf(stderr, "Warning! Unable to find a stereo framebuffer configuration.\n");
++
++          GHOST_X11_GL_GetAttributes(glx_attribs, 64, false, false, true);
++          framebuffer_config = glXChooseFBConfig(
++              display_, DefaultScreen(display_), glx_attribs, &fbcount);
++
++          context_params_.is_stereo_visual = false; /* Set context property to actual value. */
++        }
+       }
+ 
+       if (framebuffer_config) {

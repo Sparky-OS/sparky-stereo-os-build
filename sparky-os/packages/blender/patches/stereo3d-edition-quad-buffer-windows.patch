@@ -1,0 +1,195 @@
+Description: WM: every window is a quad-buffer window (Sparky Stereo OS)
+ Edition-only change, not for upstream. On Sparky Stereo OS a program
+ hands the desktop both views and the desktop makes every display format
+ (3D modes, anaglyph, interlacing, headsets), so a window's own Anaglyph,
+ Interlace, Side-by-Side and Top-Bottom output modes go:
+ .
+ - the window's display mode and the Set Stereo 3D operator offer only
+   Time Sequential (Blender's own strings, already translated); the
+   image and movie output formats keep every stereo format;
+ - every window asks for quad-buffer stereo, files open with Time
+   Sequential whatever they saved, so a scene with stereoscopy on shows
+   both views at once, while a window that never draws the right eye
+   stays mono;
+ - where quad-buffer is not supported, GHOST creates a mono context and
+   the window draws mono instead of page flips.
+ .
+ Assisted-by: Claude Opus 5.5 via Claude Code
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, Sparky Stereo OS, commit 8f72ea45c0f74abb3acee993dc4a1f303a89d5fe on branch stereo3d-5.0-edition of its Blender clone
+Forwarded: not-needed
+Last-Update: 2026-10-17
+---
+ source/blender/blenkernel/BKE_wm_runtime.hh         |  2 ++
+ source/blender/makesrna/intern/rna_wm.cc            | 14 +++++++++++++-
+ source/blender/windowmanager/intern/wm.cc           |  8 ++++----
+ source/blender/windowmanager/intern/wm_files.cc     |  1 +
+ source/blender/windowmanager/intern/wm_operators.cc | 14 ++++++++++++--
+ source/blender/windowmanager/intern/wm_stereo.cc    |  8 ++++++++
+ source/blender/windowmanager/intern/wm_window.cc    | 11 +++++++----
+ 7 files changed, 47 insertions(+), 11 deletions(-)
+
+diff --git a/source/blender/blenkernel/BKE_wm_runtime.hh b/source/blender/blenkernel/BKE_wm_runtime.hh
+index 8d3e80c..b0582ac 100644
+--- a/source/blender/blenkernel/BKE_wm_runtime.hh
++++ b/source/blender/blenkernel/BKE_wm_runtime.hh
+@@ -196,6 +196,8 @@ struct WindowRuntime {
+ 
+   /** The right back buffer of a quad-buffer (page-flip) window has been drawn. */
+   bool stereo3d_right_drawn = false;
++  /** The window's GPU context has quad-buffer stereo (a mono window otherwise). */
++  bool stereo3d_quadbuffer = false;
+ 
+   WindowRuntime() = default;
+   ~WindowRuntime();
+diff --git a/source/blender/makesrna/intern/rna_wm.cc b/source/blender/makesrna/intern/rna_wm.cc
+index c25cd31..b61bea7 100644
+--- a/source/blender/makesrna/intern/rna_wm.cc
++++ b/source/blender/makesrna/intern/rna_wm.cc
+@@ -2744,12 +2744,24 @@ static void rna_def_window_stereo3d(BlenderRNA *brna)
+   StructRNA *srna;
+   PropertyRNA *prop;
+ 
++  /* Windows hand both views to the desktop (quad-buffer), which makes every display format.
++   * Image and movie output formats keep #rna_enum_stereo3d_display_items. */
++  static const EnumPropertyItem window_stereo3d_display_items[] = {
++      {S3D_DISPLAY_PAGEFLIP,
++       "TIMESEQUENTIAL",
++       0,
++       "Time Sequential",
++       "Render alternate eyes (also known as page flip, quad buffer support in the graphic card "
++       "is required)"},
++      {0, nullptr, 0, nullptr, nullptr},
++  };
++
+   srna = RNA_def_struct(brna, "Stereo3dDisplay", nullptr);
+   RNA_def_struct_sdna(srna, "Stereo3dFormat");
+   RNA_def_struct_ui_text(srna, "Stereo 3D Display", "Settings for stereo 3D display");
+ 
+   prop = RNA_def_property(srna, "display_mode", PROP_ENUM, PROP_NONE);
+-  RNA_def_property_enum_items(prop, rna_enum_stereo3d_display_items);
++  RNA_def_property_enum_items(prop, window_stereo3d_display_items);
+   RNA_def_property_ui_text(prop, "Display Mode", "");
+ 
+   prop = RNA_def_property(srna, "anaglyph_type", PROP_ENUM, PROP_NONE);
+diff --git a/source/blender/windowmanager/intern/wm.cc b/source/blender/windowmanager/intern/wm.cc
+index 1fcf24c..b4b5c15 100644
+--- a/source/blender/windowmanager/intern/wm.cc
++++ b/source/blender/windowmanager/intern/wm.cc
+@@ -187,10 +187,10 @@ static void window_manager_blend_read_data(BlendDataReader *reader, ID *id)
+     win.event_queue_consecutive_gesture_data = nullptr;
+     BLO_read_struct(reader, Stereo3dFormat, &win.stereo3d_format);
+ 
+-    /* Multi-view always falls back to anaglyph at file opening
+-     * otherwise quad-buffer saved files can break Blender. */
+-    if (win.stereo3d_format && win.stereo3d_format->display_mode == S3D_DISPLAY_PAGEFLIP) {
+-      win.stereo3d_format->display_mode = S3D_DISPLAY_ANAGLYPH;
++    /* Windows are always quad-buffer (Time Sequential), whatever the file saved;
++     * where it is not supported the window gets a mono context. */
++    if (win.stereo3d_format) {
++      win.stereo3d_format->display_mode = S3D_DISPLAY_PAGEFLIP;
+     }
+     win.runtime = MEM_new<bke::WindowRuntime>(__func__);
+   }
+diff --git a/source/blender/windowmanager/intern/wm_files.cc b/source/blender/windowmanager/intern/wm_files.cc
+index 8ef2fa1..4c96d54 100644
+--- a/source/blender/windowmanager/intern/wm_files.cc
++++ b/source/blender/windowmanager/intern/wm_files.cc
+@@ -286,6 +286,7 @@ static void wm_file_read_setup_wm_substitute_old_window(wmWindowManager *oldwm,
+   win->runtime->ghostwin = oldwin->runtime->ghostwin;
+   win->runtime->gpuctx = oldwin->runtime->gpuctx;
+   win->runtime->stereo3d_right_drawn = oldwin->runtime->stereo3d_right_drawn;
++  win->runtime->stereo3d_quadbuffer = oldwin->runtime->stereo3d_quadbuffer;
+   win->active = oldwin->active;
+   if (win->active) {
+     wm->runtime->winactive = win;
+diff --git a/source/blender/windowmanager/intern/wm_operators.cc b/source/blender/windowmanager/intern/wm_operators.cc
+index 6ac2171..504f308 100644
+--- a/source/blender/windowmanager/intern/wm_operators.cc
++++ b/source/blender/windowmanager/intern/wm_operators.cc
+@@ -4189,10 +4189,20 @@ static void WM_OT_stereo3d_set(wmOperatorType *ot)
+   ot->check = wm_stereo3d_set_check;
+   ot->cancel = wm_stereo3d_set_cancel;
+ 
++  /* Windows hand both views to the desktop (quad-buffer), which makes every display format. */
++  static const EnumPropertyItem window_stereo3d_display_items[] = {
++      {S3D_DISPLAY_PAGEFLIP,
++       "TIMESEQUENTIAL",
++       0,
++       "Time Sequential",
++       "Render alternate eyes (also known as page flip, quad buffer support in the graphic card "
++       "is required)"},
++      {0, nullptr, 0, nullptr, nullptr},
++  };
+   prop = RNA_def_enum(ot->srna,
+                       "display_mode",
+-                      rna_enum_stereo3d_display_items,
+-                      S3D_DISPLAY_ANAGLYPH,
++                      window_stereo3d_display_items,
++                      S3D_DISPLAY_PAGEFLIP,
+                       "Display Mode",
+                       "");
+   RNA_def_property_flag(prop, PROP_SKIP_SAVE);
+diff --git a/source/blender/windowmanager/intern/wm_stereo.cc b/source/blender/windowmanager/intern/wm_stereo.cc
+index 05f0326..94ea56a 100644
+--- a/source/blender/windowmanager/intern/wm_stereo.cc
++++ b/source/blender/windowmanager/intern/wm_stereo.cc
+@@ -19,6 +19,7 @@
+ #include "BKE_context.hh"
+ #include "BKE_global.hh"
+ #include "BKE_report.hh"
++#include "BKE_wm_runtime.hh"
+ 
+ #include "BLT_translation.hh"
+ 
+@@ -144,6 +145,13 @@ bool WM_stereo3d_enabled(wmWindow *win, bool skip_stereo3d_check)
+   const Scene *scene = WM_window_get_active_scene(win);
+   const GHOST_IWindow *ghost_window = static_cast<GHOST_IWindow *>(win->runtime->ghostwin);
+ 
++  /* A window created mono, where quad-buffer stereo is not supported. */
++  if (win->stereo3d_format->display_mode == S3D_DISPLAY_PAGEFLIP &&
++      !win->runtime->stereo3d_quadbuffer)
++  {
++    return false;
++  }
++
+   /* Some 3d methods change the window arrangement, thus they shouldn't
+    * toggle on/off just because there is no 3d elements being drawn. */
+   if (wm_stereo3d_is_fullscreen_required(eStereoDisplayMode(win->stereo3d_format->display_mode))) {
+diff --git a/source/blender/windowmanager/intern/wm_window.cc b/source/blender/windowmanager/intern/wm_window.cc
+index 9d7c891..cec8fb2 100644
+--- a/source/blender/windowmanager/intern/wm_window.cc
++++ b/source/blender/windowmanager/intern/wm_window.cc
+@@ -354,6 +354,7 @@ wmWindow *wm_window_new(const Main *bmain, wmWindowManager *wm, wmWindow *parent
+   /* Dialogs may have a child window as parent. Otherwise, a child must not be a parent too. */
+   win->parent = (!dialog && parent && parent->parent) ? parent->parent : parent;
+   win->stereo3d_format = MEM_new<Stereo3dFormat>("Stereo 3D Format (window)");
++  win->stereo3d_format->display_mode = S3D_DISPLAY_PAGEFLIP;
+   win->workspace_hook = BKE_workspace_instance_hook_create(bmain, win->winid);
+   win->runtime = MEM_new<bke::WindowRuntime>(__func__);
+ 
+@@ -998,11 +999,12 @@ static void wm_window_ghostwindow_add(wmWindowManager *wm,
+                                       wmWindow *win,
+                                       bool is_dialog)
+ {
+-  /* A new window is created when page-flip mode is required for a window. */
++  /* Every window asks for quad-buffer stereo, so stereo 3D content is shown as soon as it is
++   * drawn; a window that does not draw the right eye stays mono. Where quad-buffer is not
++   * supported, GHOST creates a mono context. */
++  win->stereo3d_format->display_mode = S3D_DISPLAY_PAGEFLIP;
+   GHOST_GPUSettings gpu_settings = {0};
+-  if (win->stereo3d_format->display_mode == S3D_DISPLAY_PAGEFLIP) {
+-    gpu_settings.flags |= GHOST_gpuStereoVisual;
+-  }
++  gpu_settings.flags |= GHOST_gpuStereoVisual;
+ 
+   if (G.debug & G_DEBUG_GPU) {
+     gpu_settings.flags |= GHOST_gpuDebugContext;
+@@ -1055,6 +1057,7 @@ static void wm_window_ghostwindow_add(wmWindowManager *wm,
+ 
+     win->runtime->ghostwin = ghost_window;
+     win->runtime->stereo3d_right_drawn = false;
++    win->runtime->stereo3d_quadbuffer = GPU_stereo_quadbuffer_support();
+     ghost_window->setUserData(win); /* Pointer back. */
+ 
+     wm_window_ensure_eventstate(win);

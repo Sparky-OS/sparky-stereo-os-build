@@ -23,7 +23,7 @@ Triplets and the kernel architecture each one takes are Debian's, read from linu
 (readlink of asm/unistd.h in every triplet directory).
 
 With CROSS-DIR it also stages, from the same files, the 30 linux-libc-dev-ARCH-cross packages that
-Debian's linux source builds next to linux-libc-dev (ORDER 256): the "sysroot" layout cross compilers
+Debian's linux source builds next to linux-libc-dev: the "sysroot" layout cross compilers
 search, /usr/GNU-TYPE/include, as relative links into linux-libc-dev's own files, one package per
 Debian architecture, in CROSS-DIR/PACKAGE/. --cross-from-installed makes the same packages from the
 linux-libc-dev installed on the build system (its dpkg file list), for a source that is not the kernel's.

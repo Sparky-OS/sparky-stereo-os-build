@@ -1,0 +1,111 @@
+From 4ef35f66e55c8d8dd5e039fc7e4c04d50efdfcc6 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Fri, 9 Oct 2026 09:54:53 -0300
+Subject: [PATCH] ui/console: Add the stereo layout of a console
+Forwarded: no
+
+A display device that knows the guest scans out a stereo frame records
+where each view sits in it and the size a view is shown at.  Displays
+read it when the next surface or GL scanout arrives.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ include/ui/console.h | 17 +++++++++++++++++
+ ui/console-priv.h    |  1 +
+ ui/console.c         | 26 ++++++++++++++++++++++++++
+ 3 files changed, 44 insertions(+)
+
+diff --git a/include/ui/console.h b/include/ui/console.h
+index 36349569..1cbb7953 100644
+--- a/include/ui/console.h
++++ b/include/ui/console.h
+@@ -8,6 +8,7 @@
+ #include "ui/input.h"
+ #include "ui/surface.h"
+ #include "ui/dmabuf.h"
++#include "ui/rect.h"
+ 
+ #define TYPE_QEMU_CONSOLE "qemu-console"
+ OBJECT_DECLARE_TYPE(QemuConsole, QemuConsoleClass, QEMU_CONSOLE)
+@@ -117,6 +118,19 @@ typedef struct QemuUIInfo {
+     uint32_t  refresh_rate;
+ } QemuUIInfo;
+ 
++/*
++ * A stereo scanout: each view's place in the surface (or scanout) and the
++ * size a view is shown at.  Layout numbers follow the virtio-gpu protocol
++ * (the HDMI 1.4b 3D structures, 0 for 2D).
++ */
++typedef struct QemuStereo {
++    uint32_t layout;
++    uint32_t width;
++    uint32_t height;
++    QemuRect left;
++    QemuRect right;
++} QemuStereo;
++
+ /* cursor data format is 32bit RGBA */
+ typedef struct QEMUCursor {
+     uint16_t            width, height;
+@@ -285,6 +299,9 @@ bool qemu_console_ui_info_supported(const QemuConsole *con);
+ const QemuUIInfo *qemu_console_get_ui_info(const QemuConsole *con);
+ int qemu_console_set_ui_info(QemuConsole *con, QemuUIInfo *info, bool delay);
+ 
++void qemu_console_set_stereo(QemuConsole *con, const QemuStereo *stereo);
++const QemuStereo *qemu_console_get_stereo(QemuConsole *con);
++
+ void qemu_console_update(QemuConsole *con, int x, int y, int w, int h);
+ void qemu_console_update_full(QemuConsole *con);
+ void qemu_console_set_surface(QemuConsole *con,
+diff --git a/ui/console-priv.h b/ui/console-priv.h
+index 4f731b4f..6139ca75 100644
+--- a/ui/console-priv.h
++++ b/ui/console-priv.h
+@@ -22,6 +22,7 @@ struct QemuConsole {
+     int window_id;
+     QemuUIInfo ui_info;
+     QEMUTimer *ui_timer;
++    QemuStereo stereo;
+     const GraphicHwOps *hw_ops;
+     void *hw;
+     CoQueue dump_queue;
+diff --git a/ui/console.c b/ui/console.c
+index c881f63e..ea7bbfda 100644
+--- a/ui/console.c
++++ b/ui/console.c
+@@ -727,6 +727,32 @@ int qemu_console_set_ui_info(QemuConsole *con, QemuUIInfo *info, bool delay)
+     return 0;
+ }
+ 
++/*
++ * qemu_console_set_stereo:
++ * @con: the console
++ * @stereo: the views of the following scanouts, or NULL for 2D
++ *
++ * Displays read it with qemu_console_get_stereo() when the next surface
++ * or GL scanout arrives.
++ */
++void qemu_console_set_stereo(QemuConsole *con, const QemuStereo *stereo)
++{
++    if (stereo && stereo->left.width && stereo->left.height &&
++        stereo->right.width && stereo->right.height) {
++        con->stereo = *stereo;
++    } else {
++        con->stereo = (QemuStereo) { 0 };
++    }
++}
++
++const QemuStereo *qemu_console_get_stereo(QemuConsole *con)
++{
++    if (!con || !con->stereo.layout) {
++        return NULL;
++    }
++    return &con->stereo;
++}
++
+ void qemu_console_update(QemuConsole *con, int x, int y, int w, int h)
+ {
+     DisplayState *s = con->ds;
+-- 
+2.53.0
+

@@ -8,7 +8,7 @@
 override_dh_auto_build:
 override_dh_auto_install:
 	install -d debian/cachyos-ananicy-rules/etc/ananicy.d
-	tar --exclude=./debian --exclude=./README.md --exclude=./sort-games.sh --exclude=./ananicy-cgroups.schema.json \
+	tar --exclude=./debian --exclude=./.pc --exclude=./README.md --exclude=./sort-games.sh --exclude=./ananicy-cgroups.schema.json \
 		--exclude=./ananicy.schema.json --exclude=./lint.py --exclude=./Makefile --exclude=./.gitattributes --exclude=./.github -cf - . | \
 		tar -xf - -C debian/cachyos-ananicy-rules/etc/ananicy.d
 	chmod -R u=rwX,go=rX debian/cachyos-ananicy-rules/etc/ananicy.d
@@ -17,3 +17,5 @@ override_dh_auto_install:
 	test -d debian/cachyos-ananicy-rules/etc/ananicy.d/00-default
 	test -f debian/cachyos-ananicy-rules/etc/ananicy.d/00-types.types
 	test ! -e debian/cachyos-ananicy-rules/etc/ananicy.d/Makefile
+	# dpkg-source leaves quilt's folder in a tree unpacked from the .dsc
+	test ! -e debian/cachyos-ananicy-rules/etc/ananicy.d/.pc

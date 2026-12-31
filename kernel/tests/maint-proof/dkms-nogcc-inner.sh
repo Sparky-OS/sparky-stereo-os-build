@@ -31,7 +31,8 @@ dpkg-deb -b /stub/a /flat/firmware-nvidia-gsp_615.71.09-2_amd64.deb >/dev/null; 
 cp /lrepo/*.deb /flat/ 2>/dev/null; rm -f /flat/*-lc-hr_*
 (cd /flat && apt-ftparchive packages . > Packages)
 echo 'deb [trusted=yes] file:/flat ./' > /etc/apt/sources.list.d/flat.list
-printf 'Package: linux-image-* linux-headers-*\nPin: origin ""\nPin-Priority: 1002\n' > /etc/apt/preferences.d/flat
+# the NVIDIA module and its lock come from the flat folder too when one built beside the kernel is there
+printf 'Package: linux-image-* linux-headers-* nvidia-kernel-open-dkms-stereo3d sparky-stereo-nvidia-driver-lock dkms\nPin: origin ""\nPin-Priority: 1002\n' > /etc/apt/preferences.d/flat
 apt-get -y update >/dev/null 2>&1
 echo "== $REL $ORDER $EXPECT $MODE"
 echo "== candidate versions"; apt-cache policy linux-image-$REL linux-headers-$REL | grep -E "^linux|Candidate"

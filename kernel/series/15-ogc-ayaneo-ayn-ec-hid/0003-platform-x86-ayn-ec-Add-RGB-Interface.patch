@@ -26,13 +26,14 @@ Signed-off-by: Derek J. Clark <derekjohn.clark@gmail.com>
 (cherry picked from commit 7fadaa9efab705e60b2f1bef713fb657e9134f09)
 
 OGC-tag: FROM-ML
+[On Linux 7.4, changed: the driver's own DEVICE_ATTR_RW_NAMED() and DEVICE_ATTR_RO_NAMED() are left out, <linux/device.h> defines both.]
 ---
  drivers/platform/x86/Kconfig  |   3 +
- drivers/platform/x86/ayn-ec.c | 285 ++++++++++++++++++++++++++++++++++
- 2 files changed, 288 insertions(+)
+ drivers/platform/x86/ayn-ec.c | 272 ++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 275 insertions(+)
 
 diff --git a/drivers/platform/x86/Kconfig b/drivers/platform/x86/Kconfig
-index ea7db43d7745675a6617bbe0eb7bb62fa01a9b56..fd09842df1593037137183f6447e01ed4ae91ba1 100644
+index 31feb28000..ed5502073a 100644
 --- a/drivers/platform/x86/Kconfig
 +++ b/drivers/platform/x86/Kconfig
 @@ -334,6 +334,9 @@ config AYN_EC
@@ -46,7 +47,7 @@ index ea7db43d7745675a6617bbe0eb7bb62fa01a9b56..fd09842df1593037137183f6447e01ed
  	  This is a driver for AYN and Tectoy x86 handheld devices. It provides
  	  temperature monitoring, manual fan speed control, fan curve control,
 diff --git a/drivers/platform/x86/ayn-ec.c b/drivers/platform/x86/ayn-ec.c
-index 466cc33adcb085473772383618922f1a878e1275..25f748d7db18e279e48d6a78fb7c26e3799b45c0 100644
+index 466cc33adc..cd388bd39f 100644
 --- a/drivers/platform/x86/ayn-ec.c
 +++ b/drivers/platform/x86/ayn-ec.c
 @@ -28,6 +28,8 @@
@@ -85,23 +86,10 @@ index 466cc33adcb085473772383618922f1a878e1275..25f748d7db18e279e48d6a78fb7c26e3
  } drvdata;
  
  struct thermal_sensor {
-@@ -103,6 +117,33 @@ static struct thermal_sensor thermal_sensors[] = {
+@@ -103,6 +117,20 @@ static struct thermal_sensor thermal_sensors[] = {
  	{}
  };
  
-+#define DEVICE_ATTR_RW_NAMED(_name, _attrname)               \
-+	struct device_attribute dev_attr_##_name = {         \
-+		.attr = { .name = _attrname, .mode = 0644 }, \
-+		.show = _name##_show,                        \
-+		.store = _name##_store,                      \
-+	}
-+
-+#define DEVICE_ATTR_RO_NAMED(_name, _attrname)               \
-+	struct device_attribute dev_attr_##_name = {         \
-+		.attr = { .name = _attrname, .mode = 0444 }, \
-+		.show = _name##_show,                        \
-+	}
-+
 +/* Handle ACPI lock mechanism */
 +#define ACPI_LOCK_DELAY_MS 500
 +
@@ -119,7 +107,7 @@ index 466cc33adcb085473772383618922f1a878e1275..25f748d7db18e279e48d6a78fb7c26e3
  static bool lock_global_acpi_lock(void)
  {
  	return ACPI_SUCCESS(acpi_acquire_global_lock(ACPI_LOCK_DELAY_MS,
-@@ -528,10 +569,253 @@ static struct attribute *ayn_sensors_attrs[] = {
+@@ -528,10 +556,253 @@ static struct attribute *ayn_sensors_attrs[] = {
  
  ATTRIBUTE_GROUPS(ayn_sensors);
  
@@ -373,7 +361,7 @@ index 466cc33adcb085473772383618922f1a878e1275..25f748d7db18e279e48d6a78fb7c26e3
  
  	hwdev = devm_hwmon_device_register_with_info(dev, "aynec", NULL,
  						     &ayn_ec_chip_info,
-@@ -544,6 +828,7 @@ static struct platform_driver ayn_ec_driver = {
+@@ -544,6 +815,7 @@ static struct platform_driver ayn_ec_driver = {
  		.name = "ayn-ec",
  	},
  	.probe = ayn_ec_probe,

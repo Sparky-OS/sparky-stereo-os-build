@@ -38,7 +38,7 @@ usr/lib/modules-load.d/sparky-stereo.conf   loads ntsync (Wine/Proton)
 usr/lib/udev/rules.d/70-sparky-ntsync.rules /dev/ntsync for the logged-in user
 usr/lib/udev/rules.d/60-sparky-block.rules  BFQ on rotating disks, 256 KiB read-ahead
 usr/lib/udev/rules.d/99-sparky-audio.rules  audio group: cpu_dma_latency, rtc0, hpet
-usr/lib/tmpfiles.d/sparky-thp.conf          THP defrag defer+madvise, THP shrinker threshold
+usr/lib/tmpfiles.d/sparky-thp.conf          THP defrag defer+madvise
 etc/security/limits.d/20-sparky-audio.conf  rtprio 99 and nice -11 for @audio (a conffile)
 etc/tmpfiles.d/tmp.conf                     /tmp keeps its files: no boot wipe, no age cleanup; /var/tmp as Debian (a conffile)
 

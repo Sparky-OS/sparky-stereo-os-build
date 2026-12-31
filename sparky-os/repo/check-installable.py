@@ -51,6 +51,7 @@ installed image, and what the hardware setup adds on a machine with an NVIDIA ca
 in an arm64 universe).
 A package fails a profile when the apt engine says it cannot be installed there. The report retains the
 solver's failure even where it measures a designed profile limit: the GLib i386 tests' native Python stack,
+GStreamer's Qt 6 plugin for i386, where the edition has no Qt 6,
 the unsupported dual-architecture Mesa OpenCL ICD pair, and a 580 request proven with the legacy lock and
 CUDA repository that the hardware setup installs first.
 
@@ -492,6 +493,17 @@ def glib_native_test_reason(source, package, architecture, solver_log):
             and package in ('libglib2.0-tests', 'libglib2.0-tests-dbgsym')
             and 'python3-dbus:amd64 Conflicts python3-dbus:i386' in solver_log):
         return 'GLib installed tests use the native Python D-Bus stack. The amd64 gaming routes use the i386 libraries.'
+    return ''
+
+
+def qt6_i386_reason(source, package, architecture, solver_log):
+    # GStreamer's Qt 6 video item draws into a QML scene of the program that loads it, so it needs a 32-bit Qt 6 program.
+    # The tree has none and no i386 Qt 6; the elements have rank "none", so no 32-bit player picks them by itself.
+    if (source == 'gst-plugins-good1.0-dmo' and architecture == 'i386'
+            and package in ('gstreamer1.0-qt6', 'gstreamer1.0-qt6-dbgsym')
+            and re.search(r'libqt6core6t64:i386 .*but it is not installable', solver_log)):
+        return ("The edition has no i386 Qt 6 and no 32-bit Qt 6 program. "
+                "Wine's and Steam's 32-bit sides bring GStreamer without this plugin.")
     return ''
 
 
@@ -1184,7 +1196,8 @@ def main():
             if apt_ok is False:
                 parent, parent_arch = derived[key][:2] if key in derived else key[:2]
                 text = (report / 'apt' / f'{profile}_{parent}_{parent_arch}.log').read_text()
-                designed = glib_native_test_reason(source, e['Package'], e['Architecture'], text)
+                designed = (glib_native_test_reason(source, e['Package'], e['Architecture'], text)
+                            or qt6_i386_reason(source, e['Package'], e['Architecture'], text))
             for path, field, rel, alts in missing:
                 cls, detail = classify(index, alts)
                 causes.append('%s: %s %s [%s: %s]' % (' > '.join(path), field, rel, cls, detail))

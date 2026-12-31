@@ -1,0 +1,146 @@
+Description: map both split eye viewports to Canvas and PUI screen coordinates
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: no
+Last-Update: 2026-12-25
+
+diff --git a/src/Canvas/gui_mgr.cxx b/src/Canvas/gui_mgr.cxx
+index 5a89539..2bcecee 100644
+--- a/src/Canvas/gui_mgr.cxx
++++ b/src/Canvas/gui_mgr.cxx
+@@ -21,6 +21,7 @@
+ #include <Main/fg_os.hxx>
+ #include <Main/fg_props.hxx>
+ #include <Main/globals.hxx>
++#include <Viewer/CameraGroup.hxx>
+ 
+ #include <simgear/canvas/Canvas.hxx>
+ #include <simgear/canvas/CanvasPlacement.hxx>
+@@ -124,7 +125,7 @@ class DesktopGroup:
+     void ungrabPointer(const sc::WindowPtr& window);
+ 
+     sc::WindowPtr windowAtPosition(const osg::Vec2f& screen_pos);
+-    osg::Vec2f toScreenPos(const osgEA& ea) const;
++    bool toScreenPos(const osgEA& ea, osg::Vec2f& pos) const;
+ 
+     bool handleOsgEvent(const osgEA& ea);
+ 
+@@ -299,7 +300,7 @@ sc::WindowPtr DesktopGroup::windowAtPosition(const osg::Vec2f& screen_pos)
+ }
+ 
+ //------------------------------------------------------------------------------
+-osg::Vec2f DesktopGroup::toScreenPos(const osgEA& ea) const
++bool DesktopGroup::toScreenPos(const osgEA& ea, osg::Vec2f& pos) const
+ {
+   float x = SGMiscf::round(0.5 * (ea.getXnormalized() + 1) * _width);
+   float y = SGMiscf::round(0.5 * (ea.getYnormalized() + 1) * _height);
+@@ -307,7 +308,8 @@ osg::Vec2f DesktopGroup::toScreenPos(const osgEA& ea) const
+   if( ea.getMouseYOrientation() != osgEA::Y_INCREASING_DOWNWARDS )
+     y = _height - y;
+ 
+-  return {x, y};
++  pos.set(x, y);
++  return flightgear::mapGUICoordinates(pos, _width, _height);
+ }
+ 
+ //------------------------------------------------------------------------------
+@@ -351,8 +353,10 @@ bool DesktopGroup::handleMouse(const osgEA& ea)
+   if( !canHandleInput() )
+     return false;
+ 
+-  osg::Vec2f mouse_pos = toScreenPos(ea),
+-             delta = mouse_pos - _last_mouse_pos;
++  osg::Vec2f mouse_pos;
++  if (!toScreenPos(ea, mouse_pos))
++    return false;
++  osg::Vec2f delta = mouse_pos - _last_mouse_pos;
+   _last_mouse_pos = mouse_pos;
+ 
+   if( auto resize_window = _resize_window.lock() )
+diff --git a/src/Viewer/CameraGroup.cxx b/src/Viewer/CameraGroup.cxx
+index ba835fc..23137a0 100644
+--- a/src/Viewer/CameraGroup.cxx
++++ b/src/Viewer/CameraGroup.cxx
+@@ -1049,6 +1049,40 @@ osg::Camera* getGUICamera(CameraGroup* cgroup)
+     return cgroup->getGUICamera()->compositor->getPass(0)->camera;
+ }
+ 
++bool mapGUICoordinates(osg::Vec2f& pos, float width, float height)
++{
++  auto* group = CameraGroup::getDefault();
++  auto* info = group ? group->getGUICamera() : nullptr;
++  auto* camera = info ? getGUICamera(group) : nullptr;
++  const osg::DisplaySettings* settings = camera ? camera->getDisplaySettings() : nullptr;
++  auto* view = camera ? dynamic_cast<osgViewer::View*>(camera->getView()) : nullptr;
++  if (!settings && view)
++    settings = view->getDisplaySettings();
++  if (!settings)
++    settings = osg::DisplaySettings::instance().get();
++
++  // The screen projection is repeated in each split eye viewport.
++  auto remap = [](float& coordinate, float size, int separation) {
++    const float extent = (size - separation) * 0.5f;
++    const float second = (size + separation) * 0.5f;
++    if (extent <= 0 || (coordinate >= extent && coordinate < second))
++      return false;
++    if (coordinate >= second)
++      coordinate -= second;
++    coordinate *= size / extent;
++    return true;
++  };
++  if (settings->getStereo()) {
++    if (settings->getStereoMode() == osg::DisplaySettings::HORIZONTAL_SPLIT &&
++        !remap(pos.x(), width, settings->getSplitStereoHorizontalSeparation()))
++      return false;
++    if (settings->getStereoMode() == osg::DisplaySettings::VERTICAL_SPLIT &&
++        !remap(pos.y(), height, settings->getSplitStereoVerticalSeparation()))
++      return false;
++  }
++  return true;
++}
++
+ const CameraGroup::CameraList& CameraGroup::getCameras()
+ {
+     return _cameras;
+diff --git a/src/Viewer/CameraGroup.hxx b/src/Viewer/CameraGroup.hxx
+index 438e5fb..37080c0 100644
+--- a/src/Viewer/CameraGroup.hxx
++++ b/src/Viewer/CameraGroup.hxx
+@@ -264,6 +264,10 @@ protected:
+  * @return the GUI camera or 0
+  */
+ osg::Camera* getGUICamera(CameraGroup* cgroup);
++/** Map a split eye viewport into the shared screen-space GUI projection.
++ * Return false for the gap between eye viewports.
++ */
++bool mapGUICoordinates(osg::Vec2f& pos, float width, float height);
+ /** Choose a camera using an event and do intersection testing on its
+  * view of the scene. Only cameras with the DO_INTERSECTION_TEST flag
+  * set are considered.
+diff --git a/src/Viewer/PUICamera.cxx b/src/Viewer/PUICamera.cxx
+index 8e07a6c..8fc6387 100644
+--- a/src/Viewer/PUICamera.cxx
++++ b/src/Viewer/PUICamera.cxx
+@@ -119,8 +119,21 @@ public:
+         // PUI expects increasing downward mouse coords
+         const int fixedY = (ea.getMouseYOrientation() == osgGA::GUIEventAdapter::Y_INCREASING_UPWARDS) ?
+                             ea.getWindowHeight() - ea.getY() : ea.getY();
+-        const int scaledX = static_cast<int>(ea.getX() / static_pixelRatio);
+-        const int scaledY = static_cast<int>(fixedY / static_pixelRatio);
++        osg::Vec2f pos(ea.getX(), fixedY);
++        switch (ea.getEventType()) {
++        case osgGA::GUIEventAdapter::MOVE:
++        case osgGA::GUIEventAdapter::DRAG:
++        case osgGA::GUIEventAdapter::PUSH:
++        case osgGA::GUIEventAdapter::RELEASE:
++        case osgGA::GUIEventAdapter::SCROLL:
++            if (!mapGUICoordinates(pos, ea.getWindowWidth(), ea.getWindowHeight()))
++                return false;
++            break;
++        default:
++            break;
++        }
++        const int scaledX = static_cast<int>(pos.x() / static_pixelRatio);
++        const int scaledY = static_cast<int>(pos.y() / static_pixelRatio);
+         
+         switch(ea.getEventType())
+         {

@@ -9,8 +9,10 @@ import re
 import sys
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parents[1]))
-sys.path.insert(0, str(HERE.parents[1] / 'repo'))
+# the sparky-os folder: SPARKY_TOOLKIT where the recipe is mounted apart from it (packages/debian-successor), else this file's
+TOOLKIT = Path(os.environ['SPARKY_TOOLKIT']) if 'SPARKY_TOOLKIT' in os.environ else HERE.parents[1]
+sys.path.insert(0, str(TOOLKIT))
+sys.path.insert(0, str(TOOLKIT / 'repo'))
 from lean.debian_prepare import add_build_dependencies, prepare
 import reproducible
 
@@ -43,10 +45,11 @@ def main(root, version):
         raise ValueError('Source is already integrated')
     saved.write_text(original)
     path.write_text('#!/usr/bin/make -f\n%:\n\tdh $@\n')
-    # the lean entry is dated by this recipe, never by the clock
-    os.environ['SOURCE_DATE_EPOCH'] = str(reproducible.recipe_epoch([HERE]))
+    # the lean entry is dated by the recipe's commit, never by the clock; a caller that has read it already gives it
+    if 'SOURCE_DATE_EPOCH' not in os.environ:
+        os.environ['SOURCE_DATE_EPOCH'] = str(reproducible.recipe_epoch([HERE]))
     try:
-        prepare(root, version, HERE.parents[1], preserve_sources=[
+        prepare(root, version, TOOLKIT, preserve_sources=[
             ('roms/*', 'Cross-built firmware and its header generators need target-specific qualification'),
             ('tests/tcg/*', 'Target-specific compiler and assembly fixtures must remain exact test inputs'),
         ])

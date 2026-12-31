@@ -7,7 +7,8 @@
 # scripts (DEB = the built package) mask tmp.mount once and leave an
 # administrator's choice alone, and ship no /tmp rule: /tmp keeps its files across
 # boots, and ship /etc/tmpfiles.d/tmp.conf, which keeps them between boots too: no age cleanup.
-# OLD = the previously published package, installed in the container (the upgrade proof); datefudge moves the clock (libfaketime would shift the files' own times too).
+# OLD = the previously published package, installed in the container (the upgrade proof). A release from before the file is made from OLD by
+# taking the file out: dpkg does not put back a conffile that the version it upgrades from had and the person removed. datefudge moves the clock (libfaketime would shift the files' own times too).
 set -u
 DEB=${DEB:?built package}
 OUT=${OUT:?results folder}
@@ -95,17 +96,35 @@ grep -h "^[^#]" /usr/lib/tmpfiles.d/tmp.conf "$W"/data/usr/lib/tmpfiles.d/*.conf
 # The upgrade from the published package, with apt's and dpkg's own conffile rules (OLD installed; DEB upgrades it).
 if [[ -n ${OLD:-} ]]; then
 	cf=/etc/tmpfiles.d/tmp.conf
-	rm -f "$cf"
+	mkdir -p "$W/before"
+	dpkg-deb -R "$OLD" "$W/before"
+	rm -f "$W/before$cf"
+	sed -i "\\|^$cf\$|d" "$W/before/DEBIAN/conffiles"
+	sed -i "\\|  ${cf#/}\$|d" "$W/before/DEBIAN/md5sums"
+	sed -i 's/^Version: .*/Version: 20261105.1~sparky9~0+lc1/' "$W/before/DEBIAN/control"
+	dpkg-deb -b "$W/before" "$W/before.deb" >/dev/null
+	dpkg -P sparky-stereo-kernel-settings >/dev/null 2>&1 </dev/null || true
+	dpkg -i "$W/before.deb" >"$OUT/before-install.log" 2>&1 </dev/null
+	check control-before-is-installed-without-the-file "$(dpkg-query -W -f '${Version}' sparky-stereo-kernel-settings),$([ -e $cf ] && echo yes || echo no)" "20261105.1~sparky9~0+lc1,no"
 	dpkg -i "$DEB" >"$OUT/upgrade-fresh.log" 2>&1 </dev/null
 	check upgrade-installs-conffile "$(cmp -s "$cf" "$W/data$cf" && echo same || echo differs)" same
 	# The station's own file (identical text) is adopted with no prompt.
 	dpkg -r sparky-stereo-kernel-settings >/dev/null 2>&1 </dev/null || true
 	dpkg -P sparky-stereo-kernel-settings >/dev/null 2>&1 </dev/null || true
-	dpkg -i "$OLD" >"$OUT/old-install.log" 2>&1 </dev/null
+	dpkg -i "$W/before.deb" >"$OUT/old-install.log" 2>&1 </dev/null
 	check old-version-ships-no-conffile "$([ -e $cf ] && echo yes || echo no)" no
 	cp "$W/data$cf" "$cf"
 	dpkg -i "$DEB" >"$OUT/upgrade-identical.log" 2>&1 </dev/null
 	check identical-file-adopted-without-prompt "$(grep -c 'Configuration file' "$OUT/upgrade-identical.log")" 0
+	# The published release that has the file: the upgrade keeps it, and a file the person removed stays removed.
+	dpkg -P sparky-stereo-kernel-settings >/dev/null 2>&1 </dev/null || true
+	dpkg -i "$OLD" >"$OUT/published-install.log" 2>&1 </dev/null
+	check published-version-ships-the-file "$([ -e $cf ] && echo yes || echo no)" yes
+	rm -f "$cf"
+	dpkg -i "$DEB" >"$OUT/upgrade-removed.log" 2>&1 </dev/null
+	check removed-file-stays-removed "$([ -e $cf ] && echo back || echo removed)" removed
+	dpkg -P sparky-stereo-kernel-settings >/dev/null 2>&1 </dev/null || true
+	dpkg -i "$DEB" >/dev/null 2>&1 </dev/null
 	# A person's own edit is kept: the same package again, and a later package whose file changed.
 	printf '# my choice\nq /tmp 1777 root root 90d\n' >"$cf"
 	dpkg -i "$DEB" >"$OUT/upgrade-same.log" 2>&1 </dev/null
@@ -115,7 +134,7 @@ if [[ -n ${OLD:-} ]]; then
 	printf '# a later release\n' >>"$W/next$cf"
 	new_md5=$(md5sum "$W/next$cf" | cut -d' ' -f1)
 	sed -i "s|^[0-9a-f]*  etc/tmpfiles.d/tmp.conf|$new_md5  etc/tmpfiles.d/tmp.conf|" "$W/next/DEBIAN/md5sums"
-	sed -i 's/^Version: .*/Version: 20261106.2~sparky9~0+lc1/' "$W/next/DEBIAN/control"
+	sed -i 's/^Version: .*/Version: 29990101.1~sparky9~0+lc1/' "$W/next/DEBIAN/control"
 	dpkg-deb -b "$W/next" "$W/next.deb" >/dev/null
 	dpkg -i --force-confdef --force-confold "$W/next.deb" >"$OUT/upgrade-next.log" 2>&1 </dev/null
 	check edit-kept-on-later-upgrade "$(grep -c 90d "$cf")" 1

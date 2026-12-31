@@ -1,0 +1,80 @@
+Description: use SimGear's shared passes and private eye resources
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: no
+Last-Update: 2026-12-25
+
+diff --git a/src/Viewer/CMakeLists.txt b/src/Viewer/CMakeLists.txt
+index 1d11d65..7f02bee 100644
+--- a/src/Viewer/CMakeLists.txt
++++ b/src/Viewer/CMakeLists.txt
+@@ -3,7 +3,7 @@ include(FlightGearComponent)
+ set(SOURCES
+ 	StereoPolicy.cxx
+ 	CameraGroup.cxx
+-    DesktopStereo.cxx
++	DesktopStereo.cxx
+ 	FGEventHandler.cxx
+ 	WindowBuilder.cxx
+ 	WindowSystemAdapter.cxx
+@@ -21,7 +21,7 @@ set(SOURCES
+ set(HEADERS
+ 	StereoPolicy.hxx
+ 	CameraGroup.hxx
+-    DesktopStereo.hxx
++	DesktopStereo.hxx
+ 	FGEventHandler.hxx
+ 	WindowBuilder.hxx
+ 	WindowSystemAdapter.hxx
+diff --git a/src/Viewer/DesktopStereo.cxx b/src/Viewer/DesktopStereo.cxx
+index 6a99fa0..7f6d6f5 100644
+--- a/src/Viewer/DesktopStereo.cxx
++++ b/src/Viewer/DesktopStereo.cxx
+@@ -13,21 +13,8 @@ std::unique_ptr<DesktopStereo> DesktopStereo::create(
+     const auto* traits = left->getGraphicsContext()->getTraits();
+     if (!traits || !traits->quadBufferStereo)
+         return {};
+-    bool offscreenColor = false;
+-    for (const auto& pass : left->getPassList()) {
+-        if (pass->camera->getRenderTargetImplementation() != osg::Camera::FRAME_BUFFER_OBJECT)
+-            continue;
+-        for (const auto& attachment : pass->camera->getBufferAttachmentMap()) {
+-            const auto component = attachment.first;
+-            if (component == osg::Camera::COLOR_BUFFER ||
+-                (component >= osg::Camera::COLOR_BUFFER0 && component <= osg::Camera::COLOR_BUFFER15))
+-                offscreenColor = true;
+-        }
+-    }
+-    if (!offscreenColor)
+-        return {};
+     auto* right = Compositor::create(left->getView(), left->getGraphicsContext(),
+-                                     left->getViewport(), path, options);
++                                     left->getViewport(), path, options, left);
+     if (!right)
+         throw sg_exception("Failed to create Compositor in path '" + path + "'");
+     return std::unique_ptr<DesktopStereo>(new DesktopStereo(left, right));
+@@ -57,7 +44,8 @@ void DesktopStereo::configure(bool stereo)
+             auto* camera = saved.camera.get();
+             camera->setNodeMask(enabled ? saved.mask : 0);
+             camera->setDisplaySettings(stereo ? _mono.get() : saved.settings.get());
+-            if (stereo && camera->getRenderTargetImplementation() == osg::Camera::FRAME_BUFFER) {
++            if (stereo && camera->getRenderTargetImplementation() == osg::Camera::FRAME_BUFFER &&
++                saved.drawBuffer != GL_NONE && saved.readBuffer != GL_NONE) {
+                 camera->setInheritanceMask(saved.inheritance & ~(osg::CullSettings::DRAW_BUFFER | osg::CullSettings::READ_BUFFER));
+                 camera->setDrawBuffer(target);
+                 camera->setReadBuffer(target);
+@@ -87,8 +75,13 @@ void DesktopStereo::update(const osg::Matrix& view, const osg::Matrix& projectio
+     if (!_configured || stereo != _stereo)
+         configure(stereo);
+     if (stereo) {
+-        _left->update(settings->computeLeftEyeViewImplementation(view), settings->computeLeftEyeProjectionImplementation(projection));
+-        _right->update(settings->computeRightEyeViewImplementation(view), settings->computeRightEyeProjectionImplementation(projection));
++        const auto leftView = settings->computeLeftEyeViewImplementation(view);
++        const auto leftProjection = settings->computeLeftEyeProjectionImplementation(projection);
++        const auto rightView = settings->computeRightEyeViewImplementation(view);
++        const auto rightProjection = settings->computeRightEyeProjectionImplementation(projection);
++        _left->updateShared(view, projection, leftView, leftProjection, rightView, rightProjection);
++        _left->updateEye(leftView, leftProjection);
++        _right->updateEye(rightView, rightProjection);
+     } else {
+         _left->update(view, projection);
+     }

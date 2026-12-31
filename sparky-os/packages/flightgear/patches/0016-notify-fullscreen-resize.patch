@@ -1,0 +1,17 @@
+Description: tell the GUI event handlers that full screen changed the window size
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: no
+Last-Update: 2026-12-25
+
+diff --git a/src/Viewer/fg_os_osgviewer.cxx b/src/Viewer/fg_os_osgviewer.cxx
+index a79f9ac..7d49708 100755
+--- a/src/Viewer/fg_os_osgviewer.cxx
++++ b/src/Viewer/fg_os_osgviewer.cxx
+@@ -647,6 +647,7 @@ void fgOSFullScreen()
+     // reconfigure window
+     window->setWindowDecoration(isFullScreen);
+     window->setWindowRectangle(x, y, width, height);
++    window->getEventQueue()->windowResize(x, y, width, height);
+     window->grabFocusIfPointerInWindow();
+ }
+ 

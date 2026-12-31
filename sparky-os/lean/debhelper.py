@@ -63,6 +63,26 @@ def payload_plans(root, names):
     return plans
 
 
+COMPANION_RELATIONS = 'debian/sparky-lean-companion-relations.json'
+
+
+def companion_relations(root, names):
+    """The relations the source gives its companions: {binary package: {Breaks or Replaces: line}} in COMPANION_RELATIONS.
+    Every named package must be built here, and package.prepare refuses one that gets no companion."""
+    path = root / COMPANION_RELATIONS
+    if not path.exists():
+        return {}
+    relations = json.loads(path.read_text())
+    if not isinstance(relations, dict) or not relations:
+        raise ValueError(f'{COMPANION_RELATIONS}: maps binary package names to the relations of their companions')
+    for value in relations.values():
+        package.companion_relations(value)
+    unknown = sorted(set(relations) - set(names))
+    if unknown:
+        raise ValueError(f'{COMPANION_RELATIONS}: names packages this build does not make: ' + ', '.join(unknown))
+    return relations
+
+
 def build(root, provenance):
     controls = sorted(list((root / 'debian').glob('*/DEBIAN/control')) +
                       list((root / 'debian/.debhelper').glob('*/dbgsym-root/DEBIAN/control')))
@@ -73,7 +93,8 @@ def build(root, provenance):
     source_tree.require_generated(root, [control.parent.parent for control in controls])
     # the stereo imports this source stopped calling on purpose go into every archive's lc1 record, where the gates read them
     retired = linkcheck.declared_retirements(root)
-    plans = payload_plans(root, [package.identity(package.control(control.parent.parent))[0] for control in controls])
+    names = [package.identity(package.control(control.parent.parent))[0] for control in controls]
+    plans, relations = payload_plans(root, names), companion_relations(root, names)
     built = []
     for control in controls:
         staging = control.parent.parent
@@ -83,7 +104,7 @@ def build(root, provenance):
         subprocess.run(['bash', str(provenance), '--tree', str(staging), '--source', str(root)], check=True)
         before = set(root.parent.glob('*.deb'))
         release.build_tree(staging, root.parent, preserve=plans.get(name),
-                           retired=None if name.endswith('-dbgsym') else retired)
+                           retired=None if name.endswith('-dbgsym') else retired, companion=relations.get(name))
         outputs = sorted(set(root.parent.glob('*.deb')) - before)
         built += outputs
         files = root / 'debian/files'

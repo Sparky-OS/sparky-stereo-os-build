@@ -10,6 +10,9 @@ Homepage: https://github.com/sched-ext/scx
 Package: scx-scheds
 Architecture: amd64
 Depends: ${shlibs:Depends}, ${misc:Depends}
+Recommends: pkexec
+Breaks: scx-tools (<< 1.1.3+ds-1+sparky2~)
+Replaces: scx-tools (<< 1.1.3+ds-1+sparky2~)
 Description: sched_ext schedulers and tools
  Process schedulers that run as BPF programs through the kernel's sched_ext
  class (scx_lavd, scx_bpfland, scx_rusty, scx_cosmos, scx_flash, scx_p2dq and

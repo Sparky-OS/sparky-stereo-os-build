@@ -1,0 +1,200 @@
+From 37f9400a99b479c25edb0bc89ec080955cd0bc8c Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Thu, 15 Oct 2026 17:30:49 -0300
+Subject: [PATCH] glx: keep a stereo window one eye wide from declaration
+ version 4
+
+With declaration version 3, KWin makes a declared window's X11 window twice
+as wide to hold both eyes, so a program that asks the X server for its
+window's size (XGetWindowAttributes, as GLFW 3.5 and freeglut's glutGet do)
+read twice its width and drew squeezed by half.
+
+When the compositor announces version 4, write
+_KDE_NET_WM_STEREO_CONTENT_VERSION 4 before the declaration: the window
+stays one eye wide, and its packed buffer, twice the window's width, is
+presented as it is, by DRI3 directly and by the software path through a
+pixmap of that size presented with Present. Xwayland flips such a pixmap to
+the window's surface. The test checks both versions.
+
+Assisted-by: Claude Opus 5.5 via Claude Code
+--- a/src/gallium/frontends/dri/dri_drawable.h
++++ b/src/gallium/frontends/dri/dri_drawable.h
+@@ -69,6 +69,10 @@ struct dri_drawable
+     */
+    bool stereo_window_doubles;
+    int stereo_view_width;
++   /* The window stays one eye wide and its buffer holds both eyes (GLX with
++    * declaration version 4).
++    */
++   bool stereo_window_one_eye;
+    /* The textures were last allocated for two views. */
+    bool stereo_buffers;
+    unsigned int texture_mask, texture_stamp;
+@@ -174,16 +178,22 @@ dri_drawable_has_stereo_buffers(const st
+            !drawable->stereo_on_demand);
+ }
+ 
+-/* The width of the buffer that holds a window's views.  Until the window
+- * system has doubled a window that became stereo, the buffer is twice the
+- * window, so each eye keeps the window's size and the window shows the left
+- * eye; afterwards the window holds both views.
++/* The width of the buffer that holds a window's views.  A window that stays
++ * one eye wide has a buffer twice its width.  Until the window system has
++ * doubled a window that became stereo, the buffer is twice the window too, so
++ * each eye keeps the window's size and the window shows the left eye;
++ * afterwards the window holds both views.
+  */
+ static inline int
+ dri_drawable_stereo_buffer_width(struct dri_drawable *drawable, int width)
+ {
+-   if (!drawable->base.stereo_active || !drawable->stereo_window_doubles ||
+-       drawable->stereo_view_width < 0 || width > INT_MAX / 2)
++   if (!drawable->base.stereo_active || width > INT_MAX / 2)
++      return width;
++
++   if (drawable->stereo_window_one_eye)
++      return 2 * width;
++
++   if (!drawable->stereo_window_doubles || drawable->stereo_view_width < 0)
+       return width;
+ 
+    if (drawable->stereo_view_width && width == 2 * drawable->stereo_view_width) {
+--- a/src/glx/dri3_glx.c
++++ b/src/glx/dri3_glx.c
+@@ -175,6 +175,15 @@ glx_to_loader_dri3_drawable_type(int typ
+ }
+ 
+ static void
++glx_declare_stereo_version(Display *dpy, Window window, unsigned long version)
++{
++   Atom atom = XInternAtom(dpy, "_KDE_NET_WM_STEREO_CONTENT_VERSION", False);
++
++   XChangeProperty(dpy, window, atom, XA_CARDINAL, 32, PropModeReplace,
++                   (unsigned char *)&version, 1);
++}
++
++static void
+ glx_declare_stereo(Display *dpy, Window window)
+ {
+    unsigned long layout = 3;
+@@ -199,11 +208,20 @@ glx_activate_stereo(struct dri3_drawable
+        attributes.width > INT_MAX / 2)
+       return;
+ 
++   const unsigned version =
++      glx_x11_stereo_support_version(pdraw->base.psc->dpy, pdraw->base.psc->scr);
++
+    if (!pdraw->base.dri_drawable->stereo_view_width)
+       pdraw->base.dri_drawable->stereo_view_width = attributes.width;
++   /* From declaration version 4 the window stays one eye wide and presents
++    * a buffer twice its width, holding both eyes.
++    */
++   if (version >= 4) {
++      glx_declare_stereo_version(pdraw->base.psc->dpy, pdraw->base.xDrawable, 4);
++      pdraw->base.dri_drawable->stereo_window_one_eye = true;
++   }
+    glx_declare_stereo(pdraw->base.psc->dpy, pdraw->base.xDrawable);
+-   if (glx_x11_stereo_support_version(pdraw->base.psc->dpy,
+-                                      pdraw->base.psc->scr) < 3)
++   if (version < 3)
+       XResizeWindow(pdraw->base.psc->dpy, pdraw->base.xDrawable,
+                     2 * attributes.width, attributes.height);
+    XSync(pdraw->base.psc->dpy, False);
+--- a/src/glx/drisw_glx.c
++++ b/src/glx/drisw_glx.c
+@@ -36,6 +36,7 @@
+ #include "dri_drawable.h"
+ #ifdef HAVE_LIBDRM
+ #include "dri3_priv.h"
++#include <xcb/present.h>
+ #endif
+ #include <X11/extensions/shmproto.h>
+ #include <assert.h>
+@@ -217,6 +218,21 @@ swrastXPutImage(struct dri_drawable * dr
+    }
+ 
+    drawable = pdraw->xDrawable;
++#ifdef HAVE_LIBDRM
++   /* A stereo window that stays one eye wide shows a buffer twice its width:
++    * both eyes go into a pixmap of that size, presented to the window, which
++    * Xwayland hands to the compositor as it is.
++    */
++   Pixmap stereo_pixmap = None;
++   if (op == __DRI_SWRAST_IMAGE_OP_SWAP && x == 0 && y == 0 &&
++       pdraw->dri_drawable && pdraw->dri_drawable->stereo_window_one_eye) {
++      /* the image is the packed buffer, which may be padded beyond both eyes */
++      w = MIN2(w, 2 * pdraw->dri_drawable->w);
++      h = MIN2(h, pdraw->dri_drawable->h);
++      stereo_pixmap = XCreatePixmap(dpy, pdraw->xDrawable, w, h, pdp->xDepth);
++      drawable = stereo_pixmap;
++   }
++#endif
+    ximage = pdp->ximage;
+    ximage->bytes_per_line = stride ? stride : bytes_per_line(w * ximage->bits_per_pixel, 32);
+    ximage->data = data;
+@@ -231,6 +247,16 @@ swrastXPutImage(struct dri_drawable * dr
+       XPutImage(dpy, drawable, gc, ximage, srcx, srcy, x, y, w, h);
+    }
+    ximage->data = NULL;
++
++#ifdef HAVE_LIBDRM
++   if (stereo_pixmap) {
++      xcb_present_pixmap(XGetXCBConnection(dpy), pdraw->xDrawable, stereo_pixmap,
++                         0, 0, 0, 0, 0, 0, 0, 0, XCB_PRESENT_OPTION_NONE,
++                         0, 0, 0, 0, NULL);
++      XFreePixmap(dpy, stereo_pixmap);
++      XFlush(dpy);
++   }
++#endif
+ }
+ 
+ static void
+@@ -500,11 +526,31 @@ drisw_activate_stereo(struct drisw_drawa
+    if (!pdraw->base.dri_drawable->stereo_view_width)
+       pdraw->base.dri_drawable->stereo_view_width = attributes.width;
+ 
++   const unsigned version = glx_x11_stereo_support_version(dpy, pdraw->base.psc->scr);
++#ifdef HAVE_LIBDRM
++   /* From declaration version 4 the window stays one eye wide and its
++    * buffer, twice as wide, is presented through Present (see
++    * swrastXPutImage()).
++    */
++   xcb_connection_t *conn = XGetXCBConnection(dpy);
++   xcb_present_query_version_reply_t *present =
++      version >= 4 ? xcb_present_query_version_reply(conn,
++                        xcb_present_query_version(conn, 1, 0), NULL) : NULL;
++   if (present) {
++      unsigned long declared_version = 4;
++      Atom version_atom = XInternAtom(dpy, "_KDE_NET_WM_STEREO_CONTENT_VERSION", False);
++      XChangeProperty(dpy, pdraw->base.xDrawable, version_atom, XA_CARDINAL, 32,
++                      PropModeReplace, (unsigned char *)&declared_version, 1);
++      pdraw->base.dri_drawable->stereo_window_one_eye = true;
++      free(present);
++   }
++#endif
++
+    unsigned long layout = 3;
+    Atom atom = XInternAtom(dpy, "_KDE_NET_WM_STEREO_CONTENT", False);
+    XChangeProperty(dpy, pdraw->base.xDrawable, atom, XA_CARDINAL, 32,
+                    PropModeReplace, (unsigned char *)&layout, 1);
+-   if (glx_x11_stereo_support_version(dpy, pdraw->base.psc->scr) < 3)
++   if (version < 3)
+       XResizeWindow(dpy, pdraw->base.xDrawable, 2 * attributes.width,
+                     attributes.height);
+    XSync(dpy, False);
+--- a/src/glx/glx_pbuffer.c
++++ b/src/glx/glx_pbuffer.c
+@@ -348,9 +348,12 @@ __glXGetDrawableAttribute(Display * dpy,
+          }
+ 
+ #if defined(GLX_DIRECT_RENDERING) && !defined(GLX_USE_APPLEGL)
+-         /* One view, unless the window is not doubled yet */
++         /* One view, unless the window stays one eye wide or is not
++          * doubled yet
++          */
+          if (pdraw != NULL && pdraw->stereo && pdraw->dri_drawable &&
+              pdraw->dri_drawable->base.stereo_active &&
++             !pdraw->dri_drawable->stereo_window_one_eye &&
+              *value != pdraw->dri_drawable->stereo_view_width &&
+              attribute == GLX_WIDTH)
+             *value /= 2;

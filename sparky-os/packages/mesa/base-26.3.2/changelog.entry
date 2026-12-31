@@ -1,0 +1,66 @@
+mesa (26.3.2-2+stereo3d2) forky; urgency=medium
+
+  * Mesa's anti-lag layer times a frame by how long the GPU was busy with
+    it (patch 0049). It took the span from the frame's first submission to
+    its last, so a program that submits before its anti-lag sleep had the
+    sleep counted as GPU work, and each sleep was longer than the one
+    before. This is Mesa's own correction of the frame pacer that replaced
+    the layer in radv (4fee582ed15a, sung, Mesa 26.3.3), made in the layer.
+    radv's own pacer is as Mesa 26.3.2 has it.
+  * Two autopkgtest programs say in their first comment what they test and
+    which patch it belongs to, and nothing else.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  @DATE@
+
+mesa (26.3.2-2+stereo3d1) forky; urgency=medium
+
+  * The edition's Mesa moves to Mesa 26.3.2 on Debian's packaging of
+    26.3.2-2. The series of 26.1.6-1+stereo3d29 is carried in the same
+    order; what a program gets from GLX, EGL and Vulkan is unchanged.
+  * Mesa's anti-lag layer stays (patch 0049). Mesa 26.3 implements
+    VK_AMD_anti_lag inside radv and deletes the layer that gave it to the
+    other Vulkan drivers, NVIDIA's own and lavapipe among them. The layer's
+    last files, those of Mesa 26.2.8, are restored and installed by
+    mesa-vulkan-drivers under the same names. It is enabled as before, with
+    ENABLE_LAYER_MESA_ANTI_LAG=1, and steps aside for a driver that has the
+    extension.
+  * Patches 0020 and 0022 are dropped: Mesa 26.3 brings DRM format
+    modifiers on GFX6-8 with the tiled modifiers ahead of linear (merge
+    request 41557, Timur Kristóf), which replaces the linear modifier of
+    0020, and gamescope no longer needs the extension hidden (0022).
+    Patch 0021 keeps its driconf option,
+    radv_disable_drm_format_modifier_gfx6_8, which hides the extension on
+    these chips.
+  * Patch 0042 (d3d12: CODEC_DATA1 as an in/out argument) is dropped: Mesa
+    has upstream's commit c963b6c8 by Silvio Vilerino.
+  * A failed EGL window surface on Wayland releases its wp_presentation
+    wrapper (patch 0048): after the wrapper was made, the error paths of
+    dri2_wl_create_window_surface() destroyed the surface queue with the
+    wrapper still on it, a leak that libwayland reports as "queue 'mesa egl
+    surface queue' destroyed while proxies still attached".
+    tests/egl-wayland-failed-surface.c shows it.
+  * Ported where upstream moved the code: the eye buffers of a stereo
+    drawable are bound by dri_drawable_bind_stereo_images(), beside
+    upstream's new dri_drawable_bind_images() (kopper keeps upstream's);
+    dri_create_image() takes the modifiers; GLX's loader extensions became
+    dri_loader_funcs; the DRI3 loader's step before validation (0027) is a
+    member of the drawable called from upstream's new
+    dri_drawable_update_info(); the MSAA buffers of a drawable come from
+    dri_drawable_allocate_msaa_textures(), after the eye buffers; Vulkan
+    surface capabilities are filled through caps->surfaceCapabilities; radv
+    declares its driconf options in radv_drirc_gen.py and reads them from
+    the physical device (0021); the radeonsi video file moved to
+    mm/si_video.c and reads the screen from its pipe (0023); EGL no longer
+    includes the DRI drawable header, whose new dri2_swap_buffers() clashes
+    with its own (0001).
+  * The link gate is told why libEGL and GBM no longer import
+    dri_create_image_with_modifiers(), driSwapBuffersWithDamage() and
+    kopperSwapBuffersWithDamage(): Mesa 26.3 folded them into
+    dri_create_image(), driSwapBuffers() and kopperSwapBuffers(), which
+    take the modifiers or the damage rectangles now; the gate counts them
+    as stereo imports only because libgallium is named after the package
+    version (debian/sparky-lean-retired-stereo-imports).
+  * Debian's changes from 26.1.6-1 come with the base: LLVM 22, OpenGL ES 1
+    built again, and the drirc defaults of each driver in its own package.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Thu, 24 Dec 2026 17:03:10 +0000

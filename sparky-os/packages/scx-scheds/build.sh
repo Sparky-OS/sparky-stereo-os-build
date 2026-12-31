@@ -11,13 +11,13 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 REPRO=$HERE/../../repo/reproducible.py
 SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(python3 "$REPRO" epoch "$HERE")}
 export SOURCE_DATE_EPOCH
-: "${ORIG:?published scx-scheds_1.1.4+ds.orig.tar.xz}"
+: "${ORIG:?published scx-scheds_1.1.5+ds.orig.tar.xz}"
 : "${WORK:?empty build directory}"
 mkdir -p "$WORK"
 [ -z "$(ls -A "$WORK")" ] || { echo "$WORK is not empty" >&2; exit 1; }
-cp "$ORIG" "$WORK/scx-scheds_1.1.4+ds.orig.tar.xz"
+cp "$ORIG" "$WORK/scx-scheds_1.1.5+ds.orig.tar.xz"
 tar -xf "$ORIG" -C "$WORK"
-SOURCE=$WORK/scx-scheds-1.1.4+ds
+SOURCE=$WORK/scx-scheds-1.1.5+ds
 [ -d "$SOURCE" ]
 # The orig archive has no Debian packaging; this recipe owns it.
 python3 "$HERE/../../../tools/copy-recipe.py" "$HERE/debian" "$SOURCE/debian"

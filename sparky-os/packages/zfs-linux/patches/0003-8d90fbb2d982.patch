@@ -1,0 +1,348 @@
+From: Rob Norris <rob.norris@truenas.com>
+Date: Fri, 3 Jul 2026 13:18:24 +1000
+Subject: zfs_acl: split header into core and platform-specific variants
+
+The common set of function names in the same "core" header makes it look
+like these are all needed for all platforms, but really only a small
+handful of functions are used by core code. Separating them makes that
+much easier to see.
+
+Sponsored-by: TrueNAS
+Reviewed-by: Brian Behlendorf <behlendorf1@llnl.gov>
+Signed-off-by: Rob Norris <rob.norris@truenas.com>
+Closes #18736
+
+Origin: upstream, https://github.com/openzfs/zfs/commit/8d90fbb2d9822382059d2c519ca3cd4eb07730aa
+Applied-Upstream: commit:8d90fbb2d9822382059d2c519ca3cd4eb07730aa
+Last-Update: 2026-12-24
+---
+diff --git a/include/os/freebsd/Makefile.am b/include/os/freebsd/Makefile.am
+index 8fb0b8c5a..60cf2cc5e 100644
+--- a/include/os/freebsd/Makefile.am
++++ b/include/os/freebsd/Makefile.am
+@@ -84,6 +84,7 @@ noinst_HEADERS = \
+ 	%D%/zfs/sys/freebsd_crypto.h \
+ 	%D%/zfs/sys/freebsd_event.h \
+ 	%D%/zfs/sys/vdev_os.h \
++	%D%/zfs/sys/zfs_acl_impl.h \
+ 	%D%/zfs/sys/zfs_bootenv_os.h \
+ 	%D%/zfs/sys/zfs_context_os.h \
+ 	%D%/zfs/sys/zfs_ctldir.h \
+diff --git a/include/os/freebsd/zfs/sys/zfs_acl_impl.h b/include/os/freebsd/zfs/sys/zfs_acl_impl.h
+new file mode 100644
+index 000000000..8bd11ea7c
+--- /dev/null
++++ b/include/os/freebsd/zfs/sys/zfs_acl_impl.h
+@@ -0,0 +1,59 @@
++// SPDX-License-Identifier: CDDL-1.0
++/*
++ * CDDL HEADER START
++ *
++ * The contents of this file are subject to the terms of the
++ * Common Development and Distribution License (the "License").
++ * You may not use this file except in compliance with the License.
++ *
++ * You can obtain a copy of the license at usr/src/OPENSOLARIS.LICENSE
++ * or https://opensource.org/licenses/CDDL-1.0.
++ * See the License for the specific language governing permissions
++ * and limitations under the License.
++ *
++ * When distributing Covered Code, include this CDDL HEADER in each
++ * file and include the License file at usr/src/OPENSOLARIS.LICENSE.
++ * If applicable, add the following below this CDDL HEADER, with the
++ * fields enclosed by brackets "[]" replaced with your own identifying
++ * information: Portions Copyright [yyyy] [name of copyright owner]
++ *
++ * CDDL HEADER END
++ */
++/*
++ * Copyright (c) 2005, 2010, Oracle and/or its affiliates. All rights reserved.
++ * Copyright (c) 2026, TrueNAS.
++ */
++
++#ifndef _ZFS_ACL_IMPL_H
++#define	_ZFS_ACL_IMPL_H
++
++#include <sys/zfs_acl.h>
++
++/*
++ * These functions are only called by FreeBSD platform-specific code. They have
++ * similar names and prototypes to other platforms because of their shared
++ * history, but are otherwise unrelated.
++ */
++
++int zfs_acl_ids_create(struct znode *, int, vattr_t *,
++    cred_t *, vsecattr_t *, zfs_acl_ids_t *, zidmap_t *);
++void zfs_acl_ids_free(zfs_acl_ids_t *);
++boolean_t zfs_acl_ids_overquota(struct zfsvfs *, zfs_acl_ids_t *, uint64_t);
++int zfs_fastaccesschk_execute(struct znode *, cred_t *);
++int zfs_zaccess_unix(void *, int, cred_t *);
++int zfs_acl_chmod_setattr(struct znode *, zfs_acl_t **, uint64_t);
++int zfs_zaccess_delete(struct znode *, struct znode *, cred_t *, zidmap_t *);
++int zfs_zaccess_rename(struct znode *, struct znode *,
++    struct znode *, struct znode *, cred_t *cr, zidmap_t *mnt_ns);
++void zfs_acl_free(zfs_acl_t *);
++int zfs_vsec_2_aclp(struct zfsvfs *, umode_t, vsecattr_t *, cred_t *,
++    struct zfs_fuid_info **, zfs_acl_t **);
++int zfs_aclset_common(struct znode *, zfs_acl_t *, cred_t *, dmu_tx_t *);
++int zfs_znode_acl_version(struct znode *);
++zfs_acl_t *zfs_acl_alloc(int);
++zfs_acl_node_t *zfs_acl_node_alloc(size_t);
++uint64_t zfs_mode_compute(uint64_t, zfs_acl_t *,
++    uint64_t *, uint64_t, uint64_t);
++int zfs_acl_chown_setattr(struct znode *);
++
++#endif
+diff --git a/include/os/freebsd/zfs/sys/zfs_znode_impl.h b/include/os/freebsd/zfs/sys/zfs_znode_impl.h
+index b29281875..af724c29b 100644
+--- a/include/os/freebsd/zfs/sys/zfs_znode_impl.h
++++ b/include/os/freebsd/zfs/sys/zfs_znode_impl.h
+@@ -37,7 +37,7 @@
+ #include <sys/zfs_sa.h>
+ #include <sys/zfs_stat.h>
+ #include <sys/zfs_rlock.h>
+-#include <sys/zfs_acl.h>
++#include <sys/zfs_acl_impl.h>
+ #include <sys/zil.h>
+ #include <sys/zfs_project.h>
+ #include <vm/vm_object.h>
+diff --git a/include/os/linux/Makefile.am b/include/os/linux/Makefile.am
+index 27e8fdf2c..63fc5e5d5 100644
+--- a/include/os/linux/Makefile.am
++++ b/include/os/linux/Makefile.am
+@@ -41,6 +41,7 @@ kernel_sys_HEADERS = \
+ 	%D%/zfs/sys/trace_zil.h \
+ 	%D%/zfs/sys/trace_zio.h \
+ 	%D%/zfs/sys/trace_zrlock.h \
++	%D%/zfs/sys/zfs_acl_impl.h \
+ 	%D%/zfs/sys/zfs_bootenv_os.h \
+ 	%D%/zfs/sys/zfs_context_os.h \
+ 	%D%/zfs/sys/zfs_ctldir.h \
+diff --git a/include/os/linux/zfs/sys/zfs_acl_impl.h b/include/os/linux/zfs/sys/zfs_acl_impl.h
+new file mode 100644
+index 000000000..6293c2b2f
+--- /dev/null
++++ b/include/os/linux/zfs/sys/zfs_acl_impl.h
+@@ -0,0 +1,59 @@
++// SPDX-License-Identifier: CDDL-1.0
++/*
++ * CDDL HEADER START
++ *
++ * The contents of this file are subject to the terms of the
++ * Common Development and Distribution License (the "License").
++ * You may not use this file except in compliance with the License.
++ *
++ * You can obtain a copy of the license at usr/src/OPENSOLARIS.LICENSE
++ * or https://opensource.org/licenses/CDDL-1.0.
++ * See the License for the specific language governing permissions
++ * and limitations under the License.
++ *
++ * When distributing Covered Code, include this CDDL HEADER in each
++ * file and include the License file at usr/src/OPENSOLARIS.LICENSE.
++ * If applicable, add the following below this CDDL HEADER, with the
++ * fields enclosed by brackets "[]" replaced with your own identifying
++ * information: Portions Copyright [yyyy] [name of copyright owner]
++ *
++ * CDDL HEADER END
++ */
++/*
++ * Copyright (c) 2005, 2010, Oracle and/or its affiliates. All rights reserved.
++ * Copyright (c) 2026, TrueNAS.
++ */
++
++#ifndef _ZFS_ACL_IMPL_H
++#define	_ZFS_ACL_IMPL_H
++
++#include <sys/zfs_acl.h>
++
++/*
++ * These functions are only called by Linux platform-specific code. They have
++ * similar names and prototypes to other platforms because of their shared
++ * history, but are otherwise unrelated.
++ */
++
++int zfs_acl_ids_create(struct znode *, int, vattr_t *,
++    cred_t *, vsecattr_t *, zfs_acl_ids_t *, zidmap_t *);
++void zfs_acl_ids_free(zfs_acl_ids_t *);
++boolean_t zfs_acl_ids_overquota(struct zfsvfs *, zfs_acl_ids_t *, uint64_t);
++int zfs_fastaccesschk_execute(struct znode *, cred_t *);
++int zfs_zaccess_unix(void *, int, cred_t *);
++int zfs_acl_chmod_setattr(struct znode *, zfs_acl_t **, uint64_t);
++int zfs_zaccess_delete(struct znode *, struct znode *, cred_t *, zidmap_t *);
++int zfs_zaccess_rename(struct znode *, struct znode *,
++    struct znode *, struct znode *, cred_t *cr, zidmap_t *mnt_ns);
++void zfs_acl_free(zfs_acl_t *);
++int zfs_vsec_2_aclp(struct zfsvfs *, umode_t, vsecattr_t *, cred_t *,
++    struct zfs_fuid_info **, zfs_acl_t **);
++int zfs_aclset_common(struct znode *, zfs_acl_t *, cred_t *, dmu_tx_t *);
++int zfs_znode_acl_version(struct znode *);
++zfs_acl_t *zfs_acl_alloc(int);
++zfs_acl_node_t *zfs_acl_node_alloc(size_t);
++uint64_t zfs_mode_compute(uint64_t, zfs_acl_t *,
++    uint64_t *, uint64_t, uint64_t);
++int zfs_acl_chown_setattr(struct znode *);
++
++#endif
+diff --git a/include/sys/zfs_acl.h b/include/sys/zfs_acl.h
+index a1654d755..bec1424cb 100644
+--- a/include/sys/zfs_acl.h
++++ b/include/sys/zfs_acl.h
+@@ -21,6 +21,7 @@
+  */
+ /*
+  * Copyright (c) 2005, 2010, Oracle and/or its affiliates. All rights reserved.
++ * Copyright (c) 2026, TrueNAS.
+  */
+ 
+ #ifndef	_SYS_FS_ZFS_ACL_H
+@@ -206,31 +207,14 @@ struct znode;
+ struct zfsvfs;
+ 
+ #ifdef _KERNEL
+-int zfs_acl_ids_create(struct znode *, int, vattr_t *,
+-    cred_t *, vsecattr_t *, zfs_acl_ids_t *, zidmap_t *);
+-void zfs_acl_ids_free(zfs_acl_ids_t *);
+-boolean_t zfs_acl_ids_overquota(struct zfsvfs *, zfs_acl_ids_t *, uint64_t);
++
++/* Platform-specific implementations called by core. */
+ int zfs_getacl(struct znode *, vsecattr_t *, boolean_t, cred_t *);
+ int zfs_setacl(struct znode *, vsecattr_t *, boolean_t, cred_t *);
+-void zfs_oldace_byteswap(ace_t *, int);
+-void zfs_ace_byteswap(void *, size_t, boolean_t);
+-extern int zfs_zaccess(struct znode *, int, int, boolean_t, cred_t *,
++int zfs_zaccess(struct znode *, int, int, boolean_t, cred_t *,
+     zidmap_t *);
+-int zfs_fastaccesschk_execute(struct znode *, cred_t *);
+-extern int zfs_zaccess_rwx(struct znode *, mode_t, int, cred_t *, zidmap_t *);
+-extern int zfs_zaccess_unix(void *, int, cred_t *);
+-int zfs_acl_chmod_setattr(struct znode *, zfs_acl_t **, uint64_t);
+-int zfs_zaccess_delete(struct znode *, struct znode *, cred_t *, zidmap_t *);
+-int zfs_zaccess_rename(struct znode *, struct znode *,
+-    struct znode *, struct znode *, cred_t *cr, zidmap_t *mnt_ns);
+-void zfs_acl_free(zfs_acl_t *);
+-int zfs_vsec_2_aclp(struct zfsvfs *, umode_t, vsecattr_t *, cred_t *,
+-    struct zfs_fuid_info **, zfs_acl_t **);
+-int zfs_aclset_common(struct znode *, zfs_acl_t *, cred_t *, dmu_tx_t *);
++int zfs_zaccess_rwx(struct znode *, mode_t, int, cred_t *, zidmap_t *);
+ uint64_t zfs_external_acl(struct znode *);
+-int zfs_znode_acl_version(struct znode *);
+-zfs_acl_t *zfs_acl_alloc(int);
+-zfs_acl_node_t *zfs_acl_node_alloc(size_t);
+ void zfs_acl_xform(struct znode *, zfs_acl_t *, cred_t *);
+ void zfs_acl_data_locator(void **, uint32_t *, uint32_t, boolean_t, void *);
+ uint64_t zfs_mode_compute(uint64_t, zfs_acl_t *,
+@@ -238,6 +222,10 @@ uint64_t zfs_mode_compute(uint64_t, zfs_acl_t *,
+ int zfs_acl_node_read(struct znode *, boolean_t, zfs_acl_t **, boolean_t);
+ int zfs_acl_chown_setattr(struct znode *);
+ 
++/* Shared core implementations. */
++void zfs_oldace_byteswap(ace_t *, int);
++void zfs_ace_byteswap(void *, size_t, boolean_t);
++
+ #endif
+ 
+ #ifdef	__cplusplus
+diff --git a/module/os/freebsd/spl/spl_acl.c b/module/os/freebsd/spl/spl_acl.c
+index 68159d626..10cbe90f6 100644
+--- a/module/os/freebsd/spl/spl_acl.c
++++ b/module/os/freebsd/spl/spl_acl.c
+@@ -30,7 +30,7 @@
+ #include <sys/types.h>
+ #include <sys/malloc.h>
+ #include <sys/errno.h>
+-#include <sys/zfs_acl.h>
++#include <sys/zfs_acl_impl.h>
+ #include <sys/acl.h>
+ 
+ struct zfs2bsd {
+diff --git a/module/os/freebsd/zfs/zfs_acl.c b/module/os/freebsd/zfs/zfs_acl.c
+index 1afebc03c..641f868f8 100644
+--- a/module/os/freebsd/zfs/zfs_acl.c
++++ b/module/os/freebsd/zfs/zfs_acl.c
+@@ -44,7 +44,7 @@
+ #include <sys/policy.h>
+ #include <sys/zfs_znode.h>
+ #include <sys/zfs_fuid.h>
+-#include <sys/zfs_acl.h>
++#include <sys/zfs_acl_impl.h>
+ #include <sys/zfs_dir.h>
+ #include <sys/zfs_quota.h>
+ #include <sys/zfs_vfsops.h>
+diff --git a/module/os/freebsd/zfs/zfs_dir.c b/module/os/freebsd/zfs/zfs_dir.c
+index 75ba2ea0c..e1eeb8322 100644
+--- a/module/os/freebsd/zfs/zfs_dir.c
++++ b/module/os/freebsd/zfs/zfs_dir.c
+@@ -48,7 +48,7 @@
+ #include <sys/callb.h>
+ #include <sys/smp.h>
+ #include <sys/zfs_dir.h>
+-#include <sys/zfs_acl.h>
++#include <sys/zfs_acl_impl.h>
+ #include <sys/fs/zfs.h>
+ #include <sys/zap.h>
+ #include <sys/dmu.h>
+diff --git a/module/os/freebsd/zfs/zfs_znode_os.c b/module/os/freebsd/zfs/zfs_znode_os.c
+index bb4bff3c0..28ea4ba23 100644
+--- a/module/os/freebsd/zfs/zfs_znode_os.c
++++ b/module/os/freebsd/zfs/zfs_znode_os.c
+@@ -46,7 +46,7 @@
+ #include <sys/unistd.h>
+ #include <sys/atomic.h>
+ #include <sys/zfs_dir.h>
+-#include <sys/zfs_acl.h>
++#include <sys/zfs_acl_impl.h>
+ #include <sys/zfs_ioctl.h>
+ #include <sys/zfs_rlock.h>
+ #include <sys/zfs_fuid.h>
+diff --git a/module/os/linux/zfs/zfs_acl.c b/module/os/linux/zfs/zfs_acl.c
+index 9a9e85a8f..8b1b4a0d7 100644
+--- a/module/os/linux/zfs/zfs_acl.c
++++ b/module/os/linux/zfs/zfs_acl.c
+@@ -42,7 +42,7 @@
+ #include <sys/policy.h>
+ #include <sys/zfs_znode.h>
+ #include <sys/zfs_fuid.h>
+-#include <sys/zfs_acl.h>
++#include <sys/zfs_acl_impl.h>
+ #include <sys/zfs_dir.h>
+ #include <sys/zfs_quota.h>
+ #include <sys/zfs_vfsops.h>
+diff --git a/module/os/linux/zfs/zfs_dir.c b/module/os/linux/zfs/zfs_dir.c
+index 7edea05f9..1ee0cf06a 100644
+--- a/module/os/linux/zfs/zfs_dir.c
++++ b/module/os/linux/zfs/zfs_dir.c
+@@ -43,7 +43,7 @@
+ #include <sys/random.h>
+ #include <sys/policy.h>
+ #include <sys/zfs_dir.h>
+-#include <sys/zfs_acl.h>
++#include <sys/zfs_acl_impl.h>
+ #include <sys/zfs_vnops.h>
+ #include <sys/fs/zfs.h>
+ #include <sys/zap.h>
+diff --git a/module/os/linux/zfs/zfs_vnops_os.c b/module/os/linux/zfs/zfs_vnops_os.c
+index 7e051acab..d772e7eaa 100644
+--- a/module/os/linux/zfs/zfs_vnops_os.c
++++ b/module/os/linux/zfs/zfs_vnops_os.c
+@@ -47,7 +47,7 @@
+ #include <sys/cmn_err.h>
+ #include <sys/errno.h>
+ #include <sys/zfs_dir.h>
+-#include <sys/zfs_acl.h>
++#include <sys/zfs_acl_impl.h>
+ #include <sys/zfs_ioctl.h>
+ #include <sys/fs/zfs.h>
+ #include <sys/dmu.h>
+diff --git a/module/os/linux/zfs/zfs_znode_os.c b/module/os/linux/zfs/zfs_znode_os.c
+index 9708b6096..dc9780b13 100644
+--- a/module/os/linux/zfs/zfs_znode_os.c
++++ b/module/os/linux/zfs/zfs_znode_os.c
+@@ -40,7 +40,7 @@
+ #include <sys/errno.h>
+ #include <sys/atomic.h>
+ #include <sys/zfs_dir.h>
+-#include <sys/zfs_acl.h>
++#include <sys/zfs_acl_impl.h>
+ #include <sys/zfs_ioctl.h>
+ #include <sys/zfs_rlock.h>
+ #include <sys/zfs_fuid.h>

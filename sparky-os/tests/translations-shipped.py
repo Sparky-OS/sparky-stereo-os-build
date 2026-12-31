@@ -147,7 +147,8 @@ SOURCES = {
     'plasma-workspace-order46b.po.patch': ('plasma-workspace', None),
     'powerdevil-order46b.po.patch': ('powerdevil', None),
     'stereo-create-order46c-catalogues.patch': ('stereo-create', None),
-    'variety-order46c-catalogues.patch': ('variety', 'variety'),
+    'variety-slideshow-catalogues.patch': ('variety', 'variety'),
+    'variety-stereo-wallpapers-catalogues.patch': ('variety', 'variety'),
     'vlc-order46c-catalogues.patch': ('vlc', 'vlc', 'usr/share/vlc-stereo/locale'),
     'wine-sbs-view-order46c-catalogues.patch': ('wine-sbs-view', 'wine-sbs-view'),
     'xscreensaver-order46c-catalogues.patch': ('xscreensaver', 'xscreensaver'),
@@ -158,7 +159,8 @@ SOURCES = {
 }
 
 
-_PO_TARGET = re.compile(r'^\+\+\+ b/(\S+\.po)\s*$')
+# diff -u writes a tab and the file's time after the name, git does not
+_PO_TARGET = re.compile(r'^\+\+\+ b/(\S+\.po)(?:\t.*)?\s*$')
 _LANGUAGE = r'[a-z]{2,3}(?:_[A-Z]{2})?'
 
 

@@ -58,10 +58,10 @@ apt-get update -qq
 headers=(); for k in "${kernels[@]}"; do headers+=("linux-headers-$k"); done
 apt-get install -y -qq --no-install-recommends "${headers[@]}" openssl kmod >/dev/null
 mkdir -p /etc/dkms/framework.conf.d /var/lib/throwaway-key
-openssl req -new -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=ORDER 354 throwaway DKMS key/" \
+openssl req -new -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=throwaway DKMS key/" \
 	-keyout /var/lib/throwaway-key/key.pem -outform DER -out /var/lib/throwaway-key/cert.der 2>/dev/null
 printf "mok_signing_key=\"/var/lib/throwaway-key/key.pem\"\nmok_certificate=\"/var/lib/throwaway-key/cert.der\"\n" \
-	>/etc/dkms/framework.conf.d/99-order354-throwaway.conf
+	>/etc/dkms/framework.conf.d/99-throwaway-key.conf
 # the lock first, as Hardware Setup installs it: then apt chooses NVIDIA packages under it
 apt-get install -y --no-install-recommends sparky-stereo-nvidia-legacy-580xx-driver-lock >/out/install-lock.log 2>&1
 apt-get install -y --no-install-recommends nvidia-legacy-580xx-kernel-dkms >/out/install-module.log 2>&1 || { tail -40 /out/install-module.log; exit 1; }

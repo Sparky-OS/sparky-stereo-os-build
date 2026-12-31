@@ -69,6 +69,12 @@ The files of ours in such a package (its control fields, a README, a changelog e
 A Debian source built through `lean.debhelper` (the dh route) gives its plans in `debian/sparky-lean-payload-preserve.json`, `{binary package: {installed pattern: reason}}`; a package the file names that the build does not make stops the build.
 Multi-Arch: same packages need it for a file every architecture ships (queue row 1119, December 2026): dpkg-stereo projects such a file on a machine with Debian's twin pair and records the authored original, and edition dpkg's shared-file check (`archives.c`, `tarobject_matches`) then wants that original from the second architecture of our build; shipped projected, the second architecture stops with "trying to overwrite shared". PipeWire's `pipewire.service`, `pw-jack`, `pw-v4l2` and `spa/utils/cleanup.h` are kept as authored that way since 1.6.12-1+stereo3d3+lc1.
 
+## A companion whose texts another companion shipped before
+
+When Debian moves files from one binary package to another (Blender 5.2's scripts, from `blender` to `blender-data`), their authored texts move from `blender-lc-hr` to `blender-data-lc-hr`.
+The source declares the relations of the new companion in `debian/sparky-lean-companion-relations.json`, `{binary package: {"Breaks": LINE, "Replaces": LINE}}` (Debian Policy 7.6); a package the build does not make, one that gets no companion, and any other field stop the build.
+Nothing depends on a companion, so an upgrade does not install the new one by itself: the source also keeps an empty package under the old name, `Section: oldlibs`, that depends on the new companion (`packages/blender/prepare.py`).
+
 ## Link and start gate (22 October)
 
 `check-debs` proves archive bytes and HR companions, not that the programs still run. On 22 October 2026 torcs 1.3.7+dfsg-5+stereo3d1+lc1 was published although torcs-bin stopped with `undefined symbol: XRRConfigCurrentConfiguration`: libtgfclient calls libXrandr without listing it, torcs-bin had kept libXrandr only because the libglut it was linked against still listed it, and the lc1 rebuild of libglut no longer did.

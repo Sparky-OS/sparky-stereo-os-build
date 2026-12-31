@@ -33,10 +33,7 @@ if hashlib.sha256(archive).hexdigest() != meta['upstream_tree_tar_sha256']:
 with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
     tar.extractall(source, filter='data')
 removed = []
-if project == 'libADLMIDI':
-    excluded = ['fm_banks', 'fm_banks_new', 'banks.ini', 'banks-no-grey.ini',
-                'src/inst_db.cpp', 'src/inst_db_no_grey.cpp', 'test.wopl']
-elif project == 'libOPNMIDI':
+if project == 'libOPNMIDI':
     excluded = ['fm_banks', 'utils/vlc_codec', 'utils/winmm_drv', 'utils/fmmidi_prog',
                 'src/chips/mamefm/fmopn_2608rom.h', 'src/chips/nuked_lle/fmopna_rom.h',
                 'src/chips/pmdwin/rhythmdata.c', 'src/chips/pmdwin/rhythmdata.h']
@@ -47,7 +44,7 @@ for path in excluded:
     if target.exists():
         removed.append(path)
         shutil.rmtree(target) if target.is_dir() else target.unlink()
-if project in ('libADLMIDI', 'libOPNMIDI'):
+if project == 'libOPNMIDI':
     for target in list(source.rglob('*')):
         if target.is_file() and target.suffix.lower() in ('.wopl', '.wopn', '.mid', '.midi', '.mus', '.imf'):
             removed.append(str(target.relative_to(source))); target.unlink()

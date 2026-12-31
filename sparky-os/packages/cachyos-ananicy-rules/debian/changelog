@@ -1,3 +1,11 @@
+cachyos-ananicy-rules (1.1.50-1+sparky1) unstable; urgency=medium
+
+  * New upstream version 1.1.50 (commit a781d2c5d962 of 2026-11-22), the one CachyOS packages (CachyOS-PKGBUILDS e8adef23bd31): rules for the KDE
+    Kwi terminal (Luracasmus) and for Hyprland (Kirill), and the DankMaterialShell rules renamed for Dux Shell (Marlon Kranz).
+  * dank-material-shell.rules moves to dux-shell.rules with a person's changes (dpkg's mv_conffile), as upstream renamed it.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Thu, 24 Dec 2026 12:00:00 -0300
+
 cachyos-ananicy-rules (1.1.49-1+sparky1) unstable; urgency=medium
 
   * The rules ananicy-cpp reads, CachyOS's collection (github.com/CachyOS/ananicy-rules, tag 1.1.49, commit 03ef03fbf7e8 of 2026-09-08), packaged

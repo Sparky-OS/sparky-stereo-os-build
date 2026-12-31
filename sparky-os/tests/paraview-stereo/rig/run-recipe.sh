@@ -1,5 +1,5 @@
 #!/bin/bash
-# usage: run-recipe.sh vtk9|paraview|jmol|stereo-matplotlib   -- host side: provenance (build-provenance.sh), then the
+# usage: run-recipe.sh paraview|stereo-matplotlib (vtk9 and jmol are built with packages/debian-successor)   -- host side: provenance (build-provenance.sh), then the
 # recipe's build.sh in a builder container, then the Lean Code release gate (check-debs) on the packages. The build tree
 # goes to $WORKROOT/NAME (default /mnt/games/k3d-temp/build/science-paraview-50f), with the temporary folder and the link
 # gate's scratch inside it (TMPDIR, SPARKY_LC_SCRATCH), so nothing large lands on the root disk; the logs go to the
@@ -8,7 +8,7 @@ set -euo pipefail
 S=/var/lib/sparky-lanes/science-paraview-50f; L=/K3D/partners/queue/science-paraview-edition-build-and-vtk-draw-buffer-50f
 export DOCKER_HOST=unix://$L/docker.sock
 BT=$L/src/sparky-stereo-os-build
-NAME=${1:?vtk9, paraview, jmol or stereo-matplotlib}
+NAME=${1:?paraview or stereo-matplotlib}
 IMAGE=${IMAGE:-sci50f-builder:1}
 WORKROOT=${WORKROOT:-/mnt/games/k3d-temp/build/science-paraview-50f}
 . $BT/sparky-os/repo/build-provenance.sh
@@ -18,9 +18,7 @@ W=$WORKROOT/$NAME; O=$S/build/out-$NAME; G=$S/build/gate-$NAME
 mkdir -p "$W" "$O" "$G"; printf '%s\n' ${SIBLINGS:-} > "$O/siblings.txt"; sed -i '/^$/d' "$O/siblings.txt"
 grep -qx "$WORKROOT" $L/.artifacts || echo "$WORKROOT" >> $L/.artifacts
 case $NAME in
-  vtk9) cmd="bash /tree/sparky-os/packages/vtk9/build.sh /dsc/vtk9_9.6.2+ds-3.dsc /work/pkg" ;;
   paraview) cmd="bash /tree/sparky-os/packages/paraview/build.sh /dsc/paraview_6.1.1+dfsg1-3.dsc /work/pkg" ;;
-  jmol) cmd="bash /tree/sparky-os/packages/jmol/build.sh /jmolsrc/jmol_16.3.55+dfsg-1.dsc /work/pkg" ;;
   stereo-matplotlib) cmd="OUT=/work/pkg bash /tree/sparky-os/packages/stereo-matplotlib/build.sh" ;;
   *) cmd="bash /tree/sparky-os/packages/$NAME/build.sh ${RECIPE_ARGS:-} /work/pkg" ;;
 esac

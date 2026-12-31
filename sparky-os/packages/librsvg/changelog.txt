@@ -1,0 +1,13 @@
+librsvg (2.63.5-1+stereo3d1) unstable; urgency=medium
+
+  * Sparky Stereo OS: librsvg reads every CSS colour and draws it at more
+    than 8 bits (stereo3d-css-colour-precision.patch), on Debian's 2.63.5:
+    the whole <color> grammar of CSS Color 4, CSS Color 5 and CSS Color HDR
+    is parsed (rsvg/src/css_color.rs), each colour stays in its own space in
+    double precision, and solid colours and gradient stops reach cairo as
+    doubles, gamut mapped into sRGB as CSS Color 4 section 14.2 says when
+    they are outside it, which is logged.
+  * Not supported, and said in the parse error: currentcolor inside a colour
+    function, the system colours and custom colour spaces.
+  * The color-scheme property stands beside image-orientation, which librsvg
+    2.63.5 added to the same table.

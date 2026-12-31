@@ -1,0 +1,62 @@
+Description: ac/surface: Add workaround to hide modifiers with bit 31 set
+ Chromium crashes when bit 31 is set on a DRM format modifier.
+ Add a workaround to hide modifiers with bit 31 set.
+ .
+ Use of this bit is as follows:
+ GFX6-8: bit 31 is part of the 32:31 NUM_BANKS field.
+ GFX9: bit 31 is part of the 32:30 RB field.
+ GFX10+: bit 31 is part of the RB field, but unused.
+ .
+ In practice this is mostly relevant to GFX6-8 where some
+ DRM format modifiers that have macrotiling will not be
+ exposed to Chromium, specifically when NUM_BANKS value
+ is 1 (meaning 4 banks) or 3 (meaning 16 banks). Sadly,
+ all GFX6-8 GPUs have some macrotiling modes which use
+ one of these. On these GPUs, Chromium will only use
+ microtiled modes, which will result in a slight perf
+ loss, but at least it won't crash.
+ .
+ A fix has been already submitted to Chromium upstream:
+ https://chromium-review.googlesource.com/c/chromium/src/+/8847181
+ .
+ However, there are still a lot of applications that depend
+ on older versions of Chromium (including all applications
+ that use Electron or CEF) and these applications will
+ crash without a workaround, until they are upgraded to a
+ new enough version of Chromium.
+ .
+ I suggest to keep this workaround for at least a year
+ and then let's revisit if it's still needed.
+Author: Timur Kristóf <timur.kristof@gmail.com>
+Origin: upstream, https://gitlab.freedesktop.org/mesa/mesa/-/commit/4ce56c06d2035d6b2459e4bb13f086be7ce96f40
+Bug: https://gitlab.freedesktop.org/mesa/mesa/-/work_items/16942
+Reviewed-by: Pierre-Eric Pelloux-Prayer <pierre-eric.pelloux-prayer@amd.com>
+Applied-Upstream: main, not yet in a release
+---
+diff --git a/src/amd/common/ac_surface.c b/src/amd/common/ac_surface.c
+index a9494fb..6a8dfba 100644
+--- a/src/amd/common/ac_surface.c
++++ b/src/amd/common/ac_surface.c
+@@ -608,6 +608,10 @@ bool ac_is_modifier_supported(const struct radeon_info *info,
+    if (modifier == DRM_FORMAT_MOD_LINEAR)
+       return true;
+ 
++   /* Apply workaround to hide modifiers with bit 31 set. */
++   if (options->wa_hide_bit31 && (modifier & BITFIELD64_BIT(31)))
++      return false;
++
+    /* Tiling doesn't work with the 422 (SUBSAMPLED) formats. */
+    if (util_format_is_subsampled_422(format))
+       return false;
+diff --git a/src/amd/common/ac_surface.h b/src/amd/common/ac_surface.h
+index 9fe9e59..6d60dcb 100644
+--- a/src/amd/common/ac_surface.h
++++ b/src/amd/common/ac_surface.h
+@@ -503,6 +503,7 @@ bool ac_surface_override_offset_stride(const struct radeon_info *info, struct ra
+ struct ac_modifier_options {
+ 	bool dcc; /* Whether to allow DCC. */
+ 	bool dcc_retile; /* Whether to allow use of a DCC retile map. */
++	bool wa_hide_bit31; /* Whether to apply workaround to hide modifiers with bit 31 set. */
+ };
+ 
+ bool ac_is_modifier_supported(const struct radeon_info *info,

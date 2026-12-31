@@ -1,0 +1,13 @@
+libheif (1.23.7-2+stereo3d2) unstable; urgency=medium
+
+  * Sparky Stereo OS: no change to the program: built again from the edition's
+    published packaging tree, which its build record names.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Fri, 25 Dec 2026 11:44:01 +0000
+
+libheif (1.23.7-2+stereo3d1) unstable; urgency=medium
+
+  * Sparky Stereo OS: libheif's entity group API gives the pictures of a
+    "stem" group too, the left eye, the right eye and the optional
+    monoscopic fallback in that order (ISO/IEC 23008-12:2025 Amendment 1,
+    6.8.11), beside the "ster" pair it knows; on Debian's 1.23.7.

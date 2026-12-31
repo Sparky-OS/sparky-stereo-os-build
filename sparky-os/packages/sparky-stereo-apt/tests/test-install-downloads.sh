@@ -90,14 +90,15 @@ reindex
 
 echo "== the declaration in the index"
 sh=$(apt-cache show flightgear-data-installer)
-check "apt-cache show flightgear-data-installer carries Sparky-Install-Download-Size: 1883333376" has "$sh" "^Sparky-Install-Download-Size: 1883333376"
-check "... and the source, an https address" has "$sh" "^Sparky-Install-Download-Source: https://sourceforge.net/projects/flightgear/files/release-2024.1/FlightGear-2024.1.5-data.txz/download"
-check "the Packages index line is there for apt's own tools (grep of the index)" grep -q "^Sparky-Install-Download-Size: 1883333376" /repo/Packages
+check "apt-cache show flightgear-data-installer carries Sparky-Install-Download-Size: 1886126136" has "$sh" "^Sparky-Install-Download-Size: 1886126136"
+check "... and the source, an https address" has "$sh" "^Sparky-Install-Download-Source: https://sourceforge.net/projects/flightgear/files/release-2024.1/FlightGear-2024.1.8-data.txz/download"
+check "the Packages index line is there for apt's own tools (grep of the index)" grep -q "^Sparky-Install-Download-Size: 1886126136" /repo/Packages
 
 nm_start
 run_apt() { # answer cmd...
 	local ans=$1; shift
-	python3 /h/pty-answer.py "$ans" "$@" 2>&1
+	# the checks below quote this output in single quotes, so an apostrophe that apt prints becomes a space
+	python3 /h/pty-answer.py "$ans" "$@" 2>&1 | tr "'" ' '
 }
 installed() { dpkg-query -W -f='${db:Status-Status}' "$1" 2>/dev/null; }
 
@@ -150,7 +151,7 @@ check "metered, a package without a declaration: nothing extra" bash -c "! grep 
 apt-get -y -qq purge data-pkg plain-pkg >/dev/null 2>&1
 
 echo "== -y: no question; the notice says so; and an install of only the named package: apt asks nothing, the notice says so"
-out=$(apt-get -y install data-pkg 2>&1)
+out=$(apt-get -y install data-pkg 2>&1 | tr "'" ' ')
 echo "$out" | grep -A3 -i "metered" | head -n 6
 check "-y, metered: the notice is printed and says no question is asked here" bash -c "grep -q 'data-pkg: 117.7 MiB' <<<'$out' && grep -q 'No question is asked here' <<<'$out'"
 check "-y: the install went on" test "$(installed data-pkg)" = installed
@@ -161,12 +162,12 @@ apt-get -y -qq remove solo-pkg >/dev/null 2>&1
 
 echo "== a package that holds its download on a metered connection"
 metered 1
-out=$(apt-get -y install held-pkg 2>&1)
+out=$(apt-get -y install held-pkg 2>&1 | tr "'" ' ')
 echo "$out" | grep -A4 -i "metered" | head -n 6
 check "-y, metered, a holding package: it is said to download nothing here, with its size" bash -c "grep -q 'these packages download nothing while they are installed' <<<'$out' && grep -q 'held-pkg: 37.2 MiB from https://example.org/held.onnx' <<<'$out'"
 check "... and the closing sentence says nothing is downloaded, not that the download starts" bash -c "grep -q 'Nothing is downloaded during this installation' <<<'$out' && ! grep -q 'the download starts when the package is set up' <<<'$out' && ! grep -q 'These packages download more data' <<<'$out'"
 apt-get -y -qq remove held-pkg >/dev/null 2>&1
-out=$(apt-get -y install held-pkg data-pkg 2>&1)
+out=$(apt-get -y install held-pkg data-pkg 2>&1 | tr "'" ' ')
 check "-y, metered, one that holds beside one that downloads: each under its own sentence, and the download sentence for the other" bash -c "grep -q 'These packages download more data' <<<'$out' && grep -q 'data-pkg: 117.7 MiB' <<<'$out' && grep -q 'these packages download nothing while they are installed' <<<'$out' && grep -q 'held-pkg: 37.2 MiB' <<<'$out' && grep -q 'the download starts when the package is set up' <<<'$out'"
 apt-get -y -qq purge held-pkg data-pkg plain-pkg >/dev/null 2>&1
 metered 2; out=$(run_apt n apt-get install held-pkg)
@@ -190,7 +191,7 @@ j=$(/usr/lib/sparky-stereo-apt/install-downloads check --json flightgear-data-in
 check "check --json, metered: FlightGear's downloader is not held and keeps its sentences" python3 -c "
 import json,sys
 d=json.loads(sys.argv[1]); x=d['downloads'][0]
-assert d['announce'] and x['held'] is False and 'metered' not in x and d['text'][-2].startswith('  flightgear-data-installer: 1.75 GiB') and 'download more data' in ' '.join(d['text']) and 'download nothing' not in ' '.join(d['text']), d
+assert d['announce'] and x['held'] is False and 'metered' not in x and d['text'][-2].startswith('  flightgear-data-installer: 1.76 GiB') and 'download more data' in ' '.join(d['text']) and 'download nothing' not in ' '.join(d['text']), d
 " "$j"
 python3 - <<'PY' && ok "a front end that leaves the field out of its own list (Stereo APTus' entry action) gets the hold from what the reader read" || bad "the reader's record of the declarations"
 import sys
@@ -258,10 +259,10 @@ apt-get -y -qq purge data-pkg plain-pkg >/dev/null 2>&1
 echo "== the reader's own command (what Stereo APTus uses) and the languages"
 metered 1
 j=$(/usr/lib/sparky-stereo-apt/install-downloads check --json flightgear-data-installer)
-check "check --json: the downloader's 1.75 GiB and its source, announce true" python3 -c "
+check "check --json: the downloader's 1.76 GiB and its source, announce true" python3 -c "
 import json,sys
 d=json.loads(sys.argv[1]); x=d['downloads'][0]
-assert d['announce'] and d['state']=='yes' and x['package']=='flightgear-data-installer' and x['size']==1883333376 and x['size_text']=='1.75 GiB' and x['source'].startswith('https://sourceforge.net/')
+assert d['announce'] and d['state']=='yes' and x['package']=='flightgear-data-installer' and x['size']==1886126136 and x['size_text']=='1.76 GiB' and x['source'].startswith('https://sourceforge.net/')
 " "$j"
 metered 2
 j=$(/usr/lib/sparky-stereo-apt/install-downloads check --json flightgear-data-installer)
@@ -292,7 +293,7 @@ sys.path.insert(0, '/usr/lib/sparky-stereo-apt')
 import sparky_install_downloads as r
 found, cache = r.declaring()
 assert found['data-pkg'] == {'size': 123456789, 'source': 'https://example.org/data-1.bin', 'version': '3'} or found['data-pkg']['size'] in (123456789, 234567890), found['data-pkg']
-assert found['flightgear-data-installer']['size'] == 1883333376, found
+assert found['flightgear-data-installer']['size'] == 1886126136, found
 assert isinstance(found['bad-pkg'], ValueError) and isinstance(found['half-pkg'], ValueError), found
 assert 'plain-pkg' not in found
 reach = r.dependants(cache, ['data-pkg'])

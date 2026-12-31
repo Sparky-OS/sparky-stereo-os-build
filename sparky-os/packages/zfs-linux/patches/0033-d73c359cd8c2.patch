@@ -1,0 +1,293 @@
+From: Rob Norris <rob.norris@truenas.com>
+Date: Wed, 14 Oct 2026 12:58:47 +1100
+Subject: Linux: handle const mnt_idmap in VFS callbacks
+
+In our generated VFS callback trampolines, we need to correctly name the
+time (const or not) in the prototype, or we'll fail to compile. So, when
+we detect mnt_idmap in use, also check if its the const version, and if
+so, include a const qualifier in our generated functions.
+
+We also need to check for const mnt_idmap in some callback prototype
+checks, otherwise those checks will fail to compile, which we'll
+interpret as a missing or older prototype, and we'll end up generating
+the wrong thing there too. Ideally, we would propagate the result of the
+above configure check into subsequents checks, but this is awkward to do
+with concurrent checks, and there's only a handful of them so we just
+repeate them.
+
+Sponsored-by: TrueNAS
+Reviewed-by: Brian Behlendorf <behlendorf1@llnl.gov>
+Reviewed-by: Tony Hutter <hutter2@llnl.gov>
+Signed-off-by: Rob Norris <rob.norris@truenas.com>
+Closes #19507
+
+Origin: upstream, https://github.com/openzfs/zfs/commit/d73c359cd8c265a44121305aea9367ea00a41cbb
+Applied-Upstream: commit:d73c359cd8c265a44121305aea9367ea00a41cbb
+Last-Update: 2026-12-24
+---
+diff --git a/config/kernel-acl.m4 b/config/kernel-acl.m4
+index 961d7a420..14b2e1a69 100644
+--- a/config/kernel-acl.m4
++++ b/config/kernel-acl.m4
+@@ -129,6 +129,10 @@ dnl #
+ dnl # 6.3 API change,
+ dnl # set_acl() first parameter changed to struct mnt_idmap *
+ dnl #
++dnl # 7.4 API change,
++dnl # mnt_idmap is passed to inode ops as const, so we need a second check
++dnl # with a const prototype.
++dnl #
+ AC_DEFUN([ZFS_AC_KERNEL_SRC_INODE_OPERATIONS_SET_ACL], [
+ 	ZFS_LINUX_TEST_SRC([inode_operations_set_acl_mntidmap_dentry], [
+ 		#include <linux/fs.h>
+@@ -142,6 +146,18 @@ AC_DEFUN([ZFS_AC_KERNEL_SRC_INODE_OPERATIONS_SET_ACL], [
+ 			.set_acl = set_acl_fn,
+ 		};
+ 	],[])
++	ZFS_LINUX_TEST_SRC([inode_operations_set_acl_mntidmap_dentry_const], [
++		#include <linux/fs.h>
++
++		static int set_acl_fn(const struct mnt_idmap *idmap,
++		    struct dentry *dent, struct posix_acl *acl,
++		    int type) { return 0; }
++
++		static const struct inode_operations
++		    iops __attribute__ ((unused)) = {
++			.set_acl = set_acl_fn,
++		};
++	],[])
+ 	ZFS_LINUX_TEST_SRC([inode_operations_set_acl_userns_dentry], [
+ 		#include <linux/fs.h>
+ 
+@@ -170,7 +186,12 @@ AC_DEFUN([ZFS_AC_KERNEL_SRC_INODE_OPERATIONS_SET_ACL], [
+ 
+ AC_DEFUN([ZFS_AC_KERNEL_INODE_OPERATIONS_SET_ACL], [
+ 	AC_MSG_CHECKING([whether iops->set_acl() takes struct dentry])
+-	ZFS_LINUX_TEST_RESULT([inode_operations_set_acl_mntidmap_dentry], [
++	_result=no
++	ZFS_LINUX_TEST_RESULT([inode_operations_set_acl_mntidmap_dentry],
++	    [_result=yes])
++	ZFS_LINUX_TEST_RESULT([inode_operations_set_acl_mntidmap_dentry_const],
++	    [_result=yes])
++	AS_IF([test "x$_result" = "xyes"], [
+ 		AC_MSG_RESULT(yes)
+ 		AC_DEFINE(HAVE_SET_ACL_DENTRY, 1,
+ 		    [iops->set_acl() takes struct dentry])
+diff --git a/config/kernel-idmap.m4 b/config/kernel-idmap.m4
+index fd71fdb5d..eb089415e 100644
+--- a/config/kernel-idmap.m4
++++ b/config/kernel-idmap.m4
+@@ -1,5 +1,19 @@
+ dnl # SPDX-License-Identifier: CDDL-1.0
+ AC_DEFUN([ZFS_AC_KERNEL_SRC_IDMAP], [
++	dnl #
++	dnl # 7.4 API change
++	dnl # The first arg is changed to const struct mnt_idmap *
++	dnl #
++	ZFS_LINUX_TEST_SRC([generic_permission_idmap_mntidmap_const], [
++		#include <linux/fs.h>
++	], [
++		const struct mnt_idmap *idmap = NULL;
++		struct inode *inode = NULL;
++		int mask = 0;
++		int ret = generic_permission(idmap, inode, mask);
++		(void) ret;
++	])
++
+ 	dnl #
+ 	dnl # 6.3 API change
+ 	dnl # The first arg is changed to struct mnt_idmap *
+@@ -47,6 +61,11 @@ AC_DEFUN([ZFS_AC_KERNEL_IDMAP], [
+ 		AC_MSG_RESULT([mnt_idmap])
+ 		AC_DEFINE(HAVE_IDMAP_MNTIDMAP, 1,
+ 		    [id mapping mechanism is mnt_idmap])
++		ZFS_LINUX_TEST_RESULT([generic_permission_idmap_mntidmap_const], [
++			AC_MSG_RESULT([const mnt_idmap])
++			AC_DEFINE(HAVE_IDMAP_MNTIDMAP_CONST, 1,
++			    [id mapping mechanism is const mnt_idmap])
++		])
+ 	],[
+ 		ZFS_LINUX_TEST_RESULT([generic_permission_idmap_userns], [
+ 			AC_MSG_RESULT([user_namespace])
+diff --git a/config/kernel-inode-create.m4 b/config/kernel-inode-create.m4
+index e0ab35587..188710d57 100644
+--- a/config/kernel-inode-create.m4
++++ b/config/kernel-inode-create.m4
+@@ -6,6 +6,11 @@ dnl # inode_operations->create drops flag arg. We test for the mnt_idmap
+ dnl # version without the flag arg, to avoid have to test for all the
+ dnl # idmap/userns variants back to before 5.12 (see kernel-idmap.m4).
+ dnl #
++dnl # 7.4 API change.
++dnl #
++dnl # mnt_idmap is passed to inode ops as const, so we need a second check
++dnl # with a const prototype.
++dnl #
+ AC_DEFUN([ZFS_AC_KERNEL_SRC_IOPS_CREATE_NO_FLAG], [
+ 	ZFS_LINUX_TEST_SRC([iops_create_no_flag], [
+ 		#include <linux/fs.h>
+@@ -19,11 +24,26 @@ AC_DEFUN([ZFS_AC_KERNEL_SRC_IOPS_CREATE_NO_FLAG], [
+ 			.create = test_iops_create
+ 		};
+ 	],[])
++	ZFS_LINUX_TEST_SRC([iops_create_no_flag_const], [
++		#include <linux/fs.h>
++
++		static int test_iops_create(const struct mnt_idmap *idmap,
++		    struct inode *inode, struct dentry *dentry,
++		    umode_t mode) { return 0; }
++
++		static const struct inode_operations test_iops
++		    __attribute__ ((unused)) = {
++			.create = test_iops_create
++		};
++	],[])
+ ])
+ 
+ AC_DEFUN([ZFS_AC_KERNEL_IOPS_CREATE_NO_FLAG], [
+ 	AC_MSG_CHECKING([whether iops->create() takes a flag arg])
+-	ZFS_LINUX_TEST_RESULT([iops_create_no_flag], [
++	_result=no
++	ZFS_LINUX_TEST_RESULT([iops_create_no_flag], [_result=yes])
++	ZFS_LINUX_TEST_RESULT([iops_create_no_flag_const], [_result=yes])
++	AS_IF([test "x$_result" = "xyes"], [
+ 		AC_MSG_RESULT(no)
+ 		AC_DEFINE(HAVE_IOPS_CREATE_NO_FLAG_ARG, 1,
+ 		    [iops->create() does not take a flag arg])
+diff --git a/config/kernel-mkdir.m4 b/config/kernel-mkdir.m4
+index 3f4eddc42..53aee43ee 100644
+--- a/config/kernel-mkdir.m4
++++ b/config/kernel-mkdir.m4
+@@ -3,6 +3,10 @@ AC_DEFUN([ZFS_AC_KERNEL_SRC_MKDIR], [
+ 	dnl #
+ 	dnl # 6.15 API change
+ 	dnl # mkdir() returns struct dentry *
++	dnl
++	dnl # 7.4 API change
++	dnl # mnt_idmap is passed to inode ops as const, so we need a second
++	dnl # check with a const prototype.
+ 	dnl #
+ 	ZFS_LINUX_TEST_SRC([mkdir_return_dentry_return], [
+ 		#include <linux/fs.h>
+@@ -15,6 +19,17 @@ AC_DEFUN([ZFS_AC_KERNEL_SRC_MKDIR], [
+ 			.mkdir = mkdir,
+ 		};
+ 	],[])
++	ZFS_LINUX_TEST_SRC([mkdir_return_dentry_return_const], [
++		#include <linux/fs.h>
++
++		static struct dentry *mkdir(const struct mnt_idmap *idmap,
++			struct inode *inode, struct dentry *dentry,
++			umode_t umode) { return dentry; }
++		static const struct inode_operations
++		    iops __attribute__ ((unused)) = {
++			.mkdir = mkdir,
++		};
++	],[])
+ ])
+ 
+ AC_DEFUN([ZFS_AC_KERNEL_MKDIR], [
+@@ -23,7 +38,10 @@ AC_DEFUN([ZFS_AC_KERNEL_MKDIR], [
+ 	dnl # mkdir() returns struct dentry *
+ 	dnl #
+ 	AC_MSG_CHECKING([whether iops->mkdir() returns struct dentry*])
+-	ZFS_LINUX_TEST_RESULT([mkdir_return_dentry_return], [
++	_result=no
++	ZFS_LINUX_TEST_RESULT([mkdir_return_dentry_return], [_result=yes])
++	ZFS_LINUX_TEST_RESULT([mkdir_return_dentry_return_const], [_result=yes])
++	AS_IF([test "x$_result" = "xyes"], [
+ 		AC_MSG_RESULT(yes)
+ 		AC_DEFINE(HAVE_MKDIR_DENTRY_RETURN, 1,
+ 		    [iops->mkdir() returns struct dentry*])
+diff --git a/config/kernel-tmpfile.m4 b/config/kernel-tmpfile.m4
+index 43b77f48e..cc0b9f979 100644
+--- a/config/kernel-tmpfile.m4
++++ b/config/kernel-tmpfile.m4
+@@ -6,6 +6,9 @@ dnl # both for the struct file even though HAVE_IDMAP_MNTIDMAP implies
+ dnl # HAVE_TMPFILE_FILE, because HAVE_TMPFILE_FILE is used away from idmap
+ dnl # and so that would be confusing.
+ dnl #
++dnl # 7.4, mnt_idmap is passed to inode ops as const, so we need a second check
++dnl # with a const prototype.
++dnl #
+ AC_DEFUN([ZFS_AC_KERNEL_SRC_TMPFILE], [
+ 	ZFS_LINUX_TEST_SRC([inode_operations_tmpfile_mntidmap_file], [
+ 		#include <linux/fs.h>
+@@ -17,6 +20,16 @@ AC_DEFUN([ZFS_AC_KERNEL_SRC_TMPFILE], [
+ 			.tmpfile = tmpfile,
+ 		};
+ 	],[])
++	ZFS_LINUX_TEST_SRC([inode_operations_tmpfile_mntidmap_file_const], [
++		#include <linux/fs.h>
++		static int tmpfile(const struct mnt_idmap *idmap,
++		    struct inode *inode, struct file *file,
++		    umode_t mode) { return 0; }
++		static struct inode_operations
++		    iops __attribute__ ((unused)) = {
++			.tmpfile = tmpfile,
++		};
++	],[])
+ 
+ 	dnl # 6.1 API change
+ 	dnl # use struct file instead of struct dentry
+@@ -35,7 +48,12 @@ AC_DEFUN([ZFS_AC_KERNEL_SRC_TMPFILE], [
+ 
+ AC_DEFUN([ZFS_AC_KERNEL_TMPFILE], [
+ 	AC_MSG_CHECKING([whether i_op->tmpfile() takes struct file])
+-	ZFS_LINUX_TEST_RESULT([inode_operations_tmpfile_mntidmap_file], [
++	_result=no
++	ZFS_LINUX_TEST_RESULT([inode_operations_tmpfile_mntidmap_file],
++	    [_result=yes])
++	ZFS_LINUX_TEST_RESULT([inode_operations_tmpfile_mntidmap_file_const],
++	    [_result=yes])
++	AS_IF([test "x$_result" = "xyes"], [
+ 		AC_MSG_RESULT(yes)
+ 		AC_DEFINE(HAVE_TMPFILE_FILE, 1,
+ 		    [i_op->tmpfile() uses takes struct file])
+diff --git a/include/os/linux/kernel/linux/idmap_compat.h b/include/os/linux/kernel/linux/idmap_compat.h
+index 15f152992..98a495a09 100644
+--- a/include/os/linux/kernel/linux/idmap_compat.h
++++ b/include/os/linux/kernel/linux/idmap_compat.h
+@@ -65,6 +65,11 @@
+  */
+ #ifdef HAVE_IDMAP_MNTIDMAP
+ typedef struct mnt_idmap	zidmap_t;
++#ifdef HAVE_IDMAP_MNTIDMAP_CONST
++#define	MNTIDMAP_CONST	const
++#else
++#define	MNTIDMAP_CONST
++#endif
+ #else
+ typedef struct user_namespace	zidmap_t;
+ #endif
+@@ -126,7 +131,8 @@ extern zidmap_t *zfs_init_idmap;
+ /* Define the appropriate wrapper by the configure checks. */
+ #if defined(HAVE_IDMAP_MNTIDMAP)
+ #define	_ZPL_IDMAP_IOP_WRAPPER(rty, fn, n, ...)				\
+-static rty fn(struct mnt_idmap *idmap, __ZPL_ARGS_##n(__VA_ARGS__))	\
++static rty fn(MNTIDMAP_CONST struct mnt_idmap *idmap,			\
++    __ZPL_ARGS_##n(__VA_ARGS__))	\
+ {									\
+ 	return (__##fn(idmap, __ZPL_ARGNAMES_##n(__VA_ARGS__)));	\
+ }
+diff --git a/include/os/linux/kernel/linux/xattr_compat.h b/include/os/linux/kernel/linux/xattr_compat.h
+index ccc605160..be125156b 100644
+--- a/include/os/linux/kernel/linux/xattr_compat.h
++++ b/include/os/linux/kernel/linux/xattr_compat.h
+@@ -28,6 +28,7 @@
+ #define	_ZFS_XATTR_H
+ 
+ #include <linux/posix_acl_xattr.h>
++#include <linux/idmap_compat.h>
+ 
+ /*
+  * 2.6.35 API change,
+@@ -74,7 +75,8 @@ fn(const struct xattr_handler *handler, struct dentry *dentry,		\
+ #if defined(HAVE_IDMAP_MNTIDMAP)
+ #define	ZPL_XATTR_SET_WRAPPER(fn)					\
+ static int								\
+-fn(const struct xattr_handler *handler, struct mnt_idmap *user_ns,	\
++fn(const struct xattr_handler *handler,					\
++    MNTIDMAP_CONST struct mnt_idmap *user_ns,				\
+     struct dentry *dentry, struct inode *inode, const char *name,	\
+     const void *buffer, size_t size, int flags)	\
+ {									\

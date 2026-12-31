@@ -164,7 +164,9 @@ def entries(root):
 
 
 RETIRED = 'retired_stereo_imports'
-RETIRED_SYMBOL = re.compile(r'[A-Za-z0-9_.$@]*stereo[A-Za-z0-9_.$@]*', re.I)
+# a symbol, alone or as `nm -D` prints a versioned import (symbol@version; Mesa's libgallium version is the package's
+# file name, libgallium-26.2.8-2+stereo3d1+lc1.so), mentioning stereo in its name or its version
+RETIRED_SYMBOL = re.compile(r'(?=.*stereo)[A-Za-z0-9_.$]+(?:@@?[A-Za-z0-9_.$+-]+)?', re.I)
 
 
 def retired_imports(value):
@@ -315,6 +317,22 @@ def preservation(plan):
     return plan
 
 
+COMPANION_FIELDS = ('Breaks', 'Replaces')
+
+
+def companion_relations(relations):
+    """The relations a source declares for a generated companion, {field: relations}: a companion whose authored texts another
+    package's companion shipped before (the files moved between two packages of one source) breaks and replaces that one
+    (Debian Policy 7.6)."""
+    if relations is None:
+        return {}
+    if not isinstance(relations, dict) or not relations or not all(
+            field in COMPANION_FIELDS and isinstance(value, str) and value.strip() and '\n' not in value
+            for field, value in relations.items()):
+        raise Invalid('the relations of an HR companion map ' + ' and '.join(COMPANION_FIELDS) + ' to one line each')
+    return relations
+
+
 def _project_payload(item):
     real, path, name = item
     data = real.read_bytes()
@@ -344,7 +362,7 @@ def _left(real, row, plan, readers, documentation):
     return readers.get(path)
 
 
-def prepare(root, hr_root=None, *, documentation=False, preserve=None, retired=None):
+def prepare(root, hr_root=None, *, documentation=False, preserve=None, retired=None, companion=None):
     """Final staging step, before md5sums/dpkg-deb. Never run against an installed root.
 
     Failure leaves an unmarked disposable staging tree. Rebuild the staging tree to retry.
@@ -353,7 +371,9 @@ def prepare(root, hr_root=None, *, documentation=False, preserve=None, retired=N
     retired: the stereo imports the source declares it stopped calling on purpose ({symbol: reason}, retired_imports):
     they go into the manifest, which the control marker binds, so the link gate of the build and the publisher's
     read one and the same record from the archive itself.
+    companion: the relations of the companion this package gets (companion_relations); refused when it gets none.
     """
+    relations = companion_relations(companion)
     root = Path(root).resolve()
     fields = control(root)
     p, v, a = identity(fields)
@@ -403,6 +423,8 @@ def prepare(root, hr_root=None, *, documentation=False, preserve=None, retired=N
     if not documentation:
         print(f'Payload Lean Code: {p}: {len(originals)}/{len(items)} files projected in {time.monotonic() - started:.0f} s '
               f'on {parallel.processors()} processors')
+    if relations and not originals:
+        raise Invalid(f'{p}: relations for an HR companion, and no file of the package has one')
     if originals:
         (hr / 'DEBIAN').mkdir(parents=True)
         for sha, packed in originals:
@@ -419,6 +441,8 @@ def prepare(root, hr_root=None, *, documentation=False, preserve=None, retired=N
         for key in ('homepage', 'bugs'):
             if key in fields:
                 set_fields(hr / 'DEBIAN/control', {key.title(): fields[key]})
+        for key, value in relations.items():
+            set_fields(hr / 'DEBIAN/control', {key: value})
         # an apt architecture variant's companion is the variant's: check_debs pairs them by it
         if 'architecture-variant' in fields:
             set_fields(hr / 'DEBIAN/control', {'Architecture-Variant': fields['architecture-variant']})

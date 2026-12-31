@@ -156,3 +156,59 @@ Qt 6.11 keeps a hidden child's `wl_surface` and destroys only its `wl_subsurface
 `egl-wayland-failed-surface.c` makes `eglCreateWindowSurface` fail after Mesa wrapped `wp_presentation` on the surface's queue: it takes Mesa's calls of `wl_proxy_create_wrapper` and `wl_proxy_wrapper_destroy` itself (linked with `-rdynamic`), refuses the `zwp_linux_dmabuf_v1` wrapper during that one call, counts the presentation wrappers made and destroyed and reads libwayland's messages.
 Build with `cc -O2 -Wall -Wextra -Werror -rdynamic egl-wayland-failed-surface.c $(pkg-config --cflags --libs wayland-client wayland-egl egl) -ldl` and run it in a fresh compositor that offers `wp_presentation` (`kwin_wayland --virtual`).
 Exit 0: the failed creation and an ordinary surface each released their wrapper; 1: a wrapper was left (libwayland: "queue 'mesa egl surface queue' destroyed while proxies still attached"); 77: the failure cannot be placed after the wrapper on that driver (the software path binds no `zwp_linux_dmabuf_v1`, so llvmpipe without a render node is 77, never a pass).
+
+## The anti-lag layer
+
+`vk-anti-lag.c` calls `vkAntiLagUpdateAMD` on every Vulkan device that has `VK_AMD_anti_lag` and measures the pacing it asks
+for. Build it with `cc -O2 -Wall -Wextra -Werror -o vk-anti-lag vk-anti-lag.c -lvulkan`.
+Run it with `ENABLE_LAYER_MESA_ANTI_LAG=1`: NVIDIA's own driver and lavapipe pass through Mesa's layer (patch 0049), radv
+through its own implementation.
+The control is the same run without the variable: a device whose driver lacks the extension prints `ABSENT` and the
+program exits 77.
+
+## The anti-lag layer's pacing
+
+Build `vk-anti-lag-runaway.c` as its header says. Each frame submits a copy, calls `vkAntiLagUpdateAMD`, submits
+another and presents, with the first copy on a compute queue beside the graphics one. A layer that measures from the
+first submission's start to the last one's end counts its own sleep and the overlap as work, sleeps longer the next
+time, and the frames grow to its limit of 100 ms; the program compares them with the same loop without the call and
+exits 1 when they take more than 2.5 times as long and at least 50 ms. Run it with `ENABLE_LAYER_MESA_ANTI_LAG=1`; it exits 77 where no
+layer offers the extension. The runaway was measured on an RTX 3060, with the first
+submission on its compute queue. lavapipe passes with the fault and without it, so a pass there says only that the layer
+paces and nothing hangs. A card with a single queue was not measured.
+
+## The picture that names its places
+
+`pattern.h` is the picture of the hardware rows (`../a10`) and of `vk-views` with `PATTERN=1`: each pixel says which
+column, row and eye it belongs to, so a layout read wrongly shows where a plain colour would not.
+
+## glx-observer-exit.c (patch 0027)
+
+A GLX program with a stereo window has a thread of libGLX_mesa, the observer, that waits in `poll()`. The program shows that the observer is gone before the library is unloaded, that GLX waits for it within a bound in each of the ways of ending it has as a case, and that a window GLX does not follow is drawn flat and told (patch 0057). After each path of GLX that blocks signals it also looks at the thread's signal mask, and in the cases of a signal at whether the handler ran.
+Build with `cc -O1 -Wall -Wextra -Werror -rdynamic -o glx-observer-exit glx-observer-exit.c -lX11 -ldl -lpthread` and start it in a session that offers a quad buffer configuration, with `CASE=name` for one case. Each case runs in a process of its own, which must end with 0 within 2 s of the moment its end was asked for; the first comment of the file names the cases and what each one makes certain.
+
+- `close`, `two-windows`, `two-displays`, `reload` and `fork` close libGL and live on. Without the fix each ended on SIGSEGV on llvmpipe, on NVIDIA through zink and on an AMD card with radeonsi.
+- `return`, `window-destroyed`, `one-display-closed`, `other-thread`, `signal-idle`, `signal-drawing` and `signal-on-observer` end the program. Without the fix they end on SIGSEGV on NVIDIA through zink, not in every run. On llvmpipe and radeonsi none did; on llvmpipe `signal-drawing` hung in 3 of 20 runs whose stacks were not taken, and in 3 of 40 later ones, each in libglvnd's wait below.
+- `signal-declaring`, `signal-closing`, `signal-on-observer` and `stuck` hang where the end takes the observer's lock or joins it without a bound, as +stereo3d1 did.
+- `signal-exiting`, `signal-exiting-exit` and `fork-closing` hang where the exit handler lets a signal in while it holds its lock, or the close of a display takes that lock without a bound, as +stereo3d2 did. The published build has no such exit handler: the first two say NOT REACHED there, or crash as the cases above do on NVIDIA, and in `fork-closing` the child joins a thread it does not have.
+- `fork-closing` goes as far as GLX's half of the child's close: a stand-in for `driDestroyScreen()` ends the child where GLX hands the screen to the driver. Its verdict names the sentence of the close and that of the exit, which differ. `fork-closing-whole` has no such stand-in: after GLX's second the driver waits in the same `XCloseDisplay()` for a thread only the parent has (a join on llvmpipe, its queue on NVIDIA through zink). It is OUTSIDE when the test had to end the child, the innermost library that waits is the driver's and GLX said that the list was in use; a child that ends by a signal of its own, or without GLX's sentence, is a failure.
+- `fork-new-window` and `cancelled-closing` hang where the start of an observer takes the lock of the list without a bound, as +stereo3d2 and +stereo3d3 did. Only on llvmpipe does a forked child of a program that has drawn get an OpenGL context: on NVIDIA through zink the driver crashes in it, on an AMD card radeonsi waits in `glXMakeCurrent()` for a thread only the parent has. `fork-new-window` says OUTSIDE there when the innermost library of the child's stack, the C library and the test itself aside, is the driver's; any other library is a failure, and so is every such child on llvmpipe. `fork-next-windows` goes on with a second and a third window in that child.
+- In all the cases with a window that is not followed the window must be flat: its declaration gone, its picture the left view from side to side, in the first frame and after three more, and GLX's one sentence with the reason, neither the compositor's half second nor the advice for a failed pair. +stereo3d4 fails them: it declares the window, waits, and gives that advice. The cases are `fork-new-window`, `fork-next-windows`, `exiting-new-window`, `exiting-shown-display` (the display already had an observer, where +stereo3d4 says nothing), `no-entry`, `no-watch`, `list-refused` and `connection-lost`. The reasons a start can have beside these (no memory, connection, atom, pipe, mutex, exit handler or thread) have no case.
+- `exiting-own-window` is the other side: a stereo window that no other holds stays declared after the observer has ended, and nothing is said. +stereo3d4 says there that it is not followed.
+- `grab-other` and `grab-other-closed` are the two grab cases with the grab held by another process. `grab-other` is a control: it ends on every build, and with `NOSHUT=1` it fails. In `grab-other-closed` libX11 waits for a reply of its own at the start of `XCloseDisplay()`, before GLX is called, until the other client lets go: OUTSIDE on every build.
+- `grab` and `grab-closed` hold the grab in the program itself and need an X server whose grab holds other connections. Xvfb's does; Xwayland's under KWin does not, and there the cases say NOT REACHED. `NOSHUT=1` takes the `shutdown()` away and must turn both red.
+- `closed` and `signal-creating` are controls: no build has failed them.
+
+Two more switches show that the judge can fail, on a build that is right. `KEEPMASK=1` makes GLX's restore of the signal mask empty from its first wait for the observer on: every case fails that is not OUTSIDE, but for `signal-creating`, which ends before there is an observer. `QUIET=text` takes away GLX's messages with that text: with `the display is closed` it is `fork-closing` and `fork-closing-whole` that fail, with `did not start` `fork-new-window`, `fork-next-windows` and `exiting-new-window`. `HANGGLX=1` keeps libGLX_mesa itself waiting in the forked child, and `fork-new-window` must fail and not say OUTSIDE. `CHILDSIGNAL=6` ends the child of `fork-closing-whole` by that signal where the driver takes the screen, and the case must fail by its name.
+
+In the forked child nothing of GLX may wait. The child still stays in Mesa's own `util_queue`, whose exit handler joins threads a child does not have; the case names that and does not judge it.
+In `signal-drawing` the signal can arrive while the program is inside an X call. libglvnd then waits at the end of the process for the display's lock, which the interrupted thread holds; a program with one picture does the same, which `glx-exit-in-x-call.c` shows in every run. The case calls it OUTSIDE and does not judge it. On NVIDIA through zink it can also arrive while Mesa hands work to a queue of its own: `util_queue`'s exit handler then waits for the lock of that queue, which `util_queue_add_job()` holds below it on the same stack (3 of 80 runs, on +stereo3d3 and +stereo3d4 alike). That hang is no part of the stereo path either, but the case reports it as FAIL: take its stack with `HANGSTACK=1` before reading it as a fault of GLX.
+The exit status is 0 when every case passed, 1 when one failed and 3 when none failed and one was not judged (OUTSIDE or NOT REACHED). A run nothing judged is not a pass.
+`SIGNALUS=n` with one of the two `signal-exiting` cases forces nothing: another process sends the signal n microseconds after the end was asked for. That row can fail for causes that are not GLX's, so it is read by its stacks (`HANGSTACK=1`) and not by its verdict: the signal also comes inside the exit handler of `util_queue`, whose lock the close of a display takes, and inside those of the C library.
+`HANGSTACK=1` prints the stacks of a case that hangs.
+
+### Two builds, a crash that comes and goes
+
+A crash at a program's end that one build shows more often than the other is counted in turn, never in two blocks: `programs-counted-at-their-end.txt` names the programs and their order before the first run, one turn runs all of them on one build and the next on the other, six turns of each, one program at a time.
+Keep the machine's load beside each turn (`/proc/loadavg`), print one line per program, and add no sets together that ran under other conditions.
+The stack comes before the count: where one frame names the cause, a test that fails every time (`glx-observer-exit`) says more than any number of turns.

@@ -18,10 +18,9 @@ Files: etc/security/limits.d/20-sparky-audio.conf
     Vasiliy Stelmachenok (limits.d/20-audio.conf, sysctl.d/70-cachyos-settings.conf,
       tmpfiles.d/thp.conf,
       60-ioschedulers.rules, 40-hpet-permissions.rules, 99-cpu-dma-latency.rules)
-    Peter Jung (modules-load.d/ntsync.conf, tmpfiles.d/thp-shrinker.conf,
+    Peter Jung (modules-load.d/ntsync.conf,
       60-ioschedulers.rules)
     Pete Viri (limits.d/20-audio.conf)
-    Matias (tmpfiles.d/thp-shrinker.conf)
     phoropter (sysctl.d/70-cachyos-settings.conf)
   License: GPL-3+
 

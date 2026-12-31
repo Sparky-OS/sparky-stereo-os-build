@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
 """Write the source package linux-stereo-libc-dev-cross: Debian's 30 linux-libc-dev-ARCH-cross packages for an
-already published linux-libc-dev of ours, until the kernel source builds them itself (ORDER 256).
+already published linux-libc-dev of ours, until the kernel source builds them itself.
 
     prepare.py OUT-DIR --libc-dev-version VERSION --counter N
 

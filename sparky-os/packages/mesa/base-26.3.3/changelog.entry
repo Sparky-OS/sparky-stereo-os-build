@@ -1,0 +1,185 @@
+mesa (26.3.3-1+stereo3d5) forky; urgency=medium
+
+  * A stereo window inside another window that GLX does not follow is drawn
+    flat, its left picture alone, and one message says so with the reason
+    (patch 0057). The compositor takes such a window by the list of the
+    window that holds it, and it is in no list. GLX no longer waits half a
+    second for the compositor there, and the message is not followed by the
+    advice to update and log in again, which does not help. The desktop's
+    notice has the sentence in ten languages.
+  * The message comes once for each display and reason, and now also where
+    nothing was said: on a display whose windows were followed when the
+    program began to end, without memory for the window's entry, and where
+    the window that holds it cannot be told. A window that cannot be
+    watched, and the end of the observer's connection, are told once when
+    they happen: the windows shown in 3D then stay so until they move into
+    another window.
+  * A forked child whose parent held the list of observers at the fork waits
+    one second for it once, not at each stereo window. The process that has
+    the list waits each time, because there the lock can open.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  @DATE@
+
+mesa (26.3.3-1+stereo3d4) forky; urgency=medium
+
+  * GLX takes the lock of its list of stereo window observers with a bound
+    of one second in every place (patch 0027). The start of an observer took
+    it without one: a child forked while another thread closed a stereo
+    display hung in the first stereo picture of a display of its own, and so
+    did a program after a thread was cancelled in such a close. A cancelled
+    thread gives the lock back, and its program's next window is in 3D. The
+    child's window is drawn flat, on the software renderer only: the drivers
+    of the two real cards tried give such a child no context, on the build
+    before as on this one (zink crashes in it, radeonsi waits).
+  * A stereo window whose observer cannot be started is told, once for each
+    display, with the reason: the observer's connection, thread or other
+    part could not be had, the list was in use, or the program is already
+    ending. That the window is flat is said by the general message, whose
+    advice does not help there, and a new window on a display that already
+    had an observer when the program began to end is not told.
+  * GLX says that the list was in use when it could not take the lock, at
+    the close of a display and at the exit. That the observer did not end is
+    said only of a thread that was told to stop.
+  * In a forked child the close of a stereo display that its parent drew on
+    has two halves. GLX's is bounded: where the list was in use at the fork
+    it gives up after one second and says so. The driver's own, in the same
+    XCloseDisplay(), then waits without a bound for a thread that only the
+    parent has; this patch does not change that.
+  * SIGSEGV is not among the signals GLX blocks, as in Mesa's own threads.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Thu, 31 Dec 2026 03:42:55 +0000
+
+mesa (26.3.3-1+stereo3d3) forky; urgency=medium
+
+  * Two waits of GLX's own at the end of an OpenGL program with a stereo
+    window have a bound (patch 0027). A signal could come while the program
+    was already ending; when its handler closed the display it hung on the
+    lock GLX held, and when it called exit() again it could hang on a lock
+    below GLX's join. GLX's exit handler now holds signals back until it is
+    done. How often such a second exit() hangs did not change measurably
+    with that: most of those waits are the C library's and util_queue's. A
+    child forked while another thread closed a stereo display hung in GLX
+    when it closed a display of its own; GLX's half of that close tried the
+    lock for one second and then said that an observer did not end, to a
+    child that has none. The driver's half still waited there for a thread
+    that only the parent has, and the start of an observer still took the
+    lock without a bound.
+  * Each close of a display waits at most one second for its thread, and the
+    exit one second for all that are left.
+  * Waits of other code at a program's end stay. libglvnd takes the X
+    display's lock, which a signal handler that interrupted an X call waits
+    for itself (tests/glx-exit-in-x-call.c, with one picture). Mesa's
+    util_queue waits in a forked child for threads only the parent has. And
+    a signal that comes in the exit before GLX's handler has run or after
+    it, inside the C library or util_queue's handler, can hang there when
+    its handler closes the display or calls exit().
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Wed, 30 Dec 2026 22:20:58 +0000
+
+mesa (26.3.3-1+stereo3d2) forky; urgency=medium
+
+  * The thread that follows a stereo OpenGL window is ended within a bound
+    (patch 0027). A program whose signal handler calls exit() while GLX
+    declares the window could hang on a lock, and one that closed its
+    display with the X server grabbed by itself on a reply. The thread now
+    stops without its lock, its connection is shut down first in both
+    places, it takes no signal but SIGSYS, and the wait for it ends after
+    one second and says so. The exit handler still let signals in while it
+    held its lock, and the close of a display still took that lock without a
+    bound.
+    tests/glx-observer-exit.c has the ways a program ends as its cases.
+  * The header of patch 0008 names its author, those of 0040 and 0041 keep
+    the Forwarded field alone, and those of 0051 and 0053 say where their
+    driconf blocks were placed.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Wed, 30 Dec 2026 18:43:28 +0000
+
+mesa (26.3.3-1+stereo3d1) forky; urgency=medium
+
+  * The edition's Mesa moves to Mesa 26.3.3 on Debian's packaging of
+    26.3.3-1, which drops the one patch Mesa took in. 43 patches of the
+    series apply as they were. radv's own frame pacer now has the correction
+    that patch 0049 already made in the anti-lag layer (4fee582ed15a, sung).
+  * An OpenGL program with a stereo window no longer ends on SIGSEGV when it
+    closes (patch 0027). GLX follows a stereo window with a thread, and
+    libglvnd unloaded the thread's code while it waited in poll(). A program
+    that lived on for up to 100 ms after that crashed: on NVIDIA through
+    zink often, since the driver takes its time to close, and on
+    llvmpipe, NVIDIA and AMD (radeonsi), the three tried, when a program
+    closed libGL and went on. The thread now ends first.
+    tests/glx-observer-exit.c shows it.
+  * Chromium and programs built on it get no DRM format modifier with bit 31
+    set on AMD cards (patches 0050 to 0053, merge request 47435, Timur
+    Kristóf): Chromium before 160.0.8182.0 loses its graphics process on
+    them, and Mesa 26.3 names such layouts on GFX6-8. The programs are named
+    in Mesa's drirc defaults, options radeonsi_hide_modifiers_bit31 and
+    radv_hide_modifiers_bit31; every other program gets the whole list.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Wed, 30 Dec 2026 12:46:59 +0000
+
+mesa (26.3.2-2+stereo3d2) forky; urgency=medium
+
+  * Mesa's anti-lag layer times a frame by how long the GPU was busy with
+    it (patch 0049). It took the span from the frame's first submission to
+    its last, so a program that submits before its anti-lag sleep had the
+    sleep counted as GPU work, and each sleep was longer than the one
+    before. This is Mesa's own correction of the frame pacer that replaced
+    the layer in radv (4fee582ed15a, sung, Mesa 26.3.3), made in the layer.
+    radv's own pacer is as Mesa 26.3.2 has it.
+  * Two autopkgtest programs say in their first comment what they test and
+    which patch it belongs to, and nothing else.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sat, 26 Dec 2026 00:54:33 +0000
+
+mesa (26.3.2-2+stereo3d1) forky; urgency=medium
+
+  * The edition's Mesa moves to Mesa 26.3.2 on Debian's packaging of
+    26.3.2-2. The series of 26.1.6-1+stereo3d29 is carried in the same
+    order; what a program gets from GLX, EGL and Vulkan is unchanged.
+  * Mesa's anti-lag layer stays (patch 0049). Mesa 26.3 implements
+    VK_AMD_anti_lag inside radv and deletes the layer that gave it to the
+    other Vulkan drivers, NVIDIA's own and lavapipe among them. The layer's
+    last files, those of Mesa 26.2.8, are restored and installed by
+    mesa-vulkan-drivers under the same names. It is enabled as before, with
+    ENABLE_LAYER_MESA_ANTI_LAG=1, and steps aside for a driver that has the
+    extension.
+  * Patches 0020 and 0022 are dropped: Mesa 26.3 brings DRM format
+    modifiers on GFX6-8 with the tiled modifiers ahead of linear (merge
+    request 41557, Timur Kristóf), which replaces the linear modifier of
+    0020, and gamescope no longer needs the extension hidden (0022).
+    Patch 0021 keeps its driconf option,
+    radv_disable_drm_format_modifier_gfx6_8, which hides the extension on
+    these chips.
+  * Patch 0042 (d3d12: CODEC_DATA1 as an in/out argument) is dropped: Mesa
+    has upstream's commit c963b6c8 by Silvio Vilerino.
+  * A failed EGL window surface on Wayland releases its wp_presentation
+    wrapper (patch 0048): after the wrapper was made, the error paths of
+    dri2_wl_create_window_surface() destroyed the surface queue with the
+    wrapper still on it, a leak that libwayland reports as "queue 'mesa egl
+    surface queue' destroyed while proxies still attached".
+    tests/egl-wayland-failed-surface.c shows it.
+  * Ported where upstream moved the code: the eye buffers of a stereo
+    drawable are bound by dri_drawable_bind_stereo_images(), beside
+    upstream's new dri_drawable_bind_images() (kopper keeps upstream's);
+    dri_create_image() takes the modifiers; GLX's loader extensions became
+    dri_loader_funcs; the DRI3 loader's step before validation (0027) is a
+    member of the drawable called from upstream's new
+    dri_drawable_update_info(); the MSAA buffers of a drawable come from
+    dri_drawable_allocate_msaa_textures(), after the eye buffers; Vulkan
+    surface capabilities are filled through caps->surfaceCapabilities; radv
+    declares its driconf options in radv_drirc_gen.py and reads them from
+    the physical device (0021); the radeonsi video file moved to
+    mm/si_video.c and reads the screen from its pipe (0023); EGL no longer
+    includes the DRI drawable header, whose new dri2_swap_buffers() clashes
+    with its own (0001).
+  * The link gate is told why libEGL and GBM no longer import
+    dri_create_image_with_modifiers(), driSwapBuffersWithDamage() and
+    kopperSwapBuffersWithDamage(): Mesa 26.3 folded them into
+    dri_create_image(), driSwapBuffers() and kopperSwapBuffers(), which
+    take the modifiers or the damage rectangles now; the gate counts them
+    as stereo imports only because libgallium is named after the package
+    version (debian/sparky-lean-retired-stereo-imports).
+  * Debian's changes from 26.1.6-1 come with the base: LLVM 22, OpenGL ES 1
+    built again, and the drirc defaults of each driver in its own package.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Thu, 24 Dec 2026 17:03:10 +0000

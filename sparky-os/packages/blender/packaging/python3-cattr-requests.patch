@@ -1,0 +1,21 @@
+Description: d/control: add missing Python runtime deps
+ Add python3-cattr and python3-requests to blender Depends so the built-in
+ bl_pkg Extensions add-on registers cleanly at startup.
+Author: Viktor Pashaiev
+Origin: vendor, https://salsa.debian.org/multimedia-team/blender/-/merge_requests/33 (commit df95e01d240be4b10d31f18fac74fb07c3880ead)
+Bug-Debian: https://bugs.debian.org/1151174
+---
+diff --git a/debian/control b/debian/control
+index 824a17fcf..28bf32885 100644
+--- a/debian/control
++++ b/debian/control
+@@ -92,7 +92,9 @@ Package: blender
+ Architecture: any
+ Depends: blender-data (= ${source:Version}),
+          fonts-dejavu,
++         python3-cattr,
+          python3-numpy,
++         python3-requests,
+          ${misc:Depends},
+          ${python3:Depends},
+          ${shlibs:Depends}
