@@ -1,0 +1,29 @@
+Description: keep the stereo controls available with a custom data root
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: no
+Last-Update: 2026-12-25
+
+diff --git a/src/GUI/new_gui.cxx b/src/GUI/new_gui.cxx
+index 84807c9..9c4410e 100644
+--- a/src/GUI/new_gui.cxx
++++ b/src/GUI/new_gui.cxx
+@@ -154,9 +154,17 @@ NewGUI::init ()
+     if (flightgear::desktopStereoOutputManaged()) {
+         SGPropertyNode_ptr dialog = new SGPropertyNode;
+         SGPropertyNode_ptr translations = new SGPropertyNode;
++        _dialog_names.erase("stereoscopic-view-options");
++        _dialog_props.erase("stereoscopic-view-options");
+         try {
+-            readProperties(globals->get_fg_root() / "gui/stereo-managed.xml", dialog);
+-            readProperties(globals->get_fg_root() / "Translations/stereo.xml", translations);
++            auto managedPath = globals->get_fg_root() / "gui/stereo-managed.xml";
++            auto translationPath = globals->get_fg_root() / "Translations/stereo.xml";
++            if (!managedPath.exists())
++                managedPath = SGPath(PKGLIBDIR) / "gui/stereo-managed.xml";
++            if (!translationPath.exists())
++                translationPath = SGPath(PKGLIBDIR) / "Translations/stereo.xml";
++            readProperties(managedPath, dialog);
++            readProperties(translationPath, translations);
+             auto language = globals->get_locale()->selectLanguageNode(translations);
+             std::function<void(SGPropertyNode*)> translate = [&](SGPropertyNode* node) {
+                 const auto* id = node->getChild("label-id");

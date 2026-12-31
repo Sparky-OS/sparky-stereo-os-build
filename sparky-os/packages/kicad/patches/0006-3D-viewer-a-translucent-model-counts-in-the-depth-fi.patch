@@ -3,6 +3,7 @@ From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Date: Fri, 20 Nov 2026 14:01:17 -0300
 Subject: [PATCH] 3D viewer: a translucent model counts in the depth fit by its
  share of each pixel
+Forwarded: no
 
 The separation is the largest under which every pixel of the view stays
 inside the person's depth limits, a translucent pixel's depth being the mean
@@ -25,15 +26,15 @@ distance, which keeps every pixel inside the limits.
 
 Assisted-by: Claude Opus 5.5 via Claude Code
 ---
- .../3d_rendering/opengl/render_3d_opengl.cpp  | 247 +++++++++++++++++-
- .../3d_rendering/opengl/render_3d_opengl.h    |  16 ++
+ 3d-viewer/3d_rendering/opengl/render_3d_opengl.cpp | 247 ++++++++++++++++++++-
+ 3d-viewer/3d_rendering/opengl/render_3d_opengl.h   |  16 ++
  2 files changed, 254 insertions(+), 9 deletions(-)
 
 diff --git a/3d-viewer/3d_rendering/opengl/render_3d_opengl.cpp b/3d-viewer/3d_rendering/opengl/render_3d_opengl.cpp
-index b779b242..c1714573 100644
+index 34b1af8..f1f9ce1 100644
 --- a/3d-viewer/3d_rendering/opengl/render_3d_opengl.cpp
 +++ b/3d-viewer/3d_rendering/opengl/render_3d_opengl.cpp
-@@ -39,6 +39,8 @@
+@@ -40,6 +40,8 @@
  #include <pgm_base.h>
  #include <math/util.h>      // for KiROUND
  #include <algorithm>
@@ -42,10 +43,10 @@ index b779b242..c1714573 100644
  #include <utility>
  #include <vector>
  #include <wx/log.h>
-@@ -96,7 +98,10 @@ RENDER_3D_OPENGL::~RENDER_3D_OPENGL()
+@@ -97,7 +99,10 @@ RENDER_3D_OPENGL::~RENDER_3D_OPENGL()
      freeAllLists();
  
-     if( m_canvasInitialized )
+     if( m_canvasInitialized && !ORPHANED_GL_OBJECTS::Active() )
 +    {
          glDeleteTextures( 1, &m_circleTexture );
 +        deleteDepthFbo();
@@ -53,7 +54,7 @@ index b779b242..c1714573 100644
  
      delete m_spheres_gizmo;
  }
-@@ -528,27 +533,239 @@ void RENDER_3D_OPENGL::captureDepthRange()
+@@ -529,27 +534,239 @@ void RENDER_3D_OPENGL::captureDepthRange()
      glPixelStorei( GL_PACK_ALIGNMENT, 4 );
      glReadPixels( 0, 0, width, height, GL_DEPTH_COMPONENT, GL_FLOAT, depth.data() );
  
@@ -301,7 +302,7 @@ index b779b242..c1714573 100644
  bool RENDER_3D_OPENGL::Redraw( bool aIsMoving, REPORTER* aStatusReporter,
                                 REPORTER* aWarningReporter )
  {
-@@ -606,6 +823,10 @@ bool RENDER_3D_OPENGL::Redraw( bool aIsMoving, REPORTER* aStatusReporter,
+@@ -607,6 +824,10 @@ bool RENDER_3D_OPENGL::Redraw( bool aIsMoving, REPORTER* aStatusReporter,
          glEnable( GL_MULTISAMPLE );
  
      // clear color and depth buffers
@@ -312,7 +313,7 @@ index b779b242..c1714573 100644
      glClearColor( 0.0f, 0.0f, 0.0f, 0.0f );
      glClearDepth( 1.0f );
      glClearStencil( 0x00 );
-@@ -886,7 +1107,15 @@ bool RENDER_3D_OPENGL::Redraw( bool aIsMoving, REPORTER* aStatusReporter,
+@@ -887,7 +1108,15 @@ bool RENDER_3D_OPENGL::Redraw( bool aIsMoving, REPORTER* aStatusReporter,
      glTexEnvi( GL_TEXTURE_ENV, GL_SRC1_ALPHA, GL_CONSTANT );
      glTexEnvi( GL_TEXTURE_ENV, GL_OPERAND1_ALPHA, GL_SRC_ALPHA );
  
@@ -330,7 +331,7 @@ index b779b242..c1714573 100644
      glDisable( GL_BLEND );
      OglResetTextureState();
 diff --git a/3d-viewer/3d_rendering/opengl/render_3d_opengl.h b/3d-viewer/3d_rendering/opengl/render_3d_opengl.h
-index 573e5284..22ca3886 100644
+index 573e528..22ca388 100644
 --- a/3d-viewer/3d_rendering/opengl/render_3d_opengl.h
 +++ b/3d-viewer/3d_rendering/opengl/render_3d_opengl.h
 @@ -43,6 +43,8 @@
@@ -370,6 +371,3 @@ index 573e5284..22ca3886 100644
  };
  
  #endif // RENDER_3D_OPENGL_H
--- 
-2.53.0
-

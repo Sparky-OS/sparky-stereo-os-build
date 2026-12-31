@@ -1,0 +1,377 @@
+Description: share the compositor passes that no eye sees between the desktop eyes
+ Shadow and other non-view passes and their outputs are drawn once; the shadow
+ coverage is fitted to both eyes, each with its own lookup matrix.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: no
+Last-Update: 2026-12-25
+
+diff --git a/simgear/scene/viewer/Compositor.cxx b/simgear/scene/viewer/Compositor.cxx
+index ab6c48d..f8078d1 100644
+--- a/simgear/scene/viewer/Compositor.cxx
++++ b/simgear/scene/viewer/Compositor.cxx
+@@ -4,6 +4,7 @@
+ #include "Compositor.hxx"
+ 
+ #include <algorithm>
++#include <set>
+ 
+ #include <osg/DispatchCompute>
+ #include <osg/Texture1D>
+@@ -55,7 +56,8 @@ Compositor::create(osg::View *view,
+                    osg::GraphicsContext *gc,
+                    osg::Viewport *viewport,
+                    const SGPropertyNode *property_list,
+-                   const SGReaderWriterOptions *options)
++                   const SGReaderWriterOptions *options,
++                   Compositor *shared)
+ {
+     Compositor *compositor = new Compositor(view, gc, viewport);
+     compositor->_name = property_list->getStringValue("name");
+@@ -65,6 +67,29 @@ Compositor::create(osg::View *view,
+     gc->getState()->setUseVertexAttributeAliasing(
+         property_list->getBoolValue("use-vertex-attribute-aliasing", false));
+ 
++    // A shared writer owns its outputs. An eye writer may not overwrite them.
++    std::set<std::string> shared_buffers, eye_buffers;
++    for (const auto& pass : property_list->getChildren("pass")) {
++        if (!checkConditional(pass))
++            continue;
++        const bool common = std::string(pass->getStringValue("stereo-scope", std::string(pass->getStringValue("type")) == "csm" ? "shared" : "eye")) == "shared";
++        for (const char* output : {"attachment", "image-binding"}) {
++            for (const auto& binding : pass->getChildren(output)) {
++                if (!checkConditional(binding))
++                    continue;
++                if (std::string(output) == "image-binding" && std::string(binding->getStringValue("access")) == "read-only")
++                    continue;
++                const std::string name = binding->getStringValue("buffer");
++                if (!name.empty())
++                    (common ? shared_buffers : eye_buffers).insert(name);
++            }
++        }
++    }
++    for (const auto& name : shared_buffers) {
++        if (eye_buffers.count(name))
++            throw sg_exception("Compositor buffer has both shared and eye writers: " + name);
++    }
++
+     // Read all buffers first so passes can use them
+     PropertyList p_buffers = property_list->getChildren("buffer");
+     for (auto const &p_buffer : p_buffers) {
+@@ -76,15 +101,28 @@ Compositor::create(osg::View *view,
+                    "a name to be available to passes. Skipping...");
+             continue;
+         }
+-        Buffer *buffer = buildBuffer(compositor, p_buffer, options);
+-        if (buffer)
++        Buffer *buffer = shared && shared_buffers.count(buffer_name)
++            ? shared->getBuffer(buffer_name)
++            : buildBuffer(compositor, p_buffer, options);
++        if (buffer) {
+             compositor->addBuffer(buffer_name, buffer);
++            if (shared && shared_buffers.count(buffer_name))
++                compositor->_shared_buffer_names.insert(buffer_name);
++        }
+     }
+     // Read passes
+     PropertyList p_passes = property_list->getChildren("pass");
+     for (auto const &p_pass : p_passes) {
+         if (!checkConditional(p_pass))
+             continue;
++        const bool common = std::string(p_pass->getStringValue("stereo-scope", std::string(p_pass->getStringValue("type")) == "csm" ? "shared" : "eye")) == "shared";
++        if (shared && common) {
++            Pass* pass = shared->getPass(p_pass->getStringValue("name"));
++            if (!pass)
++                throw sg_exception("Shared Compositor pass is not addressable by name");
++            compositor->_shared_passes.push_back(pass);
++            continue;
++        }
+         Pass *pass = buildPass(compositor, p_pass, options);
+         if (pass)
+             compositor->addPass(pass);
+@@ -100,7 +138,8 @@ Compositor::create(osg::View *view,
+                    osg::GraphicsContext *gc,
+                    osg::Viewport *viewport,
+                    const std::string &name,
+-                   const SGReaderWriterOptions *options)
++                   const SGReaderWriterOptions *options,
++                   Compositor *shared)
+ {
+     std::string filename(name);
+     filename += ".xml";
+@@ -120,7 +159,7 @@ Compositor::create(osg::View *view,
+         return 0;
+     }
+ 
+-    return create(view, gc, viewport, property_list, options);
++    return create(view, gc, viewport, property_list, options, shared);
+ }
+ 
+ Compositor::Compositor(osg::View *view,
+@@ -181,10 +220,48 @@ Compositor::~Compositor()
+ void
+ Compositor::update(const osg::Matrix &view_matrix,
+                    const osg::Matrix &proj_matrix)
++{
++    update(view_matrix, proj_matrix, false);
++}
++
++void
++Compositor::updateEye(const osg::Matrix &view_matrix, const osg::Matrix &proj_matrix)
++{
++    update(view_matrix, proj_matrix, true);
++}
++
++void
++Compositor::updateShared(const osg::Matrix &view_matrix,
++                         const osg::Matrix &proj_matrix,
++                         const osg::Matrix &left_view,
++                         const osg::Matrix &left_projection,
++                         const osg::Matrix &right_view,
++                         const osg::Matrix &right_projection)
++{
++    for (auto& pass : _passes) {
++        if (pass->shared && pass->update_callback.valid())
++            pass->update_callback->updateStereoPass(*pass, view_matrix, proj_matrix,
++                                                   left_view, left_projection,
++                                                   right_view, right_projection);
++    }
++}
++
++void
++Compositor::update(const osg::Matrix &view_matrix,
++                   const osg::Matrix &proj_matrix, bool skip_shared)
+ {
+     for (auto &pass : _passes) {
+-        if (pass->update_callback.valid())
++        if (pass->update_callback.valid() && !(skip_shared && pass->shared))
+             pass->update_callback->updatePass(*pass.get(), view_matrix, proj_matrix);
++        for (auto& binding : pass->shadow_bindings) {
++            osg::ref_ptr<osg::Camera> light;
++            if (binding.camera.lock(light)) {
++                binding.uniform->set(osg::Matrixf(osg::Matrix::inverse(view_matrix) *
++                    light->getViewMatrix() * light->getProjectionMatrix() *
++                    osg::Matrix::translate(1.0, 1.0, 1.0) *
++                    osg::Matrix::scale(0.5, 0.5, 0.5)));
++            }
++        }
+     }
+ 
+     // Update uniforms
+@@ -365,6 +442,8 @@ Compositor::resized()
+ 
+     // Resize buffers that must be a multiple of the screen size
+     for (const auto &buffer : _buffers) {
++        if (_shared_buffer_names.count(buffer.first))
++            continue;
+         osg::Texture *texture = buffer.second->texture;
+         if (texture &&
+             (buffer.second->width_scale  != 0.0f ||
+@@ -528,9 +607,13 @@ Compositor::getPass(const std::string &name) const
+                            [&name](const osg::ref_ptr<Pass> &p) {
+                                return p->name == name;
+                            });
+-    if (it == _passes.end())
+-        return 0;
+-    return (*it);
++    if (it != _passes.end())
++        return (*it);
++    for (const auto& pass : _shared_passes) {
++        if (pass->name == name)
++            return pass;
++    }
++    return 0;
+ }
+ 
+ } // namespace compositor
+diff --git a/simgear/scene/viewer/Compositor.hxx b/simgear/scene/viewer/Compositor.hxx
+index f28a282..59f1f49 100644
+--- a/simgear/scene/viewer/Compositor.hxx
++++ b/simgear/scene/viewer/Compositor.hxx
+@@ -6,6 +6,7 @@
+ #include <unordered_map>
+ #include <vector>
+ #include <array>
++#include <set>
+ 
+ // For osgUtil::LineSegmentIntersector::Intersections, which is a typedef.
+ #include <osgUtil/LineSegmentIntersector>
+@@ -80,7 +81,8 @@ public:
+                               osg::GraphicsContext *gc,
+                               osg::Viewport *viewport,
+                               const SGPropertyNode *property_list,
+-                              const SGReaderWriterOptions *options);
++                              const SGReaderWriterOptions *options,
++                              Compositor *shared = nullptr);
+     /**
+      * \overload
+      * \brief Create a Compositor from a file.
+@@ -92,11 +94,21 @@ public:
+                               osg::GraphicsContext *gc,
+                               osg::Viewport *viewport,
+                               const std::string &name,
+-                              const SGReaderWriterOptions *options);
++                              const SGReaderWriterOptions *options,
++                              Compositor *shared = nullptr);
+ 
+     void               update(const osg::Matrix &view_matrix,
+                               const osg::Matrix &proj_matrix);
+ 
++    // Update view-independent work once, fitting cascades to both eye frusta.
++    void               updateShared(const osg::Matrix &view_matrix,
++                                    const osg::Matrix &proj_matrix,
++                                    const osg::Matrix &left_view,
++                                    const osg::Matrix &left_projection,
++                                    const osg::Matrix &right_view,
++                                    const osg::Matrix &right_projection);
++    void               updateEye(const osg::Matrix &view_matrix,
++                                 const osg::Matrix &proj_matrix);
+     void               resized();
+ 
+     void               setCullMask(osg::Node::NodeMask cull_mask);
+@@ -131,6 +143,10 @@ public:
+     int                getOrderOffset() const { return _order_offset; }
+     static void        resetOrderOffset() { _order_offset = 0; }
+ protected:
++    void update(const osg::Matrix &view_matrix, const osg::Matrix &proj_matrix,
++                bool skip_shared);
++    PassList                     _shared_passes;
++    std::set<std::string>        _shared_buffer_names;
+     osg::View                   *_view;
+     osg::GraphicsContext        *_gc;
+     osg::ref_ptr<osg::Viewport>  _viewport;
+diff --git a/simgear/scene/viewer/CompositorPass.cxx b/simgear/scene/viewer/CompositorPass.cxx
+index b1d6ebf..219e49c 100644
+--- a/simgear/scene/viewer/CompositorPass.cxx
++++ b/simgear/scene/viewer/CompositorPass.cxx
+@@ -154,6 +154,7 @@ PassBuilder::build(Compositor *compositor, const SGPropertyNode *root,
+                << " has no name. It won't be addressable by name!");
+     }
+     pass->type = root->getStringValue("type");
++    pass->shared = std::string(root->getStringValue("stereo-scope", pass->type == "csm" ? "shared" : "eye")) == "shared";
+     pass->effect_scheme = root->getStringValue("effect-scheme");
+     if (!EffectSchemeSingleton::instance()->is_valid_scheme(pass->effect_scheme, options)) {
+         SG_LOG(SG_INPUT, SG_WARN, "PassBuilder::build: Pass " << pass->render_order << " ("
+@@ -169,6 +170,12 @@ PassBuilder::build(Compositor *compositor, const SGPropertyNode *root,
+     pass->camera = camera;
+ 
+     camera->setName(pass->name);
++    if (pass->shared) {
++        osg::ref_ptr<osg::DisplaySettings> mono = new osg::DisplaySettings;
++        mono->setStereo(false);
++        mono->setShaderHint(osg::DisplaySettings::instance()->getShaderHint());
++        camera->setDisplaySettings(mono);
++    }
+     camera->setGraphicsContext(compositor->getGraphicsContext());
+     // Even though this camera will be added as a slave to the view, it will
+     // always be updated manually in Compositor::update()
+@@ -254,8 +261,10 @@ PassBuilder::build(Compositor *compositor, const SGPropertyNode *root,
+                     dynamic_cast<CSMCullCallback *>(
+                         shadow_pass->camera->getCullCallback());
+                 if (cullcb) {
+-                    camera->getOrCreateStateSet()->addUniform(
+-                        cullcb->getLightMatrixUniform());
++                    osg::ref_ptr<osg::Uniform> uniform = new osg::Uniform(
++                        osg::Uniform::FLOAT_MAT4, cullcb->getLightMatrixUniform()->getName());
++                    camera->getOrCreateStateSet()->addUniform(uniform);
++                    pass->shadow_bindings.push_back({shadow_pass->camera, uniform});
+                 } else {
+                     SG_LOG(SG_INPUT, SG_WARN, "ScenePassBuilder::build: Pass '"
+                            << shadow_pass_name << "' is not a shadow pass");
+@@ -818,9 +827,35 @@ public:
+         _far_m(far_m) {
+         _half_sm_size = osg::Vec2d((double)sm_width, (double)sm_height) * 0.5;
+     }
++    virtual void updateStereoPass(Pass &pass,
++                                  const osg::Matrix &view_matrix,
++                                  const osg::Matrix &proj_matrix,
++                                  const osg::Matrix &left_view,
++                                  const osg::Matrix &left_projection,
++                                  const osg::Matrix &right_view,
++                                  const osg::Matrix &right_projection) {
++        osg::BoundingSphere bounds;
++        auto expand = [&](const osg::Matrix& eye_view, const osg::Matrix& projection) {
++            double l, r, b, t, n, f;
++            if (!projection.getFrustum(l, r, b, t, n, f) || n <= 0)
++                return;
++            const osg::Matrix eye_to_center = osg::Matrix::inverse(eye_view) * view_matrix;
++            for (double z : {double(_near_m), double(_far_m)})
++                for (double x : {l, r})
++                    for (double y : {b, t})
++                        bounds.expandBy(osg::Vec3d(x * z / n, y * z / n, -z) * eye_to_center);
++        };
++        expand(left_view, left_projection);
++        expand(right_view, right_projection);
++        updateLight(pass, view_matrix, proj_matrix, &bounds);
++    }
+     virtual void updatePass(Pass &pass,
+                             const osg::Matrix &view_matrix,
+                             const osg::Matrix &proj_matrix) {
++        updateLight(pass, view_matrix, proj_matrix, nullptr);
++    }
++    void updateLight(Pass &pass, const osg::Matrix &view_matrix,
++                     const osg::Matrix &proj_matrix, const osg::BoundingSphere* stereo_bounds) {
+         osg::Camera *camera = pass.camera;
+         // Look for the light
+         camera->accept(*_light_finder);
+@@ -870,6 +905,8 @@ public:
+         bs.expandBy(osg::Vec3(right, top,    -zNear) * (_far_m  / zNear));
+         bs.expandBy(osg::Vec3(left,  bottom, -zNear) * (_far_m  / zNear));
+         bs.expandBy(osg::Vec3(right, top,    -zNear) * (_near_m / zNear));
++        if (stereo_bounds && stereo_bounds->valid())
++            bs = *stereo_bounds;
+ 
+         osg::Vec4d aim4 = osg::Vec4d(bs.center(), 1.0) * view_inverse;
+         osg::Vec3d aim(aim4.x(), aim4.y(), aim4.z());
+diff --git a/simgear/scene/viewer/CompositorPass.hxx b/simgear/scene/viewer/CompositorPass.hxx
+index e40ac03..edeb401 100644
+--- a/simgear/scene/viewer/CompositorPass.hxx
++++ b/simgear/scene/viewer/CompositorPass.hxx
+@@ -4,6 +4,8 @@
+ #pragma once
+ 
+ #include <unordered_map>
++#include <vector>
++#include <osg/Uniform>
+ 
+ #include <osg/Camera>
+ #include <osg/Vec2f>
+@@ -37,6 +39,7 @@ class Compositor;
+  */
+ struct Pass : public osg::Referenced {
+     Pass() :
++        shared(false),
+         collect_lights(false),
+         useMastersSceneData(true),
+         cull_mask(0xffffff),
+@@ -50,6 +53,8 @@ struct Pass : public osg::Referenced {
+     int                              render_order;
+     std::string                      name;
+     std::string                      type;
++    // Shared passes run once for the camera pair, with shared output resources.
++    bool                             shared;
+     bool                             collect_lights;
+     std::string                      effect_scheme;
+     osg::ref_ptr<osg::Camera>        camera;
+@@ -73,8 +78,22 @@ struct Pass : public osg::Referenced {
+         virtual void updatePass(Pass &pass,
+                                 const osg::Matrix &view_matrix,
+                                 const osg::Matrix &proj_matrix) = 0;
++        virtual void updateStereoPass(Pass &pass,
++                                      const osg::Matrix &view_matrix,
++                                      const osg::Matrix &proj_matrix,
++                                      const osg::Matrix &left_view,
++                                      const osg::Matrix &left_projection,
++                                      const osg::Matrix &right_view,
++                                      const osg::Matrix &right_projection) {
++            updatePass(pass, view_matrix, proj_matrix);
++        }
+     };
+ 
++    struct ShadowBinding {
++        osg::observer_ptr<osg::Camera> camera;
++        osg::ref_ptr<osg::Uniform> uniform;
++    };
++    std::vector<ShadowBinding> shadow_bindings;
+     osg::ref_ptr<PassUpdateCallback> update_callback;
+ };
+ 

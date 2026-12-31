@@ -3,6 +3,7 @@ From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Date: Fri, 20 Nov 2026 05:22:13 -0300
 Subject: [PATCH 5/5] 3D viewer: the stereo separation is the person's depth
  limits
+Forwarded: no
 
 The two eyes are as far apart as the person's depth limits allow, and no
 farther: the desktop gives the 3D view's window the limits set once for the
@@ -25,37 +26,35 @@ pixel are traced.
 
 Assisted-by: Claude Opus 5.5 via Claude Code
 ---
- 3d-viewer/3d_canvas/eda_3d_canvas.cpp         | 131 ++++++++++-
- 3d-viewer/3d_canvas/eda_3d_canvas.h           |  15 ++
- 3d-viewer/3d_canvas/eda_3d_stereo.cpp         |  70 ++++++
- 3d-viewer/3d_canvas/eda_3d_stereo.h           |  61 ++++++
- .../3d_rendering/opengl/render_3d_opengl.cpp  |  44 ++++
- .../3d_rendering/opengl/render_3d_opengl.h    |  25 +++
- .../3d_viewer/eda_3d_viewer_settings.cpp      |   5 +-
- 3d-viewer/3d_viewer/eda_3d_viewer_settings.h  |   3 +-
- 3d-viewer/CMakeLists.txt                      |   7 +
- 3d-viewer/dialogs/panel_3D_opengl_options.cpp |  39 +++-
- 3d-viewer/dialogs/panel_3D_opengl_options.h   |   3 +
- .../dialogs/panel_3D_opengl_options_base.cpp  |  17 +-
- .../dialogs/panel_3D_opengl_options_base.fbp  | 205 +++++++-----------
- .../dialogs/panel_3D_opengl_options_base.h    |   5 +-
+ 3d-viewer/3d_canvas/eda_3d_canvas.cpp              | 131 ++++++++++++-
+ 3d-viewer/3d_canvas/eda_3d_canvas.h                |  15 ++
+ 3d-viewer/3d_canvas/eda_3d_stereo.cpp              |  70 +++++++
+ 3d-viewer/3d_canvas/eda_3d_stereo.h                |  61 ++++++
+ 3d-viewer/3d_rendering/opengl/render_3d_opengl.cpp |  44 +++++
+ 3d-viewer/3d_rendering/opengl/render_3d_opengl.h   |  25 +++
+ 3d-viewer/3d_viewer/eda_3d_viewer_settings.cpp     |   5 +-
+ 3d-viewer/3d_viewer/eda_3d_viewer_settings.h       |   3 +-
+ 3d-viewer/CMakeLists.txt                           |   7 +
+ 3d-viewer/dialogs/panel_3D_opengl_options.cpp      |  39 +++-
+ 3d-viewer/dialogs/panel_3D_opengl_options.h        |   3 +
+ 3d-viewer/dialogs/panel_3D_opengl_options_base.cpp |  17 +-
+ 3d-viewer/dialogs/panel_3D_opengl_options_base.fbp | 205 ++++++++-------------
+ 3d-viewer/dialogs/panel_3D_opengl_options_base.h   |   5 +-
  14 files changed, 473 insertions(+), 157 deletions(-)
- create mode 100644 3d-viewer/3d_canvas/eda_3d_stereo.cpp
- create mode 100644 3d-viewer/3d_canvas/eda_3d_stereo.h
 
 diff --git a/3d-viewer/3d_canvas/eda_3d_canvas.cpp b/3d-viewer/3d_canvas/eda_3d_canvas.cpp
-index 0a6cb2e4..fed50153 100644
+index 46da1ea..beb1947 100644
 --- a/3d-viewer/3d_canvas/eda_3d_canvas.cpp
 +++ b/3d-viewer/3d_canvas/eda_3d_canvas.cpp
-@@ -32,6 +32,7 @@
+@@ -36,6 +36,7 @@
+ #include <optional>
  
- #include "../common_ogl/ogl_utils.h"
- #include "eda_3d_canvas.h"
+ #include <3d_rendering/orphaned_gl_objects.h>
 +#include "eda_3d_stereo.h"
  #include <eda_3d_viewer_frame.h>
  #include <3d_rendering/raytracing/render_3d_raytrace_gl.h>
  #include <3d_rendering/opengl/render_3d_opengl.h>
-@@ -111,6 +112,7 @@ EDA_3D_CANVAS::EDA_3D_CANVAS( wxWindow* aParent, const wxGLAttributes& aGLAttrib
+@@ -115,6 +116,7 @@ EDA_3D_CANVAS::EDA_3D_CANVAS( wxWindow* aParent, const wxGLAttributes& aGLAttrib
                  wxDefaultSize, wxFULL_REPAINT_ON_RESIZE ),
      m_editing_timeout_timer( this, wxID_HIGHEST + 1 ),
      m_redraw_trigger_timer( this, wxID_HIGHEST + 2 ),
@@ -63,7 +62,7 @@ index 0a6cb2e4..fed50153 100644
      m_boardAdapter( aBoardAdapter )
  {
      wxLogTrace( m_logTrace, wxT( "EDA_3D_CANVAS::EDA_3D_CANVAS" ) );
-@@ -123,6 +125,10 @@ EDA_3D_CANVAS::EDA_3D_CANVAS( wxWindow* aParent, const wxGLAttributes& aGLAttrib
+@@ -127,6 +129,10 @@ EDA_3D_CANVAS::EDA_3D_CANVAS( wxWindow* aParent, const wxGLAttributes& aGLAttrib
      Connect( m_redraw_trigger_timer.GetId(), wxEVT_TIMER,
               wxTimerEventHandler( EDA_3D_CANVAS::OnTimerTimeout_Redraw ), nullptr, this );
  
@@ -74,7 +73,7 @@ index 0a6cb2e4..fed50153 100644
      m_is_currently_painting.clear();
  
      m_3d_render_raytracing = new RENDER_3D_RAYTRACE_GL( this, m_boardAdapter, m_camera );
-@@ -530,14 +536,46 @@ void EDA_3D_CANVAS::DoRePaint()
+@@ -535,14 +541,46 @@ void EDA_3D_CANVAS::DoRePaint()
      const EDA_3D_VIEWER_SETTINGS::RENDER_SETTINGS& renderCfg = m_boardAdapter.m_Cfg->m_Render;
      const bool  stereo = m_has_stereo_buffers && m_3d_render == m_3d_render_opengl
                           && renderCfg.opengl_stereo;
@@ -125,7 +124,7 @@ index 0a6cb2e4..fed50153 100644
          }
  
          if( m_3d_render )
-@@ -579,6 +617,35 @@ void EDA_3D_CANVAS::DoRePaint()
+@@ -587,6 +625,35 @@ void EDA_3D_CANVAS::DoRePaint()
              }
          }
  
@@ -161,7 +160,7 @@ index 0a6cb2e4..fed50153 100644
          if( m_render_pivot )
          {
              const float scale = glm::min( m_camera.GetZoom(), 1.0f );
-@@ -598,6 +665,37 @@ void EDA_3D_CANVAS::DoRePaint()
+@@ -606,6 +673,37 @@ void EDA_3D_CANVAS::DoRePaint()
      {
          m_camera.SetStereoEye( STEREO_EYE::NONE, 0.0f );
          glDrawBuffer( GL_BACK );
@@ -199,7 +198,7 @@ index 0a6cb2e4..fed50153 100644
      }
  
      // "Swaps the double-buffer of this window, making the back-buffer the
-@@ -1283,6 +1381,31 @@ void EDA_3D_CANVAS::OnTimerTimeout_Redraw( wxTimerEvent& aEvent )
+@@ -1300,6 +1398,31 @@ void EDA_3D_CANVAS::OnTimerTimeout_Redraw( wxTimerEvent& aEvent )
  }
  
  
@@ -232,7 +231,7 @@ index 0a6cb2e4..fed50153 100644
  {
      Refresh();
 diff --git a/3d-viewer/3d_canvas/eda_3d_canvas.h b/3d-viewer/3d_canvas/eda_3d_canvas.h
-index d8d4e715..3c116036 100644
+index 4b5abea..9c549db 100644
 --- a/3d-viewer/3d_canvas/eda_3d_canvas.h
 +++ b/3d-viewer/3d_canvas/eda_3d_canvas.h
 @@ -33,6 +33,7 @@
@@ -243,7 +242,7 @@ index d8d4e715..3c116036 100644
  
  
  class WX_INFOBAR;
-@@ -245,6 +246,9 @@ private:
+@@ -250,6 +251,9 @@ private:
      void OnResize( wxSizeEvent& event );
      void OnTimerTimeout_Redraw( wxTimerEvent& event );
  
@@ -253,7 +252,7 @@ index d8d4e715..3c116036 100644
      void OnZoomGesture( wxZoomGestureEvent& event );
      void OnPanGesture( wxPanGestureEvent& event );
      void OnRotateGesture( wxRotateGestureEvent& event );
-@@ -311,6 +315,17 @@ private:
+@@ -316,6 +320,17 @@ private:
      bool                   m_is_opengl_version_supported = true;
      bool                   m_has_stereo_buffers = false;
  
@@ -273,7 +272,7 @@ index d8d4e715..3c116036 100644
      wxTimer                m_redraw_trigger_timer;    // Used to schedule a redraw event
 diff --git a/3d-viewer/3d_canvas/eda_3d_stereo.cpp b/3d-viewer/3d_canvas/eda_3d_stereo.cpp
 new file mode 100644
-index 00000000..2bb3088b
+index 0000000..2bb3088
 --- /dev/null
 +++ b/3d-viewer/3d_canvas/eda_3d_stereo.cpp
 @@ -0,0 +1,70 @@
@@ -349,7 +348,7 @@ index 00000000..2bb3088b
 +}
 diff --git a/3d-viewer/3d_canvas/eda_3d_stereo.h b/3d-viewer/3d_canvas/eda_3d_stereo.h
 new file mode 100644
-index 00000000..beea2fce
+index 0000000..beea2fc
 --- /dev/null
 +++ b/3d-viewer/3d_canvas/eda_3d_stereo.h
 @@ -0,0 +1,61 @@
@@ -415,10 +414,10 @@ index 00000000..beea2fce
 +
 +#endif // EDA_3D_STEREO_H
 diff --git a/3d-viewer/3d_rendering/opengl/render_3d_opengl.cpp b/3d-viewer/3d_rendering/opengl/render_3d_opengl.cpp
-index dee1e332..b779b242 100644
+index 7269714..34b1af8 100644
 --- a/3d-viewer/3d_rendering/opengl/render_3d_opengl.cpp
 +++ b/3d-viewer/3d_rendering/opengl/render_3d_opengl.cpp
-@@ -38,6 +38,7 @@
+@@ -39,6 +39,7 @@
  #include <lset.h>
  #include <pgm_base.h>
  #include <math/util.h>      // for KiROUND
@@ -426,7 +425,7 @@ index dee1e332..b779b242 100644
  #include <utility>
  #include <vector>
  #include <wx/log.h>
-@@ -509,6 +510,45 @@ static inline SFVEC4F premultiplyAlpha( const SFVEC4F& aInput )
+@@ -510,6 +511,45 @@ static inline SFVEC4F premultiplyAlpha( const SFVEC4F& aInput )
  }
  
  
@@ -472,7 +471,7 @@ index dee1e332..b779b242 100644
  bool RENDER_3D_OPENGL::Redraw( bool aIsMoving, REPORTER* aStatusReporter,
                                 REPORTER* aWarningReporter )
  {
-@@ -864,6 +904,10 @@ bool RENDER_3D_OPENGL::Redraw( bool aIsMoving, REPORTER* aStatusReporter,
+@@ -865,6 +905,10 @@ bool RENDER_3D_OPENGL::Redraw( bool aIsMoving, REPORTER* aStatusReporter,
          glEnable( GL_LIGHTING );
      }
  
@@ -484,7 +483,7 @@ index dee1e332..b779b242 100644
      if( cfg.show_navigator )
      {
 diff --git a/3d-viewer/3d_rendering/opengl/render_3d_opengl.h b/3d-viewer/3d_rendering/opengl/render_3d_opengl.h
-index cf8b6875..573e5284 100644
+index cf8b687..573e528 100644
 --- a/3d-viewer/3d_rendering/opengl/render_3d_opengl.h
 +++ b/3d-viewer/3d_rendering/opengl/render_3d_opengl.h
 @@ -84,7 +84,27 @@ public:
@@ -528,7 +527,7 @@ index cf8b6875..573e5284 100644
  
  #endif // RENDER_3D_OPENGL_H
 diff --git a/3d-viewer/3d_viewer/eda_3d_viewer_settings.cpp b/3d-viewer/3d_viewer/eda_3d_viewer_settings.cpp
-index ae7180a9..a2ceaa0f 100644
+index ae7180a..a2ceaa0 100644
 --- a/3d-viewer/3d_viewer/eda_3d_viewer_settings.cpp
 +++ b/3d-viewer/3d_viewer/eda_3d_viewer_settings.cpp
 @@ -272,10 +272,7 @@ EDA_3D_VIEWER_SETTINGS::EDA_3D_VIEWER_SETTINGS() :
@@ -544,7 +543,7 @@ index ae7180a9..a2ceaa0f 100644
                                              &m_Render.opengl_AA_disableOnMove, false ) );
      m_params.emplace_back( new PARAM<bool>( "render.opengl_thickness_disableOnMove",
 diff --git a/3d-viewer/3d_viewer/eda_3d_viewer_settings.h b/3d-viewer/3d_viewer/eda_3d_viewer_settings.h
-index 14a70566..8cf4147b 100644
+index 14a7056..8cf4147 100644
 --- a/3d-viewer/3d_viewer/eda_3d_viewer_settings.h
 +++ b/3d-viewer/3d_viewer/eda_3d_viewer_settings.h
 @@ -98,8 +98,7 @@ public:
@@ -558,7 +557,7 @@ index 14a70566..8cf4147b 100644
          bool raytrace_anti_aliasing;
          bool raytrace_backfloor;
 diff --git a/3d-viewer/CMakeLists.txt b/3d-viewer/CMakeLists.txt
-index 25324fce..27b0a4ab 100644
+index 25324fc..27b0a4a 100644
 --- a/3d-viewer/CMakeLists.txt
 +++ b/3d-viewer/CMakeLists.txt
 @@ -28,6 +28,7 @@ set(3D-VIEWER_SRCS
@@ -583,7 +582,7 @@ index 25324fce..27b0a4ab 100644
  
  
 diff --git a/3d-viewer/dialogs/panel_3D_opengl_options.cpp b/3d-viewer/dialogs/panel_3D_opengl_options.cpp
-index 7f7b22bd..11a1175a 100644
+index 7f7b22b..11a1175 100644
 --- a/3d-viewer/dialogs/panel_3D_opengl_options.cpp
 +++ b/3d-viewer/dialogs/panel_3D_opengl_options.cpp
 @@ -28,6 +28,9 @@
@@ -654,7 +653,7 @@ index 7f7b22bd..11a1175a 100644
          cfg->m_Render.opengl_AA_mode = static_cast<ANTIALIASING_MODE>( m_choiceAntiAliasing->GetSelection() );
          cfg->m_Render.opengl_selection_color = m_selectionColorSwatch->GetSwatchColor();
 diff --git a/3d-viewer/dialogs/panel_3D_opengl_options.h b/3d-viewer/dialogs/panel_3D_opengl_options.h
-index c33e0a50..f18eba01 100644
+index c33e0a5..f18eba0 100644
 --- a/3d-viewer/dialogs/panel_3D_opengl_options.h
 +++ b/3d-viewer/dialogs/panel_3D_opengl_options.h
 @@ -40,6 +40,9 @@ public:
@@ -668,7 +667,7 @@ index c33e0a50..f18eba01 100644
  
  
 diff --git a/3d-viewer/dialogs/panel_3D_opengl_options_base.cpp b/3d-viewer/dialogs/panel_3D_opengl_options_base.cpp
-index 828d3edd..705b4008 100644
+index 828d3ed..705b400 100644
 --- a/3d-viewer/dialogs/panel_3D_opengl_options_base.cpp
 +++ b/3d-viewer/dialogs/panel_3D_opengl_options_base.cpp
 @@ -38,11 +38,12 @@ PANEL_3D_OPENGL_OPTIONS_BASE::PANEL_3D_OPENGL_OPTIONS_BASE( wxWindow* parent, wx
@@ -705,7 +704,7 @@ index 828d3edd..705b4008 100644
  	bSizerMargins->Add( gSizer1, 0, 0, 5 );
  
 diff --git a/3d-viewer/dialogs/panel_3D_opengl_options_base.fbp b/3d-viewer/dialogs/panel_3D_opengl_options_base.fbp
-index ed61a807..092a7a8f 100644
+index ed61a80..092a7a8 100644
 --- a/3d-viewer/dialogs/panel_3D_opengl_options_base.fbp
 +++ b/3d-viewer/dialogs/panel_3D_opengl_options_base.fbp
 @@ -429,7 +429,7 @@
@@ -935,7 +934,7 @@ index ed61a807..092a7a8f 100644
              </object>
            </object>
 diff --git a/3d-viewer/dialogs/panel_3D_opengl_options_base.h b/3d-viewer/dialogs/panel_3D_opengl_options_base.h
-index 77910ca6..4d8660c2 100644
+index 77910ca..4d8660c 100644
 --- a/3d-viewer/dialogs/panel_3D_opengl_options_base.h
 +++ b/3d-viewer/dialogs/panel_3D_opengl_options_base.h
 @@ -22,7 +22,7 @@ class COLOR_SWATCH;

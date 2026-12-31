@@ -1,0 +1,413 @@
+Description: give each desktop eye its own world buffers and history
+ The world is not duplicated and a headset keeps its own cameras.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: no
+Last-Update: 2026-12-25
+
+diff --git a/src/Viewer/CMakeLists.txt b/src/Viewer/CMakeLists.txt
+index 6646fde..54ee638 100644
+--- a/src/Viewer/CMakeLists.txt
++++ b/src/Viewer/CMakeLists.txt
+@@ -2,6 +2,7 @@ include(FlightGearComponent)
+ 
+ set(SOURCES
+ 	CameraGroup.cxx
++    DesktopStereo.cxx
+ 	FGEventHandler.cxx
+ 	WindowBuilder.cxx
+ 	WindowSystemAdapter.cxx
+@@ -18,6 +19,7 @@ set(SOURCES
+ 
+ set(HEADERS
+ 	CameraGroup.hxx
++    DesktopStereo.hxx
+ 	FGEventHandler.hxx
+ 	WindowBuilder.hxx
+ 	WindowSystemAdapter.hxx
+diff --git a/src/Viewer/CameraGroup.cxx b/src/Viewer/CameraGroup.cxx
+index af3f894..ba835fc 100644
+--- a/src/Viewer/CameraGroup.cxx
++++ b/src/Viewer/CameraGroup.cxx
+@@ -286,7 +286,10 @@ void CameraGroup::update(const osg::Vec3d& position,
+ 
+         info->viewMatrix = view_matrix;
+         info->projMatrix = new_proj_matrix;
+-        info->compositor->update(view_matrix, new_proj_matrix);
++        if (info->desktopStereo)
++            info->desktopStereo->update(view_matrix, new_proj_matrix);
++        else
++            info->compositor->update(view_matrix, new_proj_matrix);
+     }
+ }
+ 
+@@ -713,6 +716,7 @@ CameraInfo* CameraGroup::buildCamera(SGPropertyNode* cameraNode)
+     //bool useMasterSceneGraph = !psNode;
+ 
+     CameraInfo *info = new CameraInfo(cameraFlags);
++    info->desktopStereoEnabled = cameraNode->getBoolValue("desktop-stereo", true);
+     _cameras.push_back(info);
+     info->name = cameraNode->getStringValue("name");
+     info->physicalWidth = physicalWidth;
+@@ -752,8 +756,10 @@ CameraInfo* CameraGroup::buildCamera(SGPropertyNode* cameraNode)
+     SViewSetCompositorParams(options, compositor_path);
+     
+     Compositor *compositor = nullptr;
++    bool mirror = false;
+     if (info->flags & CameraInfo::VR_MIRROR)
+         compositor = buildVRMirrorCompositor(window->gc, viewport);
++    mirror = compositor != nullptr;
+     if (!compositor)
+         compositor = Compositor::create(_viewer,
+                                         window->gc,
+@@ -763,6 +769,8 @@ CameraInfo* CameraGroup::buildCamera(SGPropertyNode* cameraNode)
+ 
+     if (compositor) {
+         info->compositor.reset(compositor);
++        if (!mirror && info->desktopStereoEnabled)
++            info->desktopStereo = DesktopStereo::create(compositor, compositor_path, options);
+     } else {
+         throw sg_exception(std::string("Failed to create Compositor in path '") +
+                            compositor_path + "'");
+@@ -1010,13 +1018,19 @@ void CameraGroup::setCameraCullMasks(osg::Node::NodeMask nm)
+         if (info->flags & CameraInfo::GUI)
+             continue;
+         info->compositor->setCullMask(nm);
++        if (info->desktopStereo)
++            info->desktopStereo->setCullMask(nm);
+     }
+ }
+ 
+ void CameraGroup::resized()
+ {
+-    for (const auto &info : _cameras)
+-        info->compositor->resized();
++    for (const auto &info : _cameras) {
++        if (info->desktopStereo)
++            info->desktopStereo->resized();
++        else
++            info->compositor->resized();
++    }
+ }
+ 
+ CameraInfo* CameraGroup::getGUICamera() const
+@@ -1181,14 +1195,17 @@ void reloadCompositors(CameraGroup *cgroup)
+             info->reloadCompositorCallback->preReloadCompositor(cgroup, info);
+ 
+         // Force deletion
++        info->desktopStereo.reset();
+         info->compositor.reset(nullptr);
+         // Then replace it with a new instance
+         std::string compositor_path = info->compositor_path.empty() ?
+             fgGetString("/sim/rendering/default-compositor", "Compositor/default") :
+             info->compositor_path;
+         Compositor *compositor = nullptr;
++        bool mirror = false;
+         if (info->flags & CameraInfo::VR_MIRROR)
+             compositor = cgroup->buildVRMirrorCompositor(gc, viewport);
++        mirror = compositor != nullptr;
+         if (!compositor)
+             compositor = Compositor::create(cgroup->_viewer,
+                                             gc,
+@@ -1196,6 +1213,8 @@ void reloadCompositors(CameraGroup *cgroup)
+                                             compositor_path,
+                                             options);
+         info->compositor.reset(compositor);
++        if (info->desktopStereoEnabled && !mirror)
++            info->desktopStereo = DesktopStereo::create(compositor, compositor_path, options);
+ 
+         if (info->reloadCompositorCallback.valid())
+             info->reloadCompositorCallback->postReloadCompositor(cgroup, info);
+diff --git a/src/Viewer/CameraGroup.hxx b/src/Viewer/CameraGroup.hxx
+index fb0cc08..438e5fb 100644
+--- a/src/Viewer/CameraGroup.hxx
++++ b/src/Viewer/CameraGroup.hxx
+@@ -17,6 +17,8 @@
+ #ifndef CAMERAGROUP_HXX
+ #define CAMERAGROUP_HXX 1
+ 
++#include "DesktopStereo.hxx"
++
+ #include <map>
+ #include <string>
+ #include <vector>
+@@ -118,6 +120,8 @@ struct CameraInfo : public osg::Referenced
+     /** The Compositor used to manage the pipeline of this camera.
+      */
+     std::unique_ptr<simgear::compositor::Compositor> compositor;
++    std::unique_ptr<DesktopStereo> desktopStereo;
++    bool desktopStereoEnabled = true;
+     /** Compositor path. Used to recreate the pipeline when reloading.
+      * If the path is empty, it means that this camera isn't using a custom
+      * Compositor path and should use the default one.
+diff --git a/src/Viewer/DesktopStereo.cxx b/src/Viewer/DesktopStereo.cxx
+new file mode 100644
+index 0000000..6a99fa0
+--- /dev/null
++++ b/src/Viewer/DesktopStereo.cxx
+@@ -0,0 +1,105 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++#include "config.h"
++#include "DesktopStereo.hxx"
++#include <simgear/structure/exception.hxx>
++
++using simgear::compositor::Compositor;
++
++namespace flightgear {
++std::unique_ptr<DesktopStereo> DesktopStereo::create(
++    Compositor* left, const std::string& path,
++    const simgear::SGReaderWriterOptions* options)
++{
++    const auto* traits = left->getGraphicsContext()->getTraits();
++    if (!traits || !traits->quadBufferStereo)
++        return {};
++    bool offscreenColor = false;
++    for (const auto& pass : left->getPassList()) {
++        if (pass->camera->getRenderTargetImplementation() != osg::Camera::FRAME_BUFFER_OBJECT)
++            continue;
++        for (const auto& attachment : pass->camera->getBufferAttachmentMap()) {
++            const auto component = attachment.first;
++            if (component == osg::Camera::COLOR_BUFFER ||
++                (component >= osg::Camera::COLOR_BUFFER0 && component <= osg::Camera::COLOR_BUFFER15))
++                offscreenColor = true;
++        }
++    }
++    if (!offscreenColor)
++        return {};
++    auto* right = Compositor::create(left->getView(), left->getGraphicsContext(),
++                                     left->getViewport(), path, options);
++    if (!right)
++        throw sg_exception("Failed to create Compositor in path '" + path + "'");
++    return std::unique_ptr<DesktopStereo>(new DesktopStereo(left, right));
++}
++
++DesktopStereo::DesktopStereo(Compositor* left, Compositor* right) :
++    _left(left), _right(right), _mono(new osg::DisplaySettings)
++{
++    _mono->setStereo(false);
++    _mono->setShaderHint(osg::DisplaySettings::instance()->getShaderHint());
++    auto save = [](Compositor* compositor, std::vector<CameraState>& states) {
++        for (const auto& pass : compositor->getPassList()) {
++            auto* camera = pass->camera.get();
++            states.push_back({camera, camera->getDisplaySettings(), camera->getNodeMask(),
++                              camera->getInheritanceMask(), camera->getDrawBuffer(), camera->getReadBuffer()});
++        }
++    };
++    save(left, _leftState);
++    save(right, _rightState);
++    configure(false);
++}
++
++void DesktopStereo::configure(bool stereo)
++{
++    auto configureEye = [&](std::vector<CameraState>& states, GLenum target, bool enabled) {
++        for (const auto& saved : states) {
++            auto* camera = saved.camera.get();
++            camera->setNodeMask(enabled ? saved.mask : 0);
++            camera->setDisplaySettings(stereo ? _mono.get() : saved.settings.get());
++            if (stereo && camera->getRenderTargetImplementation() == osg::Camera::FRAME_BUFFER) {
++                camera->setInheritanceMask(saved.inheritance & ~(osg::CullSettings::DRAW_BUFFER | osg::CullSettings::READ_BUFFER));
++                camera->setDrawBuffer(target);
++                camera->setReadBuffer(target);
++            } else {
++                camera->setDrawBuffer(saved.drawBuffer);
++                camera->setReadBuffer(saved.readBuffer);
++                camera->setInheritanceMask(saved.inheritance);
++            }
++        }
++    };
++    configureEye(_leftState, GL_BACK_LEFT, true);
++    configureEye(_rightState, GL_BACK_RIGHT, stereo);
++    _configured = true;
++    _stereo = stereo;
++}
++
++void DesktopStereo::update(const osg::Matrix& view, const osg::Matrix& projection)
++{
++    const auto* viewport = _left->getViewport();
++    if (_width != viewport->width() || _height != viewport->height()) {
++        resized();
++        _width = viewport->width();
++        _height = viewport->height();
++    }
++    const auto* settings = osg::DisplaySettings::instance().get();
++    const bool stereo = settings->getStereo() && settings->getStereoMode() == osg::DisplaySettings::QUAD_BUFFER;
++    if (!_configured || stereo != _stereo)
++        configure(stereo);
++    if (stereo) {
++        _left->update(settings->computeLeftEyeViewImplementation(view), settings->computeLeftEyeProjectionImplementation(projection));
++        _right->update(settings->computeRightEyeViewImplementation(view), settings->computeRightEyeProjectionImplementation(projection));
++    } else {
++        _left->update(view, projection);
++    }
++}
++
++void DesktopStereo::resized()
++{
++    _left->resized();
++    _right->resized();
++    _width = _left->getViewport()->width();
++    _height = _left->getViewport()->height();
++}
++void DesktopStereo::setCullMask(osg::Node::NodeMask mask) { _right->setCullMask(mask); }
++}
+diff --git a/src/Viewer/DesktopStereo.hxx b/src/Viewer/DesktopStereo.hxx
+new file mode 100644
+index 0000000..27b0adc
+--- /dev/null
++++ b/src/Viewer/DesktopStereo.hxx
+@@ -0,0 +1,45 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++#ifndef FG_DESKTOP_STEREO_HXX
++#define FG_DESKTOP_STEREO_HXX
++
++#include <memory>
++#include <vector>
++#include <osg/Camera>
++#include <osg/DisplaySettings>
++#include <simgear/scene/viewer/Compositor.hxx>
++
++namespace simgear { class SGReaderWriterOptions; }
++
++namespace flightgear {
++
++// Keep offscreen buffers and history private to each desktop eye.
++class DesktopStereo {
++public:
++    static std::unique_ptr<DesktopStereo> create(
++        simgear::compositor::Compositor* left, const std::string& path,
++        const simgear::SGReaderWriterOptions* options);
++    void update(const osg::Matrix& view, const osg::Matrix& projection);
++    void resized();
++    void setCullMask(osg::Node::NodeMask mask);
++
++private:
++    struct CameraState {
++        osg::ref_ptr<osg::Camera> camera;
++        osg::ref_ptr<osg::DisplaySettings> settings;
++        osg::Node::NodeMask mask;
++        osg::CullSettings::InheritanceMask inheritance;
++        GLenum drawBuffer, readBuffer;
++    };
++    DesktopStereo(simgear::compositor::Compositor* left,
++                  simgear::compositor::Compositor* right);
++    void configure(bool stereo);
++    simgear::compositor::Compositor* _left;
++    std::unique_ptr<simgear::compositor::Compositor> _right;
++    osg::ref_ptr<osg::DisplaySettings> _mono;
++    std::vector<CameraState> _leftState, _rightState;
++    bool _configured = false;
++    bool _stereo = false;
++    double _width = 0, _height = 0;
++};
++}
++#endif
+diff --git a/src/Viewer/VRManager.cxx b/src/Viewer/VRManager.cxx
+index a7bc5d0..113572b 100644
+--- a/src/Viewer/VRManager.cxx
++++ b/src/Viewer/VRManager.cxx
+@@ -255,6 +255,7 @@ void VRManager::doCreateView(osgXR::View *xrView)
+ 
+     // Construct a property tree for the camera
+     SGPropertyNode_ptr camNode = new SGPropertyNode;
++    camNode->setBoolValue("desktop-stereo", false);
+     WindowBuilder *windowBuilder = WindowBuilder::getWindowBuilder();
+     setValue(camNode->getNode("window/name", true),
+              windowBuilder->getDefaultWindowName());
+diff --git a/src/Viewer/sview.cxx b/src/Viewer/sview.cxx
+index bb2044d..385b148 100644
+--- a/src/Viewer/sview.cxx
++++ b/src/Viewer/sview.cxx
+@@ -36,6 +36,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
+ */
+ 
+ #include "sview.hxx"
++#include "DesktopStereo.hxx"
+ 
+ #include <Main/fg_props.hxx>
+ #include <Main/globals.hxx>
+@@ -979,6 +980,8 @@ struct SviewView
+         }
+         SG_LOG(SG_VIEW, SG_DEBUG, "removing m_osg_view=" << m_osg_view);
+         composite_viewer->stopThreading();
++        m_desktopStereo.reset();
++        m_compositor.reset();
+         composite_viewer->removeView(m_osg_view);
+         composite_viewer->startThreading();
+     }
+@@ -1053,7 +1056,8 @@ struct SviewView
+     }
+     
+     osgViewer::View*                    m_osg_view = nullptr;
+-    simgear::compositor::Compositor*    m_compositor = nullptr;
++    std::unique_ptr<simgear::compositor::Compositor> m_compositor;
++    std::unique_ptr<flightgear::DesktopStereo> m_desktopStereo;
+     
+     bool                                m_mouse_button2;
+     double                              m_mouse_x = 0;
+@@ -1540,14 +1544,17 @@ void SviewUpdate(double dt)
+         if (verbose) {
+             SG_LOG(SG_VIEW, SG_INFO, "updating i=" << i
+                     << ": " << s_views[i]->m_osg_view
+-                    << ' ' << s_views[i]->m_compositor
++                    << ' ' << s_views[i]->m_compositor.get()
+                     );
+         }
+         bool valid = s_views[i]->update(dt);
+         if (valid) {
+             const osg::Matrix& view_matrix = s_views[i]->m_osg_view->getCamera()->getViewMatrix();
+             const osg::Matrix& projection_matrix = s_views[i]->m_osg_view->getCamera()->getProjectionMatrix();
+-            s_views[i]->m_compositor->update(view_matrix, projection_matrix);
++            if (s_views[i]->m_desktopStereo)
++                s_views[i]->m_desktopStereo->update(view_matrix, projection_matrix);
++            else
++                s_views[i]->m_compositor->update(view_matrix, projection_matrix);
+             i += 1;
+         }
+         else {
+@@ -1563,7 +1570,7 @@ void SviewUpdate(double dt)
+             for (size_t j=0; j<s_views.size(); ++j) {
+                 SG_LOG(SG_VIEW, SG_INFO, "    " << j
+                         << ": " << s_views[j]->m_osg_view
+-                        << ' ' << s_views[j]->m_compositor
++                        << ' ' << s_views[j]->m_compositor.get()
+                         );
+             }
+             s_views.erase(view_it);
+@@ -1571,7 +1578,7 @@ void SviewUpdate(double dt)
+             for (size_t j=0; j<s_views.size(); ++j) {
+                 SG_LOG(SG_VIEW, SG_INFO, "    " << j
+                         << ": " << s_views[j]->m_osg_view
+-                        << ' ' << s_views[j]->m_compositor
++                        << ' ' << s_views[j]->m_compositor.get()
+                         );
+             }
+             verbose = true;
+@@ -1803,7 +1810,9 @@ std::shared_ptr<SviewView> SviewCreate(SGPropertyNode* config)
+             s_compositor_options
+             );
+     
+-    sview_view->m_compositor = compositor;
++    sview_view->m_compositor.reset(compositor);
++    if (compositor)
++        sview_view->m_desktopStereo = flightgear::DesktopStereo::create(compositor, s_compositor_path, s_compositor_options);
+     s_views.push_back(sview_view);
+     
+     /* stop/start threading:
+@@ -1835,7 +1844,7 @@ simgear::compositor::Compositor* SviewGetEventViewport(const osgGA::GUIEventAdap
+     const osg::GraphicsContext* gc = ea.getGraphicsContext();
+     for (std::shared_ptr<SviewView> sview_view: s_views) {
+         if (sview_view->m_compositor->getGraphicsContext() == gc) {
+-            return sview_view->m_compositor;
++            return sview_view->m_compositor.get();
+         }
+     }
+     return nullptr;
+@@ -1890,7 +1899,7 @@ bool SviewMouseMotion(int x, int y, const osgGA::GUIEventAdapter& ea)
+             camera->getProjectionMatrixAsPerspective(fov_y, aspect_ratio, z_near, z_far);
+             double fov_x = fov_y * aspect_ratio;
+             
+-            simgear::compositor::Compositor*    compositor = sview_view->m_compositor;
++            simgear::compositor::Compositor*    compositor = sview_view->m_compositor.get();
+             osg::Viewport*                      viewport = compositor->getViewport();
+             double delta_x_deg = delta_x / viewport->width() * fov_x;
+             double delta_y_deg = delta_y / viewport->height() * fov_y;

@@ -17,7 +17,6 @@ RECIPES = {
     'sparky-stereo-integration': 'lang',
     'calamares-settings-sparky-stereo': 'lib/lang',
     'sparky-stereo-calamares-branding': 'usr/share',
-    'xpadneo-dkms': 'upstream/src',
     'sparky-stereo-look': 'default/desktoptheme/sparky-stereo-oxygen',
     'kubabbar-glass': 'share/themes',
     'kubabbar-glass-menubar': 'share/plasma/look-and-feel/kubabbar-glass-menubar',

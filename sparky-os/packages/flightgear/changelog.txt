@@ -1,0 +1,11 @@
+flightgear (1:2024.1.8+dfsg-1+stereo3d1) unstable; urgency=medium
+
+  * Sparky Stereo OS: the edition's stereo series on Debian's
+    1:2024.1.8+dfsg-1. Sixteen patches are unchanged. In
+    0017-track-xr-context-release.patch the scoped GLX context stays around
+    osgXR's own, which this release makes and releases only for a threaded
+    viewer.
+  * Built from the edition's SimGear of the same release, and depends on
+    flightgear-data-installer (>= 2024.1.8-1), which fetches the data of
+    this release.
+  * flightgear-phi leaves Recommends: Debian no longer has the package.

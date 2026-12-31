@@ -1,0 +1,78 @@
+<?xml version='1.0' encoding='utf-8'?>
+<PropertyList>
+  <name>stereoscopic-view-options</name>
+  <layout>vbox</layout>
+  <modal>false</modal>
+  <resizable>false</resizable>
+  <default-padding>6</default-padding>
+  <text>
+    <label-id>stereo-controls</label-id>
+    <label>3D view</label>
+  </text>
+  <checkbox>
+    <label-id>enable-3d</label-id>
+    <property>/sim/stereo/gui-enabled</property>
+    <binding>
+      <command>dialog-apply</command>
+    </binding>
+    <binding>
+      <command>nasal</command>
+      <script>
+      setprop('/sim/rendering/osg-displaysettings/stereo-mode',
+              getprop('/sim/stereo/gui-enabled') ? 'QUAD_BUFFER' : 'OFF');
+      setprop('/sim/stereo/gui-enabled', getprop('/sim/rendering/osg-displaysettings/stereo-mode') == 'QUAD_BUFFER');
+    </script>
+    </binding>
+    <label>Enable 3D</label>
+  </checkbox>
+  <text>
+    <label-id>resolution-per-eye</label-id>
+    <label>Render resolution per eye</label>
+  </text>
+  <group>
+    <layout>hbox</layout>
+    <input>
+      <property>/sim/stereo/render-width</property>
+      <pref-width>90</pref-width>
+    </input>
+    <text>
+      <label>x</label>
+    </text>
+    <input>
+      <property>/sim/stereo/render-height</property>
+      <pref-width>90</pref-width>
+    </input>
+    <button>
+      <label-id>apply-resolution</label-id>
+      <binding>
+        <command>dialog-apply</command>
+      </binding>
+      <binding>
+        <command>stereo-render-resolution</command>
+      </binding>
+      <legend>Apply resolution</legend>
+    </button>
+  </group>
+  <button>
+    <label-id>display-settings</label-id>
+    <binding>
+      <command>stereo-display-settings</command>
+    </binding>
+    <legend>Display Settings</legend>
+  </button>
+  <button>
+    <label-id>close-controls</label-id>
+    <key>Esc</key>
+    <binding>
+      <command>dialog-close</command>
+    </binding>
+    <legend>Close</legend>
+  </button>
+  <nasal>
+    <open>
+    setprop('/sim/stereo/gui-enabled', getprop('/sim/rendering/osg-displaysettings/stereo-mode') == 'QUAD_BUFFER');
+    setprop('/sim/stereo/render-width', getprop('/sim/gui/canvas/size[0]'));
+    setprop('/sim/stereo/render-height', getprop('/sim/gui/canvas/size[1]'));
+  </open>
+  </nasal>
+</PropertyList>

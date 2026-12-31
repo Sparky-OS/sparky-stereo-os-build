@@ -1,0 +1,10 @@
+fltk1.4 (1.4.5-1+stereo3d1) unstable; urgency=medium
+
+  * Sparky Stereo OS: stereo GL windows on Wayland, on Debian's 1.4.5
+    (stereo3d-wayland-egl-multiview-window.patch): with
+    EGL_EXT_multiview_window, an FL_STEREO window gets its EGL surface with
+    two views, the left and right back buffers; without the extension
+    FL_STEREO is unavailable, as on an X11 server without stereo visuals.
+  * debian/source/options: without single-debian-patch, so that this patch
+    stands in the series with its own header instead of inside
+    debian-changes.

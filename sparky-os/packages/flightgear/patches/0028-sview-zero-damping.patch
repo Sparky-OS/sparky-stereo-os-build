@@ -1,0 +1,20 @@
+Description: keep zero-damping auxiliary camera rotations finite on a zero-time update
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: no
+Last-Update: 2026-12-25
+
+diff --git a/src/Viewer/sview.cxx b/src/Viewer/sview.cxx
+index 385b148..494a0a4 100644
+--- a/src/Viewer/sview.cxx
++++ b/src/Viewer/sview.cxx
+@@ -166,7 +166,9 @@ struct Damping {
+             if (delta < -m_wrap_max/2)  delta += m_wrap_max;
+             if (delta >= m_wrap_max/2)  delta -= m_wrap_max;
+         }
+-        m_current = target - delta * pow(e, -dt/m_damping_time);
++        m_current = m_damping_time > 0
++                ? target - delta * pow(e, -dt/m_damping_time)
++                : target;
+         if (m_wrap_max) {
+             if (m_current < 0)  m_current += m_wrap_max;
+             if (m_current >= m_wrap_max)  m_current -= m_wrap_max;

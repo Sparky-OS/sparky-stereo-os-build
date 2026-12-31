@@ -1,0 +1,76 @@
+Description: GHOST: support quad-buffer stereo windows with EGL
+ EGL configurations have no stereo attribute, so the EGL context dropped
+ the stereo request of every window, and on Wayland the Time Sequential
+ stereo display mode reported "Quad-buffer not supported by the system".
+ .
+ EGL_EXT_multiview_window adds the window surface attribute
+ EGL_MULTIVIEW_VIEW_COUNT_EXT, which asks for more than one color buffer.
+ A desktop OpenGL implementation that offers it gives a surface with two
+ views the left and right back buffers that quad-buffer stereo draws
+ into, and reports GL_STEREO for it.
+ .
+ Keep the request for desktop OpenGL windows when the display supports
+ the extension, and create the window surface with two views. Otherwise
+ the request is dropped with a warning, as before.
+ .
+ Assisted-by: Claude Opus 5.5 via Claude Code
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, Sparky Stereo OS, commit 00b6e539d7001060039335f84e0db463aff62e62 on branch stereo3d-5.0 (from v5.0.1) of its Blender clone
+Forwarded: no
+Last-Update: 2026-10-16
+---
+diff --git a/intern/ghost/intern/GHOST_ContextEGL.cc b/intern/ghost/intern/GHOST_ContextEGL.cc
+index adb88fe0..8e79f08d 100644
+--- a/intern/ghost/intern/GHOST_ContextEGL.cc
++++ b/intern/ghost/intern/GHOST_ContextEGL.cc
+@@ -336,11 +336,6 @@ GHOST_TSuccess GHOST_ContextEGL::initializeDrawingContext()
+   std::vector<EGLint> attrib_list;
+   EGLint num_config = 0;
+ 
+-  if (context_params_.is_stereo_visual) {
+-    fprintf(stderr, "Warning! Stereo OpenGL ES contexts are not supported.\n");
+-  }
+-  context_params_.is_stereo_visual = false; /* It doesn't matter what the Window wants. */
+-
+   EGLDisplay prev_display = eglGetCurrentDisplay();
+   EGLSurface prev_draw = eglGetCurrentSurface(EGL_DRAW);
+   EGLSurface prev_read = eglGetCurrentSurface(EGL_READ);
+@@ -400,6 +395,18 @@ GHOST_TSuccess GHOST_ContextEGL::initializeDrawingContext()
+     goto error;
+   }
+ 
++  /* A window surface with two views has the left and right back buffers of desktop OpenGL,
++   * see `EGL_EXT_multiview_window`. */
++  if (context_params_.is_stereo_visual) {
++    if (api_ != EGL_OPENGL_API || native_window_ == 0 ||
++        !epoxy_has_egl_extension(display_, "EGL_EXT_multiview_window"))
++    {
++      fprintf(
++          stderr, "Warning! Stereo %s contexts are not supported.\n", api_string(api_).c_str());
++      context_params_.is_stereo_visual = false; /* Set context property to actual value. */
++    }
++  }
++
+   /* Build attribute list. */
+ 
+   attrib_list.reserve(20);
+@@ -475,7 +482,7 @@ GHOST_TSuccess GHOST_ContextEGL::initializeDrawingContext()
+ 
+   if (native_window_ != 0) {
+     std::vector<EGLint> surface_attrib_list;
+-    surface_attrib_list.reserve(3);
++    surface_attrib_list.reserve(5);
+ #ifdef WITH_GHOST_WAYLAND
+     /* Fix transparency issue on: `Wayland + Nouveau/Zink+NVK`. Due to unsupported texture formats
+      * drivers can hit transparency code-paths resulting in showing the desktop in viewports.
+@@ -491,6 +498,10 @@ GHOST_TSuccess GHOST_ContextEGL::initializeDrawingContext()
+       surface_attrib_list.push_back(EGL_TRUE);
+     }
+ #endif
++    if (context_params_.is_stereo_visual) {
++      surface_attrib_list.push_back(EGL_MULTIVIEW_VIEW_COUNT_EXT);
++      surface_attrib_list.push_back(2);
++    }
+     surface_attrib_list.push_back(EGL_NONE);
+ 
+     surface_ = ::eglCreateWindowSurface(

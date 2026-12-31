@@ -1,0 +1,142 @@
+Description: show the desktop controls in a Qt dialog that has every script
+ English in the C locale; a start without 3D says how to restart with it.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: no
+Last-Update: 2026-12-25
+
+diff --git a/src/GUI/QtHelpers.cxx b/src/GUI/QtHelpers.cxx
+index 8c48d8a..ac5aed2 100644
+--- a/src/GUI/QtHelpers.cxx
++++ b/src/GUI/QtHelpers.cxx
+@@ -22,6 +22,19 @@
+ 
+ #include "QtHelpers.hxx"
+ #include <QProcess>
++#include <QCheckBox>
++#include <QDialog>
++#include <QDialogButtonBox>
++#include <QFormLayout>
++#include <QHBoxLayout>
++#include <QMessageBox>
++#include <QPointer>
++#include <QPushButton>
++#include <QSignalBlocker>
++#include <QSpinBox>
++#include <Main/fg_props.hxx>
++#include <Main/globals.hxx>
++#include <simgear/structure/commands.hxx>
+ #include <Viewer/StereoPolicy.hxx>
+ 
+ QDebug operator<<(QDebug debug, const SGPath& c)
+@@ -36,4 +49,64 @@ bool openDesktopStereoDisplaySettings()
+     return QProcess::startDetached(QStringLiteral("kcmshell6"),
+                                   QStringList{QStringLiteral("kcm_kscreen")});
+ }
++
++bool showDesktopStereoControls(const SGPropertyNode* strings)
++{
++    static QPointer<QDialog> dialog;
++    if (dialog) {
++        dialog->show();
++        dialog->raise();
++        dialog->activateWindow();
++        return true;
++    }
++    if (!strings)
++        return false;
++    const auto text = [strings](const char* id) {
++        return QString::fromUtf8(strings->getStringValue(id));
++    };
++    const QString title = text("stereo-controls");
++    const QString restart = text("restart-3d");
++    dialog = new QDialog;
++    dialog->setAttribute(Qt::WA_DeleteOnClose);
++    dialog->setWindowTitle(title);
++    auto* layout = new QFormLayout(dialog);
++    auto* enabled = new QCheckBox(text("enable-3d"), dialog);
++    enabled->setChecked(fgGetString("/sim/rendering/osg-displaysettings/stereo-mode") == "QUAD_BUFFER");
++    layout->addRow(enabled);
++    QObject::connect(enabled, &QCheckBox::clicked, enabled, [enabled, title, restart](bool checked) {
++        fgSetString("/sim/rendering/osg-displaysettings/stereo-mode", checked ? "QUAD_BUFFER" : "OFF");
++        const bool active = fgGetString("/sim/rendering/osg-displaysettings/stereo-mode") == "QUAD_BUFFER";
++        const QSignalBlocker blocker(enabled);
++        enabled->setChecked(active);
++        if (checked && !active)
++            QMessageBox::information(enabled->window(), title, restart);
++    });
++    auto* resolution = new QHBoxLayout;
++    auto* width = new QSpinBox(dialog);
++    auto* height = new QSpinBox(dialog);
++    width->setRange(64, 16384);
++    height->setRange(64, 16384);
++    width->setValue(fgGetInt("/sim/gui/canvas/size[0]", 800));
++    height->setValue(fgGetInt("/sim/gui/canvas/size[1]", 600));
++    resolution->addWidget(width);
++    resolution->addWidget(height);
++    layout->addRow(text("resolution-per-eye"), resolution);
++    auto* apply = new QPushButton(text("apply-resolution"), dialog);
++    layout->addRow(apply);
++    QObject::connect(apply, &QPushButton::clicked, apply, [width, height] {
++        fgSetInt("/sim/stereo/render-width", width->value());
++        fgSetInt("/sim/stereo/render-height", height->value());
++        SGPropertyNode_ptr args = new SGPropertyNode;
++        globals->get_commands()->execute("stereo-render-resolution", args, nullptr);
++    });
++    auto* settings = new QPushButton(text("display-settings"), dialog);
++    layout->addRow(settings);
++    QObject::connect(settings, &QPushButton::clicked, settings, [] { openDesktopStereoDisplaySettings(); });
++    auto* buttons = new QDialogButtonBox(dialog);
++    auto* close = buttons->addButton(text("close-controls"), QDialogButtonBox::RejectRole);
++    QObject::connect(close, &QPushButton::clicked, dialog, &QDialog::close);
++    layout->addRow(buttons);
++    dialog->show();
++    return true;
++}
+ }
+diff --git a/src/GUI/new_gui.cxx b/src/GUI/new_gui.cxx
+index 9c4410e..64c5705 100644
+--- a/src/GUI/new_gui.cxx
++++ b/src/GUI/new_gui.cxx
+@@ -166,6 +166,10 @@ NewGUI::init ()
+             readProperties(managedPath, dialog);
+             readProperties(translationPath, translations);
+             auto language = globals->get_locale()->selectLanguageNode(translations);
++            if (!language)
++                language = translations->getChild("en");
++            if (language)
++                copyProperties(language, dialog->getNode("stereo-strings", true));
+             std::function<void(SGPropertyNode*)> translate = [&](SGPropertyNode* node) {
+                 const auto* id = node->getChild("label-id");
+                 if (id && language)
+@@ -295,6 +299,12 @@ NewGUI::update (double delta_time_sec)
+ bool
+ NewGUI::showDialog (const string &name)
+ {
++#ifdef HAVE_QT
++    if (name == "stereoscopic-view-options" && flightgear::desktopStereoOutputManaged()) {
++        const auto properties = getDialogProperties(name);
++        return properties && flightgear::showDesktopStereoControls(properties->getChild("stereo-strings"));
++    }
++#endif
+     if (name.empty()) {
+         SG_LOG(SG_GENERAL, SG_ALERT, "showDialog: no dialog name provided");
+         return false;
+diff --git a/src/Viewer/StereoPolicy.hxx b/src/Viewer/StereoPolicy.hxx
+index 7410d4e..de00966 100644
+--- a/src/Viewer/StereoPolicy.hxx
++++ b/src/Viewer/StereoPolicy.hxx
+@@ -1,6 +1,8 @@
+ // SPDX-License-Identifier: GPL-2.0-or-later
+ #pragma once
+ 
++class SGPropertyNode;
++
+ namespace flightgear {
+ // The compositor owns desktop output formats; headset routing is independent.
+ bool desktopStereoOutputManaged();
+@@ -8,4 +10,5 @@ void initDesktopStereoOutputPolicy();
+ void registerDesktopStereoCommands();
+ // Implemented by the Qt GUI component.
+ bool openDesktopStereoDisplaySettings();
++bool showDesktopStereoControls(const SGPropertyNode* strings);
+ }

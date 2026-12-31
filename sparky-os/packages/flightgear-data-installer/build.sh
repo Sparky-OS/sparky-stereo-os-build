@@ -12,8 +12,8 @@ umask 022
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=${OUT:-${SPARKY_REPO_DIR:?}}
 PKG=flightgear-data-installer
-VERSION=2024.1.5-2
-DATA=1:2024.1.5
+VERSION=2024.1.8-1
+DATA=1:2024.1.8
 W=$(mktemp -d "${TMPDIR:-/tmp}/$PKG-build.XXXXXX")
 trap 'rm -rf "$W"' EXIT
 COPY="$HERE/../../../tools/copy-recipe.py"
@@ -53,7 +53,7 @@ Homepage: https://sparkylinux.org
 Description: Fetches FlightGear's data from FlightGear's release page
   FlightGear needs about two gigabytes of data (aircraft, scenery, sounds,
   models). The edition does not host it: this small package downloads
-  FlightGear's own data release 2024.1.5 from FlightGear's release page on
+  FlightGear's own data release 2024.1.8 from FlightGear's release page on
   SourceForge in parallel byte ranges, checks it against the SHA-256 recorded here, and unpacks it in
   /usr/share/games/flightgear. A download that fails, a file that does not
   match or a computer with no network stops the installation and says what

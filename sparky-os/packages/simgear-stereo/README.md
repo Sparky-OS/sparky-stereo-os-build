@@ -1,4 +1,15 @@
-# SimGear notification race found during release qualification
+# simgear
+
+SimGear 1:2024.1.8+dfsg-1+stereo3d1+lc1: Debian testing's own source with six patches (`patches/series`), each unchanged from 1:2024.1.5+dfsg-1.
+
+- 0012 to 0016: what FlightGear's stereo pair needs in the scene library: canvas textures drawn once, compositor passes with their owner and their eye's mask, uniforms and the night mask shared from the centre between the eyes.
+- `emesary-publish-recipients-before-notify.patch`: the race told below.
+
+SimGear is a static library: FlightGear is built after it, against this exact version, and the two are published together.
+
+Build: as [glib2.0's](../glib2.0/README.md), with this folder; the package's own tests run in the build.
+
+## The notification race
 
 The source package `1:2024.1.5+dfsg-1+stereo3d4` failed `test_emesary` with
 SIGSEGV during the 20 October 2026 Lean Code migration. The affected authored
@@ -24,9 +35,4 @@ Qualification for `1:2024.1.5+dfsg-1+stereo3d6+lc1`:
 - The native source projection, binary payload hashes and required HR companion
   passed the Lean Code package checks.
 
-The source package retains the patch and complete authored source. Build a
-consumer against the corrected development package: this is a static library
-and its public C++ header changes. The migration pins FlightGear's build to
-`libsimgear-dev (= 1:2024.1.5+dfsg-1+stereo3d6+lc1)` and verifies that installed
-version in its build container. FlightGear's build and physical testing are
-separate checks. This repair has not been submitted upstream.
+This repair has not been submitted upstream.

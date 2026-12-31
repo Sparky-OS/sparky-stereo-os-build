@@ -2,31 +2,17 @@ Description: Expose stereo pairs with monoscopic fallback through the entity gro
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Forwarded: no
 Last-Update: 2026-10-24
+---
+ libheif/box.cc         | 19 +++++++++++++++++++
+ libheif/box.h          | 12 ++++++++++++
+ tests/entity_groups.cc | 34 ++++++++++++++++++++++++++++++++++
+ 3 files changed, 65 insertions(+)
 
---- a/libheif/box.h
-+++ b/libheif/box.h
-@@ -1256,6 +1256,18 @@
- 
- protected:
- 
-+  Error parse(BitstreamRange& range, const heif_security_limits*) override;
-+};
-+
-+
-+// ISO/IEC 23008-12:2025/Amd.1, 6.8.11: left, right, monoscopic fallback.
-+class Box_stem : public Box_EntityToGroup
-+{
-+public:
-+  Box_stem() { set_short_type(fourcc("stem")); }
-+  const char* debug_box_name() const override { return "Stereo pair with monoscopic fallback"; }
-+
-+protected:
-   Error parse(BitstreamRange& range, const heif_security_limits*) override;
- };
- 
+diff --git a/libheif/box.cc b/libheif/box.cc
+index cac4465..b9d4224 100644
 --- a/libheif/box.cc
 +++ b/libheif/box.cc
-@@ -597,6 +597,10 @@
+@@ -597,6 +597,10 @@ Error Box::read(BitstreamRange& range, std::shared_ptr<Box>* result, const heif_
        box = std::make_shared<Box_EntityToGroup>();
        break;
  
@@ -37,7 +23,7 @@ Last-Update: 2026-10-24
      case fourcc("ster"):
        box = std::make_shared<Box_ster>();
        break;
-@@ -4635,6 +4639,21 @@
+@@ -4635,6 +4639,21 @@ void Box_ster::dump(std::ostream& sstr, Indent& indent, bool full_log) const
  
  
  
@@ -59,9 +45,34 @@ Last-Update: 2026-10-24
  Error Box_pymd::parse(BitstreamRange& range, const heif_security_limits* limits)
  {
    Error err = Box_EntityToGroup::parse(range, limits);
+diff --git a/libheif/box.h b/libheif/box.h
+index 4e50995..7049edb 100644
+--- a/libheif/box.h
++++ b/libheif/box.h
+@@ -1260,6 +1260,18 @@ protected:
+ };
+ 
+ 
++// ISO/IEC 23008-12:2025/Amd.1, 6.8.11: left, right, monoscopic fallback.
++class Box_stem : public Box_EntityToGroup
++{
++public:
++  Box_stem() { set_short_type(fourcc("stem")); }
++  const char* debug_box_name() const override { return "Stereo pair with monoscopic fallback"; }
++
++protected:
++  Error parse(BitstreamRange& range, const heif_security_limits*) override;
++};
++
++
+ class Box_pymd : public Box_EntityToGroup
+ {
+ public:
+diff --git a/tests/entity_groups.cc b/tests/entity_groups.cc
+index 8aebefd..329e0e0 100644
 --- a/tests/entity_groups.cc
 +++ b/tests/entity_groups.cc
-@@ -115,3 +115,37 @@
+@@ -115,3 +115,37 @@ TEST_CASE("entity_groups: unknown grpl child does not crash") {
    heif_entity_groups_release(groups, num_groups);
    heif_context_free(ctx);
  }

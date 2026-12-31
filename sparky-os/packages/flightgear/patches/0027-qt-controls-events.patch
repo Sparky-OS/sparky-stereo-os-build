@@ -1,0 +1,75 @@
+Description: process the desktop control dialog's events in the GUI subsystem's update
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: no
+Last-Update: 2026-12-25
+
+diff --git a/src/GUI/QtHelpers.cxx b/src/GUI/QtHelpers.cxx
+index ac5aed2..316240f 100644
+--- a/src/GUI/QtHelpers.cxx
++++ b/src/GUI/QtHelpers.cxx
+@@ -22,6 +22,8 @@
+ 
+ #include "QtHelpers.hxx"
+ #include <QProcess>
++#include <QCoreApplication>
++#include <QEvent>
+ #include <QCheckBox>
+ #include <QDialog>
+ #include <QDialogButtonBox>
+@@ -44,6 +46,10 @@ QDebug operator<<(QDebug debug, const SGPath& c)
+ }
+ 
+ namespace flightgear {
++namespace {
++QPointer<QDialog> desktopStereoDialog;
++}
++
+ bool openDesktopStereoDisplaySettings()
+ {
+     return QProcess::startDetached(QStringLiteral("kcmshell6"),
+@@ -52,7 +58,7 @@ bool openDesktopStereoDisplaySettings()
+ 
+ bool showDesktopStereoControls(const SGPropertyNode* strings)
+ {
+-    static QPointer<QDialog> dialog;
++    auto& dialog = desktopStereoDialog;
+     if (dialog) {
+         dialog->show();
+         dialog->raise();
+@@ -109,4 +115,12 @@ bool showDesktopStereoControls(const SGPropertyNode* strings)
+     dialog->show();
+     return true;
+ }
++
++void updateDesktopStereoControls()
++{
++    if (desktopStereoDialog) {
++        QCoreApplication::processEvents();
++        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
++    }
++}
+ }
+diff --git a/src/GUI/new_gui.cxx b/src/GUI/new_gui.cxx
+index 64c5705..bc72407 100644
+--- a/src/GUI/new_gui.cxx
++++ b/src/GUI/new_gui.cxx
+@@ -291,6 +291,9 @@ void
+ NewGUI::update (double delta_time_sec)
+ {
+     SG_UNUSED(delta_time_sec);
++#ifdef HAVE_QT
++    flightgear::updateDesktopStereoControls();
++#endif
+     auto iter = _active_dialogs.begin();
+     for(/**/; iter != _active_dialogs.end(); iter++)
+         iter->second->update();
+diff --git a/src/Viewer/StereoPolicy.hxx b/src/Viewer/StereoPolicy.hxx
+index de00966..4d8baf5 100644
+--- a/src/Viewer/StereoPolicy.hxx
++++ b/src/Viewer/StereoPolicy.hxx
+@@ -11,4 +11,5 @@ void registerDesktopStereoCommands();
+ // Implemented by the Qt GUI component.
+ bool openDesktopStereoDisplaySettings();
+ bool showDesktopStereoControls(const SGPropertyNode* strings);
++void updateDesktopStereoControls();
+ }

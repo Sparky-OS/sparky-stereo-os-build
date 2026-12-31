@@ -1,0 +1,31 @@
+Description: keep canvas offscreen texture cameras monoscopic
+ An instrument or dialog drawn into a texture is one 2D picture; the world
+ projects it per eye.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: no
+Last-Update: 2026-12-25
+
+diff --git a/simgear/canvas/ODGauge.cxx b/simgear/canvas/ODGauge.cxx
+index e43c71c..2aab71c 100644
+--- a/simgear/canvas/ODGauge.cxx
++++ b/simgear/canvas/ODGauge.cxx
+@@ -30,6 +30,8 @@
+ #endif
+ 
+ #include "ODGauge.hxx"
++
++#include <osg/DisplaySettings>
+ #include "Canvas.hxx"
+ #include "CanvasSystemAdapter.hxx"
+ 
+@@ -236,6 +238,10 @@ namespace canvas
+     clear();
+ 
+     camera = new osg::Camera;
++    osg::ref_ptr<osg::DisplaySettings> settings = new osg::DisplaySettings;
++    settings->setStereo(false);
++    settings->setShaderHint(osg::DisplaySettings::instance()->getShaderHint());
++    camera->setDisplaySettings(settings.get());
+     camera->setDataVariance(osg::Object::DYNAMIC);
+     camera->setReferenceFrame(osg::Transform::ABSOLUTE_RF);
+     // Do not resize the projection matrix automatically. We do this manually in

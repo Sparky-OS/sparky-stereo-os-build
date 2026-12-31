@@ -1,12 +1,13 @@
 # openscad
 
-OpenSCAD 2026.11~rc1-0+stereo3d1+lc1: upstream's tag `openscad-2026.11-RC1` (commit 2127234b, 2026-11-23), packaged for the edition, with the 3D view drawn as a stereo pair.
+OpenSCAD 2026.11~rc1-0+stereo3d2+lc1: upstream's tag `openscad-2026.11-RC1` (commit 2127234b, 2026-11-23), packaged for the edition, with the 3D view drawn as a stereo pair.
 
 Why this source: Debian testing has no OpenSCAD since 2026-10-26 (serious bug 1149820, a build test of the 2021 source; unstable still has 2021.01-14), SparkyLinux's repositories carry none, and the roles scientist, designer and maker name `openscad` (lists/roles.tsv).
 Debian's source is the release of 2021 (Qt 5, qmake); the stereo work stands on upstream's current tree (Qt 6, CMake).
 
 ## Version
-`2026.11~rc1-0+stereo3d1`: the `~` sorts below `2026.11` (Debian Policy 5.6.12), so upstream's final release, packaged as `2026.11-0+stereo3d1`, replaces it, and the Debian revision `0` sorts below Debian's own first packaging of 2026.11 (`2026.11-1`), as the edition's formula asks for an upstream update packaged for the first time.
+`2026.11~rc1-0+stereo3d2`: the `~` sorts below `2026.11` (Debian Policy 5.6.12), so upstream's final release, packaged as `2026.11-0+stereo3d1`, replaces it, and the Debian revision `0` sorts below Debian's own first packaging of 2026.11 (`2026.11-1`), as the edition's formula asks for an upstream update packaged for the first time.
++stereo3d2 is the same program rebuilt for Clipper2 3.0 (`libclipper2-3`); Debian dropped `libclipper2-2`.
 Debian itself packaged a release candidate this way once (`2019.01~RC2-2`).
 
 ## Source
@@ -33,5 +34,6 @@ Design followed:
 - Enable 3D on by default; a screen with no stereo visual gives one view and nothing is said; a person who ticks Enable 3D there is told (as the KiCad recipe does).
 
 ## Build
+`SOURCE_ONLY=1 build.sh ORIG_DIR WORK` makes the source package alone, for `../../release/build-from-lc-dsc.sh`; the orig tarball is also in the published source. Give that build `SPARKY_DEB_BUILD_OPTIONS=nocheck` (there is no test target) and `MEMORY=18g`: with four jobs the CGAL files pass its default of 8 GB, and the compiler ends with "Killed signal terminated program cc1plus".
 `prepare-source.sh`, then `build.sh ORIG_DIR WORK` in a disposable container with the build dependencies of `debian/control`, `libstereo-declare-dev` 1.12.2 or later, bubblewrap, clang, nodejs, node-acorn, python3-yaml and devscripts (SPARKY_LC_* as the build record route needs them), then `lean.release check-debs`.
 The debug information is compressed in the objects and linked files (`-gz=zstd`, `-Wl,--compress-debug-sections=zstd`), as in KiCad's recipe.

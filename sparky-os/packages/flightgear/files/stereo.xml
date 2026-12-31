@@ -1,0 +1,111 @@
+<?xml version='1.0' encoding='utf-8'?>
+<PropertyList>
+  <en>
+    <title>Unable to create stereo window</title>
+    <description>Quad-buffer stereo was requested, but no matching OpenGL window could be created.</description>
+    <restart>Restart with --prop:/sim/rendering/osg-displaysettings/stereo-mode=OFF to use mono.</restart>
+    <stereo-controls>3D view</stereo-controls>
+    <enable-3d>Enable 3D</enable-3d>
+    <resolution-per-eye>Render resolution per eye</resolution-per-eye>
+    <apply-resolution>Apply resolution</apply-resolution>
+    <display-settings>Display Settings</display-settings>
+    <close-controls>Close</close-controls>
+    <restart-3d>Restart FlightGear with --prop:/sim/rendering/osg-displaysettings/stereo-mode=QUAD_BUFFER to enable 3D.</restart-3d>
+  </en>
+  <pl>
+    <title>Nie można utworzyć okna stereo</title>
+    <description>Zażądano stereo z czterema buforami, ale nie można utworzyć zgodnego okna OpenGL.</description>
+    <restart>Aby użyć obrazu mono, uruchom ponownie z --prop:/sim/rendering/osg-displaysettings/stereo-mode=OFF.</restart>
+    <stereo-controls>Widok 3D</stereo-controls>
+    <enable-3d>Włącz 3D</enable-3d>
+    <resolution-per-eye>Rozdzielczość renderowania na oko</resolution-per-eye>
+    <apply-resolution>Zastosuj rozdzielczość</apply-resolution>
+    <display-settings>Ustawienia ekranu</display-settings>
+    <close-controls>Zamknij</close-controls>
+    <restart-3d>Aby włączyć 3D, uruchom FlightGear ponownie z --prop:/sim/rendering/osg-displaysettings/stereo-mode=QUAD_BUFFER.</restart-3d>
+  </pl>
+  <pt-BR>
+    <title>Não foi possível criar a janela estéreo</title>
+    <description>Foi solicitado estéreo com quatro buffers, mas não foi possível criar uma janela OpenGL compatível.</description>
+    <restart>Reinicie com --prop:/sim/rendering/osg-displaysettings/stereo-mode=OFF para usar mono.</restart>
+    <stereo-controls>Vista 3D</stereo-controls>
+    <enable-3d>Ativar 3D</enable-3d>
+    <resolution-per-eye>Resolução de renderização por olho</resolution-per-eye>
+    <apply-resolution>Aplicar resolução</apply-resolution>
+    <display-settings>Configurações de tela</display-settings>
+    <close-controls>Fechar</close-controls>
+    <restart-3d>Reinicie o FlightGear com --prop:/sim/rendering/osg-displaysettings/stereo-mode=QUAD_BUFFER para ativar 3D.</restart-3d>
+  </pt-BR>
+  <fr>
+    <title>Impossible de créer la fenêtre stéréo</title>
+    <description>La stéréo à quatre tampons a été demandée, mais aucune fenêtre OpenGL compatible n’a pu être créée.</description>
+    <restart>Redémarrez avec --prop:/sim/rendering/osg-displaysettings/stereo-mode=OFF pour utiliser le mode mono.</restart>
+    <stereo-controls>Vue 3D</stereo-controls>
+    <enable-3d>Activer la 3D</enable-3d>
+    <resolution-per-eye>Résolution de rendu par œil</resolution-per-eye>
+    <apply-resolution>Appliquer la résolution</apply-resolution>
+    <display-settings>Configuration de l’affichage</display-settings>
+    <close-controls>Fermer</close-controls>
+    <restart-3d>Redémarrez FlightGear avec --prop:/sim/rendering/osg-displaysettings/stereo-mode=QUAD_BUFFER pour activer la 3D.</restart-3d>
+  </fr>
+  <de>
+    <title>Stereofenster konnte nicht erstellt werden</title>
+    <description>Quad-Buffer-Stereo wurde angefordert, aber es konnte kein passendes OpenGL-Fenster erstellt werden.</description>
+    <restart>Starten Sie mit --prop:/sim/rendering/osg-displaysettings/stereo-mode=OFF neu, um Mono zu verwenden.</restart>
+    <stereo-controls>3D-Ansicht</stereo-controls>
+    <enable-3d>3D aktivieren</enable-3d>
+    <resolution-per-eye>Renderauflösung pro Auge</resolution-per-eye>
+    <apply-resolution>Auflösung anwenden</apply-resolution>
+    <display-settings>Anzeigeeinstellungen</display-settings>
+    <close-controls>Schließen</close-controls>
+    <restart-3d>Starten Sie FlightGear mit --prop:/sim/rendering/osg-displaysettings/stereo-mode=QUAD_BUFFER neu, um 3D zu aktivieren.</restart-3d>
+  </de>
+  <ja>
+    <title>ステレオウィンドウを作成できません</title>
+    <description>クアッドバッファーステレオが要求されましたが、対応する OpenGL ウィンドウを作成できませんでした。</description>
+    <restart>モノラル表示を使用するには、--prop:/sim/rendering/osg-displaysettings/stereo-mode=OFF を指定して再起動してください。</restart>
+    <stereo-controls>3D表示</stereo-controls>
+    <enable-3d>3Dを有効にする</enable-3d>
+    <resolution-per-eye>片目あたりの描画解像度</resolution-per-eye>
+    <apply-resolution>解像度を適用</apply-resolution>
+    <display-settings>ディスプレイ設定</display-settings>
+    <close-controls>閉じる</close-controls>
+    <restart-3d>3D を有効にするには、--prop:/sim/rendering/osg-displaysettings/stereo-mode=QUAD_BUFFER を指定して FlightGear を再起動してください。</restart-3d>
+  </ja>
+  <ko>
+    <title>스테레오 창을 만들 수 없습니다</title>
+    <description>쿼드 버퍼 스테레오가 요청되었지만 호환되는 OpenGL 창을 만들 수 없습니다.</description>
+    <restart>모노를 사용하려면 --prop:/sim/rendering/osg-displaysettings/stereo-mode=OFF 옵션으로 다시 시작하세요.</restart>
+    <stereo-controls>3D 보기</stereo-controls>
+    <enable-3d>3D 활성화</enable-3d>
+    <resolution-per-eye>눈당 렌더링 해상도</resolution-per-eye>
+    <apply-resolution>해상도 적용</apply-resolution>
+    <display-settings>디스플레이 설정</display-settings>
+    <close-controls>닫기</close-controls>
+    <restart-3d>3D를 활성화하려면 --prop:/sim/rendering/osg-displaysettings/stereo-mode=QUAD_BUFFER 옵션으로 FlightGear를 다시 시작하세요.</restart-3d>
+  </ko>
+  <zh-CN>
+    <title>无法创建立体窗口</title>
+    <description>已请求四缓冲立体显示，但无法创建兼容的 OpenGL 窗口。</description>
+    <restart>如需使用单目显示，请添加 --prop:/sim/rendering/osg-displaysettings/stereo-mode=OFF 后重新启动。</restart>
+    <stereo-controls>3D 视图</stereo-controls>
+    <enable-3d>启用 3D</enable-3d>
+    <resolution-per-eye>每眼渲染分辨率</resolution-per-eye>
+    <apply-resolution>应用分辨率</apply-resolution>
+    <display-settings>显示设置</display-settings>
+    <close-controls>关闭</close-controls>
+    <restart-3d>请使用 --prop:/sim/rendering/osg-displaysettings/stereo-mode=QUAD_BUFFER 重新启动 FlightGear 以启用 3D。</restart-3d>
+  </zh-CN>
+  <zh-TW>
+    <title>無法建立立體視窗</title>
+    <description>已要求四緩衝立體顯示，但無法建立相容的 OpenGL 視窗。</description>
+    <restart>如需使用單眼顯示，請加入 --prop:/sim/rendering/osg-displaysettings/stereo-mode=OFF 後重新啟動。</restart>
+    <stereo-controls>3D 檢視</stereo-controls>
+    <enable-3d>啟用 3D</enable-3d>
+    <resolution-per-eye>每眼算繪解析度</resolution-per-eye>
+    <apply-resolution>套用解析度</apply-resolution>
+    <display-settings>顯示設定</display-settings>
+    <close-controls>關閉</close-controls>
+    <restart-3d>請使用 --prop:/sim/rendering/osg-displaysettings/stereo-mode=QUAD_BUFFER 重新啟動 FlightGear 以啟用 3D。</restart-3d>
+  </zh-TW>
+</PropertyList>

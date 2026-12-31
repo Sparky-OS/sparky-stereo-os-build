@@ -31,5 +31,22 @@ The patch is `../../translations/marble-order46c-catalogues.patch`, the four sen
 languages. It lay in the build tree since 20 November 2026 and was in no source's series: `packages/catalogue-rebuilds` named it for
 a +stereo3d5 that was never built, and the later +stereo3d5 and +stereo3d6 started from the published source.
 +stereo3d7 (the same rebuild without the patch) and +stereo3d8 (the patch had the text of Marble Maps' button, "Stereo 3D", in
-`po/*/marble.po`, which Marble Maps never reads: its domain is `marble-maps`) were never published. The recipe's next generation
-of its own is +stereo3d10.
+`po/*/marble.po`, which Marble Maps never reads: its domain is `marble-maps`) were never published. 
+
+## The rebuild for Qt WebEngine 6.14.1
+
+`make-source-10.sh PUBLISHED.dsc OUT IMAGE` makes marble 4:26.04.0-2+stereo3d10: the published +stereo3d9 source with one
+changelog entry and no other change (only the bundled Lean Code toolkit follows this tree), for
+`../../release/build-from-lc-dsc.sh` (amd64). Debian's Qt WebEngine 6.14.1 provides `qt6-webengine-private-abi (= 6.140.1)`
+and the published `marble-maps` names 6.140.0.
+
+The rebuilt `marble-maps` names no `qt6-webengine-private-abi` at all, and that is right: it calls one public function of
+Qt WebEngine Quick. Its private functions are Qt QML's, which `qt6-declarative-private-abi` names. The old relation came from the
+symbols files, where the version name `Qt_6_PRIVATE_API` was resolved against the first library that lists it; Patrick Franz
+corrected them in Debian's qt6-webengine 6.140.1+dfsg-1. Later moves of Qt WebEngine need no rebuild for this reason.
+
+A package that does use Qt WebEngine's private functions needs a rebuild at every move: look for one with
+`grep -r 'qt6-webengine-private-abi' dists/*/main/binary-*/Packages` over the published tree and compare the version with
+the one Debian's `libqt6webenginecore6` provides.
+`make-source-11.sh PUBLISHED.dsc OUT IMAGE` makes +stereo3d11 from the published +stereo3d10 the same way: no source change, built again so that its build record names a commit of the published packaging tree.
+The recipe's next generation of its own is +stereo3d12.

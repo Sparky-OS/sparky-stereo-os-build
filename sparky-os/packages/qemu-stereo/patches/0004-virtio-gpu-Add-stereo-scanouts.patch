@@ -1,0 +1,199 @@
+From 0b83b7b46376c03299c419c690c007622dfd3ded Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Fri, 9 Oct 2026 09:54:53 -0300
+Subject: [PATCH] virtio-gpu: Add stereo scanouts
+Forwarded: no
+
+The stereo property offers VIRTIO_GPU_F_STEREO and puts the HDMI 3D
+modes in the EDID.  VIRTIO_GPU_CMD_SET_SCANOUT_STEREO gives the console
+the layout of the following scanouts; disabling a scanout ends it.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ hw/display/trace-events          |  1 +
+ hw/display/virtio-gpu-base.c     |  4 +++
+ hw/display/virtio-gpu-rutabaga.c |  3 ++
+ hw/display/virtio-gpu-virgl.c    |  3 ++
+ hw/display/virtio-gpu.c          | 52 ++++++++++++++++++++++++++++++++
+ include/hw/virtio/virtio-gpu.h   |  5 +++
+ 6 files changed, 68 insertions(+)
+
+diff --git a/hw/display/trace-events b/hw/display/trace-events
+index 4bfc457f..8f4537bd 100644
+--- a/hw/display/trace-events
++++ b/hw/display/trace-events
+@@ -35,6 +35,7 @@ virtio_gpu_cmd_get_display_info(void) ""
+ virtio_gpu_cmd_get_edid(uint32_t scanout) "scanout %d"
+ virtio_gpu_cmd_set_scanout(uint32_t id, uint32_t res, uint32_t w, uint32_t h, uint32_t x, uint32_t y) "id %d, res 0x%x, w %d, h %d, x %d, y %d"
+ virtio_gpu_cmd_set_scanout_blob(uint32_t id, uint32_t res, uint32_t w, uint32_t h, uint32_t x, uint32_t y) "id %d, res 0x%x, w %d, h %d, x %d, y %d"
++virtio_gpu_cmd_set_scanout_stereo(uint32_t id, uint32_t layout, uint32_t w, uint32_t h, uint32_t rx, uint32_t ry) "id %d, layout %d, view %dx%d, right view at %d,%d"
+ virtio_gpu_cmd_res_create_2d(uint32_t res, uint32_t fmt, uint32_t w, uint32_t h) "res 0x%x, fmt 0x%x, w %d, h %d"
+ virtio_gpu_cmd_res_create_3d(uint32_t res, uint32_t fmt, uint32_t w, uint32_t h, uint32_t d) "res 0x%x, fmt 0x%x, w %d, h %d, d %d"
+ virtio_gpu_cmd_res_create_blob(uint32_t res, uint64_t size) "res 0x%x, size %" PRId64
+diff --git a/hw/display/virtio-gpu-base.c b/hw/display/virtio-gpu-base.c
+index 270fbaae..603a7de4 100644
+--- a/hw/display/virtio-gpu-base.c
++++ b/hw/display/virtio-gpu-base.c
+@@ -65,6 +65,7 @@ virtio_gpu_base_generate_edid(VirtIOGPUBase *g, int scanout,
+         .prefx = g->req_state[scanout].width,
+         .prefy = g->req_state[scanout].height,
+         .refresh_rate = g->req_state[scanout].refresh_rate,
++        .stereo = virtio_gpu_stereo_enabled(g->conf),
+     };
+ 
+     for (output_idx = 0, node = g->conf.outputs;
+@@ -276,6 +277,9 @@ virtio_gpu_base_get_features(VirtIODevice *vdev, uint64_t features,
+     if (virtio_gpu_resource_uuid_enabled(g->conf)) {
+         features |= (1 << VIRTIO_GPU_F_RESOURCE_UUID);
+     }
++    if (virtio_gpu_stereo_enabled(g->conf)) {
++        features |= (1 << VIRTIO_GPU_F_STEREO);
++    }
+ 
+     return features;
+ }
+diff --git a/hw/display/virtio-gpu-rutabaga.c b/hw/display/virtio-gpu-rutabaga.c
+index 041216a1..6f7b5c15 100644
+--- a/hw/display/virtio-gpu-rutabaga.c
++++ b/hw/display/virtio-gpu-rutabaga.c
+@@ -844,6 +844,9 @@ virtio_gpu_rutabaga_process_cmd(VirtIOGPU *g,
+     case VIRTIO_GPU_CMD_GET_EDID:
+         virtio_gpu_get_edid(g, cmd);
+         break;
++    case VIRTIO_GPU_CMD_SET_SCANOUT_STEREO:
++        virtio_gpu_set_scanout_stereo(g, cmd);
++        break;
+     case VIRTIO_GPU_CMD_RESOURCE_CREATE_BLOB:
+         rutabaga_cmd_resource_create_blob(g, cmd);
+         break;
+diff --git a/hw/display/virtio-gpu-virgl.c b/hw/display/virtio-gpu-virgl.c
+index 9bda5724..c3e34763 100644
+--- a/hw/display/virtio-gpu-virgl.c
++++ b/hw/display/virtio-gpu-virgl.c
+@@ -1102,6 +1102,9 @@ void virtio_gpu_virgl_process_cmd(VirtIOGPU *g,
+     case VIRTIO_GPU_CMD_GET_EDID:
+         virtio_gpu_get_edid(g, cmd);
+         break;
++    case VIRTIO_GPU_CMD_SET_SCANOUT_STEREO:
++        virtio_gpu_set_scanout_stereo(g, cmd);
++        break;
+ #if VIRGL_VERSION_MAJOR >= 1
+     case VIRTIO_GPU_CMD_RESOURCE_CREATE_BLOB:
+         virgl_cmd_resource_create_blob(g, cmd);
+diff --git a/hw/display/virtio-gpu.c b/hw/display/virtio-gpu.c
+index f991baf8..96705a7a 100644
+--- a/hw/display/virtio-gpu.c
++++ b/hw/display/virtio-gpu.c
+@@ -235,6 +235,52 @@ void virtio_gpu_get_edid(VirtIOGPU *g,
+     virtio_gpu_ctrl_response(g, cmd, &edid.hdr, sizeof(edid));
+ }
+ 
++void virtio_gpu_set_scanout_stereo(VirtIOGPU *g,
++                                   struct virtio_gpu_ctrl_command *cmd)
++{
++    struct virtio_gpu_set_scanout_stereo ss;
++    QemuStereo stereo;
++
++    VIRTIO_GPU_FILL_CMD(ss);
++    virtio_gpu_bswap_32(&ss, sizeof(ss));
++    trace_virtio_gpu_cmd_set_scanout_stereo(ss.scanout_id, ss.layout,
++                                            ss.view_width, ss.view_height,
++                                            ss.right.x, ss.right.y);
++
++    if (!virtio_gpu_stereo_enabled(g->parent_obj.conf)) {
++        cmd->error = VIRTIO_GPU_RESP_ERR_UNSPEC;
++        return;
++    }
++    if (ss.scanout_id >= g->parent_obj.conf.max_outputs) {
++        qemu_log_mask(LOG_GUEST_ERROR, "%s: illegal scanout id specified %d",
++                      __func__, ss.scanout_id);
++        cmd->error = VIRTIO_GPU_RESP_ERR_INVALID_SCANOUT_ID;
++        return;
++    }
++    if (ss.layout > VIRTIO_GPU_STEREO_SIDE_BY_SIDE_HALF ||
++        ss.view_width > UINT16_MAX || ss.view_height > UINT16_MAX ||
++        ss.left.x > INT16_MAX || ss.left.y > INT16_MAX ||
++        ss.left.width > UINT16_MAX || ss.left.height > UINT16_MAX ||
++        ss.right.x > INT16_MAX || ss.right.y > INT16_MAX ||
++        ss.right.width > UINT16_MAX || ss.right.height > UINT16_MAX) {
++        qemu_log_mask(LOG_GUEST_ERROR, "%s: illegal stereo layout %d",
++                      __func__, ss.layout);
++        cmd->error = VIRTIO_GPU_RESP_ERR_INVALID_PARAMETER;
++        return;
++    }
++
++    stereo = (QemuStereo) {
++        .layout = ss.layout,
++        .width = ss.view_width,
++        .height = ss.view_height,
++    };
++    qemu_rect_init(&stereo.left, ss.left.x, ss.left.y,
++                   ss.left.width, ss.left.height);
++    qemu_rect_init(&stereo.right, ss.right.x, ss.right.y,
++                   ss.right.width, ss.right.height);
++    qemu_console_set_stereo(g->parent_obj.scanout[ss.scanout_id].con, &stereo);
++}
++
+ static bool calc_image_hostmem(pixman_format_code_t pformat,
+                                uint32_t width, uint32_t height,
+                                uint32_t *hostmem, uint32_t *rowstride_bytes)
+@@ -409,6 +455,7 @@ void virtio_gpu_disable_scanout(VirtIOGPU *g, int scanout_id)
+         res->scanout_bitmask &= ~(1 << scanout_id);
+     }
+ 
++    qemu_console_set_stereo(scanout->con, NULL);
+     qemu_console_set_surface(scanout->con, NULL);
+     scanout->resource_id = 0;
+     scanout->ds = NULL;
+@@ -1117,6 +1164,9 @@ void virtio_gpu_simple_process_cmd(VirtIOGPU *g,
+         }
+         virtio_gpu_set_scanout_blob(g, cmd);
+         break;
++    case VIRTIO_GPU_CMD_SET_SCANOUT_STEREO:
++        virtio_gpu_set_scanout_stereo(g, cmd);
++        break;
+     case VIRTIO_GPU_CMD_RESOURCE_ATTACH_BACKING:
+         virtio_gpu_resource_attach_backing(g, cmd);
+         break;
+@@ -1852,6 +1902,8 @@ static const Property virtio_gpu_properties[] = {
+                      256 * MiB),
+     DEFINE_PROP_BIT("blob", VirtIOGPU, parent_obj.conf.flags,
+                     VIRTIO_GPU_FLAG_BLOB_ENABLED, false),
++    DEFINE_PROP_BIT("stereo", VirtIOGPU, parent_obj.conf.flags,
++                    VIRTIO_GPU_FLAG_STEREO_ENABLED, false),
+     DEFINE_PROP_SIZE("hostmem", VirtIOGPU, parent_obj.conf.hostmem, 0),
+     DEFINE_PROP_UINT8("x-scanout-vmstate-version", VirtIOGPU, scanout_vmstate_version, 2),
+ };
+diff --git a/include/hw/virtio/virtio-gpu.h b/include/hw/virtio/virtio-gpu.h
+index 220231ec..1cab3fab 100644
+--- a/include/hw/virtio/virtio-gpu.h
++++ b/include/hw/virtio/virtio-gpu.h
+@@ -101,6 +101,7 @@ enum virtio_gpu_base_conf_flags {
+     VIRTIO_GPU_FLAG_VENUS_ENABLED,
+     VIRTIO_GPU_FLAG_RESOURCE_UUID_ENABLED,
+     VIRTIO_GPU_FLAG_DRM_ENABLED,
++    VIRTIO_GPU_FLAG_STEREO_ENABLED,
+ };
+ 
+ #define virtio_gpu_virgl_enabled(_cfg) \
+@@ -125,6 +126,8 @@ enum virtio_gpu_base_conf_flags {
+     (_cfg.flags & (1 << VIRTIO_GPU_FLAG_VENUS_ENABLED))
+ #define virtio_gpu_drm_enabled(_cfg) \
+     (_cfg.flags & (1 << VIRTIO_GPU_FLAG_DRM_ENABLED))
++#define virtio_gpu_stereo_enabled(_cfg) \
++    (_cfg.flags & (1 << VIRTIO_GPU_FLAG_STEREO_ENABLED))
+ 
+ struct virtio_gpu_base_conf {
+     uint32_t max_outputs;
+@@ -349,6 +352,8 @@ void virtio_gpu_get_display_info(VirtIOGPU *g,
+                                  struct virtio_gpu_ctrl_command *cmd);
+ void virtio_gpu_get_edid(VirtIOGPU *g,
+                          struct virtio_gpu_ctrl_command *cmd);
++void virtio_gpu_set_scanout_stereo(VirtIOGPU *g,
++                                   struct virtio_gpu_ctrl_command *cmd);
+ int virtio_gpu_create_mapping_iov(VirtIOGPU *g,
+                                   uint32_t nr_entries, uint32_t offset,
+                                   struct virtio_gpu_ctrl_command *cmd,
+-- 
+2.53.0
+

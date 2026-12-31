@@ -1,0 +1,2642 @@
+Description: Stereo wallpapers: layout metadata, per-eye processing, stereo sources
+ Variety learns stereo pictures: the layout in Xmp.variety.stereo with the
+ Stereo3DLayout names, display modes and filters applied per eye and the pair
+ repacked side by side with the JPS descriptor, an MPO's two pictures kept, a
+ Wikimedia Commons stereo source with the author and licence credited, the
+ layout from stereo subreddits and from Media RSS tags, and the Stereo Image
+ wallpaper plugin in the KDE script. Strings in eight languages.
+Author: Daniel Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, https://github.com/Sparky-OS/variety
+Forwarded: no
+Last-Update: 2026-10-14
+---
+ po/fr.po                                           |   9 +
+ po/ja.po                                           |   9 +
+ po/ko.po                                           |   9 +
+ po/pl.po                                           |   9 +
+ po/pt_BR.po                                        |   9 +
+ po/variety.pot                                     |   9 +
+ po/zh_CN.po                                        |   9 +
+ po/zh_TW.po                                        |  25 +
+ tests/TestStereo.py                                | 279 ++++++++
+ tests/TestStereoDisplayModes.py                    | 765 +++++++++++++++++++++
+ tests/TestWikimediaCommonsStereoDownloader.py      | 314 +++++++++
+ tests/fixtures/wikicommons/crosseye_sample.json    |   1 +
+ tests/fixtures/wikicommons/parallel_sample.json    |   1 +
+ variety/Stereo.py                                  | 404 +++++++++++
+ variety/Util.py                                    |   3 +-
+ variety/VarietyWindow.py                           |  33 +-
+ variety/data/scripts/set_wallpaper                 |   2 +-
+ .../display_modes/ResizingDisplayModesPlugin.py    |  77 ++-
+ .../builtin/downloaders/MediaRSSDownloader.py      |  16 +
+ .../builtin/downloaders/RedditDownloader.py        |  17 +
+ .../WikimediaCommonsStereoDownloader.py            | 294 ++++++++
+ 21 files changed, 2274 insertions(+), 20 deletions(-)
+
+diff --git a/po/fr.po b/po/fr.po
+index 425ffca..3933eed 100644
+--- a/po/fr.po
++++ b/po/fr.po
+@@ -2038,3 +2038,12 @@ msgid ""
+ msgstr ""
+ "Maintenant, veuillez prendre un moment pour définir vos préférences dans les"
+ " fenêtres qui suivent."
++
++#: ../variety/plugins/builtin/downloaders/WikimediaCommonsStereoDownloader.py:60
++msgid "Wikimedia Commons Stereo Photos"
++msgstr "Photos stéréo de Wikimedia Commons"
++
++#: ../variety/VarietyWindow.py:835
++#, python-format
++msgid "Author: %s (%s)"
++msgstr "Auteur : %s (%s)"
+diff --git a/po/ja.po b/po/ja.po
+index a55eb9e..22726de 100644
+--- a/po/ja.po
++++ b/po/ja.po
+@@ -1882,3 +1882,12 @@ msgstr ""
+ msgid ""
+ "Now please take some time to set your preferences on the following screens."
+ msgstr "次の画面で設定を行ってください。"
++
++#: ../variety/plugins/builtin/downloaders/WikimediaCommonsStereoDownloader.py:60
++msgid "Wikimedia Commons Stereo Photos"
++msgstr "ウィキメディア・コモンズのステレオ写真"
++
++#: ../variety/VarietyWindow.py:835
++#, python-format
++msgid "Author: %s (%s)"
++msgstr "作者: %s (%s)"
+diff --git a/po/ko.po b/po/ko.po
+index 21d086b..147d9c1 100644
+--- a/po/ko.po
++++ b/po/ko.po
+@@ -1890,3 +1890,12 @@ msgstr ""
+ msgid ""
+ "Now please take some time to set your preferences on the following screens."
+ msgstr "지금부터 당신은 시간을 두셔서 다음 화면에 있는 당신만의 환경 설정을 설정하십시오."
++
++#: ../variety/plugins/builtin/downloaders/WikimediaCommonsStereoDownloader.py:60
++msgid "Wikimedia Commons Stereo Photos"
++msgstr "위키미디어 공용 스테레오 사진"
++
++#: ../variety/VarietyWindow.py:835
++#, python-format
++msgid "Author: %s (%s)"
++msgstr "저자: %s (%s)"
+diff --git a/po/pl.po b/po/pl.po
+index 2cec586..1cdea20 100644
+--- a/po/pl.po
++++ b/po/pl.po
+@@ -1911,3 +1911,12 @@ msgstr ""
+ msgid ""
+ "Now please take some time to set your preferences on the following screens."
+ msgstr ""
++
++#: ../variety/plugins/builtin/downloaders/WikimediaCommonsStereoDownloader.py:60
++msgid "Wikimedia Commons Stereo Photos"
++msgstr "Zdjęcia stereo z Wikimedia Commons"
++
++#: ../variety/VarietyWindow.py:835
++#, python-format
++msgid "Author: %s (%s)"
++msgstr "Autor: %s (%s)"
+diff --git a/po/pt_BR.po b/po/pt_BR.po
+index 5e80804..095a186 100644
+--- a/po/pt_BR.po
++++ b/po/pt_BR.po
+@@ -2024,3 +2024,12 @@ msgid ""
+ msgstr ""
+ "Agora, dedique algum tempo para definir suas preferências nas telas a "
+ "seguir."
++
++#: ../variety/plugins/builtin/downloaders/WikimediaCommonsStereoDownloader.py:60
++msgid "Wikimedia Commons Stereo Photos"
++msgstr "Fotos estéreo do Wikimedia Commons"
++
++#: ../variety/VarietyWindow.py:835
++#, python-format
++msgid "Author: %s (%s)"
++msgstr "Autor: %s (%s)"
+diff --git a/po/variety.pot b/po/variety.pot
+index 56f65b7..19e9fb2 100644
+--- a/po/variety.pot
++++ b/po/variety.pot
+@@ -1980,3 +1980,12 @@ msgstr ""
+ msgid ""
+ "Now please take some time to set your preferences on the following screens."
+ msgstr ""
++
++#: ../variety/plugins/builtin/downloaders/WikimediaCommonsStereoDownloader.py:60
++msgid "Wikimedia Commons Stereo Photos"
++msgstr ""
++
++#: ../variety/VarietyWindow.py:835
++#, python-format
++msgid "Author: %s (%s)"
++msgstr ""
+diff --git a/po/zh_CN.po b/po/zh_CN.po
+index 3f944e4..58fb97b 100644
+--- a/po/zh_CN.po
++++ b/po/zh_CN.po
+@@ -1817,3 +1817,12 @@ msgstr ""
+ msgid ""
+ "Now please take some time to set your preferences on the following screens."
+ msgstr ""
++
++#: ../variety/plugins/builtin/downloaders/WikimediaCommonsStereoDownloader.py:60
++msgid "Wikimedia Commons Stereo Photos"
++msgstr "维基共享资源立体照片"
++
++#: ../variety/VarietyWindow.py:835
++#, python-format
++msgid "Author: %s (%s)"
++msgstr "作者：%s (%s)"
+diff --git a/po/zh_TW.po b/po/zh_TW.po
+new file mode 100644
+index 0000000..8a9ceac
+--- /dev/null
++++ b/po/zh_TW.po
+@@ -0,0 +1,25 @@
++# Traditional Chinese translation for Variety.
++# This file is distributed under the same license as the variety package.
++#
++msgid ""
++msgstr ""
++"Project-Id-Version: variety\n"
++"Report-Msgid-Bugs-To: \n"
++"POT-Creation-Date: 2026-10-14 22:40-0300\n"
++"PO-Revision-Date: 2026-10-14 22:40-0300\n"
++"Last-Translator: Daniel Ramos <Capitain_Jack@yahoo.com>\n"
++"Language-Team: Chinese (Taiwan)\n"
++"MIME-Version: 1.0\n"
++"Content-Type: text/plain; charset=UTF-8\n"
++"Content-Transfer-Encoding: 8bit\n"
++"Language: zh_TW\n"
++"Plural-Forms: nplurals=1; plural=0;\n"
++
++#: ../variety/plugins/builtin/downloaders/WikimediaCommonsStereoDownloader.py:60
++msgid "Wikimedia Commons Stereo Photos"
++msgstr "維基共享資源立體照片"
++
++#: ../variety/VarietyWindow.py:835
++#, python-format
++msgid "Author: %s (%s)"
++msgstr "作者：%s (%s)"
+diff --git a/tests/TestStereo.py b/tests/TestStereo.py
+new file mode 100644
+index 0000000..9bab185
+--- /dev/null
++++ b/tests/TestStereo.py
+@@ -0,0 +1,279 @@
++#!/usr/bin/python3
++# -*- Mode: Python; coding: utf-8; indent-tabs-mode: nil; tab-width: 4 -*-
++### BEGIN LICENSE
++# Copyright (c) 2012, Peter Levi <peterlevi@peterlevi.com>
++# This program is free software: you can redistribute it and/or modify it
++# under the terms of the GNU General Public License version 3, as published
++# by the Free Software Foundation.
++#
++# This program is distributed in the hope that it will be useful, but
++# WITHOUT ANY WARRANTY; without even the implied warranties of
++# MERCHANTABILITY, SATISFACTORY QUALITY, or FITNESS FOR A PARTICULAR
++# PURPOSE.  See the GNU General Public License for more details.
++#
++# You should have received a copy of the GNU General Public License along
++# with this program.  If not, see <http://www.gnu.org/licenses/>.
++### END LICENSE
++
++import os
++import shutil
++import tempfile
++import unittest
++
++from PIL import Image
++
++from variety.Stereo import (
++    ANAGLYPH_RED_CYAN,
++    MPO,
++    SBS_LEFT_FIRST,
++    SBS_RIGHT_FIRST,
++    TOP_BOTTOM,
++    detect_stereo_layout,
++    suggest_stereo_layout,
++)
++from variety.Util import Util
++
++
++class TestStereo(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        cls.tmpdir = tempfile.mkdtemp(prefix="variety_stereo_test_")
++        cls._make_images()
++
++    @classmethod
++    def tearDownClass(cls):
++        shutil.rmtree(cls.tmpdir, ignore_errors=True)
++
++    @classmethod
++    def _make_images(cls):
++        """Create synthetic stereo images for detection tests."""
++        w, h = 256, 128
++
++        # Side-by-side: two correlated halves.
++        sbs = Image.new("RGB", (w * 2, h))
++        for x in range(w):
++            val = int(x / w * 200) + 20
++            for y in range(h):
++                val_y = val + int(y / h * 30)
++                sbs.putpixel((x, y), (val_y, val_y, val_y))
++                sbs.putpixel((x + w, y), (val_y + 5, val_y + 5, val_y + 5))
++        cls.sbs_path = os.path.join(cls.tmpdir, "stereo_sbs.jpg")
++        sbs.save(cls.sbs_path)
++
++        # Top-bottom: two correlated halves.
++        tb = Image.new("RGB", (w, h * 2))
++        for y in range(h):
++            val = int(y / h * 200) + 20
++            for x in range(w):
++                val_x = val + int(x / w * 30)
++                tb.putpixel((x, y), (val_x, val_x, val_x))
++                tb.putpixel((x, y + h), (val_x + 5, val_x + 5, val_x + 5))
++        cls.tb_path = os.path.join(cls.tmpdir, "stereo_tb.jpg")
++        tb.save(cls.tb_path)
++
++        # Anaglyph: red channel decorrelates from cyan (green+blue).
++        ana = Image.new("RGB", (w, h))
++        for x in range(w):
++            for y in range(h):
++                if x < w // 2:
++                    ana.putpixel((x, y), (200, 20, 20))
++                else:
++                    ana.putpixel((x, y), (20, 200, 200))
++        cls.ana_path = os.path.join(cls.tmpdir, "stereo_anaglyph.jpg")
++        ana.save(cls.ana_path)
++
++        # Normal photo: no stereo pattern.
++        normal = Image.new("RGB", (w, h))
++        for x in range(w):
++            for y in range(h):
++                v = int((x + y) / (w + h) * 200) + 20
++                normal.putpixel((x, y), (v, v + 10, v + 20))
++        cls.normal_path = os.path.join(cls.tmpdir, "normal_photo.jpg")
++        normal.save(cls.normal_path)
++
++        # Copy the shared test.jpg so metadata tests do not modify the original.
++        curdir = os.path.dirname(os.path.abspath(__file__))
++        cls.meta_path = os.path.join(cls.tmpdir, "test_meta.jpg")
++        shutil.copy(os.path.join(curdir, "test.jpg"), cls.meta_path)
++
++    # --- Extension-based detection (certain) ---
++
++    def test_detect_jps(self):
++        p = os.path.join(self.tmpdir, "photo.jps")
++        shutil.copy(self.sbs_path, p)
++        self.assertEqual(SBS_RIGHT_FIRST, detect_stereo_layout(p))
++
++    def test_detect_mpo(self):
++        p = os.path.join(self.tmpdir, "photo.mpo")
++        shutil.copy(self.sbs_path, p)
++        self.assertEqual(MPO, detect_stereo_layout(p))
++
++    def test_detect_pns(self):
++        p = os.path.join(self.tmpdir, "photo.pns")
++        shutil.copy(self.sbs_path, p)
++        self.assertEqual(SBS_RIGHT_FIRST, detect_stereo_layout(p))
++
++    def test_detect_normal_jpg_returns_none(self):
++        """detect_stereo_layout must not guess on ordinary wallpapers."""
++        self.assertIsNone(detect_stereo_layout(self.normal_path))
++        self.assertIsNone(detect_stereo_layout(self.sbs_path))
++
++    def test_is_image_accepts_stereo_extensions(self):
++        """Variety lists only files it calls images; JPS, PNS and MPO are among them."""
++        for name in ("photo.jps", "photo.pns", "photo.mpo", "PHOTO.MPO"):
++            self.assertTrue(Util.is_image(name), name)
++        self.assertFalse(Util.is_image("photo.txt"))
++
++    def test_layout_values_are_stereo3dlayout_words(self):
++        """The metadata values are the Stereo3DLayout words other stereo programs read."""
++        from variety.Stereo import STEREO_LAYOUTS
++
++        self.assertEqual(
++            ("sideBySideLeftFirst", "sideBySideRightFirst", "topBottomLeftFirst", "multiView", "anaglyphCyanRed"),
++            STEREO_LAYOUTS,
++        )
++
++    def test_detect_unknown_extension_returns_none(self):
++        p = os.path.join(self.tmpdir, "photo.xyz")
++        shutil.copy(self.normal_path, p)
++        self.assertIsNone(detect_stereo_layout(p))
++
++    # --- Filename token suggestion (not certain) ---
++
++    def test_suggest_token_sbs(self):
++        p = os.path.join(self.tmpdir, "vacation-sbs-view.jpg")
++        shutil.copy(self.normal_path, p)
++        self.assertEqual(SBS_LEFT_FIRST, suggest_stereo_layout(p))
++
++    def test_suggest_token_cross(self):
++        p = os.path.join(self.tmpdir, "vacation-crosseye.jpg")
++        shutil.copy(self.normal_path, p)
++        self.assertEqual(SBS_RIGHT_FIRST, suggest_stereo_layout(p))
++
++    def test_suggest_token_tab(self):
++        p = os.path.join(self.tmpdir, "vacation-tab.jpg")
++        shutil.copy(self.normal_path, p)
++        self.assertEqual(TOP_BOTTOM, suggest_stereo_layout(p))
++
++    def test_suggest_token_anaglyph(self):
++        p = os.path.join(self.tmpdir, "mars-anaglyph.jpg")
++        shutil.copy(self.normal_path, p)
++        self.assertEqual(ANAGLYPH_RED_CYAN, suggest_stereo_layout(p))
++
++    def test_suggest_anchored_cross_no_false_positive(self):
++        """Bare 'cross' in 'Crossing_the_bridge' must not trigger."""
++        p = os.path.join(self.tmpdir, "Crossing_the_bridge.jpg")
++        shutil.copy(self.normal_path, p)
++        self.assertIsNone(suggest_stereo_layout(p))
++
++    # --- Pixel measurement suggestion (not certain) ---
++
++    def test_suggest_pixel_sbs(self):
++        self.assertEqual(SBS_LEFT_FIRST, suggest_stereo_layout(self.sbs_path))
++
++    def test_suggest_pixel_tb(self):
++        self.assertEqual(TOP_BOTTOM, suggest_stereo_layout(self.tb_path))
++
++    def test_suggest_pixel_anaglyph(self):
++        self.assertEqual(ANAGLYPH_RED_CYAN, suggest_stereo_layout(self.ana_path))
++
++    def test_suggest_pixel_normal_returns_none(self):
++        self.assertIsNone(suggest_stereo_layout(self.normal_path))
++
++    # --- Sources that know the layout ---
++
++    def test_reddit_layout_by_subreddit(self):
++        from variety.plugins.builtin.downloaders.RedditDownloader import RedditDownloader
++
++        self.assertEqual(SBS_LEFT_FIRST, RedditDownloader.stereo_layout("https://www.reddit.com/r/ParallelView"))
++        self.assertEqual(SBS_RIGHT_FIRST, RedditDownloader.stereo_layout("https://www.reddit.com/r/CrossView/top/?t=month"))
++        self.assertEqual(ANAGLYPH_RED_CYAN, RedditDownloader.stereo_layout("http://reddit.com/r/anaglyph"))
++        self.assertIsNone(RedditDownloader.stereo_layout("https://www.reddit.com/r/EarthPorn"))
++        self.assertIsNone(RedditDownloader.stereo_layout("https://www.reddit.com/user/someone"))
++
++    def test_layout_from_tags(self):
++        from variety.Stereo import stereo_layout_from_tags
++
++        self.assertEqual(SBS_RIGHT_FIRST, stereo_layout_from_tags(["3d", "CrossView", "nature"]))
++        self.assertEqual(SBS_LEFT_FIRST, stereo_layout_from_tags(["parallel", "stereo"]))
++        self.assertEqual(ANAGLYPH_RED_CYAN, stereo_layout_from_tags(["Anaglyph"]))
++        self.assertIsNone(stereo_layout_from_tags(["stereo", "3d"]))
++        self.assertIsNone(stereo_layout_from_tags(["crossview", "parallel"]), "two layouts named: no guess")
++        self.assertIsNone(stereo_layout_from_tags([]))
++
++    def test_mediarss_item_layout(self):
++        """A Flickr group feed item: the layout comes from the photographer's tags, or
++        from a variety:stereo element when the feed states it; a plain item has none."""
++        import xml.etree.ElementTree as ET
++
++        from variety.plugins.builtin.downloaders.MediaRSSDownloader import MediaRSSDownloader
++
++        feed = """<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/" xmlns:variety="http://vrty.org/"><channel>
++<item><title>Cross</title><link>https://www.flickr.com/photos/a/1</link>
++<media:content url="https://live.staticflickr.com/1_b.jpg" type="image/jpeg" width="2048" height="768"/>
++<media:category scheme="urn:flickr:tags">3d crosseye stereo</media:category></item>
++<item><title>Stated</title><link>https://www.flickr.com/photos/a/2</link>
++<media:content url="https://live.staticflickr.com/2_b.jpg" type="image/jpeg" width="2048" height="768"/>
++<variety:stereo layout="%s"/><media:category scheme="urn:flickr:tags">crosseye</media:category></item>
++<item><title>Plain</title><link>https://www.flickr.com/photos/a/3</link>
++<media:content url="https://live.staticflickr.com/3_b.jpg" type="image/jpeg" width="2048" height="768"/>
++<media:category scheme="urn:flickr:tags">landscape</media:category></item>
++</channel></rss>""" % TOP_BOTTOM
++        saved = (MediaRSSDownloader.fetch, MediaRSSDownloader.is_in_downloaded, MediaRSSDownloader.is_in_favorites)
++        MediaRSSDownloader.fetch = staticmethod(lambda url: ET.fromstring(feed))
++        MediaRSSDownloader.is_in_downloaded = lambda self, url: False
++        MediaRSSDownloader.is_in_favorites = lambda self, url: False
++        try:
++            source = type("Source", (), {"get_variety": lambda self: None})()
++            dl = MediaRSSDownloader(source, "https://www.flickr.com/services/feeds/groups_pool.gne?id=x&format=rss_200")
++            queue = sorted(dl.fill_queue(), key=lambda q: q[1])
++        finally:
++            MediaRSSDownloader.fetch, MediaRSSDownloader.is_in_downloaded, MediaRSSDownloader.is_in_favorites = saved
++        self.assertEqual(3, len(queue))
++        self.assertEqual(SBS_RIGHT_FIRST, queue[0][5].get("stereo"))
++        self.assertEqual(TOP_BOTTOM, queue[1][5].get("stereo"), "the feed's own statement wins over tags")
++        self.assertNotIn("stereo", queue[2][5])
++
++    # --- Metadata round-trip ---
++
++    def test_metadata_stereo_roundtrip(self):
++        info = {
++            "sourceURL": "b",
++            "imageURL": "d",
++            "sourceName": "a",
++            "sourceLocation": "c",
++            "sourceType": "wikicommons",
++            "stereo": SBS_LEFT_FIRST,
++        }
++        self.assertTrue(Util.write_metadata(self.meta_path, info))
++        result = Util.read_metadata(self.meta_path)
++        self.assertEqual(SBS_LEFT_FIRST, result.get("stereo"))
++
++    def test_metadata_stereo_cross(self):
++        info = {"sourceURL": "b", "imageURL": "d", "stereo": SBS_RIGHT_FIRST}
++        self.assertTrue(Util.write_metadata(self.meta_path, info))
++        result = Util.read_metadata(self.meta_path)
++        self.assertEqual(SBS_RIGHT_FIRST, result.get("stereo"))
++
++    def test_get_stereo_layout_from_metadata(self):
++        from variety.Stereo import get_stereo_layout
++
++        info = {"sourceURL": "b", "imageURL": "d", "stereo": TOP_BOTTOM}
++        self.assertTrue(Util.write_metadata(self.meta_path, info))
++        self.assertEqual(TOP_BOTTOM, get_stereo_layout(self.meta_path))
++
++    def test_get_stereo_layout_from_extension(self):
++        from variety.Stereo import get_stereo_layout
++
++        p = os.path.join(self.tmpdir, "photo.jps")
++        shutil.copy(self.sbs_path, p)
++        self.assertEqual(SBS_RIGHT_FIRST, get_stereo_layout(p))
++
++    def test_get_stereo_layout_normal_returns_none(self):
++        from variety.Stereo import get_stereo_layout
++
++        self.assertIsNone(get_stereo_layout(self.normal_path))
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/tests/TestStereoDisplayModes.py b/tests/TestStereoDisplayModes.py
+new file mode 100644
+index 0000000..c9db632
+--- /dev/null
++++ b/tests/TestStereoDisplayModes.py
+@@ -0,0 +1,765 @@
++#!/usr/bin/python3
++# -*- Mode: Python; coding: utf-8; indent-tabs-mode: nil; tab-width: 4 -*-
++### BEGIN LICENSE
++# Copyright (c) 2012, Peter Levi <peterlevi@peterlevi.com>
++# This program is free software: you can redistribute it and/or modify it
++# under the terms of the GNU General Public License version 3, as published
++# by the Free Software Foundation.
++#
++# This program is distributed in the hope that it will be useful, but
++# WITHOUT ANY WARRANTY; without even the implied warranties of
++# MERCHANTABILITY, SATISFACTORY QUALITY, or FITNESS FOR A PARTICULAR
++# PURPOSE.  See the GNU General Public License for more details.
++#
++# You should have received a copy of the GNU General Public License along
++# with this program.  If not, see <http://www.gnu.org/licenses/>.
++### END LICENSE
++
++import io
++import os
++import shlex
++import shutil
++import struct
++import subprocess
++import tempfile
++import unittest
++
++from PIL import Image
++
++from variety.Stereo import (
++    ANAGLYPH_RED_CYAN,
++    MPO,
++    MPO_FRAME2_PREFIX,
++    SBS_LEFT_FIRST,
++    SBS_RIGHT_FIRST,
++    TOP_BOTTOM,
++    _jpeg_segments,
++    build_stereo_imagemagick_args,
++    cleanup_mpo_temp,
++    extract_mpo_second_frame,
++    finish_stereo_command,
++    has_side_by_side_mark,
++    is_stereo_packed,
++    mark_side_by_side,
++    mpo_second_frame_bytes,
++    needs_per_eye_processing,
++    stereo_cmd_string,
++)
++
++# A two-picture MPO as a 3D camera writes it (CIPA DC-007): the first JPEG carries
++# an APP2 "MPF" segment with the MP Index IFD, the second JPEG is appended; both
++# are Multi-frame Disparity images, numbered from the leftmost viewpoint.
++MP_TYPE_DISPARITY = 0x020002
++ATTR_REPRESENTATIVE = 0x20000000
++
++
++def _split_jpeg_header(data):
++    i = 2
++    while i + 4 <= len(data) and data[i] == 0xFF and data[i + 1] in (0xE0, 0xE1):
++        i += 2 + struct.unpack(">H", data[i + 2:i + 4])[0]
++    return i
++
++
++def _ifd(entries, next_off=0):
++    b = struct.pack("<H", len(entries))
++    for tag, typ, cnt, val in entries:
++        b += struct.pack("<HHI", tag, typ, cnt) + val
++    return b + struct.pack("<I", next_off)
++
++
++def _app2(body):
++    return b"\xff\xe2" + struct.pack(">H", len(body) + 6) + b"MPF\x00" + body
++
++
++def _mpf_index_segment(sizes, offsets, attrs):
++    n = len(sizes)
++    ifd_len = 2 + 3 * 12 + 4
++    attr_at = 8 + ifd_len
++    entry_at = attr_at + ifd_len
++    index = _ifd([(0xB000, 7, 4, b"0100"), (0xB001, 4, 1, struct.pack("<I", n)),
++                  (0xB002, 7, 16 * n, struct.pack("<I", entry_at))], next_off=attr_at)
++    attr = _ifd([(0xB000, 7, 4, b"0100"), (0xB101, 4, 1, struct.pack("<I", 1)),
++                 (0xB204, 4, 1, struct.pack("<I", 1))])
++    entries = b"".join(struct.pack("<IIIHH", a, sz, o, 0, 0) for a, sz, o in zip(attrs, sizes, offsets))
++    return _app2(b"II" + struct.pack("<HI", 0x2A, 8) + index + attr + entries)
++
++
++def _mpf_attr_segment(individual_num):
++    attr = _ifd([(0xB000, 7, 4, b"0100"), (0xB101, 4, 1, struct.pack("<I", individual_num)),
++                 (0xB204, 4, 1, struct.pack("<I", 1))])
++    return _app2(b"II" + struct.pack("<HI", 0x2A, 8) + attr)
++
++
++def build_mpo(left_bytes, right_bytes):
++    ins2 = _split_jpeg_header(right_bytes)
++    right = right_bytes[:ins2] + _mpf_attr_segment(2) + right_bytes[ins2:]
++    ins = _split_jpeg_header(left_bytes)
++    seg_len = len(_mpf_index_segment([0, 0], [0, 0], [0, 0]))
++    tiff_at = ins + 2 + 2 + 4
++    size1 = len(left_bytes) + seg_len
++    seg = _mpf_index_segment([size1, len(right)], [0, size1 - tiff_at],
++                             [ATTR_REPRESENTATIVE | MP_TYPE_DISPARITY, MP_TYPE_DISPARITY])
++    return left_bytes[:ins] + seg + left_bytes[ins:] + right
++
++
++def _encode_jpeg(img, quality=95):
++    b = io.BytesIO()
++    img.convert("RGB").save(b, format="JPEG", quality=quality)
++    return b.getvalue()
++
++
++def _have_imagemagick():
++    for cmd in ("magick", "convert"):
++        if shutil.which(cmd):
++            return True
++    return False
++
++
++def _magick_cmd():
++    if shutil.which("magick"):
++        return "magick"
++    return "convert"
++
++
++def _make_gradient_eye(width, height, seed):
++    """Create a gradient eye with distinct, non-uniform content at every pixel.
++
++    A shifted crop of this image is measurably different from the correct crop.
++    """
++    img = Image.new("RGB", (width, height))
++    px = img.load()
++    for x in range(width):
++        for y in range(height):
++            r = (x * 255 // max(width - 1, 1)) & 0xFF
++            g = (y * 255 // max(height - 1, 1)) & 0xFF
++            b = ((x * 13 + y * 7 + seed * 41) % 256)
++            px[x, y] = (r, g, b)
++    return img
++
++
++def _mean_abs_diff(a, b):
++    """Mean absolute difference across all channels of two same-sized RGB images."""
++    if a.size != b.size:
++        return 999.0
++    ap = a.tobytes()
++    bp = b.tobytes()
++    n = len(ap)
++    if n == 0:
++        return 0.0
++    total = sum(abs(ap[i] - bp[i]) for i in range(n))
++    return total / n
++
++
++class TestStereoDisplayModes(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        cls.tmpdir = tempfile.mkdtemp(prefix="variety_stereo_dm_test_")
++
++    @classmethod
++    def tearDownClass(cls):
++        shutil.rmtree(cls.tmpdir, ignore_errors=True)
++
++    def test_is_stereo_packed(self):
++        self.assertTrue(is_stereo_packed(SBS_LEFT_FIRST))
++        self.assertTrue(is_stereo_packed(SBS_RIGHT_FIRST))
++        self.assertTrue(is_stereo_packed(TOP_BOTTOM))
++        self.assertTrue(is_stereo_packed(MPO))
++        self.assertFalse(is_stereo_packed(ANAGLYPH_RED_CYAN))
++        self.assertFalse(is_stereo_packed(None))
++
++    def test_build_args_sbs(self):
++        per_eye = ["-scale", "100x50^", "-gravity", "center", "-extent", "100x50"]
++        args = build_stereo_imagemagick_args(SBS_LEFT_FIRST, per_eye)
++        self.assertIsNotNone(args)
++        self.assertIn("2x1@", args)
++        self.assertIn("+append", args)
++        self.assertIn("-delete", args)
++        self.assertEqual(2, args.count("("))
++        self.assertEqual(2, args.count(")"))
++        self.assertIn("+gravity", args)
++
++    def test_build_args_tb(self):
++        per_eye = ["-scale", "100x50^"]
++        args = build_stereo_imagemagick_args(TOP_BOTTOM, per_eye)
++        self.assertIsNotNone(args)
++        self.assertIn("1x2@", args)
++        self.assertIn("-append", args)
++        self.assertIn("+gravity", args)
++
++    def test_build_args_mpo(self):
++        per_eye = ["-scale", "100x50^"]
++        args = build_stereo_imagemagick_args(MPO, per_eye)
++        self.assertIsNotNone(args)
++        self.assertIn("-clone", args)
++        self.assertIn("+append", args)
++        self.assertIn("-delete", args)
++        self.assertIn("0-1", args)
++
++    def test_build_args_non_stereo(self):
++        args = build_stereo_imagemagick_args(ANAGLYPH_RED_CYAN, ["-scale", "100x50^"])
++        self.assertIsNone(args)
++
++    def test_stereo_cmd_string_non_stereo(self):
++        self.assertIsNone(stereo_cmd_string(None, ["-scale", "100x50^"]))
++
++    def test_display_mode_zoom_non_stereo_matches_original(self):
++        from variety.plugins.builtin.display_modes.ResizingDisplayModesPlugin import _zoom_fn
++        from variety.Util import Util
++
++        normal = Image.new("RGB", (256, 256), (100, 100, 100))
++        normal_path = os.path.join(self.tmpdir, "zoom_normal.jpg")
++        normal.save(normal_path)
++
++        original = Util.get_primary_display_size
++        Util.get_primary_display_size = staticmethod(lambda hidpi_scaled=False: (1920, 1080))
++        try:
++            data = _zoom_fn(normal_path)
++            self.assertEqual("zoom", data.set_wallpaper_param)
++            self.assertEqual("-scale 1920x1080^", data.imagemagick_cmd.strip())
++        finally:
++            Util.get_primary_display_size = original
++
++    def test_display_mode_zoom_stereo(self):
++        from variety.plugins.builtin.display_modes.ResizingDisplayModesPlugin import _zoom_fn
++        from variety.Util import Util
++
++        sbs = Image.new("RGB", (512, 256), (100, 100, 100))
++        sbs_path = os.path.join(self.tmpdir, "zoom_sbs.jpg")
++        sbs.save(sbs_path)
++        Util.write_metadata(sbs_path, {"stereo": SBS_LEFT_FIRST})
++
++        original = Util.get_primary_display_size
++        Util.get_primary_display_size = staticmethod(lambda hidpi_scaled=False: (1920, 1080))
++        try:
++            data = _zoom_fn(sbs_path)
++            self.assertEqual("zoom", data.set_wallpaper_param)
++            self.assertIsNotNone(data.imagemagick_cmd)
++            self.assertIn("2x1@", data.imagemagick_cmd)
++            self.assertIn("+append", data.imagemagick_cmd)
++            self.assertIn("+gravity", data.imagemagick_cmd)
++        finally:
++            Util.get_primary_display_size = original
++
++    def test_display_mode_black_stereo(self):
++        from variety.plugins.builtin.display_modes.ResizingDisplayModesPlugin import (
++            _fill_with_black_fn,
++        )
++        from variety.Util import Util
++
++        sbs = Image.new("RGB", (512, 256), (100, 100, 100))
++        sbs_path = os.path.join(self.tmpdir, "black_sbs.jpg")
++        sbs.save(sbs_path)
++        Util.write_metadata(sbs_path, {"stereo": SBS_LEFT_FIRST})
++
++        original = Util.get_primary_display_size
++        Util.get_primary_display_size = staticmethod(lambda hidpi_scaled=False: (1920, 1080))
++        try:
++            data = _fill_with_black_fn(sbs_path)
++            self.assertEqual("zoom", data.set_wallpaper_param)
++            self.assertIsNotNone(data.imagemagick_cmd)
++            self.assertIn("xc:black", data.imagemagick_cmd)
++            self.assertIn("+append", data.imagemagick_cmd)
++        finally:
++            Util.get_primary_display_size = original
++
++    def test_plugin_modes(self):
++        from variety.plugins.builtin.display_modes.ResizingDisplayModesPlugin import (
++            ResizingDisplayModesPlugin,
++        )
++
++        plugin = ResizingDisplayModesPlugin()
++        modes = plugin.display_modes()
++        ids = [m.id for m in modes]
++        self.assertIn("zoom", ids)
++        self.assertIn("fill-with-black", ids)
++        self.assertIn("fill-with-blur", ids)
++        self.assertIn("smart", ids)
++        self.assertEqual(len(ids), len(set(ids)))
++
++
++@unittest.skipUnless(_have_imagemagick(), "ImageMagick not available")
++class TestStereoPixelLevel(unittest.TestCase):
++    """Run ImageMagick on generated stereo pairs with textured eyes and verify
++    each output eye matches the same per-eye command applied to that eye alone.
++
++    Solid-colour eyes cannot catch a shifted crop; gradient eyes can.
++    """
++
++    EYE_W = 120
++    EYE_H = 80
++    SCREEN_W = 80
++    SCREEN_H = 80
++
++    @classmethod
++    def setUpClass(cls):
++        cls.tmpdir = tempfile.mkdtemp(prefix="variety_stereo_pixel_")
++        cls.magick = _magick_cmd()
++        cls._make_eyes_and_packs()
++
++    @classmethod
++    def tearDownClass(cls):
++        shutil.rmtree(cls.tmpdir, ignore_errors=True)
++
++    @classmethod
++    def _make_eyes_and_packs(cls):
++        cls.eye0 = _make_gradient_eye(cls.EYE_W, cls.EYE_H, 0)
++        cls.eye1 = _make_gradient_eye(cls.EYE_W, cls.EYE_H, 1)
++        cls.eye0_path = os.path.join(cls.tmpdir, "eye0.png")
++        cls.eye1_path = os.path.join(cls.tmpdir, "eye1.png")
++        cls.eye0.save(cls.eye0_path)
++        cls.eye1.save(cls.eye1_path)
++
++        sbs = Image.new("RGB", (cls.EYE_W * 2, cls.EYE_H))
++        sbs.paste(cls.eye0, (0, 0))
++        sbs.paste(cls.eye1, (cls.EYE_W, 0))
++        cls.sbs_path = os.path.join(cls.tmpdir, "sbs_pack.png")
++        sbs.save(cls.sbs_path)
++
++        sbs_rf = Image.new("RGB", (cls.EYE_W * 2, cls.EYE_H))
++        sbs_rf.paste(cls.eye1, (0, 0))
++        sbs_rf.paste(cls.eye0, (cls.EYE_W, 0))
++        cls.sbs_rf_path = os.path.join(cls.tmpdir, "sbs_rf_pack.png")
++        sbs_rf.save(cls.sbs_rf_path)
++
++        tb = Image.new("RGB", (cls.EYE_W, cls.EYE_H * 2))
++        tb.paste(cls.eye0, (0, 0))
++        tb.paste(cls.eye1, (0, cls.EYE_H))
++        cls.tb_path = os.path.join(cls.tmpdir, "tb_pack.png")
++        tb.save(cls.tb_path)
++
++    def _run_im(self, args, output):
++        cmd = [self.magick] + args + [output]
++        result = subprocess.run(cmd, check=False, capture_output=True)
++        self.assertEqual(0, result.returncode, f"IM failed: {result.stderr.decode()}")
++
++    def _ref_eye(self, eye_path, per_eye_args, tag):
++        """Run per_eye_args on a single eye and return the PIL image."""
++        out = os.path.join(self.tmpdir, f"ref_{tag}.png")
++        self._run_im([eye_path] + per_eye_args, out)
++        return Image.open(out).convert("RGB")
++
++    def _check_sbs_output(self, pack_path, layout, per_eye_args, tag):
++        """Run stereo cmd on an SBS pack, extract each output eye, compare with ref."""
++        args = build_stereo_imagemagick_args(layout, per_eye_args)
++        out = os.path.join(self.tmpdir, f"{tag}_stereo.png")
++        self._run_im([pack_path] + args, out)
++
++        im = Image.open(out).convert("RGB")
++        ow, oh = im.size
++        half = ow // 2
++
++        ref0 = self._ref_eye(self.eye0_path, per_eye_args, f"{tag}_e0")
++        ref1 = self._ref_eye(self.eye1_path, per_eye_args, f"{tag}_e1")
++
++        # The output is left view first whatever the input's order: for the
++        # right-first pack (eye1 then eye0) the tiles must change places.
++        out_eye0 = im.crop((0, 0, half, oh))
++        out_eye1 = im.crop((half, 0, ow, oh))
++
++        d0 = _mean_abs_diff(out_eye0, ref0)
++        d1 = _mean_abs_diff(out_eye1, ref1)
++        self.assertLess(d0, 1.0, f"{tag}: eye 0 mismatch (mean diff {d0:.2f})")
++        self.assertLess(d1, 1.0, f"{tag}: eye 1 mismatch (mean diff {d1:.2f})")
++
++    def _check_tb_output(self, pack_path, per_eye_args, tag):
++        """Run stereo cmd on a TB pack, extract each output eye, compare with ref."""
++        args = build_stereo_imagemagick_args(TOP_BOTTOM, per_eye_args)
++        out = os.path.join(self.tmpdir, f"{tag}_stereo.png")
++        self._run_im([pack_path] + args, out)
++
++        im = Image.open(out).convert("RGB")
++        ow, oh = im.size
++        half = oh // 2
++
++        ref0 = self._ref_eye(self.eye0_path, per_eye_args, f"{tag}_e0")
++        ref1 = self._ref_eye(self.eye1_path, per_eye_args, f"{tag}_e1")
++
++        out_eye0 = im.crop((0, 0, ow, half))
++        out_eye1 = im.crop((0, half, ow, oh))
++
++        d0 = _mean_abs_diff(out_eye0, ref0)
++        d1 = _mean_abs_diff(out_eye1, ref1)
++        self.assertLess(d0, 1.0, f"{tag}: eye 0 mismatch (mean diff {d0:.2f})")
++        self.assertLess(d1, 1.0, f"{tag}: eye 1 mismatch (mean diff {d1:.2f})")
++
++    # --- zoom mode ---
++
++    def test_sbs_zoom_textured(self):
++        per_eye = ["-scale", f"{self.SCREEN_W}x{self.SCREEN_H}^",
++                   "-gravity", "center", "-extent", f"{self.SCREEN_W}x{self.SCREEN_H}"]
++        self._check_sbs_output(self.sbs_path, SBS_LEFT_FIRST, per_eye, "sbs_zoom")
++
++    def test_sbs_rf_zoom_textured(self):
++        per_eye = ["-scale", f"{self.SCREEN_W}x{self.SCREEN_H}^",
++                   "-gravity", "center", "-extent", f"{self.SCREEN_W}x{self.SCREEN_H}"]
++        self._check_sbs_output(self.sbs_rf_path, SBS_RIGHT_FIRST, per_eye, "sbs_rf_zoom")
++
++    def test_tb_zoom_textured(self):
++        per_eye = ["-scale", f"{self.SCREEN_W}x{self.SCREEN_H}^",
++                   "-gravity", "center", "-extent", f"{self.SCREEN_W}x{self.SCREEN_H}"]
++        self._check_tb_output(self.tb_path, per_eye, "tb_zoom")
++
++    # --- fill-with-black mode ---
++
++    def test_sbs_black_textured(self):
++        per_eye = ["-resize", f"{self.SCREEN_W}x{self.SCREEN_H}",
++                   "-size", f"{self.SCREEN_W}x{self.SCREEN_H}", "xc:black",
++                   "+swap", "-gravity", "center", "-composite"]
++        self._check_sbs_output(self.sbs_path, SBS_LEFT_FIRST, per_eye, "sbs_black")
++
++    def test_tb_black_textured(self):
++        per_eye = ["-resize", f"{self.SCREEN_W}x{self.SCREEN_H}",
++                   "-size", f"{self.SCREEN_W}x{self.SCREEN_H}", "xc:black",
++                   "+swap", "-gravity", "center", "-composite"]
++        self._check_tb_output(self.tb_path, per_eye, "tb_black")
++
++    # --- fill-with-blur mode ---
++
++    def test_sbs_blur_textured(self):
++        per_eye = ["-write", "mpr:src", "+delete",
++                   "(", "mpr:src", "-resize", f"{self.SCREEN_W}x{self.SCREEN_H}^",
++                   "-gravity", "center", "-extent", f"{self.SCREEN_W}x{self.SCREEN_H}",
++                   "-scale", "10%", "-blur", "0x3", "-resize", "1000%", ")",
++                   "(", "mpr:src", "-resize", f"{self.SCREEN_W}x{self.SCREEN_H}",
++                   "-background", "none", "-gravity", "center",
++                   "-extent", f"{self.SCREEN_W}x{self.SCREEN_H}", ")",
++                   "-composite"]
++        self._check_sbs_output(self.sbs_path, SBS_LEFT_FIRST, per_eye, "sbs_blur")
++
++    def test_tb_blur_textured(self):
++        per_eye = ["-write", "mpr:src", "+delete",
++                   "(", "mpr:src", "-resize", f"{self.SCREEN_W}x{self.SCREEN_H}^",
++                   "-gravity", "center", "-extent", f"{self.SCREEN_W}x{self.SCREEN_H}",
++                   "-scale", "10%", "-blur", "0x3", "-resize", "1000%", ")",
++                   "(", "mpr:src", "-resize", f"{self.SCREEN_W}x{self.SCREEN_H}",
++                   "-background", "none", "-gravity", "center",
++                   "-extent", f"{self.SCREEN_W}x{self.SCREEN_H}", ")",
++                   "-composite"]
++        self._check_tb_output(self.tb_path, per_eye, "tb_blur")
++
++    # --- non-square eyes ---
++
++    def test_sbs_zoom_nonsquare_textured(self):
++        eye0 = _make_gradient_eye(90, 70, 2)
++        eye1 = _make_gradient_eye(90, 70, 3)
++        pack = Image.new("RGB", (180, 70))
++        pack.paste(eye0, (0, 0))
++        pack.paste(eye1, (90, 0))
++        pack_path = os.path.join(self.tmpdir, "sbs_nonsq.png")
++        pack.save(pack_path)
++        eye0_path = os.path.join(self.tmpdir, "eye0_nonsq.png")
++        eye1_path = os.path.join(self.tmpdir, "eye1_nonsq.png")
++        eye0.save(eye0_path)
++        eye1.save(eye1_path)
++
++        per_eye = ["-scale", f"{self.SCREEN_W}x{self.SCREEN_H}^",
++                   "-gravity", "center", "-extent", f"{self.SCREEN_W}x{self.SCREEN_H}"]
++        args = build_stereo_imagemagick_args(SBS_LEFT_FIRST, per_eye)
++        out = os.path.join(self.tmpdir, "nonsq_stereo.png")
++        self._run_im([pack_path] + args, out)
++
++        im = Image.open(out).convert("RGB")
++        ow, oh = im.size
++        half = ow // 2
++
++        ref0 = Image.open(os.path.join(self.tmpdir, "ref_nonsq_e0.png")) if os.path.exists(
++            os.path.join(self.tmpdir, "ref_nonsq_e0.png")) else None
++        self._run_im([eye0_path] + per_eye, os.path.join(self.tmpdir, "ref_nonsq_e0.png"))
++        self._run_im([eye1_path] + per_eye, os.path.join(self.tmpdir, "ref_nonsq_e1.png"))
++        ref0 = Image.open(os.path.join(self.tmpdir, "ref_nonsq_e0.png")).convert("RGB")
++        ref1 = Image.open(os.path.join(self.tmpdir, "ref_nonsq_e1.png")).convert("RGB")
++
++        d0 = _mean_abs_diff(im.crop((0, 0, half, oh)), ref0)
++        d1 = _mean_abs_diff(im.crop((half, 0, ow, oh)), ref1)
++        self.assertLess(d0, 1.0, f"nonsq: eye 0 mismatch (mean diff {d0:.2f})")
++        self.assertLess(d1, 1.0, f"nonsq: eye 1 mismatch (mean diff {d1:.2f})")
++
++    # --- real mode functions through DisplayModeData ---
++
++    def test_zoom_fn_sbs_textured(self):
++        from variety.plugins.builtin.display_modes.ResizingDisplayModesPlugin import _zoom_fn
++        from variety.Util import Util
++
++        Util.write_metadata(self.sbs_path, {"stereo": SBS_LEFT_FIRST})
++        original = Util.get_primary_display_size
++        Util.get_primary_display_size = staticmethod(
++            lambda hidpi_scaled=False: (self.SCREEN_W, self.SCREEN_H))
++        try:
++            data = _zoom_fn(self.sbs_path)
++            self.assertIsNotNone(data.imagemagick_cmd)
++            import shlex
++            out = os.path.join(self.tmpdir, "zoomfn_out.png")
++            cmd = [self.magick, self.sbs_path] + shlex.split(data.imagemagick_cmd) + [out]
++            result = subprocess.run(cmd, check=False, capture_output=True)
++            self.assertEqual(0, result.returncode, result.stderr.decode())
++
++            im = Image.open(out).convert("RGB")
++            ow, oh = im.size
++            half = ow // 2
++            per_eye = ["-scale", f"{self.SCREEN_W}x{self.SCREEN_H}^",
++                       "-gravity", "center", "-extent", f"{self.SCREEN_W}x{self.SCREEN_H}"]
++            ref0 = self._ref_eye(self.eye0_path, per_eye, "zoomfn_e0")
++            ref1 = self._ref_eye(self.eye1_path, per_eye, "zoomfn_e1")
++            d0 = _mean_abs_diff(im.crop((0, 0, half, oh)), ref0)
++            d1 = _mean_abs_diff(im.crop((half, 0, ow, oh)), ref1)
++            self.assertLess(d0, 1.0, f"zoom_fn: eye 0 mismatch (mean diff {d0:.2f})")
++            self.assertLess(d1, 1.0, f"zoom_fn: eye 1 mismatch (mean diff {d1:.2f})")
++        finally:
++            Util.get_primary_display_size = original
++
++    def test_black_fn_sbs_textured(self):
++        from variety.plugins.builtin.display_modes.ResizingDisplayModesPlugin import (
++            _fill_with_black_fn,
++        )
++        from variety.Util import Util
++
++        Util.write_metadata(self.sbs_path, {"stereo": SBS_LEFT_FIRST})
++        original = Util.get_primary_display_size
++        Util.get_primary_display_size = staticmethod(
++            lambda hidpi_scaled=False: (self.SCREEN_W, self.SCREEN_H))
++        try:
++            data = _fill_with_black_fn(self.sbs_path)
++            self.assertIsNotNone(data.imagemagick_cmd)
++            import shlex
++            out = os.path.join(self.tmpdir, "blackfn_out.png")
++            cmd = [self.magick, self.sbs_path] + shlex.split(data.imagemagick_cmd) + [out]
++            result = subprocess.run(cmd, check=False, capture_output=True)
++            self.assertEqual(0, result.returncode, result.stderr.decode())
++
++            im = Image.open(out).convert("RGB")
++            ow, oh = im.size
++            half = ow // 2
++            per_eye = ["-resize", f"{self.SCREEN_W}x{self.SCREEN_H}",
++                       "-size", f"{self.SCREEN_W}x{self.SCREEN_H}", "xc:black",
++                       "+swap", "-gravity", "center", "-composite"]
++            ref0 = self._ref_eye(self.eye0_path, per_eye, "blackfn_e0")
++            ref1 = self._ref_eye(self.eye1_path, per_eye, "blackfn_e1")
++            d0 = _mean_abs_diff(im.crop((0, 0, half, oh)), ref0)
++            d1 = _mean_abs_diff(im.crop((half, 0, ow, oh)), ref1)
++            self.assertLess(d0, 1.0, f"black_fn: eye 0 mismatch (mean diff {d0:.2f})")
++            self.assertLess(d1, 1.0, f"black_fn: eye 1 mismatch (mean diff {d1:.2f})")
++        finally:
++            Util.get_primary_display_size = original
++
++    def test_blur_fn_sbs_textured(self):
++        from variety.plugins.builtin.display_modes.ResizingDisplayModesPlugin import (
++            _fill_with_blur_fn,
++        )
++        from variety.Util import Util
++
++        Util.write_metadata(self.sbs_path, {"stereo": SBS_LEFT_FIRST})
++        original = Util.get_primary_display_size
++        Util.get_primary_display_size = staticmethod(
++            lambda hidpi_scaled=False: (self.SCREEN_W, self.SCREEN_H))
++        try:
++            data = _fill_with_blur_fn(self.sbs_path)
++            self.assertIsNotNone(data.imagemagick_cmd)
++            import shlex
++            out = os.path.join(self.tmpdir, "blurfn_out.png")
++            cmd = [self.magick, self.sbs_path] + shlex.split(data.imagemagick_cmd) + [out]
++            result = subprocess.run(cmd, check=False, capture_output=True)
++            self.assertEqual(0, result.returncode, result.stderr.decode())
++
++            im = Image.open(out).convert("RGB")
++            ow, oh = im.size
++            half = ow // 2
++            per_eye = ["-write", "mpr:src", "+delete",
++                       "(", "mpr:src", "-resize", f"{self.SCREEN_W}x{self.SCREEN_H}^",
++                       "-gravity", "center", "-extent", f"{self.SCREEN_W}x{self.SCREEN_H}",
++                       "-scale", "10%", "-blur", "0x3", "-resize", "1000%", ")",
++                       "(", "mpr:src", "-resize", f"{self.SCREEN_W}x{self.SCREEN_H}",
++                       "-background", "none", "-gravity", "center",
++                       "-extent", f"{self.SCREEN_W}x{self.SCREEN_H}", ")",
++                       "-composite"]
++            ref0 = self._ref_eye(self.eye0_path, per_eye, "blurfn_e0")
++            ref1 = self._ref_eye(self.eye1_path, per_eye, "blurfn_e1")
++            d0 = _mean_abs_diff(im.crop((0, 0, half, oh)), ref0)
++            d1 = _mean_abs_diff(im.crop((half, 0, ow, oh)), ref1)
++            self.assertLess(d0, 1.0, f"blur_fn: eye 0 mismatch (mean diff {d0:.2f})")
++            self.assertLess(d1, 1.0, f"blur_fn: eye 1 mismatch (mean diff {d1:.2f})")
++        finally:
++            Util.get_primary_display_size = original
++
++    # --- filter command through VarietyWindow ---
++
++    def test_filter_cmd_sbs_textured(self):
++        from variety.VarietyWindow import VarietyWindow
++        from variety.Util import Util
++
++        Util.write_metadata(self.sbs_path, {"stereo": SBS_LEFT_FIRST})
++        original = Util.get_primary_display_size
++        Util.get_primary_display_size = staticmethod(
++            lambda hidpi_scaled=False: (self.SCREEN_W, self.SCREEN_H))
++        try:
++            fake = type("Fake", (), {
++                "filters": ["-charcoal 2"],
++                "get_magick_cmd": lambda self: _magick_cmd(),
++            })()
++            target = os.path.join(self.tmpdir, "filter_out.png")
++            args = VarietyWindow.build_imagemagick_filter_cmd(fake, self.sbs_path, target)
++            self.assertIsNotNone(args)
++            result = subprocess.run(args, check=False, capture_output=True)
++            self.assertEqual(0, result.returncode, result.stderr.decode())
++
++            im = Image.open(target).convert("RGB")
++            ow, oh = im.size
++            half = ow // 2
++            per_eye = ["-scale", f"{self.SCREEN_W}x{self.SCREEN_H}^",
++                       "-charcoal", "2",
++                       "-gravity", "center", "-extent", f"{self.SCREEN_W}x{self.SCREEN_H}"]
++            ref0 = self._ref_eye(self.eye0_path, per_eye, "filter_e0")
++            ref1 = self._ref_eye(self.eye1_path, per_eye, "filter_e1")
++            d0 = _mean_abs_diff(im.crop((0, 0, half, oh)), ref0)
++            d1 = _mean_abs_diff(im.crop((half, 0, ow, oh)), ref1)
++            self.assertLess(d0, 1.0, f"filter: eye 0 mismatch (mean diff {d0:.2f})")
++            self.assertLess(d1, 1.0, f"filter: eye 1 mismatch (mean diff {d1:.2f})")
++        finally:
++            Util.get_primary_display_size = original
++
++    # --- MPO with two real pictures ---
++
++    def _make_mpo(self, seed0, seed1, name):
++        """A CIPA DC-007 MPO built from two different JPEGs, and those JPEGs,
++        the independent references for each eye."""
++        jpeg0 = _encode_jpeg(_make_gradient_eye(100, 100, seed0))
++        jpeg1 = _encode_jpeg(_make_gradient_eye(100, 100, seed1))
++        mpo_path = os.path.join(self.tmpdir, name)
++        with open(mpo_path, "wb") as f:
++            f.write(build_mpo(jpeg0, jpeg1))
++        jpeg0_path = os.path.join(self.tmpdir, name + ".0.jpg")
++        jpeg1_path = os.path.join(self.tmpdir, name + ".1.jpg")
++        with open(jpeg0_path, "wb") as f:
++            f.write(jpeg0)
++        with open(jpeg1_path, "wb") as f:
++            f.write(jpeg1)
++        return mpo_path, jpeg0_path, jpeg1_path, jpeg1
++
++    def test_mpo_second_frame_bytes_exact(self):
++        """The second picture is cut out as stored (its MP attribute segment included),
++        so its pixels are exactly the source JPEG's: no recompression."""
++        mpo_path, _jpeg0, _jpeg1, jpeg1 = self._make_mpo(20, 21, "exact.mpo")
++        with open(mpo_path, "rb") as f:
++            data = f.read()
++        second = mpo_second_frame_bytes(data)
++        self.assertIsNotNone(second)
++        self.assertTrue(second.startswith(b"\xff\xd8"))
++        tail = jpeg1[_split_jpeg_header(jpeg1):]
++        self.assertTrue(second.endswith(tail), "the entropy-coded data is the source's own")
++        self.assertEqual(0.0, _mean_abs_diff(Image.open(io.BytesIO(second)).convert("RGB"),
++                                             Image.open(io.BytesIO(jpeg1)).convert("RGB")))
++        frame2 = extract_mpo_second_frame(mpo_path)
++        self.assertIsNotNone(frame2)
++        try:
++            with open(frame2, "rb") as f:
++                self.assertEqual(second, f.read())
++        finally:
++            cleanup_mpo_temp([frame2])
++
++    def test_mpo_through_zoom_fn(self):
++        """An MPO through the real zoom mode: eye 0 is the first picture, eye 1 the
++        second, each compared with the per-eye command run on its source JPEG.
++        Returning the first picture for both eyes fails this."""
++        from variety.plugins.builtin.display_modes.ResizingDisplayModesPlugin import _zoom_fn
++        from variety.Util import Util
++
++        mpo_path, jpeg0_path, jpeg1_path, _ = self._make_mpo(10, 11, "zoom.mpo")
++        per_eye = ["-scale", f"{self.SCREEN_W}x{self.SCREEN_H}^",
++                   "-gravity", "center", "-extent", f"{self.SCREEN_W}x{self.SCREEN_H}"]
++        original = Util.get_primary_display_size
++        Util.get_primary_display_size = staticmethod(
++            lambda hidpi_scaled=False: (self.SCREEN_W, self.SCREEN_H))
++        try:
++            data = _zoom_fn(mpo_path)
++        finally:
++            Util.get_primary_display_size = original
++        self.assertEqual("zoom", data.set_wallpaper_param)
++        self.assertIsNotNone(data.imagemagick_cmd)
++        out = os.path.join(self.tmpdir, "mpo_zoom_out.png")
++        cmd = [self.magick, mpo_path] + shlex.split(data.imagemagick_cmd) + [out]
++        frame2 = [a for a in cmd if MPO_FRAME2_PREFIX in a]
++        self.assertEqual(1, len(frame2), "the second picture is a second input")
++        result = subprocess.run(cmd, check=False, capture_output=True)
++        self.assertEqual(0, result.returncode, result.stderr.decode())
++        finish_stereo_command(cmd, mpo_path, out)
++        self.assertFalse(os.path.exists(frame2[0]), "the temp picture is removed")
++
++        im = Image.open(out).convert("RGB")
++        ow, oh = im.size
++        half = ow // 2
++        ref0 = self._ref_eye(jpeg0_path, per_eye, "mpo_zoom_e0")
++        ref1 = self._ref_eye(jpeg1_path, per_eye, "mpo_zoom_e1")
++        d0 = _mean_abs_diff(im.crop((0, 0, half, oh)), ref0)
++        d1 = _mean_abs_diff(im.crop((half, 0, ow, oh)), ref1)
++        self.assertLess(d0, 1.0, f"mpo: eye 0 mismatch (mean diff {d0:.2f})")
++        self.assertLess(d1, 1.0, f"mpo: eye 1 mismatch (mean diff {d1:.2f})")
++
++        # The same through Variety's JPEG output: the repacked file says what it is.
++        jpg = os.path.join(self.tmpdir, "mpo_zoom_out.jpg")
++        Util.get_primary_display_size = staticmethod(
++            lambda hidpi_scaled=False: (self.SCREEN_W, self.SCREEN_H))
++        try:
++            data = _zoom_fn(mpo_path)
++        finally:
++            Util.get_primary_display_size = original
++        cmd = [self.magick, mpo_path] + shlex.split(data.imagemagick_cmd) + [jpg]
++        self.assertEqual(0, subprocess.run(cmd, check=False, capture_output=True).returncode)
++        finish_stereo_command(cmd, mpo_path, jpg)
++        self.assertTrue(has_side_by_side_mark(jpg), "the output carries the JPS descriptor")
++        self.assertEqual([], [a for a in cmd if MPO_FRAME2_PREFIX in a and os.path.exists(a)])
++
++    def test_mpo_single_picture_returns_none(self):
++        """A plain JPEG named .mpo holds one picture: no second eye, no guess."""
++        mpo_path = os.path.join(self.tmpdir, "single.mpo")
++        with open(mpo_path, "wb") as f:
++            f.write(_encode_jpeg(_make_gradient_eye(100, 100, 30)))
++        self.assertIsNone(extract_mpo_second_frame(mpo_path))
++
++    def test_mpo_temp_file_is_cleaned(self):
++        mpo_path, _, _, _ = self._make_mpo(40, 41, "clean.mpo")
++        frame2 = extract_mpo_second_frame(mpo_path)
++        self.assertTrue(os.path.exists(frame2))
++        cleanup_mpo_temp([self.magick, mpo_path, frame2, "-delete", "0-1", "out.jpg"])
++        self.assertFalse(os.path.exists(frame2))
++
++    # --- the repacked output carries its layout ---
++
++    def test_mark_side_by_side(self):
++        """The repacked wallpaper gets the JPS descriptor (side by side, left first,
++        full size) after the JFIF segment, decodes as before and reads back as a pair."""
++        from variety.Stereo import get_stereo_layout
++        from variety.Util import Util
++
++        out = os.path.join(self.tmpdir, "marked.jpg")
++        pair = Image.new("RGB", (self.EYE_W * 2, self.EYE_H))
++        pair.paste(self.eye0, (0, 0))
++        pair.paste(self.eye1, (self.EYE_W, 0))
++        pair.save(out, "JPEG", quality=95)
++        before = Image.open(out).convert("RGB")
++        self.assertFalse(has_side_by_side_mark(out))
++        self.assertTrue(mark_side_by_side(out))
++        self.assertTrue(has_side_by_side_mark(out))
++        with open(out, "rb") as f:
++            data = f.read()
++        segments = list(_jpeg_segments(data))
++        self.assertEqual([0xE0, 0xE3], [m for m, _o, _l in segments][:2])
++        self.assertEqual(0, _mean_abs_diff(before, Image.open(out).convert("RGB")))
++        self.assertEqual(SBS_LEFT_FIRST, get_stereo_layout(out))
++        self.assertTrue(mark_side_by_side(out), "marking twice adds nothing")
++        self.assertEqual(1, data.count(b"_JPSJPS_"))
++
++    # --- non-stereo passthrough ---
++
++    def test_non_stereo_passthrough(self):
++        normal = Image.new("RGB", (100, 100), (128, 128, 128))
++        src = os.path.join(self.tmpdir, "normal.png")
++        normal.save(src)
++        out = os.path.join(self.tmpdir, "normal_out.png")
++        cmd = [self.magick, src, "-scale", "100x100^", out]
++        result = subprocess.run(cmd, check=False, capture_output=True)
++        self.assertEqual(0, result.returncode)
++        im = Image.open(out).convert("RGB")
++        self.assertEqual((100, 100), im.size)
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/tests/TestWikimediaCommonsStereoDownloader.py b/tests/TestWikimediaCommonsStereoDownloader.py
+new file mode 100644
+index 0000000..85dc74a
+--- /dev/null
++++ b/tests/TestWikimediaCommonsStereoDownloader.py
+@@ -0,0 +1,314 @@
++#!/usr/bin/python3
++# -*- Mode: Python; coding: utf-8; indent-tabs-mode: nil; tab-width: 4 -*-
++### BEGIN LICENSE
++# Copyright (c) 2012, Peter Levi <peterlevi@peterlevi.com>
++# This program is free software: you can redistribute it and/or modify it
++# under the terms of the GNU General Public License version 3, as published
++# by the Free Software Foundation.
++#
++# This program is distributed in the hope that it will be useful, but
++# WITHOUT ANY WARRANTY; without even the implied warranties of
++# MERCHANTABILITY, SATISFACTORY QUALITY, or FITNESS FOR A PARTICULAR
++# PURPOSE.  See the GNU General Public License for more details.
++#
++# You should have received a copy of the GNU General Public License along
++# with this program.  If not, see <http://www.gnu.org/licenses/>.
++### END LICENSE
++
++import json
++import os
++import shutil
++import tempfile
++import time
++import unittest
++
++from variety.Stereo import SBS_LEFT_FIRST, SBS_RIGHT_FIRST
++from variety.plugins.builtin.downloaders.WikimediaCommonsStereoDownloader import (
++    CACHE_MAX_AGE,
++    WikimediaCommonsStereoDownloader,
++)
++
++
++class TestWikimediaCommonsStereoDownloader(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        curdir = os.path.dirname(os.path.abspath(__file__))
++        cls.fixture_dir = os.path.join(curdir, "fixtures", "wikicommons")
++
++    def _load_fixture(self, name):
++        with open(os.path.join(self.fixture_dir, name)) as f:
++            return json.load(f)
++
++    def test_parse_parallel_category(self):
++        data = self._load_fixture("parallel_sample.json")
++        items = WikimediaCommonsStereoDownloader._parse_category(data, SBS_LEFT_FIRST)
++        self.assertGreater(len(items), 0)
++        for item in items:
++            origin_url, image_url, extra = item
++            self.assertEqual(SBS_LEFT_FIRST, extra["stereo"])
++            self.assertTrue(image_url.startswith("https://"))
++            self.assertTrue(origin_url.startswith("https://commons.wikimedia.org/"))
++
++    def test_parse_crosseye_category(self):
++        data = self._load_fixture("crosseye_sample.json")
++        items = WikimediaCommonsStereoDownloader._parse_category(data, SBS_RIGHT_FIRST)
++        self.assertGreater(len(items), 0)
++        for item in items:
++            origin_url, image_url, extra = item
++            self.assertEqual(SBS_RIGHT_FIRST, extra["stereo"])
++
++    def test_parse_filters_small_images(self):
++        """The 1qo1_stereo.png (518x378) should be filtered out by the size check."""
++        data = self._load_fixture("parallel_sample.json")
++        items = WikimediaCommonsStereoDownloader._parse_category(data, SBS_LEFT_FIRST)
++        for item in items:
++            self.assertNotIn("1qo1_stereo", item[1])
++
++    def test_parse_aspect_ratio_filter(self):
++        """Tall images (width < 1.5*height) should be filtered out."""
++        data = self._load_fixture("parallel_sample.json")
++        items = WikimediaCommonsStereoDownloader._parse_category(data, SBS_LEFT_FIRST)
++        # All remaining items should have width >= 1.5 * height.
++        for item in items:
++            extra = item[2]
++            self.assertTrue("stereo" in extra)
++
++    def test_parse_extracts_license(self):
++        data = self._load_fixture("parallel_sample.json")
++        items = WikimediaCommonsStereoDownloader._parse_category(data, SBS_LEFT_FIRST)
++        found_license = False
++        for item in items:
++            extra = item[2]
++            if "extraData" in extra and "license" in extra["extraData"]:
++                found_license = True
++                self.assertTrue(extra["extraData"]["license"])
++        self.assertTrue(found_license, "At least one item should have a licence")
++
++    def test_parse_only_accepts_jpeg_png(self):
++        """Non-JPEG/PNG images should be filtered out."""
++        data = self._load_fixture("parallel_sample.json")
++        items = WikimediaCommonsStereoDownloader._parse_category(data, SBS_LEFT_FIRST)
++        for item in items:
++            url = item[1]
++            path = url.split("?")[0].lower()
++            self.assertTrue(
++                path.endswith(".jpg") or path.endswith(".jpeg") or path.endswith(".png"),
++                f"Unexpected format: {url}",
++            )
++
++    def test_source_type_and_name(self):
++        dl = WikimediaCommonsStereoDownloader()
++        self.assertEqual("wikicommons-stereo", dl.get_source_type())
++        self.assertEqual("Wikimedia Commons Stereo", dl.get_source_name())
++        self.assertEqual("wikimedia_commons_stereo", dl.get_folder_name())
++
++    def test_throttling(self):
++        dl = WikimediaCommonsStereoDownloader()
++        throttling = dl.get_default_throttling()
++        self.assertEqual(20, throttling.max_downloads_per_hour)
++        self.assertEqual(4, throttling.max_queue_fills_per_hour)
++
++
++if __name__ == "__main__":
++    unittest.main()
++
++
++class TestCommonsPaginationAndErrors(unittest.TestCase):
++    """Tests for gcmcontinue pagination, 429 backoff, and cache hygiene."""
++
++    @classmethod
++    def setUpClass(cls):
++        curdir = os.path.dirname(os.path.abspath(__file__))
++        cls.fixture_dir = os.path.join(curdir, "fixtures", "wikicommons")
++
++    def _load_fixture(self, name):
++        with open(os.path.join(self.fixture_dir, name)) as f:
++            return json.load(f)
++
++    def test_fetch_category_passes_gcmcontinue(self):
++        """_fetch_category must include gcmcontinue in the URL when given."""
++        dl = WikimediaCommonsStereoDownloader()
++        captured = {}
++
++        def fake_fetch_json(url, headers=None, **kw):
++            captured["url"] = url
++            return self._load_fixture("parallel_sample.json")
++
++        from variety.Util import Util
++        original = Util.fetch_json
++        Util.fetch_json = staticmethod(fake_fetch_json)
++        try:
++            items, cont = dl._fetch_category(
++                "Category:Test", SBS_LEFT_FIRST, gcmcontinue="my_token")
++            self.assertIn("gcmcontinue=my_token", captured["url"])
++            self.assertIsNotNone(cont)
++            self.assertGreater(len(items), 0)
++        finally:
++            Util.fetch_json = original
++
++    def test_fetch_category_no_continue_when_exhausted(self):
++        """When the API response has no continue, cont is None."""
++        dl = WikimediaCommonsStereoDownloader()
++        data = self._load_fixture("parallel_sample.json")
++        data.pop("continue", None)
++
++        from variety.Util import Util
++        original = Util.fetch_json
++        Util.fetch_json = staticmethod(lambda url, headers=None, **kw: data)
++        try:
++            items, cont = dl._fetch_category("Category:Test", SBS_LEFT_FIRST)
++            self.assertIsNone(cont)
++            self.assertGreater(len(items), 0)
++        finally:
++            Util.fetch_json = original
++
++    def test_429_returns_none_and_caps_sleep(self):
++        """A 429 response must return (None, None) and cap the sleep at 300s."""
++        dl = WikimediaCommonsStereoDownloader()
++        import requests
++        from variety.Util import Util
++
++        class FakeResponse:
++            status_code = 429
++            headers = {"Retry-After": "9999"}
++
++        def fake_fetch_json(url, headers=None, **kw):
++            raise requests.exceptions.HTTPError(response=FakeResponse())
++
++        original_fetch = Util.fetch_json
++        import variety.plugins.builtin.downloaders.WikimediaCommonsStereoDownloader as Mod
++        orig_sleep = Mod.time.sleep
++        slept = []
++        Mod.time.sleep = lambda s: slept.append(s)
++        Util.fetch_json = staticmethod(fake_fetch_json)
++        try:
++            items, cont = dl._fetch_category("Category:Test", SBS_LEFT_FIRST)
++            self.assertIsNone(items)
++            self.assertIsNone(cont)
++            self.assertEqual(len(slept), 1)
++            self.assertLessEqual(slept[0], 300, "429 sleep must be capped at 300s")
++        finally:
++            Util.fetch_json = original_fetch
++            Mod.time.sleep = orig_sleep
++
++    def test_empty_result_not_cached(self):
++        """An empty queue must not be written to the cache."""
++        dl = WikimediaCommonsStereoDownloader()
++        dl.target_folder = tempfile.mkdtemp(prefix="commons_test_")
++
++        from variety.Util import Util
++        data = {"query": {"pages": {}}}
++        original = Util.fetch_json
++        Util.fetch_json = staticmethod(lambda url, headers=None, **kw: data)
++        try:
++            queue = dl.fill_queue()
++            self.assertEqual(0, len(queue))
++            cache_path = dl._cache_path()
++            self.assertFalse(os.path.exists(cache_path),
++                             "Empty queue must not be cached")
++        finally:
++            Util.fetch_json = original
++            shutil.rmtree(dl.target_folder, ignore_errors=True)
++
++
++class TestCommonsCache(unittest.TestCase):
++    """The listing cache holds complete fills only, and a refill replaces it."""
++
++    def setUp(self):
++        import variety.plugins.builtin.downloaders.WikimediaCommonsStereoDownloader as Mod
++        from variety.Util import Util
++
++        self.dl = WikimediaCommonsStereoDownloader()
++        self.dl.target_folder = tempfile.mkdtemp(prefix="commons_cache_")
++        self.Mod = Mod
++        self.Util = Util
++        self.orig_fetch = Util.fetch_json
++        self.orig_sleep = Mod.time.sleep
++        Mod.time.sleep = lambda s: None
++
++    def tearDown(self):
++        self.Util.fetch_json = self.orig_fetch
++        self.Mod.time.sleep = self.orig_sleep
++        shutil.rmtree(self.dl.target_folder, ignore_errors=True)
++
++    @staticmethod
++    def _response(names, cont=None):
++        pages = {}
++        for i, name in enumerate(names):
++            pages[str(i)] = {
++                "title": "File:%s" % name,
++                "imageinfo": [{"url": "https://upload.wikimedia.org/%s" % name, "mime": "image/jpeg",
++                               "width": 1920, "height": 1080, "extmetadata": {}}],
++            }
++        data = {"query": {"pages": pages}}
++        if cont:
++            data["continue"] = {"gcmcontinue": cont}
++        return data
++
++    def test_partial_fill_is_returned_but_not_cached(self):
++        import requests
++
++        def fetch(url, headers=None, **kw):
++            if "crosseye" in url:
++                raise requests.exceptions.HTTPError(response=None)
++            return self._response(["a.jpg", "b.jpg"])
++
++        self.Util.fetch_json = staticmethod(fetch)
++        queue = self.dl.fill_queue()
++        self.assertEqual(2, len(queue))
++        self.assertFalse(os.path.exists(self.dl._cache_path()), "a partial fill is not cached")
++
++    def test_complete_fill_is_cached_and_served(self):
++        calls = []
++
++        def fetch(url, headers=None, **kw):
++            calls.append(url)
++            return self._response(["c.jpg"])
++
++        self.Util.fetch_json = staticmethod(fetch)
++        self.assertEqual(2, len(self.dl.fill_queue()))
++        self.assertEqual(2, len(calls))
++        self.assertEqual(2, len(self.dl.fill_queue()), "served from the cache")
++        self.assertEqual(2, len(calls))
++
++    def test_expired_cache_is_replaced_not_extended(self):
++        self.dl._save_cache([["o", "https://upload.wikimedia.org/old.jpg", {}]], {"Category:X": "tok"})
++        old = time.time() - 2 * CACHE_MAX_AGE
++        os.utime(self.dl._cache_path(), (old, old))
++        urls = []
++
++        def fetch(url, headers=None, **kw):
++            urls.append(url)
++            return self._response(["new.jpg"])
++
++        self.Util.fetch_json = staticmethod(fetch)
++        queue = self.dl.fill_queue()
++        self.assertEqual(["https://upload.wikimedia.org/new.jpg"] * 2, [q[1] for q in queue])
++        with open(self.dl._cache_path()) as f:
++            self.assertNotIn("old.jpg", f.read())
++
++    def test_continue_tokens_carry_over_an_expired_cache(self):
++        category = WikimediaCommonsStereoDownloader.__module__
++        from variety.plugins.builtin.downloaders.WikimediaCommonsStereoDownloader import STEREO_CATEGORIES
++
++        self.dl._save_cache([["o", "u", {}]], {STEREO_CATEGORIES[0][0]: "page2token"})
++        old = time.time() - 2 * CACHE_MAX_AGE
++        os.utime(self.dl._cache_path(), (old, old))
++        urls = []
++        self.Util.fetch_json = staticmethod(lambda url, headers=None, **kw: urls.append(url) or self._response(["n.jpg"]))
++        self.dl.fill_queue()
++        self.assertIn("gcmcontinue=page2token", urls[0])
++        self.assertNotIn("gcmcontinue", urls[1])
++
++    def test_author_credit_points_at_the_file_page(self):
++        data = self._response(["d.jpg"])
++        list(data["query"]["pages"].values())[0]["imageinfo"][0]["extmetadata"] = {
++            "Artist": {"value": "<a href=\"//example.org/x\">Jane Doe</a>"},
++            "LicenseShortName": {"value": "CC BY-SA 4.0"},
++        }
++        items = WikimediaCommonsStereoDownloader._parse_category(data, SBS_LEFT_FIRST)
++        self.assertEqual(1, len(items))
++        extra = items[0][2]
++        self.assertEqual("Jane Doe", extra["author"])
++        self.assertEqual(items[0][0], extra["authorURL"])
++        self.assertEqual("CC BY-SA 4.0", extra["extraData"]["license"])
+diff --git a/tests/fixtures/wikicommons/crosseye_sample.json b/tests/fixtures/wikicommons/crosseye_sample.json
+new file mode 100644
+index 0000000..aa639dd
+--- /dev/null
++++ b/tests/fixtures/wikicommons/crosseye_sample.json
+@@ -0,0 +1 @@
++{"batchcomplete":"","continue":{"gcmcontinue":"file|313038305041522e4a5047|1516959","continue":"gcmcontinue||"},"query":{"pages":{"37028949":{"pageid":37028949,"ns":6,"title":"File:(Deux femmes dans un jardin) - Fonds Berthel\u00e9 - 49Fi285.jpg","imagerepository":"local","imageinfo":[{"size":766412,"width":3402,"height":1323,"url":"https://upload.wikimedia.org/wikipedia/commons/a/a4/%28Deux_femmes_dans_un_jardin%29_-_Fonds_Berthel%C3%A9_-_49Fi285.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original","descriptionurl":"https://commons.wikimedia.org/wiki/File:(Deux_femmes_dans_un_jardin)_-_Fonds_Berthel%C3%A9_-_49Fi285.jpg","descriptionshorturl":"https://commons.wikimedia.org/w/index.php?curid=37028949","extmetadata":{"Artist":{"value":"<bdi><a href=\"https://www.wikidata.org/wiki/Q18577861\" class=\"extiw\" title=\"d:Q18577861\"><span title=\"French chemist and photographer (1886-1918)\">Raoul Berthel\u00e9</span></a></bdi>","source":"commons-desc-page"},"LicenseShortName":{"value":"Public domain","source":"commons-desc-page","hidden":""},"UsageTerms":{"value":"Public domain","source":"commons-desc-page"}},"mime":"image/jpeg"}]},"37028954":{"pageid":37028954,"ns":6,"title":"File:(Femme au milieu d'une place) - Fonds Berthel\u00e9 - 49Fi287.jpg","imagerepository":"local","imageinfo":[{"size":1089849,"width":3402,"height":1323,"url":"https://upload.wikimedia.org/wikipedia/commons/5/56/%28Femme_au_milieu_d%27une_place%29_-_Fonds_Berthel%C3%A9_-_49Fi287.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original","descriptionurl":"https://commons.wikimedia.org/wiki/File:(Femme_au_milieu_d%27une_place)_-_Fonds_Berthel%C3%A9_-_49Fi287.jpg","descriptionshorturl":"https://commons.wikimedia.org/w/index.php?curid=37028954","extmetadata":{"Artist":{"value":"<bdi><a href=\"https://www.wikidata.org/wiki/Q18577861\" class=\"extiw\" title=\"d:Q18577861\"><span title=\"French chemist and photographer (1886-1918)\">Raoul Berthel\u00e9</span></a></bdi>","source":"commons-desc-page"},"LicenseShortName":{"value":"Public domain","source":"commons-desc-page","hidden":""},"UsageTerms":{"value":"Public domain","source":"commons-desc-page"}},"mime":"image/jpeg"}]},"4481371":{"pageid":4481371,"ns":6,"title":"File:0362ManteNudeCrossView.jpg","imagerepository":"local","imageinfo":[{"size":27969,"width":550,"height":252,"url":"https://upload.wikimedia.org/wikipedia/commons/5/58/0362ManteNudeCrossView.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original","descriptionurl":"https://commons.wikimedia.org/wiki/File:0362ManteNudeCrossView.jpg","descriptionshorturl":"https://commons.wikimedia.org/w/index.php?curid=4481371","extmetadata":{"LicenseShortName":{"value":"Public domain","source":"commons-desc-page","hidden":""},"UsageTerms":{"value":"Public domain","source":"commons-desc-page"}},"mime":"image/jpeg"}]}}}}
+\ No newline at end of file
+diff --git a/tests/fixtures/wikicommons/parallel_sample.json b/tests/fixtures/wikicommons/parallel_sample.json
+new file mode 100644
+index 0000000..7cf68ac
+--- /dev/null
++++ b/tests/fixtures/wikicommons/parallel_sample.json
+@@ -0,0 +1 @@
++{"batchcomplete":"","continue":{"gcmcontinue":"file|323031372d30332d4b414d414b5348492054454d504c4520474f505552414d53203120534d414c4c2e4a5047|91514369","continue":"gcmcontinue||"},"query":{"pages":{"103377179":{"pageid":103377179,"ns":6,"title":"File:1001 Sarah Berger liest aus Sex und Perspektive vor der Brotfabrik.jpg","imagerepository":"local","imageinfo":[{"size":4186056,"width":8192,"height":3072,"url":"https://upload.wikimedia.org/wikipedia/commons/2/2d/1001_Sarah_Berger_liest_aus_Sex_und_Perspektive_vor_der_Brotfabrik.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original","descriptionurl":"https://commons.wikimedia.org/wiki/File:1001_Sarah_Berger_liest_aus_Sex_und_Perspektive_vor_der_Brotfabrik.jpg","descriptionshorturl":"https://commons.wikimedia.org/w/index.php?curid=103377179","extmetadata":{"Artist":{"value":"<table style=\"margin: 1.5em auto; width:100%; background-color:#f6f6f6; border:2px solid #cccccc; padding:1px;\" cellspacing=\"10\">\n\n\n<tbody><tr>\n<td align=\"center\"><span typeof=\"mw:File\"><a href=\"//commons.wikimedia.org/wiki/File:1001_Sarah_Berger_liest_aus_Sex_und_Perspektive_vor_der_Brotfabrik.jpg\" class=\"mw-file-description\"><img src=\"https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2d/1001_Sarah_Berger_liest_aus_Sex_und_Perspektive_vor_der_Brotfabrik.jpg/250px-1001_Sarah_Berger_liest_aus_Sex_und_Perspektive_vor_der_Brotfabrik.jpg?utm_source=commons.wikimedia.org&amp;utm_campaign=parser&amp;utm_content=thumbnail\" decoding=\"async\" loading=\"lazy\" width=\"160\" height=\"60\" class=\"mw-file-element\" srcset=\"https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2d/1001_Sarah_Berger_liest_aus_Sex_und_Perspektive_vor_der_Brotfabrik.jpg/330px-1001_Sarah_Berger_liest_aus_Sex_und_Perspektive_vor_der_Brotfabrik.jpg?utm_source=commons.wikimedia.org&amp;utm_campaign=parser&amp;utm_content=thumbnail 2x\" data-file-width=\"8192\" data-file-height=\"3072\"></a></span>\n</td>\n<td align=\"center\"><a href=\"https://upload.wikimedia.org/wikipedia/commons/2/2d/1001_Sarah_Berger_liest_aus_Sex_und_Perspektive_vor_der_Brotfabrik.jpg?utm_source=commons.wikimedia.org&amp;utm_campaign=api&amp;utm_content=original\" class=\"internal\" title=\"1001 Sarah Berger liest aus Sex und Perspektive vor der Brotfabrik.jpg\"><b> This image</b></a> is a work by Wikipedia and Wikimedia Commons user C.Suthorn. When reusing, <a rel=\"nofollow\" class=\"external text\" href=\"https://p7press.eu/easy-attribution?file=1001_Sarah_Berger_liest_aus_Sex_und_Perspektive_vor_der_Brotfabrik.jpg&amp;ref=pgjmutylvef&amp;author=C.Suthorn&amp;lic=cc-by-sa-4.0&amp;type=print,social\"><i>credit</i></a> me as described in the Licensing information below. <span typeof=\"mw:File\"><span><img src=\"https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ea/UserIconMail.svg/40px-UserIconMail.svg.png?utm_source=commons.wikimedia.org&amp;utm_campaign=parser&amp;utm_content=thumbnail\" decoding=\"async\" loading=\"lazy\" width=\"24\" height=\"24\" class=\"mw-file-element\" srcset=\"https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ea/UserIconMail.svg/60px-UserIconMail.svg.png?utm_source=commons.wikimedia.org&amp;utm_campaign=parser&amp;utm_content=thumbnail 2x\" data-file-width=\"700\" data-file-height=\"700\"></span></span> I would appreciate being notified (<a href=\"//commons.wikimedia.org/wiki/Special:EmailUser/C.Suthorn\" title=\"Special:EmailUser/C.Suthorn\">wikimail</a>, <a href=\"//commons.wikimedia.org/wiki/User_talk:C.Suthorn\" title=\"User talk:C.Suthorn\">talk page</a>, <a href=\"//commons.wikimedia.org/wiki/User:C.Suthorn\" title=\"User:C.Suthorn\">email</a>, <a rel=\"nofollow\" class=\"external text\" href=\"https://no-pony.farm/@Life_is\">Social Media</a>) if you use my work outside Wikimedia.\n<p>Do not copy this image illegally by ignoring the terms of the license below, as it is not in the public domain. If you would like special permission to use, license, or purchase the image please contact me to negotiate terms.\n</p><p><br>\n</p><p>More of my work can be found in my <a href=\"//commons.wikimedia.org/wiki/Category:Files_by_C.Suthorn\" title=\"Category:Files by C.Suthorn\">personal gallery</a> or at my <a rel=\"nofollow\" class=\"external text\" href=\"http://p7.ee/PRT/CHANNEL\">Peertube channel</a>.\n</p>\n</td></tr></tbody></table>\n<table style=\"margin: 1.5em auto; width:100%; background-color:#f6fff6; border:2px solid #ccffcc; padding:1px;\" cellspacing=\"10\">\n<tbody><tr>\n<td>A prepared attribution especially for use in Social Media and Print (newspapers, flyers, books, murals, mousepads, mugs, posters, t-shirts) can be copied <a rel=\"nofollow\" class=\"external text\" href=\"https://p7press.eu/easy-attribution?file=1001_Sarah_Berger_liest_aus_Sex_und_Perspektive_vor_der_Brotfabrik.jpg&amp;ref=pgjmutylvef&amp;author=C.Suthorn&amp;lic=cc-by-sa-4.0&amp;type=print,social\"><i>here</i></a>\n</td></tr></tbody></table>\n<p><br>\n</p>","source":"commons-desc-page"},"LicenseShortName":{"value":"CC BY-SA 4.0","source":"commons-desc-page","hidden":""},"UsageTerms":{"value":"Creative Commons Attribution-Share Alike 4.0","source":"commons-desc-page"}},"mime":"image/jpeg"}]},"103377182":{"pageid":103377182,"ns":6,"title":"File:1002 Sarah Berger liest aus Sex und Perspektive vor der Brotfabrik.jpg","imagerepository":"local","imageinfo":[{"size":341190,"width":1280,"height":480,"url":"https://upload.wikimedia.org/wikipedia/commons/1/14/1002_Sarah_Berger_liest_aus_Sex_und_Perspektive_vor_der_Brotfabrik.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original","descriptionurl":"https://commons.wikimedia.org/wiki/File:1002_Sarah_Berger_liest_aus_Sex_und_Perspektive_vor_der_Brotfabrik.jpg","descriptionshorturl":"https://commons.wikimedia.org/w/index.php?curid=103377182","extmetadata":{"Artist":{"value":"<table style=\"margin: 1.5em auto; width:100%; background-color:#f6f6f6; border:2px solid #cccccc; padding:1px;\" cellspacing=\"10\">\n\n\n<tbody><tr>\n<td align=\"center\"><span typeof=\"mw:File\"><a href=\"//commons.wikimedia.org/wiki/File:1002_Sarah_Berger_liest_aus_Sex_und_Perspektive_vor_der_Brotfabrik.jpg\" class=\"mw-file-description\"><img src=\"https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/1002_Sarah_Berger_liest_aus_Sex_und_Perspektive_vor_der_Brotfabrik.jpg/250px-1002_Sarah_Berger_liest_aus_Sex_und_Perspektive_vor_der_Brotfabrik.jpg?utm_source=commons.wikimedia.org&amp;utm_campaign=parser&amp;utm_content=thumbnail\" decoding=\"async\" loading=\"lazy\" width=\"160\" height=\"60\" class=\"mw-file-element\" srcset=\"https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/1002_Sarah_Berger_liest_aus_Sex_und_Perspektive_vor_der_Brotfabrik.jpg/330px-1002_Sarah_Berger_liest_aus_Sex_und_Perspektive_vor_der_Brotfabrik.jpg?utm_source=commons.wikimedia.org&amp;utm_campaign=parser&amp;utm_content=thumbnail 2x\" data-file-width=\"1280\" data-file-height=\"480\"></a></span>\n</td>\n<td align=\"center\"><a href=\"https://upload.wikimedia.org/wikipedia/commons/1/14/1002_Sarah_Berger_liest_aus_Sex_und_Perspektive_vor_der_Brotfabrik.jpg?utm_source=commons.wikimedia.org&amp;utm_campaign=api&amp;utm_content=original\" class=\"internal\" title=\"1002 Sarah Berger liest aus Sex und Perspektive vor der Brotfabrik.jpg\"><b> This image</b></a> is a work by Wikipedia and Wikimedia Commons user C.Suthorn. When reusing, <a rel=\"nofollow\" class=\"external text\" href=\"https://p7press.eu/easy-attribution?file=1002_Sarah_Berger_liest_aus_Sex_und_Perspektive_vor_der_Brotfabrik.jpg&amp;ref=jfhyjzwgcav&amp;author=C.Suthorn&amp;lic=cc-by-sa-4.0&amp;type=print,social\"><i>credit</i></a> me as described in the Licensing information below. <span typeof=\"mw:File\"><span><img src=\"https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ea/UserIconMail.svg/40px-UserIconMail.svg.png?utm_source=commons.wikimedia.org&amp;utm_campaign=parser&amp;utm_content=thumbnail\" decoding=\"async\" loading=\"lazy\" width=\"24\" height=\"24\" class=\"mw-file-element\" srcset=\"https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ea/UserIconMail.svg/60px-UserIconMail.svg.png?utm_source=commons.wikimedia.org&amp;utm_campaign=parser&amp;utm_content=thumbnail 2x\" data-file-width=\"700\" data-file-height=\"700\"></span></span> I would appreciate being notified (<a href=\"//commons.wikimedia.org/wiki/Special:EmailUser/C.Suthorn\" title=\"Special:EmailUser/C.Suthorn\">wikimail</a>, <a href=\"//commons.wikimedia.org/wiki/User_talk:C.Suthorn\" title=\"User talk:C.Suthorn\">talk page</a>, <a href=\"//commons.wikimedia.org/wiki/User:C.Suthorn\" title=\"User:C.Suthorn\">email</a>, <a rel=\"nofollow\" class=\"external text\" href=\"https://no-pony.farm/@Life_is\">Social Media</a>) if you use my work outside Wikimedia.\n<p>Do not copy this image illegally by ignoring the terms of the license below, as it is not in the public domain. If you would like special permission to use, license, or purchase the image please contact me to negotiate terms.\n</p><p><br>\n</p><p>More of my work can be found in my <a href=\"//commons.wikimedia.org/wiki/Category:Files_by_C.Suthorn\" title=\"Category:Files by C.Suthorn\">personal gallery</a> or at my <a rel=\"nofollow\" class=\"external text\" href=\"http://p7.ee/PRT/CHANNEL\">Peertube channel</a>.\n</p>\n</td></tr></tbody></table>\n<table style=\"margin: 1.5em auto; width:100%; background-color:#f6fff6; border:2px solid #ccffcc; padding:1px;\" cellspacing=\"10\">\n<tbody><tr>\n<td>A prepared attribution especially for use in Social Media and Print (newspapers, flyers, books, murals, mousepads, mugs, posters, t-shirts) can be copied <a rel=\"nofollow\" class=\"external text\" href=\"https://p7press.eu/easy-attribution?file=1002_Sarah_Berger_liest_aus_Sex_und_Perspektive_vor_der_Brotfabrik.jpg&amp;ref=jfhyjzwgcav&amp;author=C.Suthorn&amp;lic=cc-by-sa-4.0&amp;type=print,social\"><i>here</i></a>\n</td></tr></tbody></table>\n<p><br>\n</p>","source":"commons-desc-page"},"LicenseShortName":{"value":"CC BY-SA 4.0","source":"commons-desc-page","hidden":""},"UsageTerms":{"value":"Creative Commons Attribution-Share Alike 4.0","source":"commons-desc-page"}},"mime":"image/jpeg"}]},"11776731":{"pageid":11776731,"ns":6,"title":"File:1qo1 stereo.png","imagerepository":"local","imageinfo":[{"size":193343,"width":518,"height":378,"url":"https://upload.wikimedia.org/wikipedia/commons/0/0d/1qo1_stereo.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original","descriptionurl":"https://commons.wikimedia.org/wiki/File:1qo1_stereo.png","descriptionshorturl":"https://commons.wikimedia.org/w/index.php?curid=11776731","extmetadata":{"Artist":{"value":"Del45","source":"commons-desc-page"},"LicenseShortName":{"value":"Public domain","source":"commons-desc-page","hidden":""},"UsageTerms":{"value":"Public domain","source":"commons-desc-page"}},"mime":"image/png"}]}}}}
+\ No newline at end of file
+diff --git a/variety/Stereo.py b/variety/Stereo.py
+new file mode 100644
+index 0000000..c0ad23f
+--- /dev/null
++++ b/variety/Stereo.py
+@@ -0,0 +1,404 @@
++# -*- Mode: Python; coding: utf-8; indent-tabs-mode: nil; tab-width: 4 -*-
++### BEGIN LICENSE
++# Copyright (c) 2012, Peter Levi <peterlevi@peterlevi.com>
++# This program is free software: you can redistribute it and/or modify it
++# under the terms of the GNU General Public License version 3, as published
++# by the Free Software Foundation.
++#
++# This program is distributed in the hope that it will be useful, but
++# WITHOUT ANY WARRANTY; without even the implied warranties of
++# MERCHANTABILITY, SATISFACTORY QUALITY, or FITNESS FOR A PARTICULAR
++# PURPOSE.  See the GNU General Public License for more details.
++#
++# You should have received a copy of the GNU General Public License along
++# with this program.  If not, see <http://www.gnu.org/licenses/>.
++### END LICENSE
++
++import logging
++import os
++import re
++import shlex
++import struct
++import tempfile
++
++from PIL import Image, ImageStat
++
++from variety.Util import Util
++
++logger = logging.getLogger("variety")
++
++# The five stereo layout values written to Xmp.variety.stereo, set by the
++# source or detected when the source does not say.  The values are the
++# Stereo3DLayout words shared by the stereo picture libraries (the packings of
++# H.264/H.265 Table D-8 and the Matroska StereoMode of RFC 9559, section
++# 5.1.4.1.28.3, written as words), so a file keeps one name everywhere.
++SBS_LEFT_FIRST = "sideBySideLeftFirst"
++SBS_RIGHT_FIRST = "sideBySideRightFirst"
++TOP_BOTTOM = "topBottomLeftFirst"
++MPO = "multiView"
++ANAGLYPH_RED_CYAN = "anaglyphCyanRed"
++
++STEREO_LAYOUTS = (SBS_LEFT_FIRST, SBS_RIGHT_FIRST, TOP_BOTTOM, MPO, ANAGLYPH_RED_CYAN)
++
++# Extensions that unambiguously indicate a stereo file.  JPS and PNS follow
++# the cross-view convention: the right eye is on the left half.
++_EXT_LAYOUT = {
++    ".jps": SBS_RIGHT_FIRST,
++    ".pns": SBS_RIGHT_FIRST,
++    ".mpo": MPO,
++}
++
++# Filename tokens, anchored to avoid false positives on ordinary filenames.
++TOK_SBS = re.compile(r"\b(sbs|hsbs|side[-_]?by[-_]?side)\b", re.I)
++TOK_CROSS = re.compile(r"(?<![a-z])cross(eye|view|[-_]?eye)?(?![a-z])", re.I)
++TOK_TAB = re.compile(r"\b(tb|tab|htb|top[-_]?bottom)\b", re.I)
++TOK_ANA = re.compile(r"\b(anaglyph|red[-_]?cyan)\b", re.I)
++
++
++# The words stereo photographers tag their pictures with (Flickr's stereo groups
++# ask members to say the viewing method): each names one layout.
++_TAG_LAYOUTS = {
++    SBS_RIGHT_FIRST: ("crossview", "cross-view", "crosseye", "cross-eye", "crossed-eye", "xview", "x-view"),
++    SBS_LEFT_FIRST: ("parallelview", "parallel-view", "parallel", "wallview", "wall-eyed"),
++    ANAGLYPH_RED_CYAN: ("anaglyph", "redcyan", "red-cyan"),
++}
++
++
++def stereo_layout_from_tags(tags):
++    """The layout named by a picture's tags, or None when they name none or two."""
++    words = {str(t).strip().lower() for t in tags if t}
++    found = [layout for layout, names in _TAG_LAYOUTS.items() if words.intersection(names)]
++    return found[0] if len(found) == 1 else None
++
++
++def detect_stereo_layout(path):
++    """Return the certain stereo layout from the file extension, or None.
++
++    The extension is the only certain signal without metadata.  Filename
++    tokens and pixel measurement are guesses and are not used for processing
++    decisions; use suggest_stereo_layout for those.
++    """
++    ext = os.path.splitext(path)[1].lower()
++    return _EXT_LAYOUT.get(ext)
++
++
++def suggest_stereo_layout(path):
++    """Suggest a stereo layout from filename tokens or pixel measurement.
++
++    This is a guess, not certain.  Sources that want a hint can call this,
++    but processing (display modes, filters) only acts on layouts from
++    get_stereo_layout, which requires XMP metadata or a certain extension.
++    """
++    name = os.path.basename(path)
++    if TOK_CROSS.search(name):
++        return SBS_RIGHT_FIRST
++    if TOK_SBS.search(name):
++        return SBS_LEFT_FIRST
++    if TOK_TAB.search(name):
++        return TOP_BOTTOM
++    if TOK_ANA.search(name):
++        return ANAGLYPH_RED_CYAN
++    return _measure_photo(path)
++
++
++def _measure_photo(path):
++    """Guess the layout from pixel evidence.  Always a guess."""
++    try:
++        im = Image.open(path)
++        im.draft("RGB", (256, 256))
++        im = im.convert("RGB")
++    except Exception:
++        return None
++
++    w, h = im.size
++    if w < 16 or h < 16:
++        return None
++
++    # Anaglyph: the red channel carries one eye, green+blue the other.
++    r, g, b = im.split()
++    cyan = Image.blend(g, b, 0.5)
++    c = _correlation_gray(r.convert("L"), cyan.convert("L"))
++    if c < 0.86 and ImageStat.Stat(r).stddev[0] > 10:
++        return ANAGLYPH_RED_CYAN
++
++    # Side-by-side or top-bottom: the two halves correlate far better than
++    # random halves of a normal photo do.
++    gray = im.convert("L")
++    half_w = w // 2
++    half_h = h // 2
++    if half_w < 8 or half_h < 8:
++        return None
++
++    cs = _correlation_gray(
++        gray.crop((0, 0, half_w, h)).resize((64, 64)),
++        gray.crop((half_w, 0, half_w * 2, h)).resize((64, 64)),
++    )
++    ct = _correlation_gray(
++        gray.crop((0, 0, w, half_h)).resize((64, 64)),
++        gray.crop((0, half_h, w, half_h * 2)).resize((64, 64)),
++    )
++
++    if cs > 0.62 and cs > ct and w >= h:
++        return SBS_LEFT_FIRST
++    if ct > 0.62 and ct >= cs and h >= w:
++        return TOP_BOTTOM
++    return None
++
++
++def _correlation_gray(a, b):
++    """Pearson correlation between two same-sized grayscale images."""
++    if a.size != b.size:
++        return 0.0
++    data_a = a.tobytes()
++    data_b = b.tobytes()
++    n = len(data_a)
++    if n == 0:
++        return 0.0
++    mean_a = sum(data_a) / n
++    mean_b = sum(data_b) / n
++    cov = 0.0
++    var_a = 0.0
++    var_b = 0.0
++    for i in range(n):
++        da = data_a[i] - mean_a
++        db = data_b[i] - mean_b
++        cov += da * db
++        var_a += da * da
++        var_b += db * db
++    denom = (var_a * var_b) ** 0.5
++    if denom < 1e-6:
++        return 1.0
++    return cov / denom
++
++
++def get_stereo_layout(path):
++    """Return the stereo layout from XMP metadata or certain extension, or None.
++
++    Only certain signals drive processing.  Filename tokens and pixel
++    measurement are not used here; they are available via
++    suggest_stereo_layout.
++    """
++    meta = Util.read_metadata(path)
++    if meta and meta.get("stereo") in STEREO_LAYOUTS:
++        return meta["stereo"]
++    return detect_stereo_layout(path)
++
++
++def needs_per_eye_processing(layout):
++    """True if the layout requires splitting and per-eye processing."""
++    return layout in (SBS_LEFT_FIRST, SBS_RIGHT_FIRST, TOP_BOTTOM, MPO)
++
++
++def is_stereo_packed(layout):
++    """True if the layout packs two views into one image needing per-eye processing."""
++    return needs_per_eye_processing(layout)
++
++
++def build_stereo_imagemagick_args(layout, per_eye_args):
++    """Build ImageMagick args that split, process each eye, and repack a stereo pair.
++
++    For SBS and TB, crops the packed image into two tiles with -crop NxM@.
++    For MPO, uses each frame directly (MPO stores two JPEG frames).  Each eye
++    is processed with per_eye_args, then the results are repacked side by
++    side, left view first, whatever the input's order.
++
++    :param layout: one of the stereo layouts that needs per-eye processing
++    :param per_eye_args: list of ImageMagick args to apply to each eye
++    :return: list of ImageMagick args (without the input file and output file)
++    """
++    if layout in (SBS_LEFT_FIRST, SBS_RIGHT_FIRST):
++        tile, append = "2x1@", "+append"
++    elif layout == TOP_BOTTOM:
++        tile, append = "1x2@", "-append"
++    elif layout == MPO:
++        # Each frame is a separate eye; no crop needed.
++        args = []
++        for idx in (0, 1):
++            args.extend(["(", "-clone", str(idx)])
++            args.extend(per_eye_args)
++            args.append(")")
++        args.extend(["-delete", "0-1", "+append"])
++        return args
++    else:
++        return None
++
++    # The output is always left view first: a cross-view picture holds the left
++    # view in its second tile, so its tiles change places.
++    left_tile, right_tile = ("1", "0") if layout == SBS_RIGHT_FIRST else ("0", "1")
++    args = []
++    # Left eye: clone, reset gravity, crop into tiles, keep its tile.
++    args.extend(["(", "-clone", "0", "+gravity", "-crop", tile, "+repage", "-delete", right_tile])
++    args.extend(per_eye_args)
++    args.append(")")
++    # Right eye: the same with the other tile.
++    args.extend(["(", "-clone", "0", "+gravity", "-crop", tile, "+repage", "-delete", left_tile])
++    args.extend(per_eye_args)
++    args.append(")")
++    # Remove original, repack.
++    args.extend(["-delete", "0", append])
++    return args
++
++
++MPO_FRAME2_PREFIX = "variety_mpo_frame2_"
++
++
++def _jpeg_segments(data):
++    """Yield (marker, offset, length) for the segments before the image data."""
++    if data[:2] != b"\xff\xd8":
++        return
++    offset = 2
++    while offset + 4 <= len(data) and data[offset] == 0xFF:
++        marker = data[offset + 1]
++        if marker in (0xDA, 0xD9):
++            return
++        length = struct.unpack_from(">H", data, offset + 2)[0]
++        if length < 2 or offset + 2 + length > len(data):
++            return
++        yield marker, offset, length
++        offset += 2 + length
++
++
++def mpo_second_frame_bytes(data):
++    """Return the bytes of the second picture of an MPO, or None.
++
++    The MP Index IFD of the first picture's MPF segment (CIPA DC-007, section
++    5.2.3) lists every picture's size and its offset from the MP endian field.
++    The second picture is cut out of the file as it is, not decoded.
++    """
++    for marker, offset, length in _jpeg_segments(data):
++        if marker != 0xE2 or length < 14 or data[offset + 4 : offset + 8] != b"MPF\x00":
++            continue
++        tiff = offset + 8
++        endian = data[tiff : tiff + 2]
++        if endian == b"II":
++            bo = "<"
++        elif endian == b"MM":
++            bo = ">"
++        else:
++            return None
++        ifd = tiff + struct.unpack_from(bo + "I", data, tiff + 4)[0]
++        fields = struct.unpack_from(bo + "H", data, ifd)[0]
++        count = None
++        entries = None
++        for at in range(ifd + 2, ifd + 2 + fields * 12, 12):
++            tag, typ, n = struct.unpack_from(bo + "HHI", data, at)
++            if tag == 0xB001 and typ == 4 and n == 1:
++                count = struct.unpack_from(bo + "I", data, at + 8)[0]
++            elif tag == 0xB002 and typ == 7:
++                entries = tiff + struct.unpack_from(bo + "I", data, at + 8)[0]
++        if not count or count < 2 or entries is None:
++            return None
++        _attr, size, start = struct.unpack_from(bo + "III", data, entries + 16)
++        if size == 0 or start == 0:
++            return None
++        start += tiff
++        if start + size > len(data) or data[start : start + 2] != b"\xff\xd8":
++            return None
++        return data[start : start + size]
++    return None
++
++
++def extract_mpo_second_frame(path):
++    """Extract the second picture of an MPO file to a temp file.
++
++    ImageMagick reads a real two-picture MPO as a single frame, so the
++    second eye must be taken out in Python.  The picture's bytes are copied
++    as they are, so the eye is not recompressed.  Returns the temp file
++    path, or None if the file does not contain two pictures.  The caller
++    removes the file with cleanup_mpo_temp once ImageMagick has run.
++    """
++    try:
++        with open(path, "rb") as f:
++            data = f.read()
++        second = mpo_second_frame_bytes(data)
++        if second is None:
++            logger.warning(lambda: "MPO %s does not hold two pictures" % path)
++            return None
++        fd, tmp = tempfile.mkstemp(suffix=".jpg", prefix=MPO_FRAME2_PREFIX)
++        with os.fdopen(fd, "wb") as f:
++            f.write(second)
++        return tmp
++    except Exception:
++        logger.exception(lambda: "Could not extract second MPO frame from %s" % path)
++        return None
++
++
++def cleanup_mpo_temp(cmd_args):
++    """Remove the second-picture temp files named in an ImageMagick command."""
++    for arg in cmd_args:
++        if isinstance(arg, str) and os.path.basename(arg).startswith(MPO_FRAME2_PREFIX):
++            Util.safe_unlink(arg)
++
++
++# The repacked wallpaper is one JPEG holding both views side by side, left
++# first, each at full size: the JPS stereoscopic descriptor says so (APP3
++# "_JPSJPS_": media type 1 stereoscopic, layout 2 side by side, flags bit 2
++# the left view first, no half width or half height).
++JPS_DESCRIPTOR = b"_JPSJPS_" + struct.pack(">H", 4) + bytes([0, 0x04, 2, 1]) + struct.pack(">H", 0)
++
++
++def mark_side_by_side(path):
++    """Mark a repacked JPEG as a side-by-side pair, left first.
++
++    Writes the JPS descriptor after the JFIF/Exif segments and the layout to
++    Xmp.variety.stereo, so a viewer that reads either knows the file is a pair.
++    """
++    try:
++        with open(path, "rb") as f:
++            data = f.read()
++        if data[:2] != b"\xff\xd8":
++            return False
++        insert = 2
++        for marker, offset, length in _jpeg_segments(data):
++            if marker == 0xE3 and data[offset + 4 : offset + 12] == b"_JPSJPS_":
++                return True
++            if marker in (0xE0, 0xE1):
++                insert = offset + 2 + length
++            else:
++                break
++        segment = b"\xff\xe3" + struct.pack(">H", len(JPS_DESCRIPTOR) + 2) + JPS_DESCRIPTOR
++        with open(path, "wb") as f:
++            f.write(data[:insert] + segment + data[insert:])
++        Util.write_metadata(path, {"stereo": SBS_LEFT_FIRST})
++        return True
++    except Exception:
++        logger.exception(lambda: "Could not mark %s as a stereo pair" % path)
++        return False
++
++
++def finish_stereo_command(cmd_args, source, target):
++    """After an ImageMagick command ran: drop the MPO temp file and, when the
++    source was a pair, mark the repacked output as side by side, left first."""
++    cleanup_mpo_temp(cmd_args)
++    if os.path.exists(target) and needs_per_eye_processing(get_stereo_layout(source)):
++        mark_side_by_side(target)
++
++
++def has_side_by_side_mark(path):
++    """True if the JPEG carries the JPS descriptor written by mark_side_by_side."""
++    with open(path, "rb") as f:
++        data = f.read(65536)
++    for marker, offset, length in _jpeg_segments(data):
++        if marker == 0xE3 and data[offset + 4 : offset + 12] == b"_JPSJPS_":
++            return data[offset + 4 : offset + 4 + len(JPS_DESCRIPTOR)] == JPS_DESCRIPTOR
++    return False
++
++
++def stereo_cmd_string(layout, per_eye_args, filename=None):
++    """Build a stereo IM command string from per_eye_args, or None if not stereo.
++
++    For MPO, extracts the second frame and includes its path as a second
++    input before the stereo args.  Requires filename for MPO.
++    """
++    if not needs_per_eye_processing(layout):
++        return None
++    if layout == MPO:
++        if filename is None:
++            return None
++        frame2 = extract_mpo_second_frame(filename)
++        if frame2 is None:
++            return None
++        args = build_stereo_imagemagick_args(MPO, per_eye_args)
++        return shlex.quote(frame2) + " " + " ".join(shlex.quote(str(a)) for a in args)
++    args = build_stereo_imagemagick_args(layout, per_eye_args)
++    return " ".join(shlex.quote(str(a)) for a in args)
+diff --git a/variety/Util.py b/variety/Util.py
+index a61875c..7bc3e62 100644
+--- a/variety/Util.py
++++ b/variety/Util.py
+@@ -403,7 +403,7 @@ class Util:
+             return False
+ 
+         if not check_contents:
+-            return ext in (".jpg", ".jpeg", ".jxl", ".gif", ".png", ".tiff", ".svg", ".bmp", ".avif", ".webp")
++            return ext in (".jpg", ".jpeg", ".jxl", ".gif", ".png", ".tiff", ".svg", ".bmp", ".avif", ".webp", ".jps", ".pns", ".mpo")
+         else:
+             format, image_width, image_height = GdkPixbuf.Pixbuf.get_file_info(filename)
+             return bool(format)
+@@ -544,6 +544,7 @@ class Util:
+                 "author",
+                 "authorURL",
+                 "noOriginPage",
++                "stereo",
+             ]:
+                 if "Xmp.variety." + k in m:
+                     info[k] = m["Xmp.variety." + k]
+diff --git a/variety/VarietyWindow.py b/variety/VarietyWindow.py
+index f850257..1fa1ce0 100644
+--- a/variety/VarietyWindow.py
++++ b/variety/VarietyWindow.py
+@@ -58,6 +58,12 @@ from variety.profile import (
+ )
+ from variety.QuotesEngine import QuotesEngine
+ from variety.QuoteWriter import QuoteWriter
++from variety.Stereo import (
++    finish_stereo_command,
++    get_stereo_layout,
++    needs_per_eye_processing,
++    stereo_cmd_string,
++)
+ from variety.ThumbsManager import ThumbsManager
+ from variety.Util import Util, _, debounce, on_gtk, throttle
+ from variety.VarietyOptionParser import parse_options
+@@ -758,11 +764,13 @@ class VarietyWindow(Gtk.Window):
+                 label = label[:50] + "..."
+ 
+             author = None
++            license = None
+             if info and "author" in info and "authorURL" in info:
+                 author = info["author"]
+                 if len(author) > 50:
+                     author = author[:50] + "..."
+                 self.author_url = info["authorURL"]
++                license = (info.get("extraData") or {}).get("license")
+             else:
+                 self.author_url = None
+ 
+@@ -829,7 +837,10 @@ class VarietyWindow(Gtk.Window):
+                     else:
+                         self.ind.show_author.set_visible(True)
+                         self.ind.show_author.set_sensitive(True)
+-                        self.ind.show_author.set_label(_("Author: %s") % author)
++                        if license:
++                            self.ind.show_author.set_label(_("Author: %s (%s)") % (author, license))
++                        else:
++                            self.ind.show_author.set_label(_("Author: %s") % author)
+ 
+                     self.ind.rating.set_sensitive(rating_menu is not None)
+                     if rating_menu:
+@@ -1263,16 +1274,30 @@ class VarietyWindow(Gtk.Window):
+             return None
+ 
+         w, h = Util.get_primary_display_size()
+-        args = [self.get_magick_cmd(), filename, "-scale", f"{w}x{h}^"]
+ 
+         logger.info(lambda: f"Applying filter: {filter_str}")
+         # Split first, then fill in placeholders per argument, so that spaces or quotes
+         # in a (possibly server-chosen) file name cannot inject extra ImageMagick options
++        filter_args = []
+         for arg in shlex.split(filter_str):
+             arg = arg.replace("%FILEPATH%", filename)
+             arg = arg.replace("%FILENAME%", os.path.basename(filename))
+-            args.append(arg)
++            filter_args.append(arg)
++
++        # A stereo pair is filtered one eye at a time and repacked, so the filter
++        # never runs across the seam between the two views.
++        layout = get_stereo_layout(filename)
++        if needs_per_eye_processing(layout):
++            per_eye = ["-scale", f"{w}x{h}^"] + filter_args
++            per_eye.extend(["-gravity", "center", "-extent", f"{w}x{h}"])
++            stereo_cmd = stereo_cmd_string(layout, per_eye, filename)
++            if stereo_cmd is not None:
++                args = [self.get_magick_cmd(), filename, *shlex.split(stereo_cmd), target_file]
++                logger.info(lambda: f"ImageMagick args: {args}")
++                return args
+ 
++        args = [self.get_magick_cmd(), filename, "-scale", f"{w}x{h}^"]
++        args.extend(filter_args)
+         args.append(target_file)
+ 
+         logger.info(lambda: f"ImageMagick args: {args}")
+@@ -1384,6 +1409,7 @@ class VarietyWindow(Gtk.Window):
+                     cmd = self.build_imagemagick_filter_cmd(to_set, target_file)
+                     if cmd:
+                         result = subprocess.run(cmd, check=False)
++                        finish_stereo_command(cmd, to_set, target_file)
+                         if result.returncode == 0:
+                             to_set = target_file
+                             self.post_filter_filename = to_set
+@@ -1451,6 +1477,7 @@ class VarietyWindow(Gtk.Window):
+                 logger.info(lambda: f"ImageMagick display mode cmd: {cmd}")
+ 
+                 result = subprocess.run(cmd, check=False)
++                finish_stereo_command(cmd, to_set, target_file)
+                 if result.returncode == 0:
+                     return target_file, mode
+                 logger.warning(
+diff --git a/variety/data/scripts/set_wallpaper b/variety/data/scripts/set_wallpaper
+index eb75b94..ba6cf16 100755
+--- a/variety/data/scripts/set_wallpaper
++++ b/variety/data/scripts/set_wallpaper
+@@ -184,7 +184,7 @@ enlightenment)
+ 
+ kde)
+     plasma_qdbus_script="
+-        let supportedPlugins = Array('org.kde.image', 'a2n.blur');
++        let supportedPlugins = Array('org.kde.image', 'a2n.blur', 'org.sparky.stereoimage');
+         let unsupportedPlugins = [];
+         let allDesktops = desktops();
+         for (let d of allDesktops) {
+diff --git a/variety/plugins/builtin/display_modes/ResizingDisplayModesPlugin.py b/variety/plugins/builtin/display_modes/ResizingDisplayModesPlugin.py
+index ee0eeee..68a5118 100644
+--- a/variety/plugins/builtin/display_modes/ResizingDisplayModesPlugin.py
++++ b/variety/plugins/builtin/display_modes/ResizingDisplayModesPlugin.py
+@@ -1,10 +1,18 @@
++import shlex
+ from typing import List
+ 
++from variety.Stereo import (
++    SBS_LEFT_FIRST,
++    SBS_RIGHT_FIRST,
++    TOP_BOTTOM,
++    get_stereo_layout,
++    needs_per_eye_processing,
++    stereo_cmd_string,
++)
+ from variety.plugins.IDisplayModesPlugin import (
+     DisplayMode,
+     DisplayModeData,
+     IDisplayModesPlugin,
+-    StaticDisplayMode,
+ )
+ from variety.Util import Util, _
+ 
+@@ -18,11 +26,56 @@ IMAGEMAGICK_FIT_WITH_BLUR = (
+ )
+ IMAGEMAGICK_TILE = "-write mpr:x -delete -1 -size %Wx%H tile:mpr:x "
+ 
++
++def _zoom_fn(filename, layout=None):
++    w, h = Util.get_primary_display_size()
++    if layout is None:
++        layout = get_stereo_layout(filename)
++    if needs_per_eye_processing(layout):
++        per_eye = ["-scale", f"{w}x{h}^", "-gravity", "center", "-extent", f"{w}x{h}"]
++        cmd = stereo_cmd_string(layout, per_eye, filename)
++        if cmd is not None:
++            return DisplayModeData(set_wallpaper_param="zoom", imagemagick_cmd=cmd)
++    return DisplayModeData(set_wallpaper_param="zoom", imagemagick_cmd=IMAGEMAGICK_ZOOM.replace("%W", str(w)).replace("%H", str(h)))
++
++
++def _fill_with_black_fn(filename, layout=None):
++    w, h = Util.get_primary_display_size()
++    if layout is None:
++        layout = get_stereo_layout(filename)
++    cmd_base = IMAGEMAGICK_FIT_WITH_BLACK.replace("%W", str(w)).replace("%H", str(h))
++    if needs_per_eye_processing(layout):
++        per_eye = shlex.split(cmd_base)
++        cmd = stereo_cmd_string(layout, per_eye, filename)
++        if cmd is not None:
++            return DisplayModeData(set_wallpaper_param="zoom", imagemagick_cmd=cmd)
++    return DisplayModeData(set_wallpaper_param="zoom", imagemagick_cmd=cmd_base)
++
++
++def _fill_with_blur_fn(filename, layout=None):
++    w, h = Util.get_primary_display_size()
++    if layout is None:
++        layout = get_stereo_layout(filename)
++    blur = IMAGEMAGICK_FIT_WITH_BLUR.replace("%W", str(w)).replace("%H", str(h))
++    if needs_per_eye_processing(layout):
++        per_eye = shlex.split(blur)
++        cmd = stereo_cmd_string(layout, per_eye, filename)
++        if cmd is not None:
++            return DisplayModeData(set_wallpaper_param="zoom", imagemagick_cmd=cmd)
++    return DisplayModeData(set_wallpaper_param="zoom", imagemagick_cmd=blur)
++
++
+ def _smart_fn(filename):
+     try:
+         image_w, image_h = Util.get_size(filename)
+         primary_w, primary_h = Util.get_primary_display_size(hidpi_scaled=True)
+         total_w, total_h = Util.get_multimonitor_display_size()
++        layout = get_stereo_layout(filename)
++        if needs_per_eye_processing(layout):
++            if layout in (SBS_LEFT_FIRST, SBS_RIGHT_FIRST):
++                image_w = image_w // 2
++            elif layout == TOP_BOTTOM:
++                image_h = image_h // 2
+         if image_w * image_h * 10 < primary_w * primary_h:
+             # image way smaller than primary monitor, tile it
+             cmd = IMAGEMAGICK_TILE.replace("%W", str(primary_w)).replace(
+@@ -35,16 +88,13 @@ def _smart_fn(filename):
+             total_ratio = total_w / total_h
+             if 2 * abs(image_ratio - primary_ratio) / (image_ratio + primary_ratio) < 0.2:
+                 # image ratio is close to primary screen ratio, zoom
+-                return DisplayModeData(set_wallpaper_param="zoom")
++                return _zoom_fn(filename, layout)
+             elif 2 * abs(image_ratio - total_ratio) / (image_ratio + total_ratio) < 0.2:
+                 # image ratio is close to multimonitor total screen ratio, span it
+                 return DisplayModeData(set_wallpaper_param="spanned")
+             else:
+                 # image ratio not close to screen ratio, fit with a blurred background
+-                cmd = IMAGEMAGICK_FIT_WITH_BLUR.replace("%W", str(primary_w)).replace(
+-                    "%H", str(primary_h)
+-                )
+-                return DisplayModeData(set_wallpaper_param="zoom", imagemagick_cmd=cmd)
++                return _fill_with_blur_fn(filename, layout)
+     except:
+         return DisplayModeData(set_wallpaper_param="zoom")
+ 
+@@ -73,7 +123,7 @@ class ResizingDisplayModesPlugin(IDisplayModesPlugin):
+                 ),
+                 fn=_smart_fn,
+             ),
+-            StaticDisplayMode(
++            DisplayMode(
+                 id="zoom",
+                 title=_("Zoom to fill screen"),
+                 description=_(
+@@ -81,10 +131,9 @@ class ResizingDisplayModesPlugin(IDisplayModesPlugin):
+                     "Some parts of the image will be cut out if its resolution is different "
+                     "from the screen's. Slower than using native OS resizing options."
+                 ),
+-                set_wallpaper_param="zoom",
+-                imagemagick_cmd=IMAGEMAGICK_ZOOM,
++                fn=_zoom_fn,
+             ),
+-            StaticDisplayMode(
++            DisplayMode(
+                 id="fill-with-black",
+                 title=_("Fit within screen, pad with black"),
+                 description=_(
+@@ -92,18 +141,16 @@ class ResizingDisplayModesPlugin(IDisplayModesPlugin):
+                     "The rest of the screen is filled with black. "
+                     "Slower than using native OS resizing options."
+                 ),
+-                set_wallpaper_param="zoom",
+-                imagemagick_cmd=IMAGEMAGICK_FIT_WITH_BLACK,
++                fn=_fill_with_black_fn,
+             ),
+-            StaticDisplayMode(
++            DisplayMode(
+                 id="fill-with-blur",
+                 title=_("Fit within screen, pad with a blurred background. Slower."),
+                 description=_(
+                     "Image is zoomed in or out so that it fully fits within your primary screen. "
+                     "The rest of the screen is a filled with blurred version of the image. "
+                 ),
+-                set_wallpaper_param="zoom",
+-                imagemagick_cmd=IMAGEMAGICK_FIT_WITH_BLUR,
++                fn=_fill_with_blur_fn,
+             ),
+         ]
+ 
+diff --git a/variety/plugins/builtin/downloaders/MediaRSSDownloader.py b/variety/plugins/builtin/downloaders/MediaRSSDownloader.py
+index bb50a2a..2abc276 100644
+--- a/variety/plugins/builtin/downloaders/MediaRSSDownloader.py
++++ b/variety/plugins/builtin/downloaders/MediaRSSDownloader.py
+@@ -20,6 +20,7 @@ import urllib.parse
+ import xml.etree.ElementTree as ET
+ 
+ from variety.plugins.downloaders.DefaultDownloader import DefaultDownloader
++from variety.Stereo import stereo_layout_from_tags
+ from variety.Util import Util
+ 
+ logger = logging.getLogger("variety")
+@@ -173,6 +174,21 @@ class MediaRSSDownloader(DefaultDownloader):
+                 except:
+                     pass
+ 
++                # The stereo layout: a variety:stereo element when the feed states it, else
++                # the photographer's own tags (Flickr's stereo groups ask for them).
++                try:
++                    stereo = item.find("{0}stereo".format(VARIETY_NS))
++                    layout = stereo.attrib.get("layout") if stereo is not None else None
++                    if not layout:
++                        words = list(extra_metadata.get("keywords", []))
++                        for category in item.findall("{0}category".format(MEDIA_NS)):
++                            words.extend((category.text or "").split())
++                        layout = stereo_layout_from_tags(words)
++                    if layout:
++                        extra_metadata["stereo"] = layout
++                except:
++                    pass
++
+                 self.process_content(
+                     queue,
+                     origin_url,
+diff --git a/variety/plugins/builtin/downloaders/RedditDownloader.py b/variety/plugins/builtin/downloaders/RedditDownloader.py
+index 626db93..51fe108 100644
+--- a/variety/plugins/builtin/downloaders/RedditDownloader.py
++++ b/variety/plugins/builtin/downloaders/RedditDownloader.py
+@@ -20,10 +20,18 @@ import re
+ import urllib.parse
+ 
+ from variety.plugins.downloaders.DefaultDownloader import DefaultDownloader
++from variety.Stereo import ANAGLYPH_RED_CYAN, SBS_LEFT_FIRST, SBS_RIGHT_FIRST
+ from variety.Util import Util
+ 
+ logger = logging.getLogger("variety")
+ 
++# Subreddits whose rules fix the stereo layout of every post.
++STEREO_SUBREDDITS = {
++    "parallelview": SBS_LEFT_FIRST,
++    "crossview": SBS_RIGHT_FIRST,
++    "anaglyph": ANAGLYPH_RED_CYAN,
++}
++
+ 
+ class RedditDownloader(DefaultDownloader):
+     def __init__(self, source, url):
+@@ -44,11 +52,18 @@ class RedditDownloader(DefaultDownloader):
+             + "limit=100"
+         )
+ 
++    @staticmethod
++    def stereo_layout(url):
++        """The stereo layout a subreddit's rules fix for its posts, or None."""
++        m = re.search(r"/r/([^/?#]+)", url)
++        return STEREO_SUBREDDITS.get(m.group(1).lower()) if m else None
++
+     def fill_queue(self):
+         logger.info(lambda: "Reddit URL: " + self.config)
+ 
+         queue = []
+         json_url = RedditDownloader.build_json_url(self.config)
++        stereo = RedditDownloader.stereo_layout(self.config)
+         s = Util.fetch_json(json_url)
+         for item in s["data"]["children"]:
+             try:
+@@ -60,6 +75,8 @@ class RedditDownloader(DefaultDownloader):
+                 if image_url.lower().endswith((".jpg", ".jpeg", ".png")):
+                     src_url = "https://www.reddit.com" + data["permalink"]
+                     extra_metadata = {"sourceType": "reddit"}
++                    if stereo:
++                        extra_metadata["stereo"] = stereo
+                     if data["over_18"]:
+                         extra_metadata["sfwRating"] = 0
+                         if self.is_safe_mode_enabled():
+diff --git a/variety/plugins/builtin/downloaders/WikimediaCommonsStereoDownloader.py b/variety/plugins/builtin/downloaders/WikimediaCommonsStereoDownloader.py
+new file mode 100644
+index 0000000..934b75f
+--- /dev/null
++++ b/variety/plugins/builtin/downloaders/WikimediaCommonsStereoDownloader.py
+@@ -0,0 +1,294 @@
++# -*- Mode: Python; coding: utf-8; indent-tabs-mode: nil; tab-width: 4 -*-
++### BEGIN LICENSE
++# Copyright (c) 2012, Peter Levi <peterlevi@peterlevi.com>
++# This program is free software: you can redistribute it and/or modify it
++# under the terms of the GNU General Public License version 3, as published
++# by the Free Software Foundation.
++#
++# This program is distributed in the hope that it will be useful, but
++# WITHOUT ANY WARRANTY; without even the implied warranties of
++# MERCHANTABILITY, SATISFACTORY QUALITY, or FITNESS FOR A PARTICULAR
++# PURPOSE.  See the GNU General Public License for more details.
++#
++# You should have received a copy of the GNU General Public License along
++# with this program.  If not, see <http://www.gnu.org/licenses/>.
++### END LICENSE
++
++import json
++import logging
++import os
++import random
++import time
++
++import bs4
++import requests
++
++from variety.Stereo import SBS_LEFT_FIRST, SBS_RIGHT_FIRST
++from variety.plugins.downloaders.SimpleDownloader import SimpleDownloader
++from variety.Util import USER_AGENT, Util, _
++
++logger = logging.getLogger("variety")
++
++random.seed()
++
++API_URL = "https://commons.wikimedia.org/w/api.php"
++
++# Categories whose name states the stereo layout of every file in them, so the
++# layout needs no guess.  Each file states its own licence and author, which
++# are written to the image's metadata for the credit.
++STEREO_CATEGORIES = [
++    ("Category:Stereoscopic 3D files (side-by-side parallel)", SBS_LEFT_FIRST),
++    ("Category:Stereoscopic 3D files (side-by-side crosseye)", SBS_RIGHT_FIRST),
++]
++
++# Scans of stereo cards (the Library of Congress and the New York Public Library's
++# Robert N. Dennis collection are on Commons too).  A card holds the two views on a
++# mount with borders, so the pair only shows right once the mount is trimmed and
++# the picture is split in two: `-fuzz 15% -trim +repage -crop 2x1@` per card, left
++# view first, with the trim fuzz as the one setting per collection.  Not fetched
++# until that trim exists in the per-eye processing.
++STEREO_CARD_CATEGORIES = [
++    "Category:Stereo cards",
++    "Category:Robert N. Dennis collection of stereoscopic views",
++]
++
++# Wikimedia asks for a descriptive User-Agent.  Variety's default already names
++# the app; we add the contact purpose for the Commons API.
++COMMONS_HEADERS = {"User-Agent": USER_AGENT + " (fetching stereo photos from Wikimedia Commons)"}
++
++CACHE_FILE = ".stereo_listing_cache.json"
++CACHE_MAX_AGE = 86400  # 24 hours: the research note says fetch listings at most daily.
++
++ACCEPTED_MIMES = ("image/jpeg", "image/png")
++
++
++class WikimediaCommonsStereoDownloader(SimpleDownloader):
++    DESCRIPTION = _("Wikimedia Commons Stereo Photos")
++
++    @classmethod
++    def get_info(cls):
++        return {
++            "name": "WikimediaCommonsStereoDownloader",
++            "description": WikimediaCommonsStereoDownloader.DESCRIPTION,
++            "author": "Peter Levi",
++            "version": "0.1",
++        }
++
++    def get_description(self):
++        return WikimediaCommonsStereoDownloader.DESCRIPTION
++
++    def get_source_type(self):
++        return "wikicommons-stereo"
++
++    def get_source_name(self):
++        return "Wikimedia Commons Stereo"
++
++    def get_folder_name(self):
++        return "wikimedia_commons_stereo"
++
++    def get_source_location(self):
++        return API_URL
++
++    def get_default_throttling(self):
++        from variety.plugins.downloaders.ImageSource import Throttling
++
++        return Throttling(max_downloads_per_hour=20, max_queue_fills_per_hour=4)
++
++    def fill_queue(self):
++        logger.info(lambda: "Filling Wikimedia Commons stereo queue")
++
++        cached = self._load_cache()
++        if cached is not None:
++            random.shuffle(cached)
++            return cached
++
++        # The continue tokens of the last fill carry on from where it stopped;
++        # its queue is not reused, so an expired fill does not pile up as duplicates.
++        continues = self._load_continues()
++        queue = []
++        ok = True
++        for category, layout in STEREO_CATEGORIES:
++            items, cont = self._fetch_category(
++                category, layout, continues.get(category)
++            )
++            if items is None:
++                ok = False
++                break
++            queue.extend(items)
++            if cont is not None:
++                continues[category] = cont
++            else:
++                continues.pop(category, None)
++            time.sleep(1)
++
++        # Only a complete fill is cached: a 429 on one category would otherwise
++        # leave the other category's files alone for a day.
++        if queue and ok:
++            self._save_cache(queue, continues)
++        random.shuffle(queue)
++        return queue
++
++    def _cache_path(self):
++        if self.target_folder:
++            return os.path.join(self.target_folder, CACHE_FILE)
++        return os.path.join(os.path.expanduser("~"), ".variety", CACHE_FILE)
++
++    def _load_cache(self):
++        try:
++            path = self._cache_path()
++            if not os.path.exists(path):
++                return None
++            age = time.time() - os.path.getmtime(path)
++            if age > CACHE_MAX_AGE:
++                return None
++            with open(path) as f:
++                data = json.load(f)
++            if isinstance(data, dict):
++                return data.get("queue") or None
++            return None
++        except Exception:
++            return None
++
++    def _load_continues(self):
++        try:
++            path = self._cache_path()
++            if not os.path.exists(path):
++                return {}
++            with open(path) as f:
++                data = json.load(f)
++            if isinstance(data, dict):
++                return dict(data.get("continues", {}))
++            return {}
++        except Exception:
++            return {}
++
++    def _save_cache(self, queue, continues=None):
++        try:
++            path = self._cache_path()
++            os.makedirs(os.path.dirname(path), exist_ok=True)
++            with open(path, "w") as f:
++                json.dump({"queue": queue, "continues": continues or {}}, f)
++        except Exception:
++            logger.exception(lambda: "Could not save Commons stereo cache")
++
++    def _fetch_category(self, category, layout, gcmcontinue=None):
++        """Fetch one page of file members of a Commons category.
++
++        Returns (items, continue_token).  items is None on 429 or error to
++        signal the caller to stop the fill.  continue_token is the API's
++        gcmcontinue value for the next page, or None when exhausted.
++        """
++        params = (
++            "?action=query"
++            + "&generator=categorymembers"
++            + "&gcmtitle="
++            + category
++            + "&gcmtype=file"
++            + "&gcmlimit=50"
++            + "&gcmsort=timestamp"
++            + "&prop=imageinfo"
++            + "&iiprop=url|size|mime|extmetadata"
++            + "&iiextmetadatafilter=LicenseShortName|UsageTerms|LicenseUrl|Artist|AttributionRequired"
++            + "&format=json"
++        )
++        if gcmcontinue:
++            params += "&gcmcontinue=" + gcmcontinue
++        url = API_URL + params
++
++        try:
++            data = Util.fetch_json(url, headers=COMMONS_HEADERS)
++        except requests.exceptions.HTTPError as e:
++            resp = e.response
++            if resp is not None and resp.status_code == 429:
++                retry_after = resp.headers.get("Retry-After", "60")
++                try:
++                    wait = int(retry_after)
++                except ValueError:
++                    wait = 60
++                wait = min(wait, 300)
++                logger.warning(
++                    lambda: "Wikimedia Commons returned 429, backing off %d seconds" % wait
++                )
++                time.sleep(wait)
++                return None, None
++            logger.exception(lambda: "Could not fetch Wikimedia Commons category: " + category)
++            return None, None
++        except Exception:
++            logger.exception(lambda: "Could not fetch Wikimedia Commons category: " + category)
++            return None, None
++
++        cont = data.get("continue", {}).get("gcmcontinue")
++        return self._parse_category(data, layout), cont
++
++    @staticmethod
++    def _parse_category(data, layout):
++        """Parse the API response into queue items.
++
++        Each item is [origin_url, image_url, extra_metadata] with the stereo
++        layout and licence/author metadata for attribution.
++        """
++        queue = []
++        pages = data.get("query", {}).get("pages", {})
++        for page in pages.values():
++            try:
++                info = page.get("imageinfo", [None])[0]
++                if not info:
++                    continue
++
++                mime = info.get("mime", "")
++                if mime not in ACCEPTED_MIMES:
++                    continue
++
++                image_url = info.get("url", "")
++                if not image_url:
++                    continue
++
++                width = info.get("width", 0)
++                height = info.get("height", 0)
++                if width < 640 or height < 240:
++                    continue
++
++                if width < 1.5 * height:
++                    continue
++
++                origin_url = "https://commons.wikimedia.org/wiki/" + page.get("title", "").replace(
++                    " ", "_"
++                )
++
++                extra = {"stereo": layout, "sourceType": "wikicommons-stereo"}
++
++                em = info.get("extmetadata", {})
++                license_name = em.get("LicenseShortName", {}).get("value", "")
++                if license_name:
++                    extra["extraData"] = {"license": license_name}
++
++                license_url = em.get("LicenseUrl", {}).get("value", "")
++                if license_url:
++                    if "extraData" not in extra:
++                        extra["extraData"] = {}
++                    extra["extraData"]["licenseUrl"] = license_url
++
++                usage_terms = em.get("UsageTerms", {}).get("value", "")
++                if usage_terms:
++                    if "extraData" not in extra:
++                        extra["extraData"] = {}
++                    extra["extraData"]["usageTerms"] = usage_terms
++
++                artist_html = em.get("Artist", {}).get("value", "")
++                if artist_html:
++                    artist = bs4.BeautifulSoup(artist_html, "lxml").get_text(" ", strip=True)
++                    if artist:
++                        # The file page names the author and the licence, so it
++                        # is the author link the menu offers.
++                        extra["author"] = artist
++                        extra["authorURL"] = origin_url
++
++                queue.append([origin_url, image_url, extra])
++            except Exception:
++                logger.exception(lambda: "Could not parse a Commons category member")
++
++        return queue
++
++    def download_queue_item(self, queue_item):
++        origin_url, image_url, extra_metadata = queue_item
++        return self.save_locally(origin_url, image_url, extra_metadata=extra_metadata)

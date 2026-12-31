@@ -1,0 +1,70 @@
+Description: keep each desktop eye's traversal mask and its non-presentation targets
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: no
+Last-Update: 2026-12-25
+
+diff --git a/simgear/scene/viewer/Compositor.cxx b/simgear/scene/viewer/Compositor.cxx
+index f8078d1..97e3bbb 100644
+--- a/simgear/scene/viewer/Compositor.cxx
++++ b/simgear/scene/viewer/Compositor.cxx
+@@ -227,6 +227,7 @@ Compositor::update(const osg::Matrix &view_matrix,
+ void
+ Compositor::updateEye(const osg::Matrix &view_matrix, const osg::Matrix &proj_matrix)
+ {
++    setCullMask(_cull_mask);
+     update(view_matrix, proj_matrix, true);
+ }
+ 
+@@ -543,6 +544,7 @@ Compositor::resized()
+ void
+ Compositor::setCullMask(osg::Node::NodeMask cull_mask)
+ {
++    _cull_mask = cull_mask;
+     int frame_number = 0;
+     const osg::FrameStamp *frame_stamp = _view->getFrameStamp();
+     if (frame_stamp) {
+@@ -569,9 +571,22 @@ Compositor::setCullMask(osg::Node::NodeMask cull_mask)
+             camera->setCullMaskLeft(0);
+             camera->setCullMaskRight(0);
+         }
++        if (!pass->shared) {
++            if (_stereo_eye == 0)
++                camera->setCullMask(camera->getCullMaskLeft());
++            else if (_stereo_eye == 1)
++                camera->setCullMask(camera->getCullMaskRight());
++        }
+     }
+ }
+ 
++void
++Compositor::setStereoEye(int eye)
++{
++    _stereo_eye = eye;
++    setCullMask(_cull_mask);
++}
++
+ void
+ Compositor::addBuffer(const std::string &name, Buffer *buffer)
+ {
+diff --git a/simgear/scene/viewer/Compositor.hxx b/simgear/scene/viewer/Compositor.hxx
+index 59f1f49..e13763e 100644
+--- a/simgear/scene/viewer/Compositor.hxx
++++ b/simgear/scene/viewer/Compositor.hxx
+@@ -112,6 +112,8 @@ public:
+     void               resized();
+ 
+     void               setCullMask(osg::Node::NodeMask cull_mask);
++    // -1: ordinary mono/stereo routing, 0/1: a private left/right eye.
++    void               setStereoEye(int eye);
+ 
+     osg::View         *getView() const { return _view; }
+ 
+@@ -145,6 +147,8 @@ public:
+ protected:
+     void update(const osg::Matrix &view_matrix, const osg::Matrix &proj_matrix,
+                 bool skip_shared);
++    int                          _stereo_eye = -1;
++    osg::Node::NodeMask           _cull_mask = ~osg::Node::NodeMask(0);
+     PassList                     _shared_passes;
+     std::set<std::string>        _shared_buffer_names;
+     osg::View                   *_view;

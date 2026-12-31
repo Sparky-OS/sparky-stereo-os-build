@@ -1,0 +1,122 @@
+From 2f51a69f92d2c2fec986c500e8ccbcdf696e0ce7 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Fri, 9 Oct 2026 13:29:44 -0300
+Subject: [PATCH] ui/spice: Tell SPICE clients the stereo layout
+Forwarded: no
+
+With a spice-server that has spice_qxl_set_stereo() (Sparky Stereo OS's),
+the SPICE display sends the console's stereo layout whenever it changes,
+before the surface or GL scanout it describes; disabling the scanout ends
+it. Clients that announce SPICE_DISPLAY_CAP_STEREO show the frame's two
+views; others see the packed frame as before.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ include/ui/spice-display.h |  3 +++
+ meson.build                |  2 ++
+ ui/spice-display.c         | 35 +++++++++++++++++++++++++++++++++++
+ 3 files changed, 40 insertions(+)
+
+diff --git a/include/ui/spice-display.h b/include/ui/spice-display.h
+index a382553f..426fb22f 100644
+--- a/include/ui/spice-display.h
++++ b/include/ui/spice-display.h
+@@ -84,6 +84,9 @@ typedef struct SimpleSpiceCursor SimpleSpiceCursor;
+ 
+ struct SimpleSpiceDisplay {
+     DisplaySurface *ds;
++#ifdef CONFIG_SPICE_STEREO
++    QemuStereo stereo;
++#endif
+     DisplayGLCtx dgc;
+     DisplayChangeListener dcl;
+     void *buf;
+diff --git a/meson.build b/meson.build
+index 0a04b64a..c0fb8321 100644
+--- a/meson.build
++++ b/meson.build
+@@ -2576,6 +2576,8 @@ config_host_data.set('CONFIG_SPICE_PROTOCOL_MINOR', spice_protocol.version().spl
+ config_host_data.set('CONFIG_SPICE_PROTOCOL_MICRO', spice_protocol.version().split('.')[2])
+ endif
+ config_host_data.set('CONFIG_SPICE', spice.found())
++config_host_data.set('CONFIG_SPICE_STEREO', spice.found() and
++                     cc.has_function('spice_qxl_set_stereo', dependencies: spice))
+ config_host_data.set('CONFIG_X11', x11.found())
+ config_host_data.set('CONFIG_DBUS_DISPLAY', dbus_display)
+ config_host_data.set('CONFIG_CFI', get_option('cfi'))
+diff --git a/ui/spice-display.c b/ui/spice-display.c
+index 22cd1e26..cccf8d07 100644
+--- a/ui/spice-display.c
++++ b/ui/spice-display.c
+@@ -390,12 +390,44 @@ void qemu_spice_display_update(SimpleSpiceDisplay *ssd,
+     qemu_spice_rect_union(&ssd->dirty, &update_area);
+ }
+ 
++static void qemu_spice_rect(QXLRect *dst, const QemuRect *src)
++{
++    dst->left = src->x;
++    dst->top = src->y;
++    dst->right = src->x + src->width;
++    dst->bottom = src->y + src->height;
++}
++
++/* Tells clients how the following frames carry a stereo pair, when it changes. */
++static void qemu_spice_update_stereo(SimpleSpiceDisplay *ssd)
++{
++#ifdef CONFIG_SPICE_STEREO
++    const QemuStereo *stereo = qemu_console_get_stereo(ssd->dcl.con);
++    QemuStereo none = { 0 };
++    QXLRect left, right;
++
++    if (!stereo) {
++        stereo = &none;
++    }
++    if (memcmp(stereo, &ssd->stereo, sizeof(*stereo)) == 0) {
++        return;
++    }
++    ssd->stereo = *stereo;
++    qemu_spice_rect(&left, &stereo->left);
++    qemu_spice_rect(&right, &stereo->right);
++    spice_qxl_set_stereo(&ssd->qxl, stereo->layout,
++                         stereo->width, stereo->height, &left, &right);
++#endif
++}
++
+ void qemu_spice_display_switch(SimpleSpiceDisplay *ssd,
+                                DisplaySurface *surface)
+ {
+     SimpleSpiceUpdate *update;
+     bool need_destroy;
+ 
++    qemu_spice_update_stereo(ssd);
++
+     if (ssd->surface &&
+         surface_width(surface) == pixman_image_get_width(ssd->surface) &&
+         surface_height(surface) == pixman_image_get_height(ssd->surface) &&
+@@ -1066,6 +1098,7 @@ static void qemu_spice_gl_scanout_disable(DisplayChangeListener *dcl)
+     }
+     spice_server_gl_scanout(&ssd->qxl, NULL, 0, 0, NULL, NULL, 0, DRM_FORMAT_INVALID,
+                             DRM_FORMAT_MOD_INVALID, false);
++    qemu_spice_update_stereo(ssd);
+     qemu_spice_gl_monitor_config(ssd, 0, 0, 0, 0);
+     ssd->have_surface = false;
+     ssd->have_scanout = false;
+@@ -1093,6 +1126,7 @@ static void qemu_spice_gl_scanout_texture(DisplayChangeListener *dcl,
+     }
+ 
+     trace_qemu_spice_gl_scanout_texture(ssd->qxl.id, w, h, fourcc);
++    qemu_spice_update_stereo(ssd);
+ 
+     if (spice_remote_client && modifier != DRM_FORMAT_MOD_LINEAR) {
+         egl_fb_destroy(&ssd->guest_fb);
+@@ -1125,6 +1159,7 @@ static void qemu_spice_gl_scanout_dmabuf(DisplayChangeListener *dcl,
+ 
+     ssd->guest_dmabuf = dmabuf;
+     ssd->guest_dmabuf_refresh = true;
++    qemu_spice_update_stereo(ssd);
+ 
+     ssd->have_surface = false;
+     ssd->have_scanout = true;
+-- 
+2.53.0
+

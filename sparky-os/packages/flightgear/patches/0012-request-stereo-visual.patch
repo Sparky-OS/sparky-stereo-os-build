@@ -1,0 +1,143 @@
+Description: request the configured stereo visual on every display path
+ A visual that cannot be had is reported, with the way back to one picture.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: no
+Last-Update: 2026-12-25
+
+diff --git a/src/Viewer/WindowBuilder.cxx b/src/Viewer/WindowBuilder.cxx
+index 18421a2..787c888 100644
+--- a/src/Viewer/WindowBuilder.cxx
++++ b/src/Viewer/WindowBuilder.cxx
+@@ -19,6 +19,11 @@
+ #include "WindowBuilder.hxx"
+ #include "WindowSystemAdapter.hxx"
+ #include <Main/fg_props.hxx>
++#include <Main/globals.hxx>
++#include <Main/locale.hxx>
++#include <simgear/props/props_io.hxx>
++#include <simgear/structure/exception.hxx>
++#include <osg/DisplaySettings>
+ #include <osg/Version>
+ 
+ #include <GUI/MessageBox.hxx>
+@@ -35,6 +40,23 @@ using namespace osg;
+ 
+ namespace flightgear
+ {
++namespace {
++string stereoWindowMessage(const char* id, const char* fallback)
++{
++    SGPropertyNode_ptr strings = new SGPropertyNode;
++    const SGPath path = globals->get_fg_root() / "Translations/stereo.xml";
++    if (path.exists()) {
++        try {
++            readProperties(path, strings);
++        } catch (const sg_exception& e) {
++            SG_LOG(SG_VIEW, SG_WARN, "Unable to read stereo messages: " << e.getFormattedMessage());
++        }
++    }
++    const auto selected = globals->get_locale()->selectLanguageNode(strings);
++    return selected ? selected->getStringValue(id, fallback) : fallback;
++}
++}
++
+ string makeName(const string& prefix, int num)
+ {
+     stringstream stream;
+@@ -91,6 +113,12 @@ void WindowBuilder::makeDefaultTraits(bool stencil)
+         traits->stencil = 8;
+ 
+     traits->doubleBuffer = true;
++    const auto* stereoMode = fgGetNode("/sim/rendering/osg-displaysettings/stereo-mode");
++    const auto* displaySettings = DisplaySettings::instance().get();
++    traits->quadBufferStereo = stereoMode && stereoMode->hasValue()
++        ? string(stereoMode->getStringValue()) == "QUAD_BUFFER"
++        : displaySettings->getStereo() &&
++              displaySettings->getStereoMode() == DisplaySettings::QUAD_BUFFER;
+     traits->mipMapGeneration = true;
+     traits->windowName = "FlightGear";
+     // XXX should check per window too.
+@@ -282,6 +310,7 @@ GraphicsWindow* WindowBuilder::buildWindow(const SGPropertyNode* winNode, bool i
+     bool drawGUI = false;
+     traitsSet |= setFromProperty(drawGUI, winNode, "gui");
+     if (traitsSet) {
++        const bool stereoRequested = traits->quadBufferStereo;
+         GraphicsContext* gc = GraphicsContext::createGraphicsContext(traits);
+         if (gc) {
+             GraphicsWindow* window = WindowSystemAdapter::getWSA()
+@@ -290,6 +319,10 @@ GraphicsWindow* WindowBuilder::buildWindow(const SGPropertyNode* winNode, bool i
+                 window->flags |= GraphicsWindow::GUI;
+             return window;
+         } else {
++            if (stereoRequested) {
++                SG_LOG(SG_VIEW, SG_ALERT, "Unable to create requested quad-buffer stereo window: "
++                       << windowName << ". Restart with /sim/rendering/osg-displaysettings/stereo-mode=OFF to use mono.");
++            }
+             return 0;
+         }
+     } else {
+@@ -315,8 +348,15 @@ GraphicsWindow* WindowBuilder::getDefaultWindow()
+ 
+     // this may be the point, where we discover OpenGL is broken on the
+     // system.
++    const bool stereoRequested = traits->quadBufferStereo;
+     GraphicsContext* gc = GraphicsContext::createGraphicsContext(traits);
+     if (!gc) {
++        if (stereoRequested) {
++            flightgear::fatalMessageBoxThenExit(
++                stereoWindowMessage("title", "Unable to create stereo window"),
++                stereoWindowMessage("description", "Quad-buffer stereo was requested, but no matching OpenGL window could be created."),
++                stereoWindowMessage("restart", "Restart with --prop:/sim/rendering/osg-displaysettings/stereo-mode=OFF to use mono."));
++        }
+         flightgear::fatalMessageBoxThenExit("Unable to create window",
+                                             "FlightGear was unable to create a window supporting 3D rendering (OpenGL). "
+                                             "This is normally due to outdated graphics drivers, please check if updates are available. ",
+diff --git a/src/Viewer/fg_os_osgviewer.cxx b/src/Viewer/fg_os_osgviewer.cxx
+index f353d95..a79f9ac 100755
+--- a/src/Viewer/fg_os_osgviewer.cxx
++++ b/src/Viewer/fg_os_osgviewer.cxx
+@@ -137,6 +137,20 @@ static void setStereoMode(const char* mode)
+     } else {
+         stereoOn = false;
+     }
++    if (stereoOn && stereoMode == DisplaySettings::QUAD_BUFFER) {
++        auto* viewerBase = globals->get_renderer()->getViewerBase();
++        if (viewerBase) {
++            osgViewer::ViewerBase::Contexts contexts;
++            viewerBase->getContexts(contexts);
++            for (auto* context : contexts) {
++                const auto* traits = context->getTraits();
++                if (traits && !traits->pbuffer && !traits->quadBufferStereo) {
++                    SG_LOG(SG_VIEW, SG_WARN, "Quad-buffer stereo requires stereo windows; restart FlightGear with stereo-mode=QUAD_BUFFER.");
++                    return;
++                }
++            }
++        }
++    }
+     DisplaySettings::instance()->setStereo(stereoOn);
+     DisplaySettings::instance()->setStereoMode(stereoMode);
+ }
+diff --git a/src/Viewer/sview.cxx b/src/Viewer/sview.cxx
+index b8d7c42..bb2044d 100644
+--- a/src/Viewer/sview.cxx
++++ b/src/Viewer/sview.cxx
+@@ -1695,6 +1695,7 @@ std::shared_ptr<SviewView> SviewCreate(SGPropertyNode* config)
+         traits->height = config->getIntValue("window-height", main_traits->height / 2);
+         traits->windowDecoration = true;
+         traits->doubleBuffer = true;
++        traits->quadBufferStereo = main_traits->quadBufferStereo;
+         traits->sharedContext = 0;
+ 
+         traits->readDISPLAY();
+@@ -1715,7 +1716,10 @@ std::shared_ptr<SviewView> SviewCreate(SGPropertyNode* config)
+         traits->stencil = 8;
+ 
+         gc = osg::GraphicsContext::createGraphicsContext(traits);
+-        assert(gc.valid());
++        if (!gc.valid()) {
++            SG_LOG(SG_VIEW, SG_ALERT, "Unable to create view window: " << traits->windowName);
++            return nullptr;
++        }
+     }
+ 
+     /* need to ensure that the window is cleared make sure that the complete

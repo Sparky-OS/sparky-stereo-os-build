@@ -1,0 +1,33 @@
+Description: use the string value type of the property tree in the output policy
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: no
+Last-Update: 2026-12-25
+
+diff --git a/src/Viewer/StereoPolicy.cxx b/src/Viewer/StereoPolicy.cxx
+index ca3fd0d..d586fa3 100644
+--- a/src/Viewer/StereoPolicy.cxx
++++ b/src/Viewer/StereoPolicy.cxx
+@@ -3,6 +3,7 @@
+ #include "StereoPolicy.hxx"
+ 
+ #include <cstring>
++#include <string>
+ #include <osg/DisplaySettings>
+ #include <Main/fg_props.hxx>
+ #include <Main/globals.hxx>
+@@ -58,12 +59,12 @@ void initDesktopStereoOutputPolicy()
+     auto* mode = fgGetNode("/sim/rendering/osg-displaysettings/stereo-mode");
+     auto* settings = osg::DisplaySettings::instance().get();
+     if (mode && mode->hasValue()) {
+-        const char* requested = mode->getStringValue();
+-        if (std::strcmp(requested, "OFF") && std::strcmp(requested, "QUAD_BUFFER")) {
++        const std::string requested = mode->getStringValue();
++        if (requested != "OFF" && requested != "QUAD_BUFFER") {
+             SG_LOG(SG_VIEW, SG_WARN, "Desktop stereo output is managed by the compositor; using OFF for unsupported stereo-mode " << requested);
+             mode->setStringValue("OFF");
+         }
+-        const bool enabled = std::strcmp(mode->getStringValue(), "QUAD_BUFFER") == 0;
++        const bool enabled = mode->getStringValue() == std::string("QUAD_BUFFER");
+         settings->setStereo(enabled);
+         settings->setStereoMode(osg::DisplaySettings::QUAD_BUFFER);
+     } else if (settings->getStereo() &&

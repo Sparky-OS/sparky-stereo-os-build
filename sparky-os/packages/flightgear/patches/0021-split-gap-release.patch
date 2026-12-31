@@ -1,0 +1,53 @@
+Description: release a GUI drag that ends in the separator of a split window
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: no
+Last-Update: 2026-12-25
+
+diff --git a/src/Canvas/gui_mgr.cxx b/src/Canvas/gui_mgr.cxx
+index 2bcecee..b55bf61 100644
+--- a/src/Canvas/gui_mgr.cxx
++++ b/src/Canvas/gui_mgr.cxx
+@@ -355,7 +355,14 @@ bool DesktopGroup::handleMouse(const osgEA& ea)
+ 
+   osg::Vec2f mouse_pos;
+   if (!toScreenPos(ea, mouse_pos))
+-    return false;
++  {
++    if( ea.getEventType() != osgEA::RELEASE ||
++        (!_resize_window.lock() && !_last_drag.lock() &&
++         !_last_push.lock() && !_pointer_grab_window.lock()) )
++      return false;
++    // A separator cannot receive a new hit, but it cannot swallow a release.
++    mouse_pos = _last_mouse_pos;
++  }
+   osg::Vec2f delta = mouse_pos - _last_mouse_pos;
+   _last_mouse_pos = mouse_pos;
+ 
+diff --git a/src/Viewer/PUICamera.cxx b/src/Viewer/PUICamera.cxx
+index 8fc6387..6440390 100644
+--- a/src/Viewer/PUICamera.cxx
++++ b/src/Viewer/PUICamera.cxx
+@@ -126,8 +126,13 @@ public:
+         case osgGA::GUIEventAdapter::PUSH:
+         case osgGA::GUIEventAdapter::RELEASE:
+         case osgGA::GUIEventAdapter::SCROLL:
+-            if (!mapGUICoordinates(pos, ea.getWindowWidth(), ea.getWindowHeight()))
+-                return false;
++            if (!mapGUICoordinates(pos, ea.getWindowWidth(), ea.getWindowHeight())) {
++                if (ea.getEventType() != osgGA::GUIEventAdapter::RELEASE || !_is_dragging)
++                    return false;
++                pos = _lastMousePosition;
++            } else {
++                _lastMousePosition = pos;
++            }
+             break;
+         default:
+             break;
+@@ -244,6 +249,7 @@ private:
+ 
+     PUICamera*  _puiCamera = nullptr;
+     bool        _is_dragging = false;
++    osg::Vec2f  _lastMousePosition;
+ 
+     SGPropertyNode_ptr _mouse0RightButtonNode;
+ };

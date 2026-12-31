@@ -1,0 +1,63 @@
+Description: Stereo GL windows on Wayland with EGL_EXT_multiview_window
+ EGL configs have no stereo attribute, so FL_STEREO had no effect on
+ Wayland, where FLTK's OpenGL goes through EGL. With the extension an
+ FL_STEREO window gets its EGL surface with two views, the left and right
+ back buffers; without it FL_STEREO is unavailable, as on an X11 server
+ without stereo visuals.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: no
+Last-Update: 2026-10-15
+---
+ src/drivers/Wayland/Fl_Wayland_Gl_Window_Driver.cxx | 18 +++++++++++++++++-
+ 1 file changed, 17 insertions(+), 1 deletion(-)
+
+diff --git a/src/drivers/Wayland/Fl_Wayland_Gl_Window_Driver.cxx b/src/drivers/Wayland/Fl_Wayland_Gl_Window_Driver.cxx
+index 549329f..4b2c982 100644
+--- a/src/drivers/Wayland/Fl_Wayland_Gl_Window_Driver.cxx
++++ b/src/drivers/Wayland/Fl_Wayland_Gl_Window_Driver.cxx
+@@ -28,6 +28,11 @@
+ #include <wayland-egl.h>
+ #include <EGL/egl.h>
+ #include <FL/gl.h>
++#include <string.h>
++
++#ifndef EGL_MULTIVIEW_VIEW_COUNT_EXT
++#  define EGL_MULTIVIEW_VIEW_COUNT_EXT 0x3134
++#endif
+ 
+ /* Implementation notes about OpenGL drawing on the Wayland platform
+ 
+@@ -108,6 +113,14 @@ void Fl_Wayland_Gl_Window_Driver::init() {
+ }
+ 
+ 
++// EGL configs have no stereo attribute: a window surface with two views has
++// the left and right back buffers (EGL_EXT_multiview_window).
++static bool egl_has_stereo_views(EGLDisplay display) {
++  const char *extensions = eglQueryString(display, EGL_EXTENSIONS);
++  return extensions && strstr(extensions, "EGL_EXT_multiview_window");
++}
++
++
+ Fl_Gl_Choice *Fl_Wayland_Gl_Window_Driver::find(int m, const int *alistp)
+ {
+   m |= FL_DOUBLE;
+@@ -115,6 +128,7 @@ Fl_Gl_Choice *Fl_Wayland_Gl_Window_Driver::find(int m, const int *alistp)
+   Fl_Wayland_Gl_Choice *g = (Fl_Wayland_Gl_Choice*)Fl_Gl_Window_Driver::find_begin(
+       m, alistp);
+   if (g) return g;
++  if ((m & FL_STEREO) && !egl_has_stereo_views(egl_display)) return NULL;
+ 
+   EGLint n;
+   EGLint config_attribs[] = {
+@@ -278,7 +292,9 @@ void Fl_Wayland_Gl_Window_Driver::make_current_before() {
+       Fl::fatal("Can't create egl window with wl_egl_window_create()\n");
+     }
+     Fl_Wayland_Gl_Choice *g = (Fl_Wayland_Gl_Choice*)this->g();
+-    egl_surface = eglCreateWindowSurface(egl_display, g->egl_conf, egl_window, NULL);
++    static const EGLint stereo_attribs[] = { EGL_MULTIVIEW_VIEW_COUNT_EXT, 2, EGL_NONE };
++    egl_surface = eglCreateWindowSurface(egl_display, g->egl_conf, egl_window,
++                                         (mode() & FL_STEREO) ? stereo_attribs : NULL);
+     wl_surface_set_buffer_scale(surface, scale);
+     if (mode() & FL_ALPHA) wl_surface_set_opaque_region(surface, NULL);
+     // Tested apps: shape, glpuzzle, cube, fractals, gl_overlay, fullscreen, unittests,
