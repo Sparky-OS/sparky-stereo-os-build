@@ -8,9 +8,9 @@ set -euo pipefail
 : "${SOURCE_DATE_EPOCH:?a source is dated by its recipe, never by the clock: run this through build-provenance.sh (sparky_provenance_init) or export SOURCE_DATE_EPOCH}" "${SOURCE_DATE_RFC2822:?see SOURCE_DATE_EPOCH}"
 export DEBIAN_FRONTEND=noninteractive DEB_BUILD_OPTIONS=parallel=${BROWSER_JOBS:-4}
 export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com
-# +stereo3d28 starts from the published +stereo3d23+lc1 source (+stereo3d24 to +stereo3d27 were built and never published); its engine
+# +stereo3d29 starts from the published +stereo3d23+lc1 source (+stereo3d24 to +stereo3d28 were built and never published); its engine
 # commit is the head of the engine branch of this work (Sparky-OS/stereo-waterfox).
-OLD=6.7.5-0+stereo3d23+lc1 NEW=6.7.5-0+stereo3d28 COMMIT=3507cd5ceca795c0747064074bfc60fb9c495fdb OLDCOMMIT=4c092853d72c6f47f7e9448c3108030590685bde
+OLD=6.7.5-0+stereo3d23+lc1 NEW=6.7.5-0+stereo3d29 COMMIT=d03d6f23d4e8c25f60cba351b0b200b55c78680b OLDCOMMIT=4c092853d72c6f47f7e9448c3108030590685bde
 ORIG=sparky-stereo-browser_6.7.5.orig.tar.xz
 XITE=sparky-stereo-browser_6.7.5.orig-xite.tar.xz
 if [ -z "${BROWSER_RESUME:-}" ]; then
@@ -30,25 +30,26 @@ sha256sum sparky-stereo-browser_6.7.5.orig.tar.xz | tee /work/orig.sha256
 dpkg-source --skip-patches -x "sparky-stereo-browser_$OLD.dsc" src >/dev/null
 cd src
 mkdir -p debian/patches
-# The published +stereo3d23 series ends at 0040 (the recipe's 0001 to 0040, byte for byte). 0041 to 0085 are the engine's commits:
+# The published +stereo3d23 series ends at 0040 (the recipe's 0001 to 0040, byte for byte). 0041 to 0090 are the engine's commits:
 # WebXR on the flat stereo display (inline and immersive input, the view angle, the eye cameras, the sentences of a flat scene) and, 0077,
-# an element put back on top is painted there. 0086 is the view selector in nine languages, 0087 the sentences of a flat scene in nine,
-# 0088 records the engine commit and this version.
+# an element put back on top is painted there. 0091 is the view selector in nine languages, 0092 the sentences of a flat scene in nine,
+# 0093 records the engine commit and this version.
 # +stereo3d23's own defaults already carry the WebGPU block.
 test "$(tail -n 1 debian/patches/series)" = 0040-SOURCE.edition.json-version-of-the-WebGPU-default.patch
 grep -q 'dom.webgpu.enabled' debian/package-prefs.js
-for patch in /patches/004[1-9]-*.patch /patches/005[0-9]-*.patch /patches/006[0-9]-*.patch /patches/007[0-9]-*.patch /patches/008[0-8]-*.patch; do
+for patch in /patches/004[1-9]-*.patch /patches/005[0-9]-*.patch /patches/006[0-9]-*.patch /patches/007[0-9]-*.patch /patches/008[0-9]-*.patch /patches/009[0-3]-*.patch; do
     cp "$patch" debian/patches/
     basename "$patch" >> debian/patches/series
 done
 python3 - <<'PY'
 import os
 date = os.environ['SOURCE_DATE_RFC2822']
-top = open('/patches/changelog28.top').read().replace('@DEBVERSION@', '6.7.5-0+stereo3d28').replace('@DATE@', date)
+top = open('/patches/changelog29.top').read().replace('@DEBVERSION@', '6.7.5-0+stereo3d29').replace('@DATE@', date)
+top += open('/patches/changelog28.top').read().replace('@DEBVERSION@', '6.7.5-0+stereo3d28').replace('@DATE@', date)
 top += open('/patches/changelog27.top').read().replace('@DEBVERSION@', '6.7.5-0+stereo3d27').replace('@DATE@', date)
 top += open('/patches/changelog25.top').read().replace('@DEBVERSION@', '6.7.5-0+stereo3d25').replace('@DATE@', date)
 top += open('/patches/changelog24m1.top').read().replace('@DEBVERSION@', '6.7.5-0+stereo3d24').replace('@DATE@', date)
-lc = ('sparky-stereo-browser (6.7.5-0+stereo3d28+lc1) UNRELEASED; urgency=medium\n\n'
+lc = ('sparky-stereo-browser (6.7.5-0+stereo3d29+lc1) UNRELEASED; urgency=medium\n\n'
       '  * Apply verified native Lean Code before compilation and qualified lc1\n'
       '    payload assembly; retain exact authored source and HR companions.\n\n'
       ' -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  ' + os.environ['SOURCE_DATE_RFC2822'] + '\n\n')
@@ -60,6 +61,11 @@ PY
 # scene would be flat, so the package asks for it.
 grep -q 'libstereo-policy1 (>= 1.15.0)$' debian/control
 sed -i 's/libstereo-policy1 (>= 1.15.0)$/libstereo-policy1 (>= 1.27.0)/' debian/control
+# The kind of display comes from Stereo KWin (kde_stereo_content_manager_v1 from version 8 on, first in 6.7.4-3+stereo3d3). An older one
+# leaves every scene flat, so apt brings the newer KWin along with the browser; Breaks, not Depends: the browser runs on other desktops.
+if grep -q '^Breaks:' debian/control; then echo 'the published control names a Breaks of its own: add to it' >&2; exit 1; fi
+sed -i '/libstereo-policy1 (>= 1.27.0)$/a Breaks: kwin-wayland (<< 4:6.7.4-3+stereo3d3~)' debian/control
+grep -q '^Breaks: kwin-wayland (<< 4:6.7.4-3+stereo3d3~)$' debian/control
 # The package's languages: the nine of the edition and the four Spanish locales (Spanish is the tenth required language; Mozilla's
 # locales carry a territory, and the edition gives the same Spanish text to all four). +stereo3d14's source already lists them.
 grep -q -- '--locales en-US pl pt-BR fr de ja ko zh-CN zh-TW es-ES es-MX es-AR es-CL$' debian/build.sh

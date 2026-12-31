@@ -1,0 +1,111 @@
+Description: WebGL scene read: a read that is never answered is a depth that cannot be read
+ A buffer that is not mapped, a fence whose wait fails and a fence that never
+ comes only dropped the read: no error and no refusal, so the state of the
+ session's scene stayed where it was, and a scene that was never read was told
+ as one whose page has not drawn a depth yet. The frames since the last answer
+ are counted now; after 240 the depth is said to be unreadable, and the next
+ answer ends that.
+ .
+ A framebuffer whose depth buffer is gone when the frame ends is told as a frame
+ without a depth buffer, which it is.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.6
+---
+--- a/dom/canvas/WebGLContext.cpp
++++ b/dom/canvas/WebGLContext.cpp
+@@ -2185,6 +2185,7 @@ bool WebGLContext::IssueStereoDepthReadSteps(const GLuint aFB,
+                                              const StereoDepthRead& aFor) {
+   mStereoReadError = 0;
+   mStereoReadRefused = nullptr;
++  mStereoReadNoDepth = false;
+   if (!aFB || aSize.width <= 0 || aSize.height <= 0) {
+     return false;
+   }
+@@ -2224,6 +2225,7 @@ bool WebGLContext::IssueStereoDepthReadSteps(const GLuint aFB,
+   if (kind == LOCAL_GL_NONE) {
+     errorScope.GetError();
+     mStereoReadRefused = "the framebuffer has no depth buffer attached";
++    mStereoReadNoDepth = true;
+     return false;
+   }
+   gl->fGetFramebufferAttachmentParameteriv(
+@@ -2617,6 +2619,7 @@ void WebGLContext::ApplyStereoDepthRead(const StereoDepthRead& aRead,
+         (read && (nearest != mSceneNearest || farthest != mSceneFarthest));
+     mSceneState = state;
+     mSceneOfSession = true;
++    mStereoUnanswered = 0;
+     if (read) {
+       mSceneNearest = nearest;
+       mSceneFarthest = farthest;
+@@ -3813,29 +3816,34 @@ void WebGLContext::ReadXRScene(const gl::MozFramebuffer& fb,
+     read.depthA = options.stereoDepthA;
+     read.depthNumerator = options.stereoDepthNumerator;
+     read.pageFB = sceneFB != 0;
+-    if (IssueStereoDepthRead(sceneFB ? sceneFB : fb.mFB,
+-                             sceneFB ? sceneSize : fb.mSize, read)) {
++    const bool issued = IssueStereoDepthRead(
++        sceneFB ? sceneFB : fb.mFB, sceneFB ? sceneSize : fb.mSize, read);
++    const bool unanswered = ++mStereoUnanswered > kStereoUnansweredFrames;
++    if (issued) {
+       mStereoReadRefusals = 0;
+-      return;
+-    }
+-    if (mStereoReadRefused) {
++    } else if (mStereoReadRefused) {
+       mStereoReadRefusals++;
+     }
+     // An error, or a context that can never be read, holds at once. What the
+     // page left in the way of one frame's read may be gone at the next, so
+-    // that is told from the second frame in a row on.
+-    if (mStereoReadError ||
++    // that is told from the second frame in a row on. Reads that are issued and
++    // never answered are told after kStereoUnansweredFrames.
++    if (unanswered || (!issued && mStereoReadError) ||
+         (mStereoReadRefused && (mStereoReduceWay == StereoReduceWay::None ||
+                                 mStereoReadRefusals >= 2))) {
+-      const bool changed =
+-          mSceneState != webgl::StereoSceneState::Unreadable;
+-      mSceneState = webgl::StereoSceneState::Unreadable;
++      const auto state = mStereoReadNoDepth
++                             ? webgl::StereoSceneState::NoDepthBuffer
++                             : webgl::StereoSceneState::Unreadable;
++      const bool changed = mSceneState != state;
++      mSceneState = state;
+       mSceneOfSession = true;
+       MOZ_LOG(gWebGLStereoLog, changed ? LogLevel::Info : LogLevel::Verbose,
+               ("scene (flat session): frame %u, state %d, the depth cannot be "
+                "read: %s (GL error 0x%x)",
+                mStereoXRPresents, int(mSceneState),
+-               mStereoReadRefused ? mStereoReadRefused : "an error",
++               mStereoReadRefused ? mStereoReadRefused
++               : unanswered       ? "no read of it was answered for too long"
++                                  : "an error",
+                mStereoReadError));
+     }
+   }
+--- a/dom/canvas/WebGLContext.h
++++ b/dom/canvas/WebGLContext.h
+@@ -1732,10 +1732,19 @@ class WebGLContext : public VRefCounted, public SupportsWeakPtr {
+   uint32_t mStereoSceneMisses = 0;
+   GLenum mStereoReadError = 0;
+   // Why the last read was refused before it was issued, null when it was not
+-  // or when only every slot was busy; and how many frames of a session in a
+-  // row were refused.
++  // or when only every slot was busy, and whether that was for want of a depth
++  // buffer; and how many frames of a session in a row were refused.
+   const char* mStereoReadRefused = nullptr;
++  bool mStereoReadNoDepth = false;
+   uint32_t mStereoReadRefusals = 0;
++  // Frames of a session since the last one whose depth was read: a buffer that
++  // is never mapped, a fence that fails or never comes give no error and no
++  // refusal, only no answer. An answer comes within a few frames (there are
++  // six reads on the way at most), so after this many there is none. Fewer
++  // than XRSession's kFlatWaitFrames, so that a depth that cannot be read is
++  // not said to be missing from what the page draws.
++  static constexpr uint32_t kStereoUnansweredFrames = 240;
++  uint32_t mStereoUnanswered = 0;
+   void SaySceneUnreadable(const char* aReason);
+   float mSceneNearest = 0.0f;
+   float mSceneFarthest = 0.0f;

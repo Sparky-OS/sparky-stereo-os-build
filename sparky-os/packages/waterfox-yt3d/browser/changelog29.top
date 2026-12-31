@@ -1,0 +1,21 @@
+sparky-stereo-browser (@DEBVERSION@) UNRELEASED; urgency=medium
+
+  * +stereo3d28, below, was built and never published.
+  * A 3D session goes on when its page puts the picture on another canvas; it
+    ended there. The bar goes on too, with the reason when the scene is flat.
+  * A wait is told as a wait for 300 of the scene's frames at most. After them
+    the bar says what is true: a page that never draws a depth and a depth that
+    is never read back (the buffer is not mapped, or its fence fails or never
+    comes) as a scene with no depth to read, a desktop that does not tell the
+    kind of 3D screen as that. The scene is placed when the depth comes after
+    all. A desktop that tells no depth limits is told too; the bar was empty.
+  * A scene gets its two views as soon as its first depth is read, one frame of
+    the page earlier than before or more.
+  * A frame whose own depth buffer is gone when it ends is named so in the
+    browser's log and console, not as a depth that cannot be read.
+  * Breaks: kwin-wayland (<< 4:6.7.4-3+stereo3d3~): from that version on Stereo
+    KWin says the kind of the 3D screen a window is on, without which every
+    WebXR scene stays flat. Upgrading the browser alone brings KWin along.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  @DATE@
+
