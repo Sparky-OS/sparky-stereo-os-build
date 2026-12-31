@@ -8,12 +8,12 @@ Do not mark a 32-bit rootless surface opaque so its alpha can be composited by t
 Assisted-by: gpt-reserve via Codex
 
 diff --git a/hw/xwayland/xwayland-window.c b/hw/xwayland/xwayland-window.c
-index ec6ca94..4b811a7 100644
+index b3f0f1f..024d6b7 100644
 --- a/hw/xwayland/xwayland-window.c
 +++ b/hw/xwayland/xwayland-window.c
-@@ -1349,16 +1349,18 @@ xwl_create_root_surface(struct xwl_window *xwl_window)
-     xwl_window_rootful_set_app_id(xwl_window);
+@@ -1387,16 +1387,18 @@ xwl_create_root_surface(struct xwl_window *xwl_window)
      wl_surface_commit(xwl_window->surface);
+     xwl_window->awaiting_initial_configure_event = TRUE;
  
 -    region = wl_compositor_create_region(xwl_screen->compositor);
 -    if (region == NULL) {

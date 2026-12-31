@@ -1,0 +1,9 @@
+xwayland (2:26.1.0-1+stereo3d1) unstable; urgency=medium
+
+  * Xwayland moves to 26.1.0 on Debian's packaging of 2:26.1.0-1. The fifteen
+    patches of 2:24.1.15-1+stereo3d4 are carried in the same order; what a
+    stereo window gets is unchanged.
+  * Three of them are written again for moved lines: 0004 (the root surface
+    now waits for its first configure event), 0008 (beside upstream's new
+    xwl_present_window_redirected()) and 0009. 0015 stays: upstream's merge
+    request !2399 by Thomas H.P. Andersen is in no release yet.

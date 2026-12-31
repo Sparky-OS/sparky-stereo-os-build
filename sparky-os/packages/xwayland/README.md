@@ -82,3 +82,20 @@ on NVIDIA's own driver the same early returns set points from Xwayland's own tim
 The rig case that turns red on +stereo3d3 and green on +stereo3d4 is in skill `native-linux`,
 `references/xwayland-explicit-sync.md`. When upstream merges !2399, its `Applied-Upstream` line is added; the patch goes
 when a rebase reaches an Xwayland release that has it.
+
+## 26.1.0 +stereo3d1: the move to the 26.1 series
+
+`rebase-source-26.1.0.py PUBLISHED.dsc UPSTREAM.tar.xz DEBIAN.tar.xz OUT` makes `2:26.1.0-1+stereo3d1+lc1` from the published
+`2:24.1.15-1+stereo3d4+lc1` source, X.Org's `xwayland-26.1.0.tar.xz` and Debian's `26.1.0-1.debian.tar.xz`, each pinned by its
+sum in the recipe. Debian's build dependencies, rules and options are those of 24.1.15-1; the six of our test are added as before.
+
+All fifteen patches are carried.
+0004, 0008 and 0009 were written again for moved lines: 0004 because a rootful window now waits for its first configure event,
+0008 because upstream declares `xwl_present_window_redirected()` at the same place.
+The files in `patches/` are the 26.1.0 form.
+0015 stays while upstream's merge request !2399 is open.
+
+Upstream renamed `GLAMOR_HAS_GBM` to `HAVE_GBM` in this series; no patch of ours is guarded by the old name, which would have
+switched it off without a word.
+Build the binary packages, amd64 and i386, from the one `.dsc` with `release/build-from-lc-dsc.sh` and read the suite's
+`stereo pair without glamor OK` line in each build log.

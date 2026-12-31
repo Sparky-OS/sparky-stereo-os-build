@@ -1,0 +1,10 @@
+mesa (26.3.2-2+stereo3d3~gfx6linear1) forky; urgency=medium
+
+  * GFX6-8 use format modifiers as the edition's 26.1.6-1+stereo3d29 did:
+    linear is the only modifier listed (patch 0050), gamescope keeps its
+    tiled scanout images (patch 0051), and the swapchains, the video
+    formats, the import of an image without a modifier and the radeonsi
+    screen keep the implicit layouts (patch 0052). GFX9 and newer are as in
+    26.3.2-2+stereo3d2.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  @DATE@

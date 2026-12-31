@@ -1,0 +1,49 @@
+From 5be4acd803434dcfab9792a20a7657a6cecdda0b Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Thu, 15 Oct 2026 17:30:49 -0300
+Subject: [PATCH] vulkan/wsi/x11: keep a stereo swapchain's window one eye wide
+ from version 4
+
+As for GLX: when the compositor announces declaration version 4, declare
+_KDE_NET_WM_STEREO_CONTENT_VERSION 4 with the stereo swapchain, so the
+window stays one eye wide and the packed images, twice its width, are
+presented as they are; the surface's extent is then the window's size.
+
+Assisted-by: Claude Opus 5.5 via Claude Code
+diff --git a/src/vulkan/wsi/wsi_common_x11.c b/src/vulkan/wsi/wsi_common_x11.c
+index 4205995..f0d17c3 100644
+--- a/src/vulkan/wsi/wsi_common_x11.c
++++ b/src/vulkan/wsi/wsi_common_x11.c
+@@ -819,7 +819,9 @@ x11_surface_get_capabilities(VkIcdSurfaceBase *icd_surface,
+    const uint32_t stereo_version = x11_stereo_support_version(conn, root);
+    {
+       VkExtent2D extent = { geom->width, geom->height };
+-      if (surface->stereo_swapchain_created && stereo_version >= 3)
++      /* version 3 makes the window of a stereo swapchain hold both views;
++       * from version 4 it stays one eye wide */
++      if (surface->stereo_swapchain_created && stereo_version == 3)
+          extent.width /= 2;
+       caps->surfaceCapabilities.currentExtent = extent;
+       caps->surfaceCapabilities.minImageExtent = extent;
+@@ -3316,6 +3318,21 @@ x11_surface_create_swapchain(VkIcdSurfaceBase *icd_surface,
+    chain->has_async_may_tear = present_caps & XCB_PRESENT_CAPABILITY_ASYNC_MAY_TEAR;
+    chain->has_reliable_msc = !wsi_conn->is_xwayland;
+ 
++   if (chain->base.stereo && stereo_version >= 4) {
++      /* the window stays one eye wide; the packed images hold both eyes */
++      xcb_intern_atom_reply_t *atom = xcb_intern_atom_reply(
++         chain->conn,
++         xcb_intern_atom(chain->conn, 0,
++                         strlen("_KDE_NET_WM_STEREO_CONTENT_VERSION"),
++                         "_KDE_NET_WM_STEREO_CONTENT_VERSION"), NULL);
++      if (atom) {
++         const uint32_t version = 4;
++         xcb_change_property(chain->conn, XCB_PROP_MODE_REPLACE, chain->window,
++                             atom->atom, XCB_ATOM_CARDINAL, 32, 1, &version);
++         free(atom);
++      }
++   }
++
+    if (chain->base.stereo) {
+       xcb_intern_atom_reply_t *atom = xcb_intern_atom_reply(
+          chain->conn,

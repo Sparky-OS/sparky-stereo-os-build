@@ -1,0 +1,28 @@
+# The programs whose end is counted when two builds are compared on one card, fixed before the first run of a count.
+# A turn runs them in this order, one at a time, first on one build, then on the other; six turns of each. A program counts
+# by its own exit: 0, or the signal it ended on. Rows with the same letter in the last column share one KWin and Xwayland.
+# row                                   what it draws with                       session
+glx-back-both-eyes:out                  GLX, quad buffer                         a
+glx-back-both-eyes:fragcolor            GLX, quad buffer                         b
+glx-back-both-eyes:clear                GLX, quad buffer                         c
+glx-back-both-eyes:fixed                GLX, quad buffer                         d
+glx-back-both-eyes:noback               GLX, quad buffer (its picture is wrong on purpose)  e
+glx-child-first-pair:delay0:1           GLX, quad buffer in a child window       f
+glx-child-first-pair:delay400:1         GLX, quad buffer in a child window       g
+glx-child-late-map:late:1               GLX, quad buffer in a child window       h
+glx-child-late-map:early:1              GLX, quad buffer in a child window       i
+covered:glx-covered                     GLX, quad buffer under a child window    j
+covered:egl-covered                     EGL on X11, two views                    k
+egl-child-first-pair:1                  EGL on X11, two views                    l
+glx-draw-buffers:out                    GLX, quad buffer                         m
+glx-draw-buffers:mrtwin                 GLX, quad buffer                         m
+glx-draw-buffers:fragcolor              GLX, quad buffer                         m
+glx-draw-buffers:left                   GLX, quad buffer                         m
+glx-draw-buffers:right                  GLX, quad buffer                         m
+glx-draw-buffers:clear                  GLX, quad buffer                         m
+glx-draw-buffers:fixed                  GLX, quad buffer                         m
+glx-draw-buffers:dualsrc                GLX, quad buffer                         m
+glx-draw-buffers:mrtfbo                 GLX, quad buffer                         m
+glx-draw-buffers:mono                   GLX, one picture                         m
+glx-draw-buffers:es2                    GLX, OpenGL ES 2, one picture            m
+glx-draw-buffers:es3                    GLX, OpenGL ES 3, one picture            m

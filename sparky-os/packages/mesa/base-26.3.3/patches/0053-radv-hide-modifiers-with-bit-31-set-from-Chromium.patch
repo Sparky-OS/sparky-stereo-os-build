@@ -1,0 +1,116 @@
+Description: radv: Apply workaround to Chromium to hide modifiers with bit 31 set
+ Chromium crashes on DRM format modifiers that have bit 31 set.
+ As a workaround, hide these modifiers from Chromium based apps.
+ For now, I'm just adding a few popular apps.
+ We can add more apps to this list as needed.
+ .
+ Changed for Mesa 26.3.3: the new block of 00-radv-defaults.conf stands
+ after the entry of the GTK engine; upstream it stands after one that sets
+ radv_emulate_second_gfx_queue, an option 26.3.3 does not have. The added
+ lines are upstream's.
+Author: Timur Kristóf <timur.kristof@gmail.com>
+Origin: upstream, https://gitlab.freedesktop.org/mesa/mesa/-/commit/2492e146dd0c5260a7180ae1cfcd73e09ebc69bc
+Bug: https://gitlab.freedesktop.org/mesa/mesa/-/work_items/16942
+Reviewed-by: Pierre-Eric Pelloux-Prayer <pierre-eric.pelloux-prayer@amd.com>
+Applied-Upstream: main, not yet in a release
+---
+diff --git a/src/amd/vulkan/00-radv-defaults.conf b/src/amd/vulkan/00-radv-defaults.conf
+index 5d194af..7a238db 100644
+--- a/src/amd/vulkan/00-radv-defaults.conf
++++ b/src/amd/vulkan/00-radv-defaults.conf
+@@ -54,6 +54,51 @@ Application bugs worked around in this file:
+             <option name="vk_wsi_disable_unordered_submits" value="true" />
+         </engine>
+ 
++        <!-- Chromium crashes on DRM format modifiers that have bit 31 set.
++            As a workaround, hide these modifiers from Chromium based apps.
++            We can add more apps to this list as needed.
++            See https://gitlab.freedesktop.org/mesa/mesa/-/work_items/16942
++        -->
++        <application name="Chromium" executable="chromium">
++            <option name="radv_hide_modifiers_bit31" value="true" />
++        </application>
++        <application name="Chromium" executable="chromium-browser">
++            <option name="radv_hide_modifiers_bit31" value="true" />
++        </application>
++        <application name="Google Chrome" executable="chrome">
++            <option name="radv_hide_modifiers_bit31" value="true" />
++        </application>
++        <application name="Vivaldi" executable="vivaldi-bin">
++            <option name="radv_hide_modifiers_bit31" value="true" />
++        </application>
++        <application name="Visual Studio Code" executable="code">
++            <option name="radv_hide_modifiers_bit31" value="true" />
++        </application>
++        <application name="Brave Browser" executable="brave">
++            <option name="radv_hide_modifiers_bit31" value="true" />
++        </application>
++        <application name="Brave Origin" executable="brave-origin">
++            <option name="radv_hide_modifiers_bit31" value="true" />
++        </application>
++        <application name="Konqueror" executable="konqueror">
++            <option name="radv_hide_modifiers_bit31" value="true" />
++        </application>
++        <application name="Falkon" executable="falkon">
++            <option name="radv_hide_modifiers_bit31" value="true" />
++        </application>
++        <application name="Element" executable="element-desktop">
++            <option name="radv_hide_modifiers_bit31" value="true"/>
++        </application>
++        <application name="Discord" executable="discord">
++            <option name="radv_hide_modifiers_bit31" value="true" />
++        </application>
++        <application name="Electron" executable="electron">
++            <option name="radv_hide_modifiers_bit31" value="true" />
++        </application>
++        <application name="Signal" executable="signal-desktop">
++            <option name="radv_hide_modifiers_bit31" value="true" />
++        </application>
++
+         <!-- Game workarounds -->
+         <application name="World of Warcraft" application_name_match="Wow.exe">
+             <option name="radv_disable_trunc_coord" value="false" />
+diff --git a/src/amd/vulkan/radv_drirc_gen.py b/src/amd/vulkan/radv_drirc_gen.py
+index 8fedc3c..c6d35e0 100644
+--- a/src/amd/vulkan/radv_drirc_gen.py
++++ b/src/amd/vulkan/radv_drirc_gen.py
+@@ -101,7 +101,10 @@ def declare_options():
+         B("radv_gfx11_full_size_cp_dma", False,
+           ("Don't limit CP DMA to 32K sizes per packet on GFX11+. " +
+            "Please test this and document which GFX11+ chips have broken CP DMA with sizes > 32K."),
+-          c_name="gfx11_full_size_cp_dma")
++          c_name="gfx11_full_size_cp_dma"),
++        B("radv_hide_modifiers_bit31", False,
++          "Hide DRM format modifiers that have bit 31 set to work around a Chromium bug.",
++          c_name="hide_modifiers_bit31")
+     ]
+ 
+     performance_options = [
+diff --git a/src/amd/vulkan/radv_formats.c b/src/amd/vulkan/radv_formats.c
+index 08af4d7..249d17f 100644
+--- a/src/amd/vulkan/radv_formats.c
++++ b/src/amd/vulkan/radv_formats.c
+@@ -644,11 +644,22 @@ static const struct ac_modifier_options radv_modifier_options = {
+    .dcc_retile = true,
+ };
+ 
++static const struct ac_modifier_options radv_modifier_options_hide_bit31 = {
++   .dcc = true,
++   .dcc_retile = true,
++   .wa_hide_bit31 = true,
++};
++
+ bool
+ radv_get_supported_modifiers(const struct radv_physical_device *pdev, VkFormat vkformat, unsigned *mod_count,
+                              uint64_t *mods)
+ {
+-   return ac_get_supported_modifiers(&pdev->info, &radv_modifier_options, radv_format_to_pipe_format(vkformat),
++   const struct ac_modifier_options *options = &radv_modifier_options;
++
++   if (pdev->drirc.debug.hide_modifiers_bit31)
++      options = &radv_modifier_options_hide_bit31;
++
++   return ac_get_supported_modifiers(&pdev->info, options, radv_format_to_pipe_format(vkformat),
+                                      mod_count, mods);
+ }
+ 

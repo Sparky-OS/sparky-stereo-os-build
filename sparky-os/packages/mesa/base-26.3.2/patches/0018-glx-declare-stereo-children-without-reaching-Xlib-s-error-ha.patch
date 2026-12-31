@@ -1,0 +1,175 @@
+From 08571460b78fc92d47b79bb70e9facc739c038cd Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Fri, 16 Oct 2026 08:49:48 -0300
+Subject: [PATCH] glx: declare stereo children without reaching Xlib's error
+ handler
+
+The child declaration looks for the window's top-level with XQueryTree
+and changes the top-level's _KDE_NET_WM_STEREO_CONTENT_CHILDREN with
+Xlib, when a stereo drawable starts and when it is destroyed, for every
+stereo window, top-level or child. When a program destroys its X11
+window before its GLX drawable, XQueryTree in the destroy path fails
+with BadWindow, and Xlib's default error handler exits the program.
+
+Make the same requests through XCB, with replies or checked requests,
+so an error comes back to the caller, which gives up quietly: a window
+that is gone has nothing left to declare.
+
+Assisted-by: Claude Opus 5.5 via Claude Code
+---
+
+diff --git a/src/glx/dri_common.c b/src/glx/dri_common.c
+index 110c35c..604b660 100644
+--- a/src/glx/dri_common.c
++++ b/src/glx/dri_common.c
+@@ -42,81 +42,112 @@
+ #include "dri_common.h"
+ #include "loader.h"
+ #include <X11/Xlib-xcb.h>
+-#include <X11/Xatom.h>
+ #include <xcb/xproto.h>
+ #include "dri_util.h"
+ #include "pipe-loader/pipe_loader.h"
+ #include "x11/x11_display.h"
+ #include "util/bitscan.h"
+ 
+-static Window
+-glx_x11_top_level_window(Display *dpy, Window window)
++/* The X11 window that holds @window: its ancestor whose parent is the root.
++ * Made with XCB requests whose errors come back with their replies, so a
++ * window that is already gone (a program that destroys its window before
++ * its GLX drawable) never reaches Xlib's error handler, which exits.
++ */
++static xcb_window_t
++glx_x11_top_level_window(xcb_connection_t *conn, xcb_window_t window)
+ {
+-   Window root, parent, *children;
+-   unsigned int nchildren;
+-
+-   while (XQueryTree(dpy, window, &root, &parent, &children, &nchildren)) {
+-      XFree(children);
+-      if (parent == root || parent == None)
++   while (true) {
++      xcb_query_tree_reply_t *tree =
++         xcb_query_tree_reply(conn, xcb_query_tree(conn, window), NULL);
++      if (!tree)
++         return XCB_WINDOW_NONE;
++
++      const xcb_window_t parent = tree->parent;
++      const xcb_window_t root = tree->root;
++      free(tree);
++      if (parent == root || parent == XCB_WINDOW_NONE)
+          return window;
+       window = parent;
+    }
+-
+-   return None;
+ }
+ 
++/* _KDE_NET_WM_STEREO_CONTENT_CHILDREN: WINDOW/32 on the X11 window that
++ * holds a child window with stereo content, the children it holds.
++ */
+ static void
+ glx_x11_change_stereo_child(Display *dpy, Window window, bool add)
+ {
+-   Window top = glx_x11_top_level_window(dpy, window);
+-   if (top == None || top == window)
++   static const char name[] = "_KDE_NET_WM_STEREO_CONTENT_CHILDREN";
++   xcb_connection_t *conn = XGetXCBConnection(dpy);
++   const xcb_window_t top = glx_x11_top_level_window(conn, window);
++   if (top == XCB_WINDOW_NONE || top == window)
++      return;
++
++   xcb_intern_atom_reply_t *atom_reply =
++      xcb_intern_atom_reply(conn, xcb_intern_atom(conn, false, strlen(name), name),
++                            NULL);
++   if (!atom_reply)
+       return;
++   const xcb_atom_t atom = atom_reply->atom;
++   free(atom_reply);
+ 
+-   Atom atom = XInternAtom(dpy, "_KDE_NET_WM_STEREO_CONTENT_CHILDREN", False);
+-   Atom type;
+-   int format;
+-   unsigned long count, bytes_after;
+-   unsigned char *data = NULL;
+-   if (XGetWindowProperty(dpy, top, atom, 0, ~0L, False, XA_WINDOW,
+-                          &type, &format, &count, &bytes_after, &data) != Success)
++   xcb_get_property_reply_t *property =
++      xcb_get_property_reply(conn,
++                             xcb_get_property(conn, false, top, atom,
++                                              XCB_ATOM_WINDOW, 0, UINT32_MAX / 4),
++                             NULL);
++   if (!property)
+       return;
+-   if (type != None && (type != XA_WINDOW || format != 32)) {
+-      XFree(data);
++   if (property->type != XCB_NONE &&
++       (property->type != XCB_ATOM_WINDOW || property->format != 32)) {
++      free(property);
+       return;
+    }
+ 
+-   Window *children = (Window *)data;
++   const xcb_window_t *children = xcb_get_property_value(property);
++   const unsigned count = property->type == XCB_NONE ? 0 :
++                          xcb_get_property_value_length(property) / 4;
+    bool found = false;
+-   for (unsigned long i = 0; i < count; i++) {
++   for (unsigned i = 0; i < count; i++) {
+       if (children[i] == window) {
+          found = true;
+          break;
+       }
+    }
+ 
++   xcb_void_cookie_t cookie = { 0 };
++   bool changed = false;
+    if (add && !found) {
+-      Window *updated = malloc((count + 1) * sizeof(*updated));
++      xcb_window_t *updated = malloc((count + 1) * sizeof(*updated));
+       if (updated) {
+          memcpy(updated, children, count * sizeof(*updated));
+          updated[count] = window;
+-         XChangeProperty(dpy, top, atom, XA_WINDOW, 32, PropModeReplace,
+-                         (unsigned char *)updated, count + 1);
++         cookie = xcb_change_property_checked(conn, XCB_PROP_MODE_REPLACE, top,
++                                              atom, XCB_ATOM_WINDOW, 32,
++                                              count + 1, updated);
++         changed = true;
+          free(updated);
+       }
+    } else if (!add && found) {
+-      unsigned long new_count = 0;
+-      for (unsigned long i = 0; i < count; i++) {
+-         if (children[i] != window)
+-            children[new_count++] = children[i];
+-      }
+-      if (new_count) {
+-         XChangeProperty(dpy, top, atom, XA_WINDOW, 32, PropModeReplace,
+-                         (unsigned char *)children, new_count);
+-      } else {
+-         XDeleteProperty(dpy, top, atom);
++      xcb_window_t *remaining = malloc(count * sizeof(*remaining));
++      if (remaining) {
++         unsigned remaining_count = 0;
++         for (unsigned i = 0; i < count; i++) {
++            if (children[i] != window)
++               remaining[remaining_count++] = children[i];
++         }
++         cookie = remaining_count ?
++            xcb_change_property_checked(conn, XCB_PROP_MODE_REPLACE, top, atom,
++                                        XCB_ATOM_WINDOW, 32, remaining_count,
++                                        remaining) :
++            xcb_delete_property_checked(conn, top, atom);
++         changed = true;
++         free(remaining);
+       }
+    }
+-   XFree(data);
++   if (changed)
++      free(xcb_request_check(conn, cookie));
++   free(property);
+ }
+ 
+ void
