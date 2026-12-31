@@ -1,0 +1,168 @@
+From 7e0547fe9e4faa1a9d55424e52cd2b17332e529b Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Thu, 15 Oct 2026 14:29:00 -0300
+Subject: [PATCH] glx: keep a stereo window's eyes at the window's size
+
+A GLX stereo window split its window buffer into two eyes from its
+creation, so the eyes and the first viewport were half the window until
+the compositor had doubled the declared window. A program that never sets
+the viewport, or reads it once at start as Magnum does, drew squeezed into
+the left half of each eye.
+
+Hold one view until the first right-eye use, as EGL two-view windows do,
+and from then until the window is doubled hold both eyes in a buffer twice
+the window's width, of which the window shows the left eye. The eyes keep
+the window's size throughout, the left eye drawn before the first
+right-eye use is kept, and GLX_WIDTH reports the window's size while the
+window is not doubled yet.
+
+The test checks the first viewport; its window is now 48 pixels high,
+since KWin keeps an X11 window at least 36 pixels high.
+
+Assisted-by: Claude Opus 5.5 via Claude Code
+--- a/src/gallium/frontends/dri/dri_drawable.h
++++ b/src/gallium/frontends/dri/dri_drawable.h
+@@ -33,6 +33,8 @@
+ #include "frontend/api.h"
+ #include "dri_util.h"
+ 
++#include <limits.h>
++
+ #ifdef VK_USE_PLATFORM_XCB_KHR
+ #include <xcb/xcb.h>
+ #endif
+@@ -61,6 +63,12 @@ struct dri_drawable
+    struct pipe_resource *stereo_target;
+    /* The loader holds one view until the first right-eye use. */
+    bool stereo_on_demand;
++   /* The window system makes a window that became stereo twice as wide
++    * (GLX); stereo_view_width is its width until then, from the first
++    * right-eye use or the declaration, and -1 once it is.
++    */
++   bool stereo_window_doubles;
++   int stereo_view_width;
+    /* The textures were last allocated for two views. */
+    bool stereo_buffers;
+    unsigned int texture_mask, texture_stamp;
+@@ -166,6 +174,27 @@ dri_drawable_has_stereo_buffers(const st
+            !drawable->stereo_on_demand);
+ }
+ 
++/* The width of the buffer that holds a window's views.  Until the window
++ * system has doubled a window that became stereo, the buffer is twice the
++ * window, so each eye keeps the window's size and the window shows the left
++ * eye; afterwards the window holds both views.
++ */
++static inline int
++dri_drawable_stereo_buffer_width(struct dri_drawable *drawable, int width)
++{
++   if (!drawable->base.stereo_active || !drawable->stereo_window_doubles ||
++       drawable->stereo_view_width < 0 || width > INT_MAX / 2)
++      return width;
++
++   if (drawable->stereo_view_width && width == 2 * drawable->stereo_view_width) {
++      drawable->stereo_view_width = -1;
++      return width;
++   }
++
++   drawable->stereo_view_width = width;
++   return 2 * width;
++}
++
+ void
+ dri_flush(struct dri_context *ctx,
+           struct dri_drawable *drawable,
+--- a/src/gallium/frontends/dri/drisw.c
++++ b/src/gallium/frontends/dri/drisw.c
+@@ -150,7 +150,7 @@ drisw_update_drawable_info(struct dri_dr
+ 
+    get_drawable_info(drawable, &x, &y, &drawable->w, &drawable->h);
+    if (dri_drawable_has_stereo_buffers(drawable))
+-      drawable->w /= 2;
++      drawable->w = dri_drawable_stereo_buffer_width(drawable, drawable->w) / 2;
+ }
+ 
+ static void
+--- a/src/glx/dri3_glx.c
++++ b/src/glx/dri3_glx.c
+@@ -96,12 +96,9 @@ glx_dri3_set_drawable_size(struct loader
+ {
+    struct dri3_drawable *pdraw = loader_drawable_to_dri3_drawable(draw);
+ 
+-   if (pdraw->base.stereo && pdraw->base.dri_drawable &&
+-       pdraw->base.dri_drawable->base.stereo_active &&
+-       glx_x11_stereo_support_version(pdraw->base.psc->dpy,
+-                                      pdraw->base.psc->scr) >= 3 &&
+-       width <= INT_MAX / 2)
+-      draw->width = width;
++   if (pdraw->base.stereo && pdraw->base.dri_drawable)
++      draw->width = dri_drawable_stereo_buffer_width(pdraw->base.dri_drawable,
++                                                     width);
+ }
+ 
+ static bool
+@@ -202,13 +199,13 @@ glx_activate_stereo(struct dri3_drawable
+        attributes.width > INT_MAX / 2)
+       return;
+ 
++   if (!pdraw->base.dri_drawable->stereo_view_width)
++      pdraw->base.dri_drawable->stereo_view_width = attributes.width;
+    glx_declare_stereo(pdraw->base.psc->dpy, pdraw->base.xDrawable);
+    if (glx_x11_stereo_support_version(pdraw->base.psc->dpy,
+                                       pdraw->base.psc->scr) < 3)
+       XResizeWindow(pdraw->base.psc->dpy, pdraw->base.xDrawable,
+                     2 * attributes.width, attributes.height);
+-   else
+-      pdraw->loader_drawable.width = attributes.width;
+    XSync(pdraw->base.psc->dpy, False);
+    pdraw->stereo_declared = true;
+ }
+@@ -251,6 +248,13 @@ dri3_create_drawable(struct glx_screen *
+    }
+ 
+    pdraw->base.dri_drawable = pdraw->loader_drawable.dri_drawable;
++   /* A stereo window holds one view at its own size until the program
++    * first uses a right-eye buffer, so the initial viewport and drawable
++    * size are the window's; glx_activate_stereo() then declares it, and the
++    * compositor (or, before declaration version 3, Mesa) doubles it.
++    */
++   pdraw->base.dri_drawable->stereo_on_demand = pdraw->base.stereo;
++   pdraw->base.dri_drawable->stereo_window_doubles = pdraw->base.stereo;
+ 
+    return &pdraw->base;
+ }
+--- a/src/glx/drisw_glx.c
++++ b/src/glx/drisw_glx.c
+@@ -497,6 +497,9 @@ drisw_activate_stereo(struct drisw_drawa
+        attributes.width <= 0 || attributes.width > INT_MAX / 2)
+       return;
+ 
++   if (!pdraw->base.dri_drawable->stereo_view_width)
++      pdraw->base.dri_drawable->stereo_view_width = attributes.width;
++
+    unsigned long layout = 3;
+    Atom atom = XInternAtom(dpy, "_KDE_NET_WM_STEREO_CONTENT", False);
+    XChangeProperty(dpy, pdraw->base.xDrawable, atom, XA_CARDINAL, 32,
+@@ -574,6 +577,9 @@ driswCreateDrawable(struct glx_screen *b
+       free(pdp);
+       return NULL;
+    }
++   /* As for DRI3: one view until the first right-eye use. */
++   pdp->base.dri_drawable->stereo_on_demand = pdp->base.stereo;
++   pdp->base.dri_drawable->stereo_window_doubles = pdp->base.stereo;
+ 
+    pdp->base.destroyDrawable = driswDestroyDrawable;
+ 
+--- a/src/glx/glx_pbuffer.c
++++ b/src/glx/glx_pbuffer.c
+@@ -348,8 +348,10 @@ __glXGetDrawableAttribute(Display * dpy,
+          }
+ 
+ #if defined(GLX_DIRECT_RENDERING) && !defined(GLX_USE_APPLEGL)
++         /* One view, unless the window is not doubled yet */
+          if (pdraw != NULL && pdraw->stereo && pdraw->dri_drawable &&
+              pdraw->dri_drawable->base.stereo_active &&
++             *value != pdraw->dri_drawable->stereo_view_width &&
+              attribute == GLX_WIDTH)
+             *value /= 2;
+ #endif

@@ -3,6 +3,8 @@ Description: Preserve stereo pairs across child redirection
  and backing-pixmap recycling. Carried unchanged from +stereo3d4.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 
+diff --git a/hw/xwayland/xwayland-glamor-gbm.c b/hw/xwayland/xwayland-glamor-gbm.c
+index bd11c8b..9ae06a0 100644
 --- a/hw/xwayland/xwayland-glamor-gbm.c
 +++ b/hw/xwayland/xwayland-glamor-gbm.c
 @@ -53,6 +53,7 @@
@@ -13,7 +15,7 @@ Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
  #include "drm-client-protocol.h"
  
  #include "xwayland-glamor.h"
-@@ -432,13 +433,24 @@
+@@ -416,13 +417,24 @@ xwl_glamor_create_pixmap_for_window(struct xwl_window *xwl_window)
      struct xwl_screen *xwl_screen = xwl_window->xwl_screen;
      WindowPtr window = xwl_window->surface_window;
      unsigned border_width = 2 * window->borderWidth;
@@ -39,6 +41,8 @@ Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
                                                   window->drawable.height + border_width,
                                                   window->drawable.depth,
                                                   CREATE_PIXMAP_USAGE_BACKING_PIXMAP,
+diff --git a/hw/xwayland/xwayland-present.c b/hw/xwayland/xwayland-present.c
+index fda7b6e..a9386ad 100644
 --- a/hw/xwayland/xwayland-present.c
 +++ b/hw/xwayland/xwayland-present.c
 @@ -30,6 +30,7 @@
@@ -49,7 +53,7 @@ Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
  #include <present.h>
  #include <propertyst.h>
  #include <X11/Xatom.h>
-@@ -498,6 +499,8 @@
+@@ -495,6 +496,8 @@ xwl_present_cleanup(WindowPtr window)
                    &xwl_present_window_private_key,
                    NULL);
  
@@ -58,7 +62,7 @@ Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
      free(xwl_present_window);
  }
  
-@@ -751,7 +754,7 @@
+@@ -748,7 +751,7 @@ xwl_present_window_cardinal_property(WindowPtr window, const char *name,
   * (_KDE_NET_WM_STEREO_CONTENT 3, _KDE_NET_WM_STEREO_CONTENT_VERSION 4) is one
   * eye wide, and the pixmaps it presents are twice its width: both eyes.
   */
@@ -67,12 +71,10 @@ Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
  xwl_present_window_holds_two_eyes(WindowPtr window)
  {
      CARD32 content, version;
-@@ -760,6 +763,74 @@
-            content == 3 &&
-            xwl_present_window_cardinal_property(window, "_KDE_NET_WM_STEREO_CONTENT_VERSION", &version) &&
+@@ -759,6 +762,74 @@ xwl_present_window_holds_two_eyes(WindowPtr window)
             version >= 4;
-+}
-+
+ }
+ 
 +/* A copy to a one-view X window cannot retain the second view. Keep an
 + * owned copy until a compositor creates the child's independent surface.
 + * The Present source may be reused by its client after idle notification.
@@ -139,22 +141,47 @@ Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 +    present_set_tree_pixmap(window, old, snapshot);
 +    dixDestroyPixmap(old, old->drawable.id);
 +    return TRUE;
- }
- 
++}
++
  static Bool
-@@ -1145,6 +1216,9 @@
-     if (!notify_only && !event->copy_executed) {
+ xwl_present_check_flip(RRCrtcPtr crtc,
+                        WindowPtr present_window,
+@@ -1149,6 +1220,9 @@ retry:
          ScreenPtr screen = window->drawable.pScreen;
          int ret;
-+
+ 
 +        if (!vblank->flip)
 +            xwl_present_save_stereo(window, vblank->pixmap);
- 
++
          if (vblank->flip) {
              RegionPtr damage;
+ 
+diff --git a/hw/xwayland/xwayland-present.h b/hw/xwayland/xwayland-present.h
+index ffb7b23..8c86a34 100644
+--- a/hw/xwayland/xwayland-present.h
++++ b/hw/xwayland/xwayland-present.h
+@@ -58,6 +58,7 @@ struct xwl_present_window {
+     OsTimerPtr unredirect_timer;
+     Bool redirected;
+     Bool redirect_failed;
++    PixmapPtr stereo_snapshot;
+ };
+ 
+ struct xwl_present_event {
+@@ -85,5 +86,8 @@ Bool xwl_present_maybe_redirect_window(WindowPtr window);
+ Bool xwl_present_maybe_unredirect_window(WindowPtr window);
+ Bool xwl_present_window_redirected(WindowPtr window);
+ void xwl_present_stop_flips(WindowPtr window);
++Bool xwl_present_window_holds_two_eyes(WindowPtr window);
++void xwl_present_save_stereo(WindowPtr window, PixmapPtr pixmap);
++Bool xwl_present_restore_stereo(WindowPtr window);
+ 
+ #endif /* XWAYLAND_PRESENT_H */
+diff --git a/hw/xwayland/xwayland-window.c b/hw/xwayland/xwayland-window.c
+index 38151af..e4b49fc 100644
 --- a/hw/xwayland/xwayland-window.c
 +++ b/hw/xwayland/xwayland-window.c
-@@ -1789,6 +1789,11 @@
+@@ -1828,6 +1828,11 @@ xwl_unrealize_window(WindowPtr window)
      struct xwl_window *xwl_window = xwl_window_from_window(window);
      Bool ret;
  
@@ -166,7 +193,7 @@ Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
      screen->UnrealizeWindow = xwl_screen->UnrealizeWindow;
      ret = (*screen->UnrealizeWindow) (window);
      xwl_screen->UnrealizeWindow = screen->UnrealizeWindow;
-@@ -1826,9 +1831,18 @@
+@@ -1865,9 +1870,18 @@ xwl_window_update_child_surface(ClientPtr client, void *closure)
          window->parent == window->drawable.pScreen->root)
          return TRUE;
  
@@ -188,11 +215,10 @@ Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
  
      return TRUE;
  }
-@@ -1844,6 +1858,18 @@
- 
+@@ -1884,6 +1898,18 @@ xwl_window_set_window_pixmap(WindowPtr window,
      old_pixmap = (*screen->GetWindowPixmap) (window);
      xwl_screen = xwl_screen_get(screen);
-+
+ 
 +#ifdef XWL_HAS_GLAMOR
 +    /* Composite may detach a redirected child before UnrealizeWindow runs.
 +     * Preserve its last pair while the old pixmap still belongs to it.
@@ -204,25 +230,7 @@ Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 +         pixmap->drawable.height != old_pixmap->drawable.height))
 +        xwl_present_save_stereo(window, old_pixmap);
 +#endif
- 
++
      screen->SetWindowPixmap = xwl_screen->SetWindowPixmap;
      (*screen->SetWindowPixmap) (window, pixmap);
---- a/hw/xwayland/xwayland-present.h
-+++ b/hw/xwayland/xwayland-present.h
-@@ -58,6 +58,7 @@
-     OsTimerPtr unredirect_timer;
-     Bool redirected;
-     Bool redirect_failed;
-+    PixmapPtr stereo_snapshot;
- };
- 
- struct xwl_present_event {
-@@ -84,5 +85,8 @@
- Bool xwl_present_maybe_redirect_window(WindowPtr window, PixmapPtr pixmap);
- Bool xwl_present_maybe_unredirect_window(WindowPtr window);
- void xwl_present_stop_flips(WindowPtr window);
-+Bool xwl_present_window_holds_two_eyes(WindowPtr window);
-+void xwl_present_save_stereo(WindowPtr window, PixmapPtr pixmap);
-+Bool xwl_present_restore_stereo(WindowPtr window);
- 
- #endif /* XWAYLAND_PRESENT_H */
+     xwl_screen->SetWindowPixmap = screen->SetWindowPixmap;

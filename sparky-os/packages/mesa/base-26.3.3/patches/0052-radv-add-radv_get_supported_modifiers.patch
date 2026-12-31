@@ -1,0 +1,111 @@
+Description: radv: Add radv_get_supported_modifiers()
+ Add a RADV specific function to decide supported DRM format
+ modifiers in just one place. This is done so that we can
+ add a workaround without duplicating the workaround.
+ .
+ Changed for Mesa 26.3.3: the declaration in radv_formats.h stands after
+ radv_dcc_formats_compatible(); radv_dcc_formats_sign_compatible(), which
+ precedes it upstream, is not in 26.3.3.
+Author: Timur Kristóf <timur.kristof@gmail.com>
+Origin: upstream, https://gitlab.freedesktop.org/mesa/mesa/-/commit/8ad8f20d9ebc7345832b6f6b8343ecadc7b5ee06
+Bug: https://gitlab.freedesktop.org/mesa/mesa/-/work_items/16942
+Reviewed-by: Pierre-Eric Pelloux-Prayer <pierre-eric.pelloux-prayer@amd.com>
+Applied-Upstream: main, not yet in a release
+---
+diff --git a/src/amd/vulkan/radv_formats.c b/src/amd/vulkan/radv_formats.c
+index f688768..08af4d7 100644
+--- a/src/amd/vulkan/radv_formats.c
++++ b/src/amd/vulkan/radv_formats.c
+@@ -644,6 +644,14 @@ static const struct ac_modifier_options radv_modifier_options = {
+    .dcc_retile = true,
+ };
+ 
++bool
++radv_get_supported_modifiers(const struct radv_physical_device *pdev, VkFormat vkformat, unsigned *mod_count,
++                             uint64_t *mods)
++{
++   return ac_get_supported_modifiers(&pdev->info, &radv_modifier_options, radv_format_to_pipe_format(vkformat),
++                                     mod_count, mods);
++}
++
+ static VkFormatFeatureFlags2
+ radv_get_modifier_flags(struct radv_physical_device *pdev, VkFormat format, uint64_t modifier,
+                         const VkFormatProperties3 *props)
+@@ -709,8 +717,7 @@ radv_list_drm_format_modifiers(struct radv_physical_device *pdev, VkFormat forma
+    VK_OUTARRAY_MAKE_TYPED(VkDrmFormatModifierPropertiesEXT, out, mod_list->pDrmFormatModifierProperties,
+                           &mod_list->drmFormatModifierCount);
+ 
+-   ac_get_supported_modifiers(&pdev->info, &radv_modifier_options, radv_format_to_pipe_format(format), &mod_count,
+-                              NULL);
++   radv_get_supported_modifiers(pdev, format, &mod_count, NULL);
+ 
+    uint64_t *mods = malloc(mod_count * sizeof(uint64_t));
+    if (!mods) {
+@@ -718,8 +725,7 @@ radv_list_drm_format_modifiers(struct radv_physical_device *pdev, VkFormat forma
+       mod_list->drmFormatModifierCount = 0;
+       return;
+    }
+-   ac_get_supported_modifiers(&pdev->info, &radv_modifier_options, radv_format_to_pipe_format(format), &mod_count,
+-                              mods);
++   radv_get_supported_modifiers(pdev, format, &mod_count, mods);
+ 
+    for (unsigned i = 0; i < mod_count; ++i) {
+       VkFormatFeatureFlags2 features = radv_get_modifier_flags(pdev, format, mods[i], format_props);
+@@ -766,8 +772,7 @@ radv_list_drm_format_modifiers_2(struct radv_physical_device *pdev, VkFormat for
+    VK_OUTARRAY_MAKE_TYPED(VkDrmFormatModifierProperties2EXT, out, mod_list->pDrmFormatModifierProperties,
+                           &mod_list->drmFormatModifierCount);
+ 
+-   ac_get_supported_modifiers(&pdev->info, &radv_modifier_options, radv_format_to_pipe_format(format), &mod_count,
+-                              NULL);
++   radv_get_supported_modifiers(pdev, format, &mod_count, NULL);
+ 
+    uint64_t *mods = malloc(mod_count * sizeof(uint64_t));
+    if (!mods) {
+@@ -775,8 +780,7 @@ radv_list_drm_format_modifiers_2(struct radv_physical_device *pdev, VkFormat for
+       mod_list->drmFormatModifierCount = 0;
+       return;
+    }
+-   ac_get_supported_modifiers(&pdev->info, &radv_modifier_options, radv_format_to_pipe_format(format), &mod_count,
+-                              mods);
++   radv_get_supported_modifiers(pdev, format, &mod_count, mods);
+ 
+    for (unsigned i = 0; i < mod_count; ++i) {
+       VkFormatFeatureFlags2 features = radv_get_modifier_flags(pdev, format, mods[i], format_props);
+diff --git a/src/amd/vulkan/radv_formats.h b/src/amd/vulkan/radv_formats.h
+index 1398dad..c1ef1d9 100644
+--- a/src/amd/vulkan/radv_formats.h
++++ b/src/amd/vulkan/radv_formats.h
+@@ -158,4 +158,6 @@ bool radv_format_pack_clear_color(VkFormat format, uint32_t clear_vals[2], VkCle
+ bool radv_dcc_formats_compatible(enum amd_gfx_level gfx_level, VkFormat format1, VkFormat format2,
+                                  bool *sign_reinterpret);
+ 
++bool radv_get_supported_modifiers(const struct radv_physical_device *pdev, VkFormat f, unsigned *cnt, uint64_t *mods);
++
+ #endif /* RADV_FORMATS_H */
+diff --git a/src/amd/vulkan/radv_image.c b/src/amd/vulkan/radv_image.c
+index 91eaeec..27c3832 100644
+--- a/src/amd/vulkan/radv_image.c
++++ b/src/amd/vulkan/radv_image.c
+@@ -1333,20 +1333,13 @@ radv_select_modifier(const struct radv_device *dev, VkFormat format,
+ 
+    assert(mod_list->drmFormatModifierCount);
+ 
+-   /* We can allow everything here as it does not affect order and the application
+-    * is only allowed to specify modifiers that we support. */
+-   const struct ac_modifier_options modifier_options = {
+-      .dcc = true,
+-      .dcc_retile = true,
+-   };
+-
+-   ac_get_supported_modifiers(&pdev->info, &modifier_options, radv_format_to_pipe_format(format), &mod_count, NULL);
++   radv_get_supported_modifiers(pdev, format, &mod_count, NULL);
+ 
+    mods = calloc(mod_count, sizeof(*mods));
+    if (!mods)
+       return VK_ERROR_OUT_OF_HOST_MEMORY;
+ 
+-   ac_get_supported_modifiers(&pdev->info, &modifier_options, radv_format_to_pipe_format(format), &mod_count, mods);
++   radv_get_supported_modifiers(pdev, format, &mod_count, mods);
+ 
+    for (unsigned i = 0; i < mod_count; ++i) {
+       for (uint32_t j = 0; j < mod_list->drmFormatModifierCount; ++j) {

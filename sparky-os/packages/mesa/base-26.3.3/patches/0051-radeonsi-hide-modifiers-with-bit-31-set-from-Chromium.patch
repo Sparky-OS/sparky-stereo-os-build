@@ -1,0 +1,96 @@
+Description: radeonsi: Apply workaround to Chromium to hide modifiers with bit 31 set
+ Chromium crashes on DRM format modifiers that have bit 31 set.
+ As a workaround, hide these modifiers from Chromium based apps.
+ For now, I'm just adding a few popular apps.
+ We can add more apps to this list as needed.
+ .
+ Changed for Mesa 26.3.3: the new block of 00-radeonsi-defaults.conf stands
+ after the entry of Rocket League (radeonsi_zerovram); upstream it stands
+ after one that sets radeonsi_clamp_div_by_zero. The added lines are
+ upstream's.
+Author: Timur Kristóf <timur.kristof@gmail.com>
+Origin: upstream, https://gitlab.freedesktop.org/mesa/mesa/-/commit/d8d32c99d2974e8a5432ab38f39c3fa7ef4f6aff
+Bug: https://gitlab.freedesktop.org/mesa/mesa/-/work_items/16942
+Reviewed-by: Pierre-Eric Pelloux-Prayer <pierre-eric.pelloux-prayer@amd.com>
+Applied-Upstream: main, not yet in a release
+---
+diff --git a/src/gallium/drivers/radeonsi/00-radeonsi-defaults.conf b/src/gallium/drivers/radeonsi/00-radeonsi-defaults.conf
+index 6a3613a..563d53a 100644
+--- a/src/gallium/drivers/radeonsi/00-radeonsi-defaults.conf
++++ b/src/gallium/drivers/radeonsi/00-radeonsi-defaults.conf
+@@ -21,6 +21,51 @@
+             <option name="radeonsi_zerovram" value="true" />
+         </application>
+ 
++        <!-- Chromium crashes on DRM format modifiers that have bit 31 set.
++            As a workaround, hide these modifiers from Chromium based apps.
++            We can add more apps to this list as needed.
++            See https://gitlab.freedesktop.org/mesa/mesa/-/work_items/16942
++        -->
++        <application name="Chromium" executable="chromium">
++            <option name="radeonsi_hide_modifiers_bit31" value="true" />
++        </application>
++        <application name="Chromium" executable="chromium-browser">
++            <option name="radeonsi_hide_modifiers_bit31" value="true" />
++        </application>
++        <application name="Google Chrome" executable="chrome">
++            <option name="radeonsi_hide_modifiers_bit31" value="true" />
++        </application>
++        <application name="Vivaldi" executable="vivaldi-bin">
++            <option name="radeonsi_hide_modifiers_bit31" value="true" />
++        </application>
++        <application name="Visual Studio Code" executable="code">
++            <option name="radeonsi_hide_modifiers_bit31" value="true" />
++        </application>
++        <application name="Brave Browser" executable="brave">
++            <option name="radeonsi_hide_modifiers_bit31" value="true" />
++        </application>
++        <application name="Brave Origin" executable="brave-origin">
++            <option name="radeonsi_hide_modifiers_bit31" value="true" />
++        </application>
++        <application name="Konqueror" executable="konqueror">
++            <option name="radeonsi_hide_modifiers_bit31" value="true" />
++        </application>
++        <application name="Falkon" executable="falkon">
++            <option name="radeonsi_hide_modifiers_bit31" value="true" />
++        </application>
++        <application name="Element" executable="element-desktop">
++            <option name="radeonsi_hide_modifiers_bit31" value="true"/>
++        </application>
++        <application name="Discord" executable="discord">
++            <option name="radeonsi_hide_modifiers_bit31" value="true" />
++        </application>
++        <application name="Electron" executable="electron">
++            <option name="radeonsi_hide_modifiers_bit31" value="true" />
++        </application>
++        <application name="Signal" executable="signal-desktop">
++            <option name="radeonsi_hide_modifiers_bit31" value="true" />
++        </application>
++
+         <!-- This applies to all apps having "runner" as their executable, but that's OK.
+             Apps where this workaround is needed:
+             - Monolith demo5
+diff --git a/src/gallium/drivers/radeonsi/si_debug_options.h b/src/gallium/drivers/radeonsi/si_debug_options.h
+index 6d777d6..d601196 100644
+--- a/src/gallium/drivers/radeonsi/si_debug_options.h
++++ b/src/gallium/drivers/radeonsi/si_debug_options.h
+@@ -9,6 +9,7 @@ OPT_BOOL(vs_fetch_always_opencode, false,
+          "Always open code vertex fetches (less efficient, purely for testing)")
+ OPT_BOOL(no_infinite_interp, false, "Kill PS with infinite interp coeff")
+ OPT_BOOL(clamp_div_by_zero, false, "Clamp div by zero (x / 0 becomes FLT_MAX instead of NaN)")
++OPT_BOOL(hide_modifiers_bit31, false, "Hide DRM format modifiers with bit 31 set to work around a Chromium bug")
+ OPT_BOOL(vrs2x2, false, "Enable 2x2 coarse shading for non-GUI elements")
+ OPT_BOOL(mediump, false, "Use 16-bit IO for mediump.")
+ /* for Maya */
+diff --git a/src/gallium/drivers/radeonsi/si_texture.c b/src/gallium/drivers/radeonsi/si_texture.c
+index bbcce20..a3bedad 100644
+--- a/src/gallium/drivers/radeonsi/si_texture.c
++++ b/src/gallium/drivers/radeonsi/si_texture.c
+@@ -1654,6 +1654,7 @@ static void si_query_dmabuf_modifiers(struct pipe_screen *screen,
+           * resource flushes, but the app has no way to promise doing
+           * flushes with modifiers. */
+          .dcc_retile = !(sscreen->debug_flags & DBG(NO_DCC)),
++         .wa_hide_bit31 = sscreen->options.hide_modifiers_bit31,
+       }, format, &ac_mod_count,  max ? modifiers : NULL);
+    if (max && external_only) {
+       for (unsigned i = 0; i < ac_mod_count; ++i)

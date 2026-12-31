@@ -1,0 +1,560 @@
+Description: glx: a stereo window that is not followed is drawn flat, and told
+ The compositor takes a stereo window inside another one by the list of the
+ window that holds it, which the observer writes (patch 0027). Where the
+ observer could not start, has ended or could not enter the window, the
+ window was declared all the same: GLX waited 500 ms for a compositor that
+ could not know it, drew two pairs that the X server copied, took the
+ declaration back and printed the advice for a failed pair, to update and to
+ log in again, which does not help there.
+ .
+ glx_x11_declare_stereo_child() now returns why the window is not followed.
+ The loaders then take the declaration back at once and present the left
+ view alone, and one message for each display and reason says that the
+ window is flat and why. A window that no other window holds needs no list
+ and is not concerned.
+ .
+ Failures without a word until now are told: a display that already had an
+ observer when the program began to end, no memory for the window's entry, a
+ list that could not be written, a window that cannot be watched, and an
+ observer whose connection ends while the program goes on.
+ .
+ A child that was forked while another thread had the list of observers
+ never gets its lock. It waits for it once: a start that gave up in a
+ process that never had the list is remembered.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: no
+---
+diff --git a/src/glx/dri3_glx.c b/src/glx/dri3_glx.c
+index df716b8..63e6b76 100644
+--- a/src/glx/dri3_glx.c
++++ b/src/glx/dri3_glx.c
+@@ -312,7 +312,14 @@ glx_activate_stereo(struct dri3_drawable *pdraw)
+    }
+    if (!glx_x11_stereo_content_declared(pdraw->base.psc->dpy, pdraw->base.xDrawable))
+       glx_declare_stereo(pdraw->base.psc->dpy, pdraw->base.xDrawable);
+-   glx_x11_declare_stereo_child(pdraw->base.psc->dpy, pdraw->base.xDrawable);
++   const char *lost = glx_x11_declare_stereo_child(pdraw->base.psc->dpy, pdraw->base.xDrawable);
++   if (lost) {
++      /* The compositor takes a child window by the list of the window that holds it. */
++      glx_stereo_pair_not_followed(&pdraw->pair, pdraw->base.psc->dpy, pdraw->base.xDrawable, attributes.width, attributes.height, lost);
++      pdraw->base.dri_drawable->stereo_flat = true;
++      dri_invalidate_drawable(pdraw->base.dri_drawable);
++      return;
++   }
+    glx_x11_wait_stereo_child_adopted(pdraw->base.psc->dpy, pdraw->base.psc->scr,
+                                      pdraw->base.xDrawable);
+    if (version < 3)
+diff --git a/src/glx/dri_common.c b/src/glx/dri_common.c
+index 547f896..ee00f1a 100644
+--- a/src/glx/dri_common.c
++++ b/src/glx/dri_common.c
+@@ -63,6 +63,7 @@
+  */
+ struct glx_stereo_child {
+    xcb_window_t window, owner;
++   bool listed; /* the owner names it */
+    struct glx_stereo_child *next;
+ };
+ 
+@@ -79,6 +80,8 @@ struct glx_stereo_tracker {
+    pthread_mutex_t mutex;
+    int wake[2];
+    int stop;
++   int stopped; /* the thread returned without being told to */
++   bool unwatched_said;
+    pid_t pid; /* the process the thread runs in, 0 once it was joined */
+    struct glx_stereo_tracker *next;
+    struct glx_stereo_child *children;
+@@ -95,18 +98,29 @@ stereo_watch(struct glx_stereo_tracker *tracker, xcb_window_t window)
+          return;
+       }
+    }
++   const char *failed = "no memory";
+    watch = calloc(1, sizeof(*watch));
++   if (watch) {
++      uint32_t mask = XCB_EVENT_MASK_STRUCTURE_NOTIFY;
++      xcb_generic_error_t *error = xcb_request_check(tracker->conn,
++         xcb_change_window_attributes_checked(tracker->conn, window,
++                                              XCB_CW_EVENT_MASK, &mask));
++      /* A window that is gone moves nowhere. */
++      failed = !error || error->error_code == XCB_WINDOW ? NULL : "the X server refused";
++      if (error) {
++         free(error);
++         free(watch);
++         watch = NULL;
++      }
++   }
++   if (failed && !tracker->unwatched_said) {
++      tracker->unwatched_said = true;
++      glx_message(_LOADER_WARNING,
++                  "The stereo window observer cannot watch window 0x%x: %s; a stereo window in it stays as it is, and is shown flat once it moves into another window\n",
++                  window, failed);
++   }
+    if (!watch)
+       return;
+-   uint32_t mask = XCB_EVENT_MASK_STRUCTURE_NOTIFY;
+-   xcb_generic_error_t *error = xcb_request_check(tracker->conn,
+-      xcb_change_window_attributes_checked(tracker->conn, window,
+-                                           XCB_CW_EVENT_MASK, &mask));
+-   if (error) {
+-      free(error);
+-      free(watch);
+-      return;
+-   }
+    watch->window = window;
+    watch->used = true;
+    watch->next = tracker->watches;
+@@ -134,12 +148,14 @@ stereo_window_owner(struct glx_stereo_tracker *tracker, xcb_window_t window)
+    }
+ }
+ 
+-static void
++/* Returns whether the owner names the child as it was asked. */
++static bool
+ stereo_update_owner(struct glx_stereo_tracker *tracker, xcb_window_t owner,
+                     xcb_window_t child, bool add)
+ {
+    if (!owner || owner == child)
+-      return;
++      return true;
++   bool updated_owner = false;
+    xcb_connection_t *conn = tracker->conn;
+    /* Serialize read/modify/write with other GLX clients sharing an owner. */
+    xcb_grab_server(conn);
+@@ -168,16 +184,21 @@ stereo_update_owner(struct glx_stereo_tracker *tracker, xcb_window_t owner,
+    }
+    if (add && !found)
+       updated[n++] = child;
+-   if (n != count || (n && memcmp(old, updated, n * sizeof(*updated))))
+-      free(xcb_request_check(conn, xcb_change_property_checked(conn,
++   updated_owner = true;
++   if (n != count || (n && memcmp(old, updated, n * sizeof(*updated)))) {
++      xcb_generic_error_t *error = xcb_request_check(conn, xcb_change_property_checked(conn,
+          XCB_PROP_MODE_REPLACE, owner, tracker->atom, XCB_ATOM_WINDOW,
+-         32, n, updated)));
++         32, n, updated));
++      updated_owner = !error;
++      free(error);
++   }
+    free(updated);
+ free_property:
+    free(property);
+ done:
+    xcb_ungrab_server(conn);
+    xcb_flush(conn);
++   return updated_owner;
+ }
+ 
+ static void
+@@ -191,7 +212,7 @@ stereo_reconcile(struct glx_stereo_tracker *tracker)
+       xcb_window_t owner = stereo_window_owner(tracker, child->window);
+       if (owner != child->owner) {
+          stereo_update_owner(tracker, child->owner, child->window, false);
+-         stereo_update_owner(tracker, owner, child->window, true);
++         child->listed = stereo_update_owner(tracker, owner, child->window, true);
+          child->owner = owner;
+       }
+       if (!owner) {
+@@ -271,16 +292,22 @@ stereo_event_thread(void *data)
+             stereo_reconcile(tracker);
+          pthread_mutex_unlock(&tracker->mutex);
+          if (error)
+-            return NULL;
++            break;
+       }
+       /* Replies on this connection can already have queued events in XCB.  While
+        * the mutex is held elsewhere its holder reads the connection.
+        */
+       if (poll(busy ? &fds[1] : fds, busy ? 1 : 2, busy ? 10 : 100) < 0 && errno != EINTR)
+-         return NULL;
++         break;
+       char bytes[64];
+       while (read(tracker->wake[0], bytes, sizeof(bytes)) > 0) {}
+    }
++   /* Who ends the thread sets stop before it ends the connection. */
++   if (!p_atomic_read(&tracker->stop)) {
++      p_atomic_set(&tracker->stopped, 1);
++      glx_message(_LOADER_WARNING,
++                  "The stereo window observer stopped: its connection to the X server ended; stereo windows stay as they are, and one that opens in another window or moves into one from now on is shown flat\n");
++   }
+    return NULL;
+ }
+ 
+@@ -293,6 +320,17 @@ stereo_event_thread(void *data)
+ static pthread_mutex_t stereo_trackers_mutex = PTHREAD_MUTEX_INITIALIZER;
+ static struct glx_stereo_tracker *stereo_trackers;
+ static bool stereo_trackers_handler, stereo_trackers_ended;
++/* The last process here that had the list, and whether a start gave it up in another
++ * one.  Both are for stereo_tracker_start(), whose callers hold __glXLock().
++ */
++static pid_t stereo_trackers_pid;
++static bool stereo_trackers_given_up;
++
++/* why a window is not followed */
++#define STEREO_NOT_STARTED "the stereo window observer did not start: "
++#define STEREO_ENDING "the stereo window observer has ended: the program is ending"
++#define STEREO_UNLISTED "the window that holds it could not be told"
++#define STEREO_STOPPED "the stereo window observer stopped: its connection to the X server ended"
+ 
+ /* The end of a program waits this long for its threads, all of them together, and so
+  * does each close of a display for its own.  A start waits this long for the list.
+@@ -302,6 +340,7 @@ static bool stereo_trackers_handler, stereo_trackers_ended;
+ /* A signal handler that calls exit() or closes a display must not interrupt a thread
+  * that holds stereo_trackers_mutex, and must not run on the observer: it would wait
+  * for itself.  The set is that of u_thread_create(), where SIGSYS is for sandboxes.
++ * SIGSYS and SIGSEGV stay open, on the observer too; there the bound ends the wait.
+  */
+ static void
+ stereo_block_signals(sigset_t *saved)
+@@ -393,15 +432,20 @@ stereo_tracker_start(struct glx_stereo_tracker *tracker)
+    const char *failed = NULL;
+    sigset_t saved;
+    stereo_block_signals(&saved);
+-   if (stereo_trackers_lock(os_time_get() + STEREO_TRACKERS_END_US)) {
++   /* A forked child can have the lock of a thread that it does not have.  It waits
++    * for it once.  In the process whose thread that is the lock can open again.
++    */
++   if (stereo_trackers_lock(os_time_get() + (stereo_trackers_given_up ? 0 : STEREO_TRACKERS_END_US))) {
++      stereo_trackers_pid = getpid();
++      stereo_trackers_given_up = false;
+       if (!stereo_trackers_handler)
+          stereo_trackers_handler = !atexit(stereo_trackers_atexit);
+       if (stereo_trackers_ended) {
+-         failed = "the program is ending";
++         failed = STEREO_NOT_STARTED "the program is ending";
+       } else if (!stereo_trackers_handler) {
+-         failed = "no exit handler could be added";
++         failed = STEREO_NOT_STARTED "no exit handler could be added";
+       } else if (pthread_create(&tracker->thread, NULL, stereo_event_thread, tracker)) {
+-         failed = "no thread could be started";
++         failed = STEREO_NOT_STARTED "no thread could be started";
+       } else {
+          tracker->pid = getpid();
+          tracker->next = stereo_trackers;
+@@ -409,7 +453,8 @@ stereo_tracker_start(struct glx_stereo_tracker *tracker)
+       }
+       stereo_trackers_unlock(NULL);
+    } else {
+-      failed = "the list of observers was in use";
++      stereo_trackers_given_up = stereo_trackers_pid != getpid();
++      failed = STEREO_NOT_STARTED "the list of observers was in use";
+    }
+    pthread_sigmask(SIG_SETMASK, &saved, NULL);
+    return failed;
+@@ -420,25 +465,25 @@ stereo_tracker_create(Display *dpy, const char **failed)
+ {
+    struct glx_stereo_tracker *tracker = calloc(1, sizeof(*tracker));
+    if (!tracker) {
+-      *failed = "no memory";
++      *failed = STEREO_NOT_STARTED "no memory";
+       return NULL;
+    }
+    tracker->conn = xcb_connect(DisplayString(dpy), NULL);
+-   *failed = "no second connection to the X server";
++   *failed = STEREO_NOT_STARTED "no second connection to the X server";
+    if (xcb_connection_has_error(tracker->conn))
+       goto fail;
+    const char name[] = "_KDE_NET_WM_STEREO_CONTENT_CHILDREN";
+    xcb_intern_atom_reply_t *reply = xcb_intern_atom_reply(tracker->conn,
+       xcb_intern_atom(tracker->conn, false, sizeof(name) - 1, name), NULL);
+-   *failed = "no atom from the X server";
++   *failed = STEREO_NOT_STARTED "no atom from the X server";
+    if (!reply)
+       goto fail;
+    tracker->atom = reply->atom;
+    free(reply);
+-   *failed = "no pipe could be made";
++   *failed = STEREO_NOT_STARTED "no pipe could be made";
+    if (pipe2(tracker->wake, O_CLOEXEC | O_NONBLOCK))
+       goto fail;
+-   *failed = "no mutex could be made";
++   *failed = STEREO_NOT_STARTED "no mutex could be made";
+    if (pthread_mutex_init(&tracker->mutex, NULL))
+       goto close_pipe;
+    *failed = stereo_tracker_start(tracker);
+@@ -456,31 +501,98 @@ fail:
+    return NULL;
+ }
+ 
+-void
++/* Whether the compositor cannot know the window: it takes one inside another by the
++ * list of the window below the root that holds it.  A window that no other holds needs
++ * no list, and one that a list still names is known without an observer.
++ */
++static bool
++stereo_window_unknown(Display *dpy, Window window)
++{
++   Window holder = window, root, parent, *kids;
++   unsigned int nkids;
++
++   for (;;) {
++      kids = NULL;
++      if (!XQueryTree(dpy, holder, &root, &parent, &kids, &nkids))
++         return false;
++      if (kids)
++         XFree(kids);
++      if (parent == root || parent == None)
++         break;
++      holder = parent;
++   }
++   if (holder == window)
++      return false;
++
++   Atom type;
++   int format;
++   unsigned long count, after;
++   unsigned char *data = NULL;
++   bool named = false;
++   if (XGetWindowProperty(dpy, holder, XInternAtom(dpy, "_KDE_NET_WM_STEREO_CONTENT_CHILDREN", False),
++                          0, 65536, False, XA_WINDOW, &type, &format, &count, &after, &data) == Success &&
++       type == XA_WINDOW && format == 32)
++      for (unsigned long i = 0; i < count; i++)
++         named |= ((Window *) data)[i] == window;
++   if (data)
++      XFree(data);
++   return !named;
++}
++
++/* What keeps GLX from following any window of the display, NULL when nothing does. */
++static const char *
++stereo_tracker_lost(struct glx_display *display)
++{
++   struct glx_stereo_tracker *tracker = display->stereo_tracker;
++
++   if (!tracker)
++      return display->stereo_tracker_failed;
++   if (p_atomic_read(&tracker->stop))
++      return STEREO_ENDING;
++   if (p_atomic_read(&tracker->stopped) || xcb_connection_has_error(tracker->conn))
++      return STEREO_STOPPED;
++   return NULL;
++}
++
++/* Asked when the X server has copied the pair of a declared window. */
++const char *
++glx_x11_stereo_child_lost(Display *dpy, Window window)
++{
++   struct glx_display *display = __glXInitialize(dpy);
++   const char *lost = display ? stereo_tracker_lost(display) : NULL;
++
++   if (!display || !stereo_window_unknown(dpy, window))
++      return NULL;
++   if (!lost && display->stereo_tracker) {
++      pthread_mutex_lock(&display->stereo_tracker->mutex);
++      for (struct glx_stereo_child *child = display->stereo_tracker->children; child; child = child->next)
++         if (child->window == window && child->owner && !child->listed)
++            lost = STEREO_UNLISTED;
++         else if (child->window == window && display->stereo_tracker->unwatched_said)
++            lost = "the stereo window observer could not watch it and missed its move";
++      pthread_mutex_unlock(&display->stereo_tracker->mutex);
++   }
++   return lost;
++}
++
++const char *
+ glx_x11_declare_stereo_child(Display *dpy, Window window)
+ {
+    struct glx_display *display = __glXInitialize(dpy);
+    if (!display)
+-      return;
++      return NULL;
+    /* Complete the application's window creation before observing it through
+     * another connection. No application events are removed by XSync(False).
+     */
+    XSync(dpy, False);
+    __glXLock();
+-   const char *failed = NULL;
+    if (!display->stereo_tracker)
+-      display->stereo_tracker = stereo_tracker_create(dpy, &failed);
++      display->stereo_tracker = stereo_tracker_create(dpy, &display->stereo_tracker_failed);
+    struct glx_stereo_tracker *tracker = display->stereo_tracker;
+-   const bool say = !tracker && !display->stereo_tracker_failed;
+-   if (say)
+-      display->stereo_tracker_failed = true;
++   const char *lost = stereo_tracker_lost(display);
+    __glXUnlock();
+-   if (say)
+-      glx_message(_LOADER_WARNING,
+-                  "The stereo window observer did not start: %s; stereo window 0x%lx is not followed to the window that holds it\n",
+-                  failed, (unsigned long) window);
+-   if (!tracker)
+-      return;
++   if (lost)
++      return stereo_window_unknown(dpy, window) ? lost : NULL;
+    pthread_mutex_lock(&tracker->mutex);
+    /* Order old DestroyNotify events before a possibly reused XID. */
+    free(xcb_get_input_focus_reply(tracker->conn,
+@@ -496,13 +608,29 @@ glx_x11_declare_stereo_child(Display *dpy, Window window)
+          child->window = window;
+          child->next = tracker->children;
+          tracker->children = child;
++      } else {
++         lost = "no memory for the entry of the window";
+       }
+    }
+    stereo_reconcile(tracker);
++   for (struct glx_stereo_child **link = &tracker->children; *link; link = &(*link)->next) {
++      child = *link;
++      if (child->window == window) {
++         if (!child->listed) {
++            lost = STEREO_UNLISTED;
++            *link = child->next;
++            free(child);
++         }
++         break;
++      }
++   }
+    pthread_mutex_unlock(&tracker->mutex);
+    char wake = 0;
+    if (write(tracker->wake[1], &wake, 1) < 0 && errno != EAGAIN)
+       glx_message(_LOADER_WARNING, "Failed to wake stereo window observer\n");
++   if (stereo_tracker_lost(display))
++      lost = stereo_tracker_lost(display);
++   return lost && stereo_window_unknown(dpy, window) ? lost : NULL;
+ }
+ 
+ /* KWin 6.7.4 with declaration support 11 writes _KDE_NET_WM_STEREO_DEPTH_LIMITS on a
+diff --git a/src/glx/dri_common.h b/src/glx/dri_common.h
+index fbc535c..0865518 100644
+--- a/src/glx/dri_common.h
++++ b/src/glx/dri_common.h
+@@ -117,8 +117,11 @@ bool
+ glx_x11_stereo_content_declared(Display *dpy, Window window);
+ void
+ glx_x11_destroy_stereo_tracker(struct glx_display *display);
+-void
++/* Both return NULL, or why the window is not followed to the window that holds it. */
++const char *
+ glx_x11_declare_stereo_child(Display *dpy, Window window);
++const char *
++glx_x11_stereo_child_lost(Display *dpy, Window window);
+ void
+ glx_x11_undeclare_stereo_child(Display *dpy, Window window);
+ void
+diff --git a/src/glx/drisw_glx.c b/src/glx/drisw_glx.c
+index b045a7f..c29a610 100644
+--- a/src/glx/drisw_glx.c
++++ b/src/glx/drisw_glx.c
+@@ -656,7 +656,13 @@ drisw_activate_stereo(struct drisw_drawable *pdraw)
+    Atom atom = XInternAtom(dpy, "_KDE_NET_WM_STEREO_CONTENT", False);
+    XChangeProperty(dpy, pdraw->base.xDrawable, atom, XA_CARDINAL, 32,
+                    PropModeReplace, (unsigned char *)&layout, 1);
+-   glx_x11_declare_stereo_child(dpy, pdraw->base.xDrawable);
++   const char *lost = glx_x11_declare_stereo_child(dpy, pdraw->base.xDrawable);
++   if (lost) {
++      /* The compositor takes a child window by the list of the window that holds it. */
++      glx_stereo_pair_not_followed(&pdraw->pair, dpy, pdraw->base.xDrawable, attributes.width, attributes.height, lost);
++      pdraw->base.dri_drawable->stereo_flat = true;
++      return;
++   }
+    glx_x11_wait_stereo_child_adopted(dpy, pdraw->base.psc->scr, pdraw->base.xDrawable);
+    if (version < 3)
+       XResizeWindow(dpy, pdraw->base.xDrawable, 2 * attributes.width,
+diff --git a/src/glx/glx_stereo_pair.c b/src/glx/glx_stereo_pair.c
+index 7912e0d..787bad5 100644
+--- a/src/glx/glx_stereo_pair.c
++++ b/src/glx/glx_stereo_pair.c
+@@ -51,18 +51,66 @@ stereo_pair_key(char *key, size_t size, const char **program)
+ }
+ 
+ static void
+-stereo_pair_take_back(struct glx_stereo_pair *pair, Display *dpy, Window window, int width, int height)
++stereo_pair_withdraw(Display *dpy, Window window)
+ {
++   XDeleteProperty(dpy, window, XInternAtom(dpy, "_KDE_NET_WM_STEREO_CONTENT", False));
++   XDeleteProperty(dpy, window, XInternAtom(dpy, "_KDE_NET_WM_STEREO_CONTENT_VERSION", False));
++}
++
++/* Updates and a new session do not help here: the message names the cause alone. */
++static void
++stereo_pair_say_not_followed(Display *dpy, Window window, const char *why)
++{
++   struct glx_display *display = __glXInitialize(dpy);
+    const char *program;
++   char key[96], detail[192], text[640];
++
++   if (!display)
++      return;
++   __glXLock();
++   const bool said = display->stereo_flat_said && !strcmp(display->stereo_flat_said, why);
++   display->stereo_flat_said = why;
++   __glXUnlock();
++   if (said)
++      return;
++   stereo_pair_key(key, sizeof(key), &program);
++   snprintf(detail, sizeof(detail), "%s (window 0x%lx)", why, (unsigned long) window);
++   snprintf(text, sizeof(text),
++            "%s is shown flat: its 3D window could not be followed to the window that holds it, so the 3D window "
++            "shows the left picture alone. Mesa says: %s", program, detail);
++   glx_problem_keep(key, "failed", "LOCAL5", program, detail, text);
++}
++
++void
++glx_stereo_pair_not_followed(struct glx_stereo_pair *pair, Display *dpy, Window window,
++                             int width, int height, const char *why)
++{
++   stereo_pair_withdraw(dpy, window);
++   XSync(dpy, False);
++   pair->flat = pair->locked = true;
++   pair->cleared = false;
++   pair->flat_flips = 0;
++   pair->width = width;
++   pair->height = height;
++   stereo_pair_say_not_followed(dpy, window, why);
++}
++
++static void
++stereo_pair_take_back(struct glx_stereo_pair *pair, Display *dpy, Window window, int width, int height)
++{
++   const char *program, *lost = glx_x11_stereo_child_lost(dpy, window);
+    char key[96], detail[160], text[640];
+ 
+    /* The compositor shows the window's picture as it is from here: the copy
+     * left the left view in it.
+     */
+-   XDeleteProperty(dpy, window, XInternAtom(dpy, "_KDE_NET_WM_STEREO_CONTENT", False));
+-   XDeleteProperty(dpy, window, XInternAtom(dpy, "_KDE_NET_WM_STEREO_CONTENT_VERSION", False));
++   stereo_pair_withdraw(dpy, window);
+    glx_x11_undeclare_stereo_child(dpy, window);
+    XFlush(dpy);
++   if (lost) {
++      stereo_pair_say_not_followed(dpy, window, lost);
++      return;
++   }
+ 
+    stereo_pair_key(key, sizeof(key), &program);
+    snprintf(detail, sizeof(detail),
+diff --git a/src/glx/glx_stereo_pair.h b/src/glx/glx_stereo_pair.h
+index 39bc214..79a70bc 100644
+--- a/src/glx/glx_stereo_pair.h
++++ b/src/glx/glx_stereo_pair.h
+@@ -49,6 +49,15 @@ glx_stereo_pair_wait(struct glx_stereo_pair *pair);
+ bool
+ glx_stereo_pair_again(struct glx_stereo_pair *pair);
+ 
++/* The window cannot be followed to the window that holds it (glx_x11_declare_stereo_child()
++ * says why), so the compositor will not take it: the declaration goes, the left view is
++ * presented alone from this frame on, and the person is told, once for each display and
++ * reason.  Nothing more is tried at this size.
++ */
++void
++glx_stereo_pair_not_followed(struct glx_stereo_pair *pair, Display *dpy, Window window,
++                             int width, int height, const char *why);
++
+ /* The person is told through the distribution's place for failures (Sparky
+  * Stereo OS: sparky-stereo-problems) when Mesa is built with it, and the
+  * message goes to the log in every build.  severity is failed or degraded;
+diff --git a/src/glx/glxclient.h b/src/glx/glxclient.h
+index e1b4686..f579e1f 100644
+--- a/src/glx/glxclient.h
++++ b/src/glx/glxclient.h
+@@ -623,7 +623,8 @@ struct glx_display
+ 
+ #if defined(GLX_DIRECT_RENDERING)
+    struct glx_stereo_tracker *stereo_tracker;
+-   bool stereo_tracker_failed; /* and that was said */
++   const char *stereo_tracker_failed; /* what kept it from starting */
++   const char *stereo_flat_said; /* why a window was last said to be shown flat */
+    __glxHashTable *drawHash;
+ 
+    /**

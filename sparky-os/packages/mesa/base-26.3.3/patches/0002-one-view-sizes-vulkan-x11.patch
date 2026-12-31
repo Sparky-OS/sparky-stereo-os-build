@@ -1,0 +1,420 @@
+diff --git a/src/egl/drivers/dri2/platform_x11.c b/src/egl/drivers/dri2/platform_x11.c
+index 4bb99b1..d60f6f2 100644
+--- a/src/egl/drivers/dri2/platform_x11.c
++++ b/src/egl/drivers/dri2/platform_x11.c
+@@ -60,17 +60,20 @@
+ #include "drm-uapi/drm_fourcc.h"
+ #include "dri_util.h"
+ 
+-bool
+-dri2_x11_stereo_supported(_EGLDisplay *disp)
++/* The version of the stereo content declaration the compositor announces on
++ * the root window, 0 without one; from 3 the compositor itself makes a
++ * declared window's X11 window hold both views.
++ */
++static uint32_t
++dri2_x11_stereo_support_version(struct dri2_egl_display *dri2_dpy)
+ {
+-   struct dri2_egl_display *dri2_dpy = dri2_egl_display(disp);
+    xcb_intern_atom_cookie_t atom_cookie = xcb_intern_atom(
+       dri2_dpy->conn, 0, strlen("_KDE_NET_WM_STEREO_CONTENT_SUPPORTED"),
+       "_KDE_NET_WM_STEREO_CONTENT_SUPPORTED");
+    xcb_intern_atom_reply_t *atom =
+       xcb_intern_atom_reply(dri2_dpy->conn, atom_cookie, NULL);
+    if (!atom)
+-      return false;
++      return 0;
+ 
+    xcb_get_property_cookie_t property_cookie = xcb_get_property(
+       dri2_dpy->conn, 0, dri2_dpy->screen->root, atom->atom,
+@@ -78,11 +81,17 @@ dri2_x11_stereo_supported(_EGLDisplay *disp)
+    free(atom);
+    xcb_get_property_reply_t *property = xcb_get_property_reply(
+       dri2_dpy->conn, property_cookie, NULL);
+-   bool supported = property && property->format == 32 &&
+-                    xcb_get_property_value_length(property) >= sizeof(uint32_t) &&
+-                    *(const uint32_t *)xcb_get_property_value(property) >= 1;
++   uint32_t version = property && property->format == 32 &&
++                      xcb_get_property_value_length(property) >= sizeof(uint32_t) ?
++                      *(const uint32_t *)xcb_get_property_value(property) : 0;
+    free(property);
+-   return supported;
++   return version;
++}
++
++bool
++dri2_x11_stereo_supported(_EGLDisplay *disp)
++{
++   return dri2_x11_stereo_support_version(dri2_egl_display(disp)) >= 1;
+ }
+ 
+ static int
+@@ -104,10 +113,6 @@ dri2_x11_declare_stereo(struct dri2_egl_display *dri2_dpy,
+    if (width == 0 || width > UINT16_MAX / 2)
+       return;
+ 
+-   uint32_t packed_width = 2 * width;
+-   xcb_configure_window(dri2_dpy->conn, drawable, XCB_CONFIG_WINDOW_WIDTH,
+-                        &packed_width);
+-
+    xcb_intern_atom_cookie_t cookie = xcb_intern_atom(
+       dri2_dpy->conn, 0, strlen("_KDE_NET_WM_STEREO_CONTENT"),
+       "_KDE_NET_WM_STEREO_CONTENT");
+@@ -119,6 +124,13 @@ dri2_x11_declare_stereo(struct dri2_egl_display *dri2_dpy,
+                           atom->atom, XCB_ATOM_CARDINAL, 32, 1, &layout);
+       free(atom);
+    }
++   /* declared first, so the compositor reads the size as a stereo window's;
++    * from declaration version 3 the compositor doubles the X11 window */
++   if (dri2_x11_stereo_support_version(dri2_dpy) < 3) {
++      uint32_t packed_width = 2 * width;
++      xcb_configure_window(dri2_dpy->conn, drawable, XCB_CONFIG_WINDOW_WIDTH,
++                           &packed_width);
++   }
+    xcb_flush(dri2_dpy->conn);
+ }
+ 
+diff --git a/src/glx/dri3_glx.c b/src/glx/dri3_glx.c
+index 48a4e1b..4a67807 100644
+--- a/src/glx/dri3_glx.c
++++ b/src/glx/dri3_glx.c
+@@ -207,8 +207,10 @@ dri3_create_drawable(struct glx_screen *base, XID xDrawable,
+       if (XGetWindowAttributes(base->dpy, xDrawable, &attributes) &&
+           attributes.width > 0 && attributes.width <= INT_MAX / 2) {
+          glx_declare_stereo(base->dpy, xDrawable);
+-         XResizeWindow(base->dpy, xDrawable, 2 * attributes.width,
+-                       attributes.height);
++         /* from declaration version 3 the compositor doubles the X11 window */
++         if (glx_x11_stereo_support_version(base->dpy, base->scr) < 3)
++            XResizeWindow(base->dpy, xDrawable, 2 * attributes.width,
++                          attributes.height);
+          XSync(base->dpy, False);
+       }
+    }
+diff --git a/src/glx/drisw_glx.c b/src/glx/drisw_glx.c
+index ec6f194..3cf8379 100644
+--- a/src/glx/drisw_glx.c
++++ b/src/glx/drisw_glx.c
+@@ -549,7 +549,9 @@ driswCreateDrawable(struct glx_screen *base, XID xDrawable,
+ 
+       XChangeProperty(dpy, xDrawable, atom, XA_CARDINAL, 32,
+                       PropModeReplace, (unsigned char *)&layout, 1);
+-      XResizeWindow(dpy, xDrawable, 2 * drawable_width, drawable_height);
++      /* from declaration version 3 the compositor doubles the X11 window */
++      if (glx_x11_stereo_support_version(dpy, base->scr) < 3)
++         XResizeWindow(dpy, xDrawable, 2 * drawable_width, drawable_height);
+       XSync(dpy, False);
+    }
+ 
+diff --git a/src/glx/glxclient.h b/src/glx/glxclient.h
+index 7ac33be..75d94d6 100644
+--- a/src/glx/glxclient.h
++++ b/src/glx/glxclient.h
+@@ -165,6 +165,8 @@ void driwindowsDestroyDisplay(__GLXDRIdisplay * dpy);
+ extern void dri2InvalidateBuffers(Display *dpy, XID drawable);
+ extern unsigned dri2GetSwapEventType(Display *dpy, XID drawable);
+ 
++extern unsigned long glx_x11_stereo_support_version(Display *dpy, int screen);
++
+ /*
+ ** Functions to obtain driver configuration information from a direct
+ ** rendering client application
+diff --git a/src/glx/glxext.c b/src/glx/glxext.c
+index f7d3d2c..fabf528 100644
+--- a/src/glx/glxext.c
++++ b/src/glx/glxext.c
+@@ -96,24 +96,34 @@ int __glXDebug = 0;
+ static const char __glXExtensionName[] = GLX_EXTENSION_NAME;
+ static struct glx_display *glx_displays;
+ 
+-static bool
+-glx_x11_stereo_supported(Display *dpy, int screen)
++/* The version of the stereo content declaration the compositor announces
++ * on the root window, 0 without one: 2 or newer enables stereo configs, and
++ * from 3 the compositor itself makes a declared window's X11 window hold both
++ * views, so the program's own sizes stay one view's.
++ */
++unsigned long
++glx_x11_stereo_support_version(Display *dpy, int screen)
+ {
+    Atom atom = XInternAtom(dpy, "_KDE_NET_WM_STEREO_CONTENT_SUPPORTED", False);
+    Atom actual_type = None;
+    int actual_format = 0;
+    unsigned long nitems = 0, bytes_after = 0;
+    unsigned char *data = NULL;
+-   bool supported = false;
++   unsigned long version = 0;
+ 
+    if (XGetWindowProperty(dpy, RootWindow(dpy, screen), atom, 0, 1, False,
+                           XA_CARDINAL, &actual_type, &actual_format, &nitems,
+-                          &bytes_after, &data) == Success) {
+-      supported = actual_type == XA_CARDINAL && actual_format == 32 &&
+-                  nitems > 0 && data && *(const unsigned long *)data >= 2;
+-   }
++                          &bytes_after, &data) == Success &&
++       actual_type == XA_CARDINAL && actual_format == 32 && nitems > 0 && data)
++      version = *(const unsigned long *)data;
+    XFree(data);
+-   return supported;
++   return version;
++}
++
++static bool
++glx_x11_stereo_supported(Display *dpy, int screen)
++{
++   return glx_x11_stereo_support_version(dpy, screen) >= 2;
+ }
+ 
+ static void
+diff --git a/src/vulkan/stereo-layer/stereo_layer.c b/src/vulkan/stereo-layer/stereo_layer.c
+index ba592ea..c8b556e 100644
+--- a/src/vulkan/stereo-layer/stereo_layer.c
++++ b/src/vulkan/stereo-layer/stereo_layer.c
+@@ -121,6 +121,7 @@ struct surface_data {
+    bool xcb;
+    bool xlib;
+    bool enabled;
++   bool stereo_swapchain_created;
+    union {
+       struct {
+          struct wl_display *display;
+@@ -227,9 +228,7 @@ static PFN_vkGetInstanceProcAddr global_next_gpa;
+ static bool
+ enabled(void)
+ {
+-   const char *value = getenv("MESA_VK_STEREO_LAYER");
+-   return (value && value[0] && strcmp(value, "0") != 0) ||
+-          (getenv("ENABLE_LAYER_MESA_STEREO") != NULL);
++   return getenv("DISABLE_LAYER_MESA_STEREO") == NULL;
+ }
+ 
+ static struct instance_data *
+@@ -312,8 +311,8 @@ wayland_setup(struct surface_data *surface)
+    return true;
+ }
+ 
+-static bool
+-xcb_supported(xcb_connection_t *connection)
++static uint32_t
++xcb_support_version(xcb_connection_t *connection)
+ {
+    const xcb_setup_t *setup = xcb_get_setup(connection);
+    xcb_screen_iterator_t iterator = xcb_setup_roots_iterator(setup);
+@@ -327,14 +326,14 @@ xcb_supported(xcb_connection_t *connection)
+       connection, 0, iterator.data->root, atom->atom, XCB_ATOM_CARDINAL, 0, 1);
+    free(atom);
+    xcb_get_property_reply_t *reply = xcb_get_property_reply(connection, property, NULL);
+-   bool result = reply && xcb_get_property_value_length(reply) >= (int)sizeof(uint32_t) &&
+-                 *(uint32_t *)xcb_get_property_value(reply) >= 1;
++   uint32_t result = reply && xcb_get_property_value_length(reply) >= (int)sizeof(uint32_t) ?
++      *(uint32_t *)xcb_get_property_value(reply) : 0;
+    free(reply);
+    return result;
+ }
+ 
+-static bool
+-xlib_supported(Display *display)
++static uint32_t
++xlib_support_version(Display *display)
+ {
+    Window root = DefaultRootWindow(display);
+    Atom atom = XInternAtom(display, "_KDE_NET_WM_STEREO_CONTENT_SUPPORTED", False);
+@@ -345,12 +344,22 @@ xlib_supported(Display *display)
+    int result = XGetWindowProperty(display, root, atom, 0, 1, False,
+                                    XA_CARDINAL, &type, &format, &count,
+                                    &bytes, &value);
+-   bool supported = result == Success && type == XA_CARDINAL && format == 32 &&
+-                    count > 0 && *(unsigned long *)value >= 1;
++   uint32_t supported = result == Success && type == XA_CARDINAL && format == 32 &&
++                       count > 0 ? *(unsigned long *)value : 0;
+    XFree(value);
+    return supported;
+ }
+ 
++static uint32_t
++surface_support_version(struct surface_data *surface)
++{
++   if (surface->xcb)
++      return xcb_support_version(surface->u.xcb.connection);
++   if (surface->xlib)
++      return xlib_support_version(surface->u.xlib.display);
++   return 0;
++}
++
+ static void
+ declare_xcb(struct surface_data *surface)
+ {
+@@ -514,7 +523,7 @@ stereo_CreateXcbSurfaceKHR(VkInstance instance,
+    surface->xcb = true;
+    surface->u.xcb.connection = create_info->connection;
+    surface->u.xcb.window = create_info->window;
+-   surface->enabled = enabled() && xcb_supported(create_info->connection);
++   surface->enabled = enabled() && xcb_support_version(create_info->connection) >= 1;
+    surface->next = surfaces;
+    surfaces = surface;
+    return VK_SUCCESS;
+@@ -540,7 +549,7 @@ stereo_CreateXlibSurfaceKHR(VkInstance instance,
+    surface->xlib = true;
+    surface->u.xlib.display = create_info->dpy;
+    surface->u.xlib.window = create_info->window;
+-   surface->enabled = enabled() && xlib_supported(create_info->dpy);
++   surface->enabled = enabled() && xlib_support_version(create_info->dpy) >= 1;
+    surface->next = surfaces;
+    surfaces = surface;
+    return VK_SUCCESS;
+@@ -569,12 +578,21 @@ stereo_GetSurfaceCapabilities(VkPhysicalDevice physical, VkSurfaceKHR surface_ha
+ {
+    struct surface_data *surface = find_surface(surface_handle);
+    if (surface->xcb)
+-      surface->enabled = enabled() && xcb_supported(surface->u.xcb.connection);
++      surface->enabled = enabled() && xcb_support_version(surface->u.xcb.connection) >= 1;
+    else if (surface->xlib)
+-      surface->enabled = enabled() && xlib_supported(surface->u.xlib.display);
++      surface->enabled = enabled() && xlib_support_version(surface->u.xlib.display) >= 1;
+    VkResult result = surface->instance->GetSurfaceCapabilities(physical, surface_handle, caps);
+-   if (result == VK_SUCCESS && surface->enabled && caps->maxImageArrayLayers < 2)
++   if (result == VK_SUCCESS && surface->enabled && caps->maxImageArrayLayers < 2) {
+       caps->maxImageArrayLayers = 2;
++      if (surface_support_version(surface) >= 3 && surface->stereo_swapchain_created) {
++         if (caps->currentExtent.width != UINT32_MAX)
++            caps->currentExtent.width /= 2;
++         if (caps->minImageExtent.width != UINT32_MAX)
++            caps->minImageExtent.width /= 2;
++         if (caps->maxImageExtent.width != UINT32_MAX)
++            caps->maxImageExtent.width /= 2;
++      }
++   }
+    return result;
+ }
+ 
+@@ -767,10 +785,18 @@ stereo_CreateSwapchain(VkDevice device, const VkSwapchainCreateInfoKHR *create_i
+       return result;
+    bool stereo = enabled() && surface->enabled &&
+                  caps.maxImageArrayLayers < 2 && create_info->imageArrayLayers == 2;
++   bool declared_before_create = false;
+    VkSwapchainCreateInfoKHR downstream_info = *create_info;
+    if (stereo) {
+       downstream_info.imageArrayLayers = 1;
+       downstream_info.imageExtent.width *= 2;
++      if (!surface->wayland && surface_support_version(surface) >= 3) {
++         if (surface->xcb)
++            declare_xcb(surface);
++         else if (surface->xlib)
++            declare_xlib(surface);
++         declared_before_create = true;
++      }
+    }
+    struct swapchain_data *swapchain = calloc(1, sizeof(*swapchain));
+    VkSwapchainKHR downstream = VK_NULL_HANDLE;
+@@ -790,9 +816,9 @@ stereo_CreateSwapchain(VkDevice device, const VkSwapchainCreateInfoKHR *create_i
+    if (stereo) {
+       if (surface->wayland)
+          declare_wayland(surface, swapchain->width, swapchain->height);
+-      else if (surface->xcb)
++      else if (surface->xcb && !declared_before_create)
+          declare_xcb(surface);
+-      else if (surface->xlib)
++      else if (surface->xlib && !declared_before_create)
+          declare_xlib(surface);
+    }
+    uint32_t count = 0;
+@@ -838,6 +864,8 @@ stereo_CreateSwapchain(VkDevice device, const VkSwapchainCreateInfoKHR *create_i
+          goto fail;
+    }
+    swapchain->handle = (VkSwapchainKHR)(uintptr_t)swapchain;
++   if (stereo)
++      surface->stereo_swapchain_created = true;
+    swapchain->next = swapchains;
+    swapchains = swapchain;
+    *swapchain_handle = swapchain->handle;
+diff --git a/src/vulkan/wsi/wsi_common_x11.c b/src/vulkan/wsi/wsi_common_x11.c
+index d8466a3..4205995 100644
+--- a/src/vulkan/wsi/wsi_common_x11.c
++++ b/src/vulkan/wsi/wsi_common_x11.c
+@@ -113,10 +113,11 @@ struct wsi_x11_vk_surface {
+       VkIcdSurfaceXcb xcb;
+    };
+    bool has_alpha;
++   bool stereo_swapchain_created;
+ };
+ 
+-static bool
+-x11_stereo_supported(xcb_connection_t *conn, xcb_window_t root)
++static uint32_t
++x11_stereo_support_version(xcb_connection_t *conn, xcb_window_t root)
+ {
+    xcb_intern_atom_cookie_t atom_cookie =
+       xcb_intern_atom(conn, 0, strlen("_KDE_NET_WM_STEREO_CONTENT_SUPPORTED"),
+@@ -131,12 +132,13 @@ x11_stereo_supported(xcb_connection_t *conn, xcb_window_t root)
+    free(atom);
+    xcb_get_property_reply_t *property =
+       xcb_get_property_reply(conn, property_cookie, NULL);
+-   bool supported = property && property->format == 32 &&
+-                    xcb_get_property_value_length(property) >= sizeof(uint32_t) &&
+-                    *(const uint32_t *)xcb_get_property_value(property) >= 1;
++   uint32_t version = property && property->format == 32 &&
++                      xcb_get_property_value_length(property) >= sizeof(uint32_t) ?
++      *(const uint32_t *)xcb_get_property_value(property) : 0;
+    free(property);
+-   return supported;
++   return version;
+ }
++
+ #ifdef HAVE_X11_DRM
+ /**
+  * Wrapper around xcb_dri3_open. Returns the opened fd or -1 on error.
+@@ -814,8 +816,11 @@ x11_surface_get_capabilities(VkIcdSurfaceBase *icd_surface,
+    if (!geom)
+       return VK_ERROR_SURFACE_LOST_KHR;
+    root = geom->root;
++   const uint32_t stereo_version = x11_stereo_support_version(conn, root);
+    {
+       VkExtent2D extent = { geom->width, geom->height };
++      if (surface->stereo_swapchain_created && stereo_version >= 3)
++         extent.width /= 2;
+       caps->surfaceCapabilities.currentExtent = extent;
+       caps->surfaceCapabilities.minImageExtent = extent;
+       caps->surfaceCapabilities.maxImageExtent = extent;
+@@ -845,7 +850,7 @@ x11_surface_get_capabilities(VkIcdSurfaceBase *icd_surface,
+    caps->surfaceCapabilities.supportedTransforms = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
+    caps->surfaceCapabilities.currentTransform = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
+    caps->surfaceCapabilities.maxImageArrayLayers =
+-      x11_stereo_supported(conn, root) ? 2 : 1;
++      stereo_version >= 1 ? 2 : 1;
+ 
+    VK_FROM_HANDLE(vk_physical_device, pdevice, wsi_device->pdevice);
+    if (pdevice->supported_extensions.EXT_attachment_feedback_loop_layout)
+@@ -3124,6 +3129,7 @@ x11_surface_create_swapchain(VkIcdSurfaceBase *icd_surface,
+                              struct wsi_swapchain **swapchain_out)
+ {
+    struct x11_swapchain *chain;
++   struct wsi_x11_vk_surface *surface = (struct wsi_x11_vk_surface *)icd_surface;
+    xcb_void_cookie_t cookie;
+    VkResult result;
+    VkPresentModeKHR present_mode = wsi_swapchain_get_present_mode(wsi_device, pCreateInfo);
+@@ -3173,6 +3179,8 @@ x11_surface_create_swapchain(VkIcdSurfaceBase *icd_surface,
+    const uint32_t bit_depth = geometry->depth;
+    const uint16_t cur_width = geometry->width;
+    const uint16_t cur_height = geometry->height;
++   const xcb_window_t root = geometry->root;
++   const uint32_t stereo_version = x11_stereo_support_version(conn, root);
+    free(geometry);
+ 
+    /* Allocate the actual swapchain. The size depends on image count. */
+@@ -3320,13 +3328,15 @@ x11_surface_create_swapchain(VkIcdSurfaceBase *icd_surface,
+                              atom->atom, XCB_ATOM_CARDINAL, 32, 1, &layout);
+          free(atom);
+       }
++      surface->stereo_swapchain_created = true;
+    }
+ 
+    /* When images in the swapchain don't fit the window, X can still present them, but it won't
+     * happen by flip, only by copy. So this is a suboptimal copy, because if the client would change
+     * the chain extents X may be able to flip
+     */
+-   if (!wsi_device->x11.ignore_suboptimal) {
++   if (!wsi_device->x11.ignore_suboptimal &&
++       !(chain->base.stereo && stereo_version >= 3)) {
+       if (chain->extent.width != cur_width || chain->extent.height != cur_height)
+          chain->status = VK_SUBOPTIMAL_KHR;
+    }

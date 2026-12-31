@@ -5,11 +5,13 @@
  * a program that turns its 3D off and on again presents.
  *
  *   PHASES="2:4,1:4,2:4"   views and seconds per phase; the last phase lasts until the program is stopped
+ *   END=1                  the last phase ends after its seconds too, and the program with it
  *   OLD=1                  the next swapchain names the previous one as oldSwapchain (default); OLD=0 destroys the
  *                          previous swapchain first, as a program that releases everything does
  *   X11=1                  an X11 window (xcb) instead of a Wayland one
  *   VK_VENDOR=0x10de       the physical device of that vendor, else the first one
  *   W=800 H=600            the window's size
+ *   PATTERN=1              the picture of pattern.h in each layer instead of plain colours (up to 1280x768)
  *
  * A two-layer swapchain shows layer 0 red and layer 1 blue: each eye one colour. A one-layer swapchain shows its
  * picture's left half green and its right half yellow: a flat window has both halves in each eye, a picture shown as
@@ -29,6 +31,7 @@
 #include <wayland-client.h>
 #include <xcb/xcb.h>
 #include "xdg-shell-client-protocol.h"
+#include "pattern.h"
 
 #define VK_USE_PLATFORM_WAYLAND_KHR
 #define VK_USE_PLATFORM_XCB_KHR
@@ -171,10 +174,15 @@ static void fill_staging(void)
       staging_size = need;
    }
    uint8_t *p = staging_map;
+   const bool places = getenv("PATTERN") && atoi(getenv("PATTERN"));
    for (uint32_t l = 0; l < 2; l++)
       for (uint32_t y = 0; y < extent.height; y++)
          for (uint32_t x = 0; x < extent.width; x++, p += 4) {
-            if (layers == 2)
+            if (places) {
+               uint8_t c[3];
+               pattern(x, y, l, c);
+               put(p, c[0], c[1], c[2]);
+            } else if (layers == 2)
                l == 0 ? put(p, 255, 0, 0) : put(p, 0, 0, 255);
             else
                x < extent.width / 2 ? put(p, 0, 255, 0) : put(p, 255, 255, 0);
@@ -376,7 +384,7 @@ int main(void)
       unsigned views = 0;
       double seconds = 0;
       if (sscanf(item, "%u:%lf", &views, &seconds) < 1) { fprintf(stderr, "bad phase %s\n", item); return 1; }
-      const bool last = save == NULL || *save == '\0';
+      const bool last = (save == NULL || *save == '\0') && !getenv("END");
       printf("%.2f phase %d\n", now() - start_time, phase);
       make_swapchain(views, old);
       const double end = now() + seconds;
