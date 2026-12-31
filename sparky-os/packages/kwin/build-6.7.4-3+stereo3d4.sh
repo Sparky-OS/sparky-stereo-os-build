@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Offline with build dependencies installed. See README.md for the archive layout.
-# build-6.7.4-3+stereo3d3.sh WORK OUT ROUND ARCHIVE PREVIOUS: the source prepare-source-6.7.4-3+stereo3d3.sh made, built against the published round; PREVIOUS
+# build-6.7.4-3+stereo3d4.sh WORK OUT ROUND ARCHIVE PREVIOUS: the source prepare-source-6.7.4-3+stereo3d4.sh made, built against the published round; PREVIOUS
 # holds the binaries of 6.7.4-3+stereo3d1, the family the link and start gate compares with.
 set -euo pipefail
 here=$(cd -- "$(dirname -- "$0")" && pwd)
@@ -38,4 +38,4 @@ docker run --pull=never --ulimit core=1 -e container=docker --network none --pla
     --mount "type=bind,src=$round,dst=/round,readonly" --mount "type=bind,src=$previous,dst=/previous,readonly" --mount "type=bind,src=$here/../..,dst=/toolkit,readonly" \
     --mount type=bind,src=/etc/ssl/certs/ca-certificates.crt,dst=/run/host-ca.crt,readonly \
     --mount "type=bind,src=$here/../../../tools/https-only-apt.sh,dst=/run/https-only-apt.sh,readonly" \
-    "$SPARKY_BUILD_IMAGE" bash /toolkit/packages/kwin/build-in-container-6.7.4-3+stereo3d3.sh
+    "$SPARKY_BUILD_IMAGE" bash /toolkit/packages/kwin/build-in-container-6.7.4-3+stereo3d4.sh

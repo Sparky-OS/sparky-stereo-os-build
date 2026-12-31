@@ -22,12 +22,12 @@ if [[ ${SPARKY_KWIN_RESUME:-0} == 1 ]]; then
     )
     args=(-nc)
 else
-    cp /src/kwin_6.7.4-3+stereo3d3+lc1.{dsc,debian.tar.xz} /src/kwin_6.7.4.orig.tar.xz{,.asc} .
+    cp /src/kwin_6.7.4-3+stereo3d4+lc1.{dsc,debian.tar.xz} /src/kwin_6.7.4.orig.tar.xz{,.asc} .
     sha256sum kwin_* >source-closure.sha256
-    dpkg-source -x kwin_6.7.4-3+stereo3d3+lc1.dsc source
+    dpkg-source -x kwin_6.7.4-3+stereo3d4+lc1.dsc source
 fi
 cd source
-[[ $(dpkg-parsechangelog -S Version) == 4:6.7.4-3+stereo3d3+lc1 ]]
+[[ $(dpkg-parsechangelog -S Version) == 4:6.7.4-3+stereo3d4+lc1 ]]
 dpkg-checkbuilddeps
 dpkg-query -W qt6-base-dev libkf6coreaddons-dev plasma-wayland-protocols
 dpkg-buildpackage -b "${args[@]}" -us -uc -j4

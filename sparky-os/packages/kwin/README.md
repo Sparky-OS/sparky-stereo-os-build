@@ -1,4 +1,4 @@
-## A depth group says which output it is about (6.7.4-3+stereo3d3)
+## A depth group says which output it is about (6.7.4-3+stereo3d4)
 
 `kde_stereo_depth_v1` version 9 has one more event, `selected_output`: it opens every group with the client's own `wl_output` objects for the output the group describes, one event for each object the client has bound, as `wl_surface.enter` does.
 A window can lie across several outputs. The group names the kind, the width and the limits of one of them, and a program that also needs a fact the group does not carry, such as the physical size, had to guess which: a change of the limits while the window lies across two, two outputs of one width and three outputs each broke a guess.
@@ -21,7 +21,7 @@ When the switch changes, the programs that follow the depth are told the kind an
 An output replicated into a headset keeps the kind of the output that is replicated, as before.
 The distance between the eye cameras per kind is libstereo-policy's (`stereo_policy_scene_eye_distance`, 1.27), never KWin's or a program's.
 
-Use `prepare-source-6.7.4-3+stereo3d3.sh PUBLISHED_DIR OUT` with SOURCE_DATE_EPOCH from the recipe commit, then `build-6.7.4-3+stereo3d3.sh WORK OUT ROUND ARCHIVE PUBLISHED_DIR`; `test-element-limit.sh` builds and runs testStereoDepthExchange alone.
+Use `prepare-source-6.7.4-3+stereo3d4.sh PUBLISHED_DIR OUT` with SOURCE_DATE_EPOCH from the recipe commit, then `build-6.7.4-3+stereo3d4.sh WORK OUT ROUND ARCHIVE PUBLISHED_DIR`; `test-element-limit.sh` builds and runs testStereoDepthExchange alone.
 
 ## Reconnecting a headset replica (+stereo3d82)
 
