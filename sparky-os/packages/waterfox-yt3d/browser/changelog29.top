@@ -13,6 +13,9 @@ sparky-stereo-browser (@DEBVERSION@) UNRELEASED; urgency=medium
     the page earlier than before or more.
   * A frame whose own depth buffer is gone when it ends is named so in the
     browser's log and console, not as a depth that cannot be read.
+  * The two sentences about the edition's stereo library name the edition's in
+    German, Spanish, French, Polish and Brazilian Portuguese; they said the
+    system's.
   * Breaks: kwin-wayland (<< 4:6.7.4-3+stereo3d3~): from that version on Stereo
     KWin says the kind of the 3D screen a window is on, without which every
     WebXR scene stays flat. Upgrading the browser alone brings KWin along.
