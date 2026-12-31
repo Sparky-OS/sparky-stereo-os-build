@@ -1,0 +1,288 @@
+From 7000b14fadc57a74c2c0433054b227bb8709ac89 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Thu, 15 Oct 2026 06:31:16 -0300
+Subject: [PATCH 2/2] egl/wayland: make two-view window surfaces stereo at
+ their first right-eye use
+
+A window surface created with EGL_MULTIVIEW_VIEW_COUNT_EXT 2 was declared
+full side by side with a doubled buffer from its creation, but the eyes
+are packed only once the program uses a right-eye buffer. A program that
+asked for two views and drew GL_BACK alone, with its stereo option off or
+before its first stereo frame, showed a black window in both eyes.
+
+Treat the two views the way a GLX stereo window treats them: the surface
+starts with one view and no declaration, and its buffers, its viewport and
+its declaration follow the drawable's first right-eye use. The DRI
+frontend learns that the loader makes the second view on demand, and
+keeps the left eye's picture of the frame in which one view becomes two.
+
+Assisted-by: Claude Opus 5.5 via Claude Code
+---
+
+diff --git a/src/egl/drivers/dri2/platform_wayland.c b/src/egl/drivers/dri2/platform_wayland.c
+index beda163..f09dbb9 100644
+--- a/src/egl/drivers/dri2/platform_wayland.c
++++ b/src/egl/drivers/dri2/platform_wayland.c
+@@ -52,6 +52,7 @@
+ #include "kopper_interface.h"
+ #include "loader.h"
+ #include "loader_dri_helper.h"
++#include "dri_drawable.h"
+ #include "dri_screen.h"
+ #include "dri_util.h"
+ #include <loader_wayland_helper.h>
+@@ -135,10 +136,56 @@ egl_stereo_set_destination(struct wl_proxy *viewport, int width, int height)
+                           width, height);
+ }
+ 
++static void
++dri2_wl_release_buffers(struct dri2_egl_surface *dri2_surf);
++
+ static inline int
+ dri2_wl_buffer_width(const struct dri2_egl_surface *surf)
+ {
+-   return surf->base.Width * (surf->base.MultiviewViewCount > 1 ? 2 : 1);
++   return surf->base.Width * (surf->stereo ? 2 : 1);
++}
++
++/* A window surface with two views starts with one, as a GLX stereo window
++ * does: its buffers, viewport and declaration follow the program's first use
++ * of a right-eye buffer, so a program that asks for two views and draws one
++ * keeps an ordinary window.
++ */
++static void
++dri2_wl_update_stereo(struct dri2_egl_surface *dri2_surf)
++{
++   const bool stereo = dri2_surf->base.MultiviewViewCount > 1 &&
++                       dri2_surf->dri_drawable->base.stereo_active;
++
++   if (stereo == dri2_surf->stereo)
++      return;
++
++   dri2_wl_release_buffers(dri2_surf);
++   dri2_surf->back = NULL;
++   dri2_surf->current = NULL;
++   dri2_surf->stereo = stereo;
++}
++
++static void
++dri2_wl_declare_stereo(struct dri2_egl_surface *dri2_surf)
++{
++   struct dri2_egl_display *dri2_dpy =
++      dri2_egl_display(dri2_surf->base.Resource.Display);
++
++   if (!dri2_surf->stereo)
++      return;
++
++   if (!dri2_surf->stereo_content) {
++      dri2_surf->stereo_content = egl_stereo_content_create(
++         dri2_dpy->stereo_manager, dri2_surf->wayland_surface.wrapper);
++      dri2_surf->stereo_viewport = egl_stereo_viewport_get(
++         dri2_dpy->stereo_viewporter, dri2_surf->wayland_surface.wrapper);
++      wl_proxy_set_queue(dri2_surf->stereo_content, dri2_surf->wl_queue);
++      wl_proxy_set_queue(dri2_surf->stereo_viewport, dri2_surf->wl_queue);
++      egl_stereo_set_content(dri2_surf->stereo_content);
++   }
++
++   egl_stereo_set_destination(dri2_surf->stereo_viewport,
++                              dri2_surf->base.Width, dri2_surf->base.Height);
+ }
+ 
+ bool
+@@ -879,23 +926,6 @@ dri2_wl_create_window_surface(_EGLDisplay *disp, _EGLConfig *conf,
+       goto cleanup_dpy_wrapper;
+    }
+ 
+-   if (dri2_surf->base.MultiviewViewCount > 1) {
+-      dri2_surf->stereo_content = egl_stereo_content_create(
+-         dri2_dpy->stereo_manager, dri2_surf->wayland_surface.wrapper);
+-      dri2_surf->stereo_viewport = egl_stereo_viewport_get(
+-         dri2_dpy->stereo_viewporter, dri2_surf->wayland_surface.wrapper);
+-      if (!dri2_surf->stereo_content || !dri2_surf->stereo_viewport) {
+-         _eglError(EGL_BAD_MATCH, "dri2_create_surface");
+-         goto cleanup_dmabuf_feedback;
+-      }
+-      wl_proxy_set_queue(dri2_surf->stereo_content, dri2_surf->wl_queue);
+-      wl_proxy_set_queue(dri2_surf->stereo_viewport, dri2_surf->wl_queue);
+-      egl_stereo_set_content(dri2_surf->stereo_content);
+-      egl_stereo_set_destination(dri2_surf->stereo_viewport,
+-                                 dri2_surf->base.Width,
+-                                 dri2_surf->base.Height);
+-   }
+-
+    if (dri2_dpy->wp_presentation) {
+       loader_wayland_wrap_presentation(&dri2_surf->wayland_presentation,
+                                        dri2_dpy->wp_presentation,
+@@ -946,6 +976,9 @@ dri2_wl_create_window_surface(_EGLDisplay *disp, _EGLConfig *conf,
+    if (!dri2_create_drawable(dri2_dpy, config, dri2_surf, dri2_surf))
+       goto cleanup_dmabuf_feedback;
+ 
++   dri2_surf->dri_drawable->stereo_on_demand =
++      dri2_surf->base.MultiviewViewCount > 1;
++
+    dri2_surf->base.SwapInterval = dri2_dpy->default_swap_interval;
+ 
+    return &dri2_surf->base;
+@@ -1691,6 +1724,8 @@ image_get_buffers(struct dri_drawable *driDrawable, unsigned int format,
+       return 1;
+    }
+ 
++   dri2_wl_update_stereo(dri2_surf);
++
+    if (update_buffers_if_needed(dri2_surf, &flow) < 0)
+       return 0;
+ 
+@@ -2014,10 +2049,7 @@ dri2_wl_swap_buffers(_EGLDisplay *disp, _EGLSurface *draw,
+ 
+    dri2_surf->wl_win->attached_width = dri2_wl_buffer_width(dri2_surf);
+    dri2_surf->wl_win->attached_height = dri2_surf->base.Height;
+-   if (dri2_surf->stereo_viewport)
+-      egl_stereo_set_destination(dri2_surf->stereo_viewport,
+-                                 dri2_surf->base.Width,
+-                                 dri2_surf->base.Height);
++   dri2_wl_declare_stereo(dri2_surf);
+    /* reset resize growing parameters */
+    dri2_surf->dx = 0;
+    dri2_surf->dy = 0;
+@@ -3140,10 +3172,7 @@ dri2_wl_swrast_commit_backbuffer(struct dri2_egl_surface *dri2_surf)
+ 
+    dri2_surf->wl_win->attached_width = dri2_wl_buffer_width(dri2_surf);
+    dri2_surf->wl_win->attached_height = dri2_surf->base.Height;
+-   if (dri2_surf->stereo_viewport)
+-      egl_stereo_set_destination(dri2_surf->stereo_viewport,
+-                                 dri2_surf->base.Width,
+-                                 dri2_surf->base.Height);
++   dri2_wl_declare_stereo(dri2_surf);
+    /* reset resize growing parameters */
+    dri2_surf->dx = 0;
+    dri2_surf->dy = 0;
+@@ -3169,8 +3198,10 @@ dri2_wl_swrast_get_drawable_info(struct dri_drawable *draw, int *x, int *y, int
+ {
+    struct dri2_egl_surface *dri2_surf = loaderPrivate;
+ 
+-   if (dri2_surf->base.Type != EGL_PBUFFER_BIT)
++   if (dri2_surf->base.Type != EGL_PBUFFER_BIT) {
++      dri2_wl_update_stereo(dri2_surf);
+       (void)swrast_update_buffers(dri2_surf);
++   }
+    *x = 0;
+    *y = 0;
+    *w = dri2_wl_buffer_width(dri2_surf);
+diff --git a/src/gallium/frontends/dri/dri2.c b/src/gallium/frontends/dri/dri2.c
+index c2234f2..5728596 100644
+--- a/src/gallium/frontends/dri/dri2.c
++++ b/src/gallium/frontends/dri/dri2.c
+@@ -166,12 +166,12 @@ dri2_allocate_textures(struct dri_context *ctx,
+    struct dri_screen *screen = drawable->screen;
+    struct pipe_resource templ;
+    bool alloc_depthstencil = false;
+-   const bool stereo = drawable->base.stereo_active ||
+-                       (drawable->stvis.buffer_mask & ST_ATTACHMENT_BACK_RIGHT_MASK);
++   const bool stereo = dri_drawable_has_stereo_buffers(drawable);
+    unsigned i, j;
+    const __DRIimageLoaderExtension *image = screen->loader.image;
+    /* Image specific variables */
+    struct __DRIimageList images;
++   struct pipe_resource *mono_back = NULL;
+ 
+    /* Wait for glthread to finish because we can't use pipe_context from
+     * multiple threads.
+@@ -194,6 +194,13 @@ dri2_allocate_textures(struct dri_context *ctx,
+       }
+    }
+ 
++   /* When one view becomes two, the window's back buffer becomes the left
++    * eye: keep what was drawn into it for this frame.
++    */
++   if (stereo && !drawable->stereo_buffers)
++      pipe_resource_reference(&mono_back,
++                              drawable->textures[ST_ATTACHMENT_BACK_LEFT]);
++
+    /* Delete the resources we won't need. */
+    for (i = 0; i < ST_ATTACHMENT_COUNT; i++) {
+       /* Don't delete the depth-stencil buffer, we can reuse it. */
+@@ -201,8 +208,8 @@ dri2_allocate_textures(struct dri_context *ctx,
+          continue;
+ 
+       /* Keep both eye buffers alive while GL switches between them. */
+-      if (stereo && (i == ST_ATTACHMENT_BACK_LEFT ||
+-                     i == ST_ATTACHMENT_BACK_RIGHT))
++      if (stereo && drawable->stereo_buffers &&
++          (i == ST_ATTACHMENT_BACK_LEFT || i == ST_ATTACHMENT_BACK_RIGHT))
+          continue;
+ 
+       /* Flush the texture before unreferencing, so that other clients can
+@@ -287,6 +294,15 @@ dri2_allocate_textures(struct dri_context *ctx,
+       }
+    }
+ 
++   if (mono_back) {
++      if (drawable->textures[ST_ATTACHMENT_BACK_LEFT] &&
++          mono_back->width0 == drawable->w && mono_back->height0 == drawable->h)
++         dri_pipe_blit(ctx->st->pipe,
++                       drawable->textures[ST_ATTACHMENT_BACK_LEFT], mono_back);
++      pipe_resource_reference(&mono_back, NULL);
++   }
++   drawable->stereo_buffers = stereo;
++
+    /* Allocate a private depth-stencil buffer. */
+    if (alloc_depthstencil) {
+       enum st_attachment_type statt = ST_ATTACHMENT_DEPTH_STENCIL;
+diff --git a/src/gallium/frontends/dri/dri_drawable.h b/src/gallium/frontends/dri/dri_drawable.h
+index 4f649d3..257ad84 100644
+--- a/src/gallium/frontends/dri/dri_drawable.h
++++ b/src/gallium/frontends/dri/dri_drawable.h
+@@ -57,6 +57,10 @@ struct dri_drawable
+    struct pipe_resource *textures[ST_ATTACHMENT_COUNT];
+    struct pipe_resource *msaa_textures[ST_ATTACHMENT_COUNT];
+    struct pipe_resource *stereo_target;
++   /* The loader holds one view until the first right-eye use. */
++   bool stereo_on_demand;
++   /* The textures were last allocated for two views. */
++   bool stereo_buffers;
+    unsigned int texture_mask, texture_stamp;
+    int swap_interval;
+ 
+@@ -135,6 +139,18 @@ dri_drawable_allocate_msaa_textures(struct dri_context *ctx,
+ void
+ dri_pack_stereo(struct pipe_context *pipe, struct dri_drawable *drawable);
+ 
++/* Whether the drawable's buffers hold two views: a stereo visual has them
++ * from the start unless the loader makes them on demand, and any drawable
++ * has them once a right-eye buffer was used.
++ */
++static inline bool
++dri_drawable_has_stereo_buffers(const struct dri_drawable *drawable)
++{
++   return drawable->base.stereo_active ||
++          ((drawable->stvis.buffer_mask & ST_ATTACHMENT_BACK_RIGHT_MASK) &&
++           !drawable->stereo_on_demand);
++}
++
+ void
+ dri_flush(struct dri_context *ctx,
+           struct dri_drawable *drawable,
+diff --git a/src/gallium/frontends/dri/drisw.c b/src/gallium/frontends/dri/drisw.c
+index 4abd9d1..52b63b1 100644
+--- a/src/gallium/frontends/dri/drisw.c
++++ b/src/gallium/frontends/dri/drisw.c
+@@ -148,8 +148,7 @@ drisw_update_drawable_info(struct dri_drawable *drawable)
+    int x, y;
+ 
+    get_drawable_info(drawable, &x, &y, &drawable->w, &drawable->h);
+-   if (drawable->base.stereo_active ||
+-       (drawable->stvis.buffer_mask & ST_ATTACHMENT_BACK_RIGHT_MASK))
++   if (dri_drawable_has_stereo_buffers(drawable))
+       drawable->w /= 2;
+ }
+ 
+@@ -348,8 +347,7 @@ drisw_allocate_textures(struct dri_context *stctx,
+    bool resized;
+    unsigned i;
+    enum pipe_format stereo_format = PIPE_FORMAT_NONE;
+-   const bool stereo = drawable->base.stereo_active ||
+-                       (drawable->stvis.buffer_mask & ST_ATTACHMENT_BACK_RIGHT_MASK);
++   const bool stereo = dri_drawable_has_stereo_buffers(drawable);
+    const __DRIimageLoaderExtension *image = screen->loader.image;
+    struct __DRIimageList images;
+    bool imported_buffers = true;

@@ -1,0 +1,342 @@
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Subject: [PATCH] ac/surface: list only the linear modifier on GFX6-8
+
+Mesa 26.3 lists tiled format modifiers on GFX6-8 ahead of linear and
+names the modifier of every surface it exports ("ac/surface: Support DRM
+format modifiers on GFX6-8", Timur Kristóf). In this file both go back:
+DRM_FORMAT_MOD_LINEAR, which means the same on every generation, is the
+only modifier listed and accepted on these chips, and
+ac_compute_surface_modifier() gives their surfaces none.
+
+This patch is about the lists alone. What radv and radeonsi do with them
+(the swapchains, the video formats, the import of a tiled image without a
+modifier, the modifier entry points of the gallium screen) is
+0052-radv-radeonsi-implicit-layouts-on-GFX6-8.patch.
+
+The modifier test checks that linear is the only modifier listed, that its
+layout is the one a linear surface without a modifier gets, and that a
+surface made without a modifier, linear or tiled, is given none.
+
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.5
+Assisted-by: Claude Opus 5.6
+---
+diff --git a/src/amd/common/ac_surface.c b/src/amd/common/ac_surface.c
+index a9494fb..71938ff 100644
+--- a/src/amd/common/ac_surface.c
++++ b/src/amd/common/ac_surface.c
+@@ -404,17 +404,6 @@ static uint32_t gfx7_get_macrotile_idx(const uint32_t bpe,
+    return index;
+ }
+ 
+-static bool gfx6_is_dcc_compatible(const struct radeon_info *const info, const enum pipe_format format)
+-{
+-   if (info->gfx_level < GFX8 || !info->has_graphics)
+-      return false;
+-
+-   if (util_format_is_depth_or_stencil(format) || util_format_is_compressed(format))
+-      return false;
+-
+-   return true;
+-}
+-
+ static uint64_t gfx6_calc_modifier(const struct radeon_info *info,
+                                    const uint32_t bpe,
+                                    const uint32_t array_mode,
+@@ -498,48 +487,6 @@ static uint64_t gfx6_calc_surface_modifier(const struct radeon_info *const info,
+    return gfx6_calc_modifier(info, surf->bpe, array_mode, micro_tile_mode, !!surf->meta_size);
+ }
+ 
+-static void gfx6_compute_surface_modifier(const struct radeon_info *const info,
+-                                          struct radeon_surf *const surf)
+-{
+-   surf->modifier = gfx6_calc_surface_modifier(info, surf);
+-}
+-
+-static bool is_displayable_format(const enum pipe_format format)
+-{
+-   const uint32_t bpe = util_format_get_blocksize(format);
+-   const uint32_t blk_w = util_format_get_blockwidth(format);
+-   const uint32_t blk_h = util_format_get_blockheight(format);
+-   const uint32_t num_channels = util_format_get_nr_components(format);
+-
+-   return is_displayable(bpe, blk_w, blk_h, num_channels);
+-}
+-
+-static bool ac_is_modifier_supported_gfx6(const struct radeon_info *info,
+-                                          const enum pipe_format format,
+-                                          const uint64_t modifier)
+-{
+-   if (!IS_AMD_FMT_MOD(modifier))
+-      return false;
+-
+-   if (AMD_FMT_MOD_GET(TILE_VERSION, modifier) != AMD_FMT_MOD_TILE_VER_GFX6)
+-      return false;
+-
+-   /* Two-plane formats may have planes with different BPP.
+-    * Don't support these with macrotiling, for now.
+-    */
+-   if (util_format_get_num_planes(format) > 1 &&
+-       AMD_FMT_MOD_GET(TILE, modifier) >= AMD_FMT_MOD_TILE_GFX6_2D_TILED_THIN1)
+-      return false;
+-
+-   const bool dcc = ac_modifier_has_dcc(modifier);
+-   const uint32_t bpe = util_format_get_blocksize(format);
+-   const uint32_t array_mode = AMD_FMT_MOD_GET(TILE, modifier);
+-   const uint32_t micro_tile_mode = AMD_FMT_MOD_GET(MICROTILE, modifier);
+-   const uint64_t correct_modifier = gfx6_calc_modifier(info, bpe, array_mode, micro_tile_mode, dcc);
+-
+-   return modifier == correct_modifier;
+-}
+-
+ static bool ac_is_modifier_supported_gfx9(const struct radeon_info *info,
+                                           const struct ac_modifier_options *options,
+                                           enum pipe_format format,
+@@ -612,10 +559,11 @@ bool ac_is_modifier_supported(const struct radeon_info *info,
+    if (util_format_is_subsampled_422(format))
+       return false;
+ 
+-   if (info->gfx_level >= GFX9)
+-      return ac_is_modifier_supported_gfx9(info, options, format, modifier);
+-   else
+-      return ac_is_modifier_supported_gfx6(info, format, modifier);
++   /* Linear is the only modifier before GFX9. */
++   if (info->gfx_level < GFX9)
++      return false;
++
++   return ac_is_modifier_supported_gfx9(info, options, format, modifier);
+ }
+ 
+ bool ac_get_supported_modifiers(const struct radeon_info *info,
+@@ -649,39 +597,9 @@ bool ac_get_supported_modifiers(const struct radeon_info *info,
+    switch (info->gfx_level) {
+    case GFX6:
+    case GFX7:
+-   case GFX8: {
+-      const unsigned bpe = util_format_get_blocksize(format);
+-      const bool can_use_dcc = gfx6_is_dcc_compatible(info, format);
+-      const uint64_t dcc_bit = AMD_FMT_MOD_SET(DCC, 1);
+-
+-      const uint64_t macro_thin =
+-         gfx6_calc_modifier(info, bpe, AMD_FMT_MOD_TILE_GFX6_2D_TILED_THIN1, AMD_FMT_MOD_MICROTILE_THIN, false);
+-      const uint64_t macro_disp =
+-         gfx6_calc_modifier(info, bpe, AMD_FMT_MOD_TILE_GFX6_2D_TILED_THIN1, AMD_FMT_MOD_MICROTILE_DISPLAY, false);
+-      const uint64_t micro_thin =
+-         gfx6_calc_modifier(info, bpe, AMD_FMT_MOD_TILE_GFX6_1D_TILED_THIN1, AMD_FMT_MOD_MICROTILE_THIN, false);
+-      const uint64_t micro_disp =
+-         gfx6_calc_modifier(info, bpe, AMD_FMT_MOD_TILE_GFX6_1D_TILED_THIN1, AMD_FMT_MOD_MICROTILE_DISPLAY, false);
+-
+-      /* DCC is non-displayable and only works with macro tiling. */
+-      if (can_use_dcc)
+-         ADD_MOD(macro_thin | dcc_bit);
+-
+-      ADD_MOD(macro_thin);
+-
+-      if (is_displayable_format(format))
+-         ADD_MOD(macro_disp);
+-
+-      ADD_MOD(micro_thin);
+-
+-      if (is_displayable_format(format))
+-         ADD_MOD(micro_disp);
+-
+-      /* Expose the linear format modifier last, as it has lowest perf */
++   case GFX8:
+       ADD_MOD(DRM_FORMAT_MOD_LINEAR);
+-
+       break;
+-   }
+    case GFX9: {
+       unsigned pipe_xor_bits_4k = MIN2(pipes + se, block_size_bits_4k - 8);
+       unsigned bank_xor_bits_4k = MIN2(banks, block_size_bits_4k - 8 - pipe_xor_bits_4k);
+@@ -4166,7 +4084,9 @@ void ac_compute_surface_modifier(const struct radeon_info *info,
+                                  struct radeon_surf *surf,
+                                  unsigned samples)
+ {
+-   if (surf->modifier != DRM_FORMAT_MOD_INVALID)
++   /* No surface is given a modifier before GFX9: it is shared with
++    * DRM_FORMAT_MOD_INVALID and the kernel's tiling metadata. */
++   if (info->gfx_level < GFX9 || surf->modifier != DRM_FORMAT_MOD_INVALID)
+       return;
+ 
+    /* skip depth/stencil, PRT, VRS and MSAA surface */
+@@ -4174,8 +4094,8 @@ void ac_compute_surface_modifier(const struct radeon_info *info,
+        samples > 1)
+       return;
+ 
+-   /* skip 1D and 3D on GFX9+ */
+-   if (info->gfx_level >= GFX9 && surf->u.gfx9.resource_type != RADEON_RESOURCE_2D)
++   /* skip 1D and 3D */
++   if (surf->u.gfx9.resource_type != RADEON_RESOURCE_2D)
+       return;
+ 
+    if (surf->is_linear) {
+@@ -4185,10 +4105,8 @@ void ac_compute_surface_modifier(const struct radeon_info *info,
+ 
+    if (info->gfx_level >= GFX12)
+       gfx12_compute_surface_modifier(surf);
+-   else if (info->gfx_level >= GFX9)
+-      gfx9_compute_surface_modifier(info, surf);
+    else
+-      gfx6_compute_surface_modifier(info, surf);
++      gfx9_compute_surface_modifier(info, surf);
+ }
+ 
+ int ac_compute_surface(struct ac_addrlib *addrlib, const struct radeon_info *info,
+diff --git a/src/amd/common/ac_surface_modifier_test.c b/src/amd/common/ac_surface_modifier_test.c
+index 98f8768..f7aed09 100644
+--- a/src/amd/common/ac_surface_modifier_test.c
++++ b/src/amd/common/ac_surface_modifier_test.c
+@@ -482,6 +482,126 @@ static void run_modifier_test(struct u_vector *test_entries, const char *name,
+    ac_addrlib_destroy(addrlib);
+ }
+ 
++static void run_gfx6_modifier_test(const char *name, const struct radeon_info *info)
++{
++   struct ac_addrlib *addrlib = ac_addrlib_create(info, NULL);
++   assert(addrlib);
++
++   const struct ac_modifier_options options = {
++      .dcc = true,
++      .dcc_retile = true,
++   };
++
++   enum pipe_format formats[] = {
++      PIPE_FORMAT_R8_UNORM,
++      PIPE_FORMAT_R8G8_UNORM,
++      PIPE_FORMAT_R16_UNORM,
++      PIPE_FORMAT_R16G16_UNORM,
++      PIPE_FORMAT_B8G8R8A8_UNORM,
++      PIPE_FORMAT_R10G10B10A2_UNORM,
++      PIPE_FORMAT_R16G16B16A16_UNORM,
++      PIPE_FORMAT_R32G32B32A32_FLOAT,
++   };
++   const unsigned dims[][2] = {
++      {1, 1},
++      {960, 540},
++      {1920, 1080},
++      {1366, 768},
++      {3840, 2160},
++      {233, 938},
++   };
++
++   for (unsigned j = 0; j < ARRAY_SIZE(formats); ++j) {
++      uint64_t modifiers[4];
++      unsigned mod_count = ARRAY_SIZE(modifiers);
++
++      /* Linear is the only modifier before GFX9. */
++      ac_get_supported_modifiers(info, &options, formats[j], &mod_count, modifiers);
++      assert(mod_count == 1);
++      assert(modifiers[0] == DRM_FORMAT_MOD_LINEAR);
++      assert(!ac_is_modifier_supported(info, &options, formats[j],
++                                       AMD_FMT_MOD |
++                                       AMD_FMT_MOD_SET(TILE, AMD_FMT_MOD_TILE_GFX9_64K_S) |
++                                       AMD_FMT_MOD_SET(TILE_VERSION, AMD_FMT_MOD_TILE_VER_GFX9)));
++
++      unsigned bpe = util_format_get_blocksize(formats[j]);
++
++      for (unsigned i = 0; i < ARRAY_SIZE(dims); ++i) {
++         struct ac_surf_config config = (struct ac_surf_config) {
++            .info = (struct ac_surf_info) {
++               .width = dims[i][0],
++               .height = dims[i][1],
++               .depth = 1,
++               .samples = 1,
++               .storage_samples = 1,
++               .levels = 1,
++               .num_channels = util_format_get_nr_components(formats[j]),
++               .array_size = 1
++            },
++            .blk_w = 1,
++            .blk_h = 1,
++            .bpe = bpe,
++            .modifier = DRM_FORMAT_MOD_LINEAR,
++         };
++
++         /* A driver asks for the default tiling; the modifier wins. */
++         struct radeon_surf surf;
++         int r = ac_compute_surface(addrlib, info, &config, RADEON_SURF_MODE_2D, &surf);
++         assert(!r);
++
++         assert(surf.is_linear);
++         assert(surf.modifier == DRM_FORMAT_MOD_LINEAR);
++         assert(!surf.meta_size && !surf.num_meta_levels);
++         assert(!surf.cmask_size && !surf.fmask_size);
++         assert(ac_surface_get_nplanes(&surf) == 1);
++
++         /* The same layout as a linear surface without a modifier, such as
++          * the linear video surfaces radeonsi shares. */
++         config.modifier = DRM_FORMAT_MOD_INVALID;
++         struct radeon_surf linear;
++         r = ac_compute_surface(addrlib, info, &config, RADEON_SURF_MODE_LINEAR_ALIGNED, &linear);
++         assert(!r);
++
++         assert(linear.is_linear);
++         assert(linear.modifier == DRM_FORMAT_MOD_INVALID);
++
++         /* An export does not name a layout nobody asked for by modifier,
++          * linear or tiled. */
++         ac_compute_surface_modifier(info, &linear, 1);
++         assert(linear.modifier == DRM_FORMAT_MOD_INVALID);
++         struct radeon_surf tiled;
++         r = ac_compute_surface(addrlib, info, &config, RADEON_SURF_MODE_2D, &tiled);
++         assert(!r);
++         ac_compute_surface_modifier(info, &tiled, 1);
++         assert(tiled.modifier == DRM_FORMAT_MOD_INVALID);
++
++         assert(surf.surf_size == linear.surf_size);
++         assert(surf.total_size == linear.total_size);
++         assert(surf.alignment_log2 == linear.alignment_log2);
++         assert(surf.u.legacy.level[0].nblk_x == linear.u.legacy.level[0].nblk_x);
++         assert(surf.u.legacy.level[0].nblk_y == linear.u.legacy.level[0].nblk_y);
++         assert(surf.u.legacy.level[0].slice_size_dw == linear.u.legacy.level[0].slice_size_dw);
++         assert(ac_surface_get_plane_stride(info->gfx_level, &surf, 0, 0) ==
++                ac_surface_get_plane_stride(info->gfx_level, &linear, 0, 0));
++
++         /* An importer gives the exporter's pitch back. */
++         assert(ac_surface_override_offset_stride(info, &surf, 1, 1, 0,
++                                                  linear.u.legacy.level[0].nblk_x));
++         assert(surf.u.legacy.level[0].nblk_x == linear.u.legacy.level[0].nblk_x);
++      }
++   }
++
++   /* No modifiers for depth/stencil and compressed formats. */
++   unsigned mod_count = 0;
++   ac_get_supported_modifiers(info, &options, PIPE_FORMAT_Z32_FLOAT, &mod_count, NULL);
++   assert(mod_count == 0);
++   ac_get_supported_modifiers(info, &options, PIPE_FORMAT_DXT1_RGB, &mod_count, NULL);
++   assert(mod_count == 0);
++
++   ac_addrlib_destroy(addrlib);
++   printf("%s: linear modifier OK\n", name);
++}
++
+ static int compare_test_entry(const void *a, const void *b)
+ {
+    return memcmp(a, b, sizeof(struct test_entry));
+@@ -517,13 +637,24 @@ int main()
+ 
+       get_radeon_info(&info, &ac_surface_fake_devices[i]);
+ 
+-      /* TODO: implement modifier tests for GFX6-8 */
++      /* GFX6-8 have a test of their own below. */
+       if (info.gfx_level <= GFX8)
+          continue;
+ 
+       run_modifier_test(&test_entries, ac_surface_fake_devices[i].name, &info);
+    }
+ 
++   static const char *gfx6_devices[] = {"pitcairn", "bonaire", "stoney", "polaris10", "polaris12"};
++   for (unsigned i = 0; i < ARRAY_SIZE(gfx6_devices); ++i) {
++      struct ac_surface_fake_device dev = {gfx6_devices[i], gfx6_devices[i]};
++      struct radeon_info info = { .drm_major = 0 };
++
++      get_radeon_info(&info, &dev);
++      assert(info.gfx_level < GFX9);
++
++      run_gfx6_modifier_test(gfx6_devices[i], &info);
++   }
++
+    qsort(u_vector_tail(&test_entries),
+          u_vector_length(&test_entries),
+          sizeof(struct test_entry),

@@ -1,0 +1,632 @@
+Description: Preserve driver handles and only shadow emulated stereo swapchains
+ Keep per-device shadow state. Mono recreation and extension calls pass through.
+Origin: other, local Mesa partner/vulkan-sbs-passthrough branch
+Forwarded: not-needed
+Last-Update: 2026-10-10
+
+diff --git a/src/vulkan/stereo-layer/meson.build b/src/vulkan/stereo-layer/meson.build
+index 10e6dc42f91..02598877bd2 100644
+--- a/src/vulkan/stereo-layer/meson.build
++++ b/src/vulkan/stereo-layer/meson.build
+@@ -28,3 +28,17 @@ configure_file(
+ )
+ 
+ devenv.append('VK_ADD_IMPLICIT_LAYER_PATH', meson.current_build_dir())
++
++if with_tests
++  test(
++    'stereo-layer-passthrough',
++    executable(
++      'stereo-layer-passthrough-test',
++      'passthrough_test.c',
++      c_args : ['-UNDEBUG', '-DVK_USE_PLATFORM_WAYLAND_KHR', '-DVK_USE_PLATFORM_XCB_KHR',
++                '-DVK_USE_PLATFORM_XLIB_KHR'],
++      dependencies : [dep_wayland_client, dep_xcb, dep_x11, dep_x11_xcb],
++      include_directories : [inc_include],
++    ),
++  )
++endif
+diff --git a/src/vulkan/stereo-layer/passthrough_test.c b/src/vulkan/stereo-layer/passthrough_test.c
+new file mode 100644
+index 00000000000..030541a70fc
+--- /dev/null
++++ b/src/vulkan/stereo-layer/passthrough_test.c
+@@ -0,0 +1,145 @@
++/* Exercise the layer with a driver that requires its own swapchain handles. */
++#include "stereo_layer.c"
++#include <assert.h>
++#include <stdio.h>
++
++static void *dispatch = (void *)0x1234;
++static VkSwapchainKHR driver_handle = (VkSwapchainKHR)(uintptr_t)0x5678;
++static const VkSwapchainCreateInfoKHR *expected_create;
++static const VkPresentInfoKHR *expected_present;
++static unsigned creates, destroys, queries, presents;
++static uint32_t native_layers = 1;
++
++static void extension(void) {}
++
++static PFN_vkVoidFunction
++next_gpa(VkDevice device, const char *name)
++{
++   return extension;
++}
++
++
++static VkResult
++create(VkDevice device, const VkSwapchainCreateInfoKHR *info,
++       const VkAllocationCallbacks *allocator, VkSwapchainKHR *handle)
++{
++   assert(info == expected_create);
++   assert(!info->oldSwapchain || info->oldSwapchain == driver_handle);
++   *handle = driver_handle;
++   creates++;
++   return VK_SUCCESS;
++}
++
++static void
++destroy(VkDevice device, VkSwapchainKHR handle, const VkAllocationCallbacks *allocator)
++{
++   assert(!handle || handle == driver_handle);
++   destroys++;
++}
++
++static VkResult
++images(VkDevice device, VkSwapchainKHR handle, uint32_t *count, VkImage *images)
++{
++   assert(handle == driver_handle);
++   *count = 0;
++   queries++;
++   return VK_SUCCESS;
++}
++
++static VkResult
++present(VkQueue queue, const VkPresentInfoKHR *info)
++{
++   assert(info == expected_present);
++   presents++;
++   return VK_SUCCESS;
++}
++
++static VkResult
++capabilities(VkPhysicalDevice physical, VkSurfaceKHR surface, VkSurfaceCapabilitiesKHR *caps)
++{
++   *caps = (VkSurfaceCapabilitiesKHR) { .maxImageArrayLayers = native_layers };
++   return VK_SUCCESS;
++}
++
++int main(void)
++{
++   struct instance_data instance = {
++      .instance = (VkInstance)&dispatch,
++      .GetSurfaceCapabilities = capabilities,
++   };
++   struct device_data device = {
++      .device = (VkDevice)&dispatch,
++      .physical = (VkPhysicalDevice)&dispatch,
++      .instance = &instance, .next_gpa = next_gpa,
++      .CreateSwapchain = create, .DestroySwapchain = destroy,
++      .GetSwapchainImages = images, .QueuePresent = present,
++   };
++   struct surface_data surface = {
++      .surface = (VkSurfaceKHR)(uintptr_t)1, .instance = &instance,
++   };
++   instances = &instance;
++   devices = &device;
++   surfaces = &surface;
++   VkSwapchainCreateInfoKHR info = {
++      .sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR,
++      .surface = surface.surface, .imageArrayLayers = 1,
++   };
++   expected_create = &info;
++   VkSwapchainKHR handle;
++   assert(stereo_CreateSwapchain(device.device, &info, NULL, &handle) == VK_SUCCESS);
++   assert(handle == driver_handle && !swapchains && creates == 1 && queries == 0);
++   info.oldSwapchain = handle;
++   assert(stereo_CreateSwapchain(device.device, &info, NULL, &handle) == VK_SUCCESS);
++   /* An unknown surface must also pass through, including a layered request. */
++   info.surface = (VkSurfaceKHR)(uintptr_t)2;
++   info.imageArrayLayers = 2;
++   assert(stereo_CreateSwapchain(device.device, &info, NULL, &handle) == VK_SUCCESS);
++   /* A native stereo WSI must retain both layers and its own images. */
++   surface.enabled = true;
++   native_layers = 2;
++   info.surface = surface.surface;
++   assert(stereo_CreateSwapchain(device.device, &info, NULL, &handle) == VK_SUCCESS);
++   assert(!swapchains && queries == 0);
++   native_layers = 1;
++   info.surface = (VkSurfaceKHR)(uintptr_t)2;
++   VkSurfaceCapabilitiesKHR caps;
++   assert(stereo_GetSurfaceCapabilities(device.physical, info.surface, &caps) == VK_SUCCESS);
++   assert(caps.maxImageArrayLayers == 1);
++   /* Non-dispatchable handle values can coincide on different devices. */
++   struct device_data other_device = {0};
++   struct swapchain_data other_swapchain = {
++      .device = &other_device, .handle = driver_handle,
++   };
++   swapchains = &other_swapchain;
++   uint32_t count;
++   assert(stereo_GetSwapchainImages(device.device, handle, &count, NULL) == VK_SUCCESS);
++   assert(queries == 1);
++   VkSwapchainKHR handles[] = {handle, handle};
++   uint32_t indices[] = {0, 1};
++   VkPresentIdKHR ids = { .sType = VK_STRUCTURE_TYPE_PRESENT_ID_KHR };
++   VkResult results[2];
++   VkPresentInfoKHR pi = {
++      .sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR, .pNext = &ids,
++      .swapchainCount = 2, .pSwapchains = handles, .pImageIndices = indices,
++      .pResults = results,
++   };
++   expected_present = &pi;
++   assert(stereo_QueuePresent((VkQueue)&dispatch, &pi) == VK_SUCCESS);
++   assert(presents == 1);
++   stereo_DestroySwapchain(device.device, handle, NULL);
++   stereo_DestroySwapchain(device.device, VK_NULL_HANDLE, NULL);
++   assert(destroys == 2);
++   assert(swapchains == &other_swapchain);
++   swapchains = NULL;
++   const char *extensions[] = {
++      "vkAcquireNextImageKHR", "vkAcquireNextImage2KHR", "vkWaitForPresentKHR",
++      "vkGetSwapchainStatusKHR", "vkSetHdrMetadataEXT", "vkReleaseSwapchainImagesEXT",
++      "vkGetSwapchainCounterEXT", "vkSetLatencySleepModeNV",
++   };
++   for (unsigned i = 0; i < sizeof(extensions) / sizeof(extensions[0]); i++)
++      assert(stereo_GetDeviceProcAddr(device.device, extensions[i]) == extension);
++   assert(stereo_GetInstanceProcAddr(instance.instance, "vkQueuePresentKHR") ==
++          (PFN_vkVoidFunction)stereo_QueuePresent);
++   puts("PASS: mono handles, oldSwapchain, unknown surfaces, images, multi-present pNext and NULL destroy");
++   return 0;
++}
+diff --git a/src/vulkan/stereo-layer/stereo_layer.c b/src/vulkan/stereo-layer/stereo_layer.c
+index c8b556e6ee0..21df28b34a6 100644
+--- a/src/vulkan/stereo-layer/stereo_layer.c
++++ b/src/vulkan/stereo-layer/stereo_layer.c
+@@ -172,7 +172,6 @@ struct device_data {
+    PFN_vkCreateSwapchainKHR CreateSwapchain;
+    PFN_vkDestroySwapchainKHR DestroySwapchain;
+    PFN_vkGetSwapchainImagesKHR GetSwapchainImages;
+-   PFN_vkAcquireNextImageKHR AcquireNextImage;
+    PFN_vkQueuePresentKHR QueuePresent;
+    PFN_vkCreateImage CreateImage;
+    PFN_vkDestroyImage DestroyImage;
+@@ -202,10 +201,8 @@ struct device_data {
+ 
+ struct swapchain_data {
+    VkSwapchainKHR handle;
+-   VkSwapchainKHR downstream;
+    struct device_data *device;
+    struct surface_data *surface;
+-   bool stereo;
+    uint32_t width;
+    uint32_t height;
+    uint32_t image_count;
+@@ -232,19 +229,19 @@ enabled(void)
+ }
+ 
+ static struct instance_data *
+-find_instance(VkInstance instance)
++find_instance(void *instance)
+ {
+    for (struct instance_data *data = instances; data; data = data->next)
+-      if (data->instance == instance)
++      if (instance && *(void **)data->instance == *(void **)instance)
+          return data;
+    return NULL;
+ }
+ 
+ static struct device_data *
+-find_device(VkDevice device)
++find_device(void *device)
+ {
+    for (struct device_data *data = devices; data; data = data->next)
+-      if (data->device == device)
++      if (device && *(void **)data->device == *(void **)device)
+          return data;
+    return NULL;
+ }
+@@ -259,10 +256,10 @@ find_surface(VkSurfaceKHR surface)
+ }
+ 
+ static struct swapchain_data *
+-find_swapchain(VkSwapchainKHR swapchain)
++find_swapchain(struct device_data *device, VkSwapchainKHR swapchain)
+ {
+    for (struct swapchain_data *data = swapchains; data; data = data->next)
+-      if (data->handle == swapchain)
++      if (data->device == device && data->handle == swapchain)
+          return data;
+    return NULL;
+ }
+@@ -392,13 +389,17 @@ declare_xlib(struct surface_data *surface)
+ static void
+ declare_wayland(struct surface_data *surface, uint32_t width, uint32_t height)
+ {
+-   surface->u.wl.content = stereo_content_create(surface->u.wl.manager,
++   if (!surface->u.wl.content) {
++      surface->u.wl.content = stereo_content_create(surface->u.wl.manager,
++                                                   surface->u.wl.surface);
++      if (surface->u.wl.content)
++         stereo_content_set(surface->u.wl.content);
++   }
++   if (!surface->u.wl.viewport)
++      surface->u.wl.viewport = stereo_viewport_get(surface->u.wl.viewporter,
+                                                   surface->u.wl.surface);
+-   surface->u.wl.viewport = stereo_viewport_get(surface->u.wl.viewporter,
+-                                                surface->u.wl.surface);
+    if (!surface->u.wl.content || !surface->u.wl.viewport)
+       return;
+-   stereo_content_set(surface->u.wl.content);
+    stereo_viewport_set_destination(surface->u.wl.viewport, width, height);
+    wl_display_flush(surface->u.wl.display);
+ }
+@@ -577,12 +578,13 @@ stereo_GetSurfaceCapabilities(VkPhysicalDevice physical, VkSurfaceKHR surface_ha
+                               VkSurfaceCapabilitiesKHR *caps)
+ {
+    struct surface_data *surface = find_surface(surface_handle);
+-   if (surface->xcb)
++   if (surface && surface->xcb)
+       surface->enabled = enabled() && xcb_support_version(surface->u.xcb.connection) >= 1;
+-   else if (surface->xlib)
++   else if (surface && surface->xlib)
+       surface->enabled = enabled() && xlib_support_version(surface->u.xlib.display) >= 1;
+-   VkResult result = surface->instance->GetSurfaceCapabilities(physical, surface_handle, caps);
+-   if (result == VK_SUCCESS && surface->enabled && caps->maxImageArrayLayers < 2) {
++   struct instance_data *instance = find_instance(physical);
++   VkResult result = instance->GetSurfaceCapabilities(physical, surface_handle, caps);
++   if (result == VK_SUCCESS && surface && surface->enabled && caps->maxImageArrayLayers < 2) {
+       caps->maxImageArrayLayers = 2;
+       if (surface_support_version(surface) >= 3 && surface->stereo_swapchain_created) {
+          if (caps->currentExtent.width != UINT32_MAX)
+@@ -606,7 +608,6 @@ load_device_functions(struct device_data *data)
+    LOAD_TO(CreateSwapchain, CreateSwapchainKHR);
+    LOAD_TO(DestroySwapchain, DestroySwapchainKHR);
+    LOAD_TO(GetSwapchainImages, GetSwapchainImagesKHR);
+-   LOAD_TO(AcquireNextImage, AcquireNextImageKHR);
+    LOAD_TO(QueuePresent, QueuePresentKHR);
+    LOAD(CreateImage);
+    LOAD(DestroyImage);
+@@ -637,7 +638,7 @@ stereo_CreateDevice(VkPhysicalDevice physical,
+                     const VkAllocationCallbacks *allocator,
+                     VkDevice *device_handle)
+ {
+-   struct instance_data *instance = instances;
++   struct instance_data *instance = find_instance(physical);
+    VkLayerDeviceCreateInfo *link = NULL;
+    for (const VkBaseInStructure *item = (const VkBaseInStructure *)create_info->pNext;
+         item; item = item->pNext) {
+@@ -778,51 +779,49 @@ stereo_CreateSwapchain(VkDevice device, const VkSwapchainCreateInfoKHR *create_i
+ {
+    struct device_data *data = find_device(device);
+    struct surface_data *surface = find_surface(create_info->surface);
++   if (create_info->imageArrayLayers != 2 || !enabled() ||
++       !surface || !surface->enabled)
++      return data->CreateSwapchain(device, create_info, allocator, swapchain_handle);
+    VkSurfaceCapabilitiesKHR caps;
+    VkResult result = surface->instance->GetSurfaceCapabilities(
+       data->physical, create_info->surface, &caps);
+    if (result != VK_SUCCESS)
+       return result;
+-   bool stereo = enabled() && surface->enabled &&
+-                 caps.maxImageArrayLayers < 2 && create_info->imageArrayLayers == 2;
+-   bool declared_before_create = false;
++   if (caps.maxImageArrayLayers >= 2)
++      return data->CreateSwapchain(device, create_info, allocator, swapchain_handle);
++   bool declared_before_create = surface->stereo_swapchain_created;
+    VkSwapchainCreateInfoKHR downstream_info = *create_info;
+-   if (stereo) {
+-      downstream_info.imageArrayLayers = 1;
+-      downstream_info.imageExtent.width *= 2;
+-      if (!surface->wayland && surface_support_version(surface) >= 3) {
+-         if (surface->xcb)
+-            declare_xcb(surface);
+-         else if (surface->xlib)
+-            declare_xlib(surface);
+-         declared_before_create = true;
+-      }
++   downstream_info.imageArrayLayers = 1;
++   downstream_info.imageExtent.width *= 2;
++   if (!declared_before_create && !surface->wayland && surface_support_version(surface) >= 3) {
++      if (surface->xcb)
++         declare_xcb(surface);
++      else if (surface->xlib)
++         declare_xlib(surface);
++      declared_before_create = true;
+    }
+    struct swapchain_data *swapchain = calloc(1, sizeof(*swapchain));
+    VkSwapchainKHR downstream = VK_NULL_HANDLE;
+    if (!swapchain)
+       return VK_ERROR_OUT_OF_HOST_MEMORY;
+    result = data->CreateSwapchain(device, &downstream_info, allocator,
+-                                  &swapchain->downstream);
++                                  &swapchain->handle);
+    if (result != VK_SUCCESS) {
+       free(swapchain);
+       return result;
+    }
+    swapchain->device = data;
+    swapchain->surface = surface;
+-   swapchain->stereo = stereo;
+    swapchain->width = create_info->imageExtent.width;
+    swapchain->height = create_info->imageExtent.height;
+-   if (stereo) {
+-      if (surface->wayland)
+-         declare_wayland(surface, swapchain->width, swapchain->height);
+-      else if (surface->xcb && !declared_before_create)
+-         declare_xcb(surface);
+-      else if (surface->xlib && !declared_before_create)
+-         declare_xlib(surface);
+-   }
++   if (surface->wayland)
++      declare_wayland(surface, swapchain->width, swapchain->height);
++   else if (surface->xcb && !declared_before_create)
++      declare_xcb(surface);
++   else if (surface->xlib && !declared_before_create)
++      declare_xlib(surface);
+    uint32_t count = 0;
+-   result = data->GetSwapchainImages(device, swapchain->downstream, &count, NULL);
++   result = data->GetSwapchainImages(device, swapchain->handle, &count, NULL);
+    if (result != VK_SUCCESS)
+       goto fail;
+    swapchain->image_count = count;
+@@ -831,47 +830,43 @@ stereo_CreateSwapchain(VkDevice device, const VkSwapchainCreateInfoKHR *create_i
+       result = VK_ERROR_OUT_OF_HOST_MEMORY;
+       goto fail;
+    }
+-   result = data->GetSwapchainImages(device, swapchain->downstream, &count,
++   result = data->GetSwapchainImages(device, swapchain->handle, &count,
+                                      swapchain->downstream_images);
+    if (result != VK_SUCCESS)
+       goto fail;
+-   if (stereo) {
+-      result = create_shadow_images(swapchain, create_info);
+-      if (result != VK_SUCCESS)
+-         goto fail;
+-      VkCommandPoolCreateInfo pool_info = {
+-         .sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO,
+-         .flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT,
+-         .queueFamilyIndex = data->first_family,
+-      };
+-      result = data->CreateCommandPool(device, &pool_info, NULL, &swapchain->pool);
+-      if (result != VK_SUCCESS)
+-         goto fail;
+-      VkCommandBufferAllocateInfo command_info = {
+-         .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
+-         .commandPool = swapchain->pool,
+-         .level = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
+-         .commandBufferCount = 1,
+-      };
+-      result = data->AllocateCommandBuffers(device, &command_info, &swapchain->command);
+-      if (result != VK_SUCCESS)
+-         goto fail;
+-      VkSemaphoreCreateInfo semaphore_info = {
+-         .sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO,
+-      };
+-      result = data->CreateSemaphore(device, &semaphore_info, NULL, &swapchain->ready);
+-      if (result != VK_SUCCESS)
+-         goto fail;
+-   }
+-   swapchain->handle = (VkSwapchainKHR)(uintptr_t)swapchain;
+-   if (stereo)
+-      surface->stereo_swapchain_created = true;
++   result = create_shadow_images(swapchain, create_info);
++   if (result != VK_SUCCESS)
++      goto fail;
++   VkCommandPoolCreateInfo pool_info = {
++      .sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO,
++      .flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT,
++      .queueFamilyIndex = data->first_family,
++   };
++   result = data->CreateCommandPool(device, &pool_info, NULL, &swapchain->pool);
++   if (result != VK_SUCCESS)
++      goto fail;
++   VkCommandBufferAllocateInfo command_info = {
++      .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
++      .commandPool = swapchain->pool,
++      .level = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
++      .commandBufferCount = 1,
++   };
++   result = data->AllocateCommandBuffers(device, &command_info, &swapchain->command);
++   if (result != VK_SUCCESS)
++      goto fail;
++   VkSemaphoreCreateInfo semaphore_info = {
++      .sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO,
++   };
++   result = data->CreateSemaphore(device, &semaphore_info, NULL, &swapchain->ready);
++   if (result != VK_SUCCESS)
++      goto fail;
++   surface->stereo_swapchain_created = true;
+    swapchain->next = swapchains;
+    swapchains = swapchain;
+    *swapchain_handle = swapchain->handle;
+    return VK_SUCCESS;
+ fail:
+-   downstream = swapchain->downstream;
++   downstream = swapchain->handle;
+    if (swapchain->ready)
+       data->DestroySemaphore(device, swapchain->ready, NULL);
+    if (swapchain->command)
+@@ -882,7 +877,7 @@ fail:
+       for (uint32_t i = 0; i < swapchain->image_count; i++) {
+          if (swapchain->images[i])
+             data->DestroyImage(device, swapchain->images[i], NULL);
+-         if (swapchain->memory[i])
++         if (swapchain->memory && swapchain->memory[i])
+             data->FreeMemory(device, swapchain->memory[i], NULL);
+       }
+    }
+@@ -899,9 +894,10 @@ static VkResult
+ stereo_GetSwapchainImages(VkDevice device, VkSwapchainKHR handle, uint32_t *count,
+                           VkImage *images)
+ {
+-   struct swapchain_data *swapchain = find_swapchain(handle);
+-   if (!swapchain->stereo)
+-      return swapchain->device->GetSwapchainImages(device, swapchain->downstream, count, images);
++   struct device_data *data = find_device(device);
++   struct swapchain_data *swapchain = find_swapchain(data, handle);
++   if (!swapchain)
++      return data->GetSwapchainImages(device, handle, count, images);
+    if (!images) {
+       *count = swapchain->image_count;
+       return VK_SUCCESS;
+@@ -910,16 +906,7 @@ stereo_GetSwapchainImages(VkDevice device, VkSwapchainKHR handle, uint32_t *coun
+    for (uint32_t i = 0; i < requested; i++)
+       images[i] = swapchain->images[i];
+    *count = requested;
+-   return VK_SUCCESS;
+-}
+-
+-static VkResult
+-stereo_AcquireNextImage(VkDevice device, VkSwapchainKHR handle, uint64_t timeout,
+-                        VkSemaphore semaphore, VkFence fence, uint32_t *index)
+-{
+-   struct swapchain_data *swapchain = find_swapchain(handle);
+-   return swapchain->device->AcquireNextImage(device, swapchain->downstream,
+-                                               timeout, semaphore, fence, index);
++   return requested < swapchain->image_count ? VK_INCOMPLETE : VK_SUCCESS;
+ }
+ 
+ static void
+@@ -992,21 +979,32 @@ record_pack(struct swapchain_data *swapchain, uint32_t index)
+ static VkResult
+ stereo_QueuePresent(VkQueue queue, const VkPresentInfoKHR *present_info)
+ {
+-   if (present_info->swapchainCount != 1)
+-      return VK_ERROR_FEATURE_NOT_PRESENT;
+-   struct swapchain_data *swapchain = find_swapchain(present_info->pSwapchains[0]);
+-   if (!swapchain || !swapchain->stereo) {
++   struct device_data *data = find_device(queue);
++   uint32_t count = 0;
++   for (uint32_t i = 0; i < present_info->swapchainCount; i++)
++      if (find_swapchain(data, present_info->pSwapchains[i]))
++         count++;
++   if (!count)
++      return data->QueuePresent(queue, present_info);
++   VkCommandBuffer *commands = calloc(count, sizeof(*commands));
++   VkSemaphore *ready = calloc(count, sizeof(*ready));
++   VkPipelineStageFlags *stages = calloc(present_info->waitSemaphoreCount,
++                                        sizeof(*stages));
++   if (!commands || !ready || (present_info->waitSemaphoreCount && !stages)) {
++      free(commands);
++      free(ready);
++      free(stages);
++      return VK_ERROR_OUT_OF_HOST_MEMORY;
++   }
++   count = 0;
++   for (uint32_t i = 0; i < present_info->swapchainCount; i++) {
++      struct swapchain_data *swapchain = find_swapchain(data, present_info->pSwapchains[i]);
+       if (!swapchain)
+-         return VK_ERROR_INITIALIZATION_FAILED;
+-      VkPresentInfoKHR downstream = *present_info;
+-      VkSwapchainKHR handle = swapchain ? swapchain->downstream : present_info->pSwapchains[0];
+-      downstream.pSwapchains = &handle;
+-      return swapchain->device->QueuePresent(queue, &downstream);
++         continue;
++      record_pack(swapchain, present_info->pImageIndices[i]);
++      commands[count] = swapchain->command;
++      ready[count++] = swapchain->ready;
+    }
+-   struct device_data *data = swapchain->device;
+-   record_pack(swapchain, present_info->pImageIndices[0]);
+-   VkPipelineStageFlags *stages = calloc(present_info->waitSemaphoreCount,
+-                                         sizeof(*stages));
+    for (uint32_t i = 0; i < present_info->waitSemaphoreCount; i++)
+       stages[i] = VK_PIPELINE_STAGE_TRANSFER_BIT;
+    VkSubmitInfo submit = {
+@@ -1014,49 +1012,50 @@ stereo_QueuePresent(VkQueue queue, const VkPresentInfoKHR *present_info)
+       .waitSemaphoreCount = present_info->waitSemaphoreCount,
+       .pWaitSemaphores = present_info->pWaitSemaphores,
+       .pWaitDstStageMask = stages,
+-      .commandBufferCount = 1,
+-      .pCommandBuffers = &swapchain->command,
+-      .signalSemaphoreCount = 1,
+-      .pSignalSemaphores = &swapchain->ready,
++      .commandBufferCount = count,
++      .pCommandBuffers = commands,
++      .signalSemaphoreCount = count,
++      .pSignalSemaphores = ready,
+    };
+    VkResult result = data->QueueSubmit(queue, 1, &submit, VK_NULL_HANDLE);
+    free(stages);
+-   if (result != VK_SUCCESS)
+-      return result;
+-   VkPresentInfoKHR downstream = *present_info;
+-   VkSwapchainKHR handle = swapchain->downstream;
+-   downstream.pSwapchains = &handle;
+-   downstream.waitSemaphoreCount = 1;
+-   downstream.pWaitSemaphores = &swapchain->ready;
+-   return data->QueuePresent(queue, &downstream);
++   free(commands);
++   if (result == VK_SUCCESS) {
++      VkPresentInfoKHR downstream = *present_info;
++      downstream.waitSemaphoreCount = count;
++      downstream.pWaitSemaphores = ready;
++      result = data->QueuePresent(queue, &downstream);
++   }
++   free(ready);
++   return result;
+ }
+ 
+ static void
+ stereo_DestroySwapchain(VkDevice device, VkSwapchainKHR handle,
+                         const VkAllocationCallbacks *allocator)
+ {
++   struct device_data *data = find_device(device);
+    struct swapchain_data **link = &swapchains;
+-   while (*link && (*link)->handle != handle)
++   while (*link && ((*link)->device != data || (*link)->handle != handle))
+       link = &(*link)->next;
+    struct swapchain_data *swapchain = *link;
+-   if (!swapchain)
++   if (!swapchain) {
++      data->DestroySwapchain(device, handle, allocator);
+       return;
++   }
+    *link = swapchain->next;
+-   struct device_data *data = swapchain->device;
+-   if (swapchain->stereo) {
+-      data->QueueWaitIdle(data->first_queue);
+-      if (swapchain->ready)
+-         data->DestroySemaphore(device, swapchain->ready, NULL);
+-      if (swapchain->command)
+-         data->FreeCommandBuffers(device, swapchain->pool, 1, &swapchain->command);
+-      if (swapchain->pool)
+-         data->DestroyCommandPool(device, swapchain->pool, NULL);
+-      for (uint32_t i = 0; i < swapchain->image_count; i++) {
+-         data->DestroyImage(device, swapchain->images[i], NULL);
+-         data->FreeMemory(device, swapchain->memory[i], NULL);
+-      }
++   data->QueueWaitIdle(data->first_queue);
++   if (swapchain->ready)
++      data->DestroySemaphore(device, swapchain->ready, NULL);
++   if (swapchain->command)
++      data->FreeCommandBuffers(device, swapchain->pool, 1, &swapchain->command);
++   if (swapchain->pool)
++      data->DestroyCommandPool(device, swapchain->pool, NULL);
++   for (uint32_t i = 0; i < swapchain->image_count; i++) {
++      data->DestroyImage(device, swapchain->images[i], NULL);
++      data->FreeMemory(device, swapchain->memory[i], NULL);
+    }
+-   data->DestroySwapchain(device, swapchain->downstream, allocator);
++   data->DestroySwapchain(device, swapchain->handle, allocator);
+    free(swapchain->images);
+    free(swapchain->memory);
+    free(swapchain->initialized);
+@@ -1083,8 +1082,6 @@ stereo_GetDeviceProcAddr(VkDevice device, const char *name)
+       return (PFN_vkVoidFunction)stereo_DestroySwapchain;
+    if (!strcmp(name, "vkGetSwapchainImagesKHR"))
+       return (PFN_vkVoidFunction)stereo_GetSwapchainImages;
+-   if (!strcmp(name, "vkAcquireNextImageKHR"))
+-      return (PFN_vkVoidFunction)stereo_AcquireNextImage;
+    if (!strcmp(name, "vkQueuePresentKHR"))
+       return (PFN_vkVoidFunction)stereo_QueuePresent;
+    return data ? data->next_gpa(device, name) : NULL;
+@@ -1104,6 +1101,9 @@ stereo_GetInstanceProcAddr(VkInstance instance, const char *name)
+    struct instance_data *data = find_instance(instance);
+    if (!data)
+       return NULL;
++   PFN_vkVoidFunction device_function = stereo_GetDeviceProcAddr(VK_NULL_HANDLE, name);
++   if (device_function)
++      return device_function;
+    if (!strcmp(name, "vkCreateDevice"))
+       return (PFN_vkVoidFunction)stereo_CreateDevice;
+    if (!strcmp(name, "vkGetDeviceProcAddr"))

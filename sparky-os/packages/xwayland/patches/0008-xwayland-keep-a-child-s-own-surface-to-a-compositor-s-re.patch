@@ -19,16 +19,12 @@ its parent's, as its own.
 
 Assisted-by: Claude Opus 5.5 via Claude Code
 ---
- hw/xwayland/xwayland-present.c | 19 +++++++++++
- hw/xwayland/xwayland-present.h |  1 +
- hw/xwayland/xwayland-window.c  | 58 ++++++++++++++++++++++++++--------
- 3 files changed, 65 insertions(+), 13 deletions(-)
 
 diff --git a/hw/xwayland/xwayland-present.c b/hw/xwayland/xwayland-present.c
-index 820c32f..cffaff9 100644
+index a1af3fc..fda7b6e 100644
 --- a/hw/xwayland/xwayland-present.c
 +++ b/hw/xwayland/xwayland-present.c
-@@ -843,6 +843,25 @@ xwl_present_check_flip(RRCrtcPtr crtc,
+@@ -845,6 +845,25 @@ xwl_present_check_flip(RRCrtcPtr crtc,
      return TRUE;
  }
  
@@ -55,21 +51,21 @@ index 820c32f..cffaff9 100644
   * 'window' is being reconfigured. Check to see if it is involved
   * in flipping and clean up as necessary.
 diff --git a/hw/xwayland/xwayland-present.h b/hw/xwayland/xwayland-present.h
-index 808e541..ebf9833 100644
+index 5272339..ffb7b23 100644
 --- a/hw/xwayland/xwayland-present.h
 +++ b/hw/xwayland/xwayland-present.h
-@@ -83,5 +83,6 @@ void xwl_present_cleanup(WindowPtr window);
- void xwl_present_unrealize_window(struct xwl_present_window *xwl_present_window);
- Bool xwl_present_maybe_redirect_window(WindowPtr window, PixmapPtr pixmap);
+@@ -84,5 +84,6 @@ void xwl_present_unrealize_window(struct xwl_present_window *xwl_present_window)
+ Bool xwl_present_maybe_redirect_window(WindowPtr window);
  Bool xwl_present_maybe_unredirect_window(WindowPtr window);
+ Bool xwl_present_window_redirected(WindowPtr window);
 +void xwl_present_stop_flips(WindowPtr window);
  
  #endif /* XWAYLAND_PRESENT_H */
 diff --git a/hw/xwayland/xwayland-window.c b/hw/xwayland/xwayland-window.c
-index 0f71505..e493a6d 100644
+index 9bea66f..38151af 100644
 --- a/hw/xwayland/xwayland-window.c
 +++ b/hw/xwayland/xwayland-window.c
-@@ -1458,6 +1458,28 @@ xwl_window_update_surface_window(struct xwl_window *xwl_window)
+@@ -1497,6 +1497,28 @@ xwl_window_update_surface_window(struct xwl_window *xwl_window)
      }
  }
  
@@ -98,7 +94,7 @@ index 0f71505..e493a6d 100644
  static struct xwl_window *
  ensure_surface_for_window(WindowPtr window)
  {
-@@ -1468,7 +1490,8 @@ ensure_surface_for_window(WindowPtr window)
+@@ -1507,7 +1529,8 @@ ensure_surface_for_window(WindowPtr window)
  
      xwl_window = xwl_window_from_window(window);
      if (xwl_window && (window->redirectDraw != RedirectDrawManual ||
@@ -108,7 +104,7 @@ index 0f71505..e493a6d 100644
          return xwl_window;
  
      xwl_screen = xwl_screen_get(screen);
-@@ -1786,9 +1809,7 @@ xwl_unrealize_window(WindowPtr window)
+@@ -1825,9 +1848,7 @@ xwl_unrealize_window(WindowPtr window)
  /* A child redirected by a client after it was mapped (a compositor showing
   * the stereo child windows a window declares) gets its own surface when its
   * pixmap changes, not in xwl_realize_window(): track its damage and post its
@@ -119,7 +115,7 @@ index 0f71505..e493a6d 100644
   */
  static Bool
  xwl_window_update_child_surface(ClientPtr client, void *closure)
-@@ -1805,13 +1826,9 @@ xwl_window_update_child_surface(ClientPtr client, void *closure)
+@@ -1844,13 +1865,9 @@ xwl_window_update_child_surface(ClientPtr client, void *closure)
          window->parent == window->drawable.pScreen->root)
          return TRUE;
  
@@ -135,7 +131,7 @@ index 0f71505..e493a6d 100644
  
      return TRUE;
  }
-@@ -1836,14 +1853,29 @@ xwl_window_set_window_pixmap(WindowPtr window,
+@@ -1875,14 +1892,29 @@ xwl_window_set_window_pixmap(WindowPtr window,
      if (!RegionNotEmpty(&window->winSize))
          return;
  
@@ -168,6 +164,3 @@ index 0f71505..e493a6d 100644
       */
      if (xwl_window->toplevel == window && window->parent &&
          window->parent != screen->root)
--- 
-2.53.0
-

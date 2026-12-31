@@ -1,0 +1,30 @@
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Subject: [PATCH] egl/wayland: a failed window surface releases its presentation wrapper
+
+dri2_wl_create_window_surface() wraps wp_presentation on the surface's
+event queue once the wl_surface wrapper exists. When a later step fails
+(the dma-buf feedback wrapper, its initialisation, the roundtrip, or the
+drawable), the error path destroyed the surface wrapper, the display
+wrapper and the queue, but not the presentation wrapper: it leaked, and
+libwayland warned that the queue "mesa egl surface queue" was destroyed
+while proxies were still attached.
+
+Release it with loader_wayland_presentation_destroy() on that path, as
+dri2_wl_destroy_surface() does for a surface that was made. The helper
+returns at once when no wrapper was made (no wp_presentation global).
+
+Forwarded: no
+Assisted-by: Claude Opus 5.5 <noreply@anthropic.com>
+---
+diff --git a/src/egl/drivers/dri2/platform_wayland.c b/src/egl/drivers/dri2/platform_wayland.c
+index 5495e1b..c1e6c03 100644
+--- a/src/egl/drivers/dri2/platform_wayland.c
++++ b/src/egl/drivers/dri2/platform_wayland.c
+@@ -1015,6 +1015,7 @@ cleanup_dmabuf_feedback:
+       dmabuf_feedback_fini(&dri2_surf->pending_dmabuf_feedback);
+    }
+ cleanup_surf_wrapper:
++   loader_wayland_presentation_destroy(&dri2_surf->wayland_presentation);
+    loader_wayland_surface_destroy(&dri2_surf->wayland_surface);
+ cleanup_dpy_wrapper:
+    wl_proxy_wrapper_destroy(dri2_surf->wl_dpy_wrapper);

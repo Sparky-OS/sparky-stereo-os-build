@@ -1,0 +1,68 @@
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Subject: [PATCH] radv, radeonsi: implicit layouts on GFX6-8
+
+With only the linear modifier listed on GFX6-8, everything that picks its
+layout from the list would become linear: a window's buffers, a desktop's
+scanout, a tiled image from another driver. Three conditions that Mesa 26.3
+opened for these chips are closed again, so that such images keep the
+implicit tiled layout and are shared with DRM_FORMAT_MOD_INVALID and the
+kernel's tiling metadata:
+
+ - radv's swapchains use modifiers only from GFX9 ("radv: Support DRM
+   format modifiers on GFX6-8", Timur Kristóf);
+ - radv lists the DRM modifier tiling for video images only from GFX9
+   ("radv/video: Allow DRM format modifiers for video images on GFX6-8",
+   David Rosca);
+ - radeonsi has the modifier entry points of a gallium screen only from
+   GFX9 ("radeonsi: Support DRM format modifiers on GFX6-8", Timur
+   Kristóf). Without them the linear video surfaces are still shared as
+   linear, by SI_RESOURCE_FLAG_LINEAR_MODIFIER.
+
+A fourth condition, the layout of an image imported without a modifier taken
+from the metadata of its buffer, is open again on every chip since Mesa
+26.3.3 and needs nothing here.
+
+Nothing changes for GFX9 and newer.
+
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.6
+---
+diff --git a/src/amd/vulkan/radv_video.c b/src/amd/vulkan/radv_video.c
+index f58d693..4630f45 100644
+--- a/src/amd/vulkan/radv_video.c
++++ b/src/amd/vulkan/radv_video.c
+@@ -1003,7 +1003,7 @@ radv_GetPhysicalDeviceVideoFormatPropertiesKHR(VkPhysicalDevice physicalDevice,
+    if ((src_dst || qp_map) && !dpb)
+       tiling[num_tiling++] = VK_IMAGE_TILING_LINEAR;
+ 
+-   if (src_dst || qp_map)
++   if ((src_dst || qp_map) && pdev->info.gfx_level >= GFX9)
+       tiling[num_tiling++] = VK_IMAGE_TILING_DRM_FORMAT_MODIFIER_EXT;
+ 
+    VkImageUsageFlags2KHR usage_flags = image_usage;
+diff --git a/src/amd/vulkan/radv_wsi.c b/src/amd/vulkan/radv_wsi.c
+index d862dad..6d9dcd4 100644
+--- a/src/amd/vulkan/radv_wsi.c
++++ b/src/amd/vulkan/radv_wsi.c
+@@ -101,7 +101,7 @@ radv_init_wsi(struct radv_physical_device *pdev)
+    if (result != VK_SUCCESS)
+       return result;
+ 
+-   pdev->wsi_device.supports_modifiers = true;
++   pdev->wsi_device.supports_modifiers = pdev->info.gfx_level >= GFX9;
+    pdev->wsi_device.set_memory_ownership = radv_wsi_set_memory_ownership;
+    pdev->wsi_device.get_blit_queue = radv_wsi_get_prime_blit_queue;
+ 
+diff --git a/src/gallium/drivers/radeonsi/si_texture.c b/src/gallium/drivers/radeonsi/si_texture.c
+index a3bedad..c39459f 100644
+--- a/src/gallium/drivers/radeonsi/si_texture.c
++++ b/src/gallium/drivers/radeonsi/si_texture.c
+@@ -2571,7 +2571,7 @@ void si_init_screen_texture_functions(struct si_screen *sscreen)
+     * which works around some applications using modifiers that are not
+     * allowed in combination with lack of error reporting in
+     * gbm_dri_surface_create */
+-   if (sscreen->info.kernel_has_modifiers) {
++   if (sscreen->info.gfx_level >= GFX9 && sscreen->info.kernel_has_modifiers) {
+       sscreen->b.resource_create_with_modifiers = si_texture_create_with_modifiers;
+       sscreen->b.query_dmabuf_modifiers = si_query_dmabuf_modifiers;
+       sscreen->b.is_dmabuf_modifier_supported = si_is_dmabuf_modifier_supported;

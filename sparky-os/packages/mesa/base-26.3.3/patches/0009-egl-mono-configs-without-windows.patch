@@ -1,0 +1,34 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Tue, 13 Oct 2026 12:44:42 -0300
+Subject: [PATCH] egl: keep mono configs on platforms without windows
+
+dri2_add_config() returned no config for any DRI config carrying the
+stereo attribute when the surface type had no window bit. Every DRI
+config carries that attribute, zero for the mono ones, so the platforms
+that add their configs for pbuffers only, surfaceless and device, were
+left with none: eglInitialize failed with EGL_NOT_INITIALIZED ("No DRI
+config supports native format ...") on every driver. Turn away only the
+stereo configs there: two views are a window surface's attribute
+(EGL_EXT_multiview_window adds EGL_MULTIVIEW_VIEW_COUNT_EXT to
+eglCreateWindowSurface alone), and a pbuffer has one.
+
+Fixes: a7d2372cef4 ("egl: add compositor-gated multiview window surfaces")
+Assisted-by: Claude Opus 5.5 via Claude Code
+---
+ src/egl/drivers/dri2/egl_dri2.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/egl/drivers/dri2/egl_dri2.c b/src/egl/drivers/dri2/egl_dri2.c
+index 6abdcc020f3..7d3740fce04 100644
+--- a/src/egl/drivers/dri2/egl_dri2.c
++++ b/src/egl/drivers/dri2/egl_dri2.c
+@@ -349,7 +349,7 @@ dri2_add_config(_EGLDisplay *disp, const struct dri_config *dri_config,
+ 
+       case __DRI_ATTRIB_STEREO:
+          stereo = value != 0;
+-         if (!(surface_type & EGL_WINDOW_BIT))
++         if (stereo && !(surface_type & EGL_WINDOW_BIT))
+             return NULL;
+          break;
+ 

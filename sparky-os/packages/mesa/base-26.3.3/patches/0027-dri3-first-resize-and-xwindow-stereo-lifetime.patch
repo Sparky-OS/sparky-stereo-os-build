@@ -1,0 +1,863 @@
+Description: dri3, glx: the first resize, and stereo children followed for as long as their window lives
+ The size of a DRI3 drawable is read again before a frame is validated, so
+ the first frame after a resize has the window's size. GLX lists a stereo
+ child window at the top-level window that holds it, and a thread with an X
+ connection of its own follows both through reparenting and destruction
+ (stereo_event_thread() in dri_common.c), without taking an event from the
+ program.
+ .
+ The thread ends before its code goes. libglvnd unloads libGLX_mesa while a
+ process ends, and when a program closes libGL, also with GLX displays still
+ open. The thread then came back from poll() into unmapped code and the
+ program ended on SIGSEGV whenever it lived on for the rest of the 100 ms
+ wait, which NVIDIA's driver needs to close more often than not. An atexit
+ handler joins the threads, as util_queue's does for its own; it runs at
+ dlclose() too. A forked child, which has no such thread, waits for none.
+ .
+ GLX waits for the thread within a bound: one second for each close of a
+ display, one for the exit, then it leaves the thread and says so. The
+ thread is told to stop without its lock, and it only tries the lock: a
+ program may call exit() in a signal handler that interrupted the lock's
+ holder. Its connection is shut down first, at the exit and in
+ XCloseDisplay(), because a reply never comes while the X server is grabbed.
+ It takes the signals util_queue's threads take and no other: SIGSYS, which
+ sandboxes use, and SIGSEGV, which Vulkan tracing layers use, stay open.
+ .
+ The lock of the list of threads is only tried too, for one second, in the
+ three places that take it: the start of a thread, the close of a display and
+ the exit. A child forked while another thread had it would wait for ever. A
+ thread cancelled in the close gives it back. The same signals are blocked
+ while it is held, also in the exit handler: a signal handler that closes a
+ display or calls exit() there would wait for its own thread.
+ .
+ What was given up is said, and as it was: that the list was in use, or that
+ a thread that was told to stop did not end. A stereo window whose thread
+ could not be started is told once for each display, with the reason; patch
+ 0057 shows that window flat and tells the other ways it is not followed.
+ .
+ Other waits at a program's end are not this thread's and stay. libglvnd takes
+ the X display's lock as it goes, which a signal handler that interrupted an
+ X call and calls exit() waits for itself. In a forked child the driver's
+ screen, inside XCloseDisplay(), and Mesa's util_queue at the exit wait for
+ threads only the parent has. And a signal that comes in the exit before
+ GLX's handler has run or after it can hang in the C library, on its lock of
+ the exit handlers, or in util_queue's handler, when its own handler calls
+ exit() or closes the display.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: no
+---
+diff --git a/src/gallium/frontends/dri/dri_drawable.c b/src/gallium/frontends/dri/dri_drawable.c
+index bb4220a..9c63dab 100644
+--- a/src/gallium/frontends/dri/dri_drawable.c
++++ b/src/gallium/frontends/dri/dri_drawable.c
+@@ -70,6 +70,8 @@ dri_drawable_update_info(struct dri_drawable *drawable)
+    case DRI_SCREEN_DRI3:
+    case DRI_SCREEN_KMS_SWRAST:
+       dri2_update_drawable_info(drawable);
++      if (drawable->update_drawable_info)
++         drawable->update_drawable_info(drawable);
+       break;
+    case DRI_SCREEN_SWRAST:
+       drisw_update_drawable_info(drawable);
+@@ -103,6 +105,11 @@ dri_st_framebuffer_validate(struct st_context *st,
+    for (i = 0; i < count; i++)
+       statt_mask |= (1 << statts[i]);
+ 
++   /* The loader's event stamp can change before its geometry/attachment stamp.
++    * Consume those events before deciding that the cached textures are valid.
++    */
++   dri_drawable_update_info(drawable);
++
+    /* record newly allocated textures */
+    new_mask = (statt_mask & ~drawable->texture_mask);
+ 
+diff --git a/src/gallium/frontends/dri/dri_drawable.h b/src/gallium/frontends/dri/dri_drawable.h
+index 2202182..2723d20 100644
+--- a/src/gallium/frontends/dri/dri_drawable.h
++++ b/src/gallium/frontends/dri/dri_drawable.h
+@@ -85,6 +85,13 @@ struct dri_drawable
+     */
+    void *loaderPrivate;
+ 
++   /**
++    * The DRI3 loader's own step before validation: it consumes pending
++    * Present events, so a size change is seen before the first resized
++    * buffer is chosen. Other screens leave it NULL.
++    */
++   void (*update_drawable_info)(struct dri_drawable *drawable);
++
+    /**
+     * Reference count for number of context's currently bound to this
+     * drawable.
+diff --git a/src/gallium/frontends/dri/loader_dri3_helper.c b/src/gallium/frontends/dri/loader_dri3_helper.c
+index b422830..314f065 100644
+--- a/src/gallium/frontends/dri/loader_dri3_helper.c
++++ b/src/gallium/frontends/dri/loader_dri3_helper.c
+@@ -42,6 +42,7 @@
+ #include "util/simple_mtx.h"
+ #include "drm-uapi/drm_fourcc.h"
+ #include "dri_screen.h"
++#include "dri_drawable.h"
+ #include "dri_util.h"
+ 
+ /**
+@@ -61,6 +62,15 @@ static struct loader_dri3_blit_context blit_context = {
+ static void
+ dri3_flush_present_events(struct loader_dri3_drawable *draw);
+ 
++static int
++dri3_update_drawable(struct loader_dri3_drawable *draw);
++
++static void
++dri3_update_drawable_info(struct dri_drawable *drawable)
++{
++   dri3_update_drawable(drawable->loaderPrivate);
++}
++
+ static struct loader_dri3_buffer *
+ dri3_find_back_alloc(struct loader_dri3_drawable *draw);
+ 
+@@ -370,11 +380,6 @@ loader_dri3_drawable_fini(struct loader_dri3_drawable *draw)
+ {
+    int i;
+ 
+-   driDestroyDrawable(draw->dri_drawable);
+-
+-   for (i = 0; i < ARRAY_SIZE(draw->buffers); i++)
+-      dri3_free_render_buffer(draw, i);
+-
+    if (draw->special_event) {
+       xcb_void_cookie_t cookie =
+          xcb_present_select_input_checked(draw->conn, draw->eid, draw->drawable,
+@@ -384,6 +389,11 @@ loader_dri3_drawable_fini(struct loader_dri3_drawable *draw)
+       xcb_unregister_for_special_event(draw->conn, draw->special_event);
+    }
+ 
++   /* XCB must release the stamp pointer before the frontend is destroyed. */
++   driDestroyDrawable(draw->dri_drawable);
++   for (i = 0; i < ARRAY_SIZE(draw->buffers); i++)
++      dri3_free_render_buffer(draw, i);
++
+    if (draw->region)
+       xcb_xfixes_destroy_region(draw->conn, draw->region);
+ 
+@@ -461,6 +471,10 @@ loader_dri3_drawable_init(xcb_connection_t *conn,
+    if (!draw->dri_drawable)
+       return 1;
+ 
++   /* Validation may poll Present before the first getBuffers call. */
++   draw->stamp = (uint32_t *)&draw->dri_drawable->base.stamp;
++   draw->dri_drawable->update_drawable_info = dri3_update_drawable_info;
++
+    cookie = xcb_get_geometry(draw->conn, draw->drawable);
+    reply = xcb_get_geometry_reply(draw->conn, cookie, &error);
+    if (reply == NULL || error != NULL) {
+@@ -2221,6 +2235,10 @@ loader_dri3_get_buffers(struct dri_drawable *driDrawable,
+    buffers->front = NULL;
+    buffers->back = NULL;
+ 
++   /* Register Present against the frontend stamp before creating its queue.
++    * XCB can then invalidate the state tracker when it receives ConfigureNotify.
++    */
++   draw->stamp = stamp;
+    if (!dri3_update_drawable(draw))
+       return false;
+ 
+diff --git a/src/glx/dri3_glx.c b/src/glx/dri3_glx.c
+index 30f45c8..3235a0e 100644
+--- a/src/glx/dri3_glx.c
++++ b/src/glx/dri3_glx.c
+@@ -221,7 +221,8 @@ glx_activate_stereo(struct dri3_drawable *pdraw)
+       glx_declare_stereo_version(pdraw->base.psc->dpy, pdraw->base.xDrawable, 4);
+       pdraw->base.dri_drawable->stereo_window_one_eye = true;
+    }
+-   glx_declare_stereo(pdraw->base.psc->dpy, pdraw->base.xDrawable);
++   if (!glx_x11_stereo_content_declared(pdraw->base.psc->dpy, pdraw->base.xDrawable))
++      glx_declare_stereo(pdraw->base.psc->dpy, pdraw->base.xDrawable);
+    glx_x11_declare_stereo_child(pdraw->base.psc->dpy, pdraw->base.xDrawable);
+    if (version < 3)
+       XResizeWindow(pdraw->base.psc->dpy, pdraw->base.xDrawable,
+diff --git a/src/glx/dri_common.c b/src/glx/dri_common.c
+index 4da3bd5..eb2f102 100644
+--- a/src/glx/dri_common.c
++++ b/src/glx/dri_common.c
+@@ -36,8 +36,13 @@
+ #if defined(GLX_DIRECT_RENDERING)
+ 
+ #include <unistd.h>
++#include <errno.h>
++#include <fcntl.h>
++#include <poll.h>
++#include <signal.h>
+ #include <dlfcn.h>
+ #include <stdarg.h>
++#include <sys/socket.h>
+ #include "glxclient.h"
+ #include "dri_common.h"
+ #include "loader.h"
+@@ -47,23 +52,80 @@
+ #include "pipe-loader/pipe_loader.h"
+ #include "x11/x11_display.h"
+ #include "util/bitscan.h"
++#include "util/os_time.h"
++#include "util/u_atomic.h"
+ 
+-/* The X11 window that holds @window: its ancestor whose parent is the root.
+- * Made with XCB requests whose errors come back with their replies, so a
+- * window that is already gone (a program that destroys its window before
+- * its GLX drawable) never reaches Xlib's error handler, which exits.
++/* Track the X windows on a private connection. Selecting StructureNotify here
++ * neither changes the application's event mask nor consumes its events.
++ * Drawable destruction must not destroy this state: Qt recreates drawables
++ * while the content window, declaration and compositor surface remain alive.
+  */
++struct glx_stereo_child {
++   xcb_window_t window, owner;
++   struct glx_stereo_child *next;
++};
++
++struct glx_stereo_watch {
++   xcb_window_t window;
++   bool used;
++   struct glx_stereo_watch *next;
++};
++
++struct glx_stereo_tracker {
++   xcb_connection_t *conn;
++   xcb_atom_t atom;
++   pthread_t thread;
++   pthread_mutex_t mutex;
++   int wake[2];
++   int stop;
++   pid_t pid; /* the process the thread runs in, 0 once it was joined */
++   struct glx_stereo_tracker *next;
++   struct glx_stereo_child *children;
++   struct glx_stereo_watch *watches;
++};
++
++static void
++stereo_watch(struct glx_stereo_tracker *tracker, xcb_window_t window)
++{
++   struct glx_stereo_watch *watch;
++   for (watch = tracker->watches; watch; watch = watch->next) {
++      if (watch->window == window) {
++         watch->used = true;
++         return;
++      }
++   }
++   watch = calloc(1, sizeof(*watch));
++   if (!watch)
++      return;
++   uint32_t mask = XCB_EVENT_MASK_STRUCTURE_NOTIFY;
++   xcb_generic_error_t *error = xcb_request_check(tracker->conn,
++      xcb_change_window_attributes_checked(tracker->conn, window,
++                                           XCB_CW_EVENT_MASK, &mask));
++   if (error) {
++      free(error);
++      free(watch);
++      return;
++   }
++   watch->window = window;
++   watch->used = true;
++   watch->next = tracker->watches;
++   tracker->watches = watch;
++}
++
+ static xcb_window_t
+-glx_x11_top_level_window(xcb_connection_t *conn, xcb_window_t window)
++stereo_window_owner(struct glx_stereo_tracker *tracker, xcb_window_t window)
+ {
+-   while (true) {
+-      xcb_query_tree_reply_t *tree =
+-         xcb_query_tree_reply(conn, xcb_query_tree(conn, window), NULL);
+-      if (!tree)
++   for (;;) {
++      stereo_watch(tracker, window);
++      xcb_query_tree_reply_t *tree = xcb_query_tree_reply(tracker->conn,
++         xcb_query_tree(tracker->conn, window), NULL);
++      if (!tree) {
++         for (struct glx_stereo_watch *watch = tracker->watches; watch; watch = watch->next)
++            if (watch->window == window)
++               watch->used = false;
+          return XCB_WINDOW_NONE;
+-
+-      const xcb_window_t parent = tree->parent;
+-      const xcb_window_t root = tree->root;
++      }
++      xcb_window_t parent = tree->parent, root = tree->root;
+       free(tree);
+       if (parent == root || parent == XCB_WINDOW_NONE)
+          return window;
+@@ -71,75 +133,450 @@ glx_x11_top_level_window(xcb_connection_t *conn, xcb_window_t window)
+    }
+ }
+ 
+-/* _KDE_NET_WM_STEREO_CONTENT_CHILDREN: WINDOW/32 on the X11 window that
+- * holds a child window with stereo content, the children it holds. A child
+- * stays listed while its X11 window lives, not only while its GLX drawable
+- * does: a native window's drawable is destroyed whenever no context is current
+- * on it (a program that draws several windows with one context, as Qt does,
+- * destroys and creates it every frame), and the compositor would take the
+- * child's own surface and give it back each time. Windows that are gone leave
+- * the list when a child is added.
++static void
++stereo_update_owner(struct glx_stereo_tracker *tracker, xcb_window_t owner,
++                    xcb_window_t child, bool add)
++{
++   if (!owner || owner == child)
++      return;
++   xcb_connection_t *conn = tracker->conn;
++   /* Serialize read/modify/write with other GLX clients sharing an owner. */
++   xcb_grab_server(conn);
++   xcb_get_property_reply_t *property = xcb_get_property_reply(conn,
++      xcb_get_property(conn, false, owner, tracker->atom, XCB_ATOM_WINDOW,
++                       0, UINT32_MAX / 4), NULL);
++   if (!property)
++      goto done;
++   if (property->type != XCB_NONE &&
++       (property->type != XCB_ATOM_WINDOW || property->format != 32))
++      goto free_property;
++   unsigned count = xcb_get_property_value_length(property) / 4;
++   xcb_window_t *old = xcb_get_property_value(property);
++   xcb_window_t *updated = malloc((count + 1) * sizeof(*updated));
++   if (!updated)
++      goto free_property;
++   unsigned n = 0;
++   bool found = false;
++   for (unsigned i = 0; i < count; i++) {
++      if (old[i] == child) {
++         if (!add || found)
++            continue;
++         found = true;
++      }
++      updated[n++] = old[i];
++   }
++   if (add && !found)
++      updated[n++] = child;
++   if (n != count || (n && memcmp(old, updated, n * sizeof(*updated))))
++      free(xcb_request_check(conn, xcb_change_property_checked(conn,
++         XCB_PROP_MODE_REPLACE, owner, tracker->atom, XCB_ATOM_WINDOW,
++         32, n, updated)));
++   free(updated);
++free_property:
++   free(property);
++done:
++   xcb_ungrab_server(conn);
++   xcb_flush(conn);
++}
++
++static void
++stereo_reconcile(struct glx_stereo_tracker *tracker)
++{
++   for (struct glx_stereo_watch *watch = tracker->watches; watch; watch = watch->next)
++      watch->used = false;
++   struct glx_stereo_child **link = &tracker->children;
++   while (*link) {
++      struct glx_stereo_child *child = *link;
++      xcb_window_t owner = stereo_window_owner(tracker, child->window);
++      if (owner != child->owner) {
++         stereo_update_owner(tracker, child->owner, child->window, false);
++         stereo_update_owner(tracker, owner, child->window, true);
++         child->owner = owner;
++      }
++      if (!owner) {
++         *link = child->next;
++         free(child);
++      } else {
++         link = &child->next;
++      }
++   }
++   struct glx_stereo_watch **watch_link = &tracker->watches;
++   while (*watch_link) {
++      struct glx_stereo_watch *watch = *watch_link;
++      if (!watch->used) {
++         uint32_t mask = 0;
++         free(xcb_request_check(tracker->conn,
++            xcb_change_window_attributes_checked(tracker->conn, watch->window,
++                                                 XCB_CW_EVENT_MASK, &mask)));
++         *watch_link = watch->next;
++         free(watch);
++      } else {
++         watch_link = &watch->next;
++      }
++   }
++}
++
++static bool
++stereo_drain_events(struct glx_stereo_tracker *tracker)
++{
++   bool changed = false;
++   xcb_generic_event_t *event;
++   while ((event = xcb_poll_for_event(tracker->conn))) {
++      unsigned type = event->response_type & 0x7f;
++      changed |= type == XCB_REPARENT_NOTIFY || type == XCB_DESTROY_NOTIFY;
++      if (type == XCB_DESTROY_NOTIFY) {
++         xcb_window_t window = ((xcb_destroy_notify_event_t *)event)->window;
++         struct glx_stereo_watch **watch_link = &tracker->watches;
++         while (*watch_link) {
++            struct glx_stereo_watch *watch = *watch_link;
++            if (watch->window == window) {
++               *watch_link = watch->next;
++               free(watch);
++               break;
++            }
++            watch_link = &watch->next;
++         }
++         struct glx_stereo_child **link = &tracker->children;
++         while (*link) {
++            struct glx_stereo_child *child = *link;
++            if (child->window == window) {
++               stereo_update_owner(tracker, child->owner, window, false);
++               *link = child->next;
++               free(child);
++               break;
++            }
++            link = &child->next;
++         }
++      }
++      free(event);
++   }
++   return changed;
++}
++
++static void *
++stereo_event_thread(void *data)
++{
++   struct glx_stereo_tracker *tracker = data;
++   struct pollfd fds[] = {{xcb_get_file_descriptor(tracker->conn), POLLIN, 0},
++                          {tracker->wake[0], POLLIN, 0}};
++   while (!p_atomic_read(&tracker->stop)) {
++      /* Never wait for the mutex: a program that calls exit() in a signal handler
++       * may have interrupted its holder, which then never releases it.
++       */
++      bool busy = pthread_mutex_trylock(&tracker->mutex) != 0;
++      if (!busy) {
++         bool error = xcb_connection_has_error(tracker->conn);
++         if (!error && stereo_drain_events(tracker))
++            stereo_reconcile(tracker);
++         pthread_mutex_unlock(&tracker->mutex);
++         if (error)
++            return NULL;
++      }
++      /* Replies on this connection can already have queued events in XCB.  While
++       * the mutex is held elsewhere its holder reads the connection.
++       */
++      if (poll(busy ? &fds[1] : fds, busy ? 1 : 2, busy ? 10 : 100) < 0 && errno != EINTR)
++         return NULL;
++      char bytes[64];
++      while (read(tracker->wake[0], bytes, sizeof(bytes)) > 0) {}
++   }
++   return NULL;
++}
++
++/* The trackers whose thread may run.  libglvnd unloads this library while the
++ * process ends, and when a program closes libGL, also with GLX displays still
++ * open; a thread that came back from poll() after that would run unmapped code.
++ * Like util_queue's, the threads are therefore joined by an atexit handler,
++ * which also runs when the library is closed.
++ */
++static pthread_mutex_t stereo_trackers_mutex = PTHREAD_MUTEX_INITIALIZER;
++static struct glx_stereo_tracker *stereo_trackers;
++static bool stereo_trackers_handler, stereo_trackers_ended;
++
++/* The end of a program waits this long for its threads, all of them together, and so
++ * does each close of a display for its own.  A start waits this long for the list.
++ */
++#define STEREO_TRACKERS_END_US 1000000
++
++/* A signal handler that calls exit() or closes a display must not interrupt a thread
++ * that holds stereo_trackers_mutex, and must not run on the observer: it would wait
++ * for itself.  The set is that of u_thread_create(), where SIGSYS is for sandboxes.
++ */
++static void
++stereo_block_signals(sigset_t *saved)
++{
++   sigset_t all;
++   sigfillset(&all);
++   sigdelset(&all, SIGSYS);
++   /* Vulkan tracing layers follow accesses to mapped device memory with SIGSEGV. */
++   sigdelset(&all, SIGSEGV);
++   pthread_sigmask(SIG_BLOCK, &all, saved);
++}
++
++/* Takes stereo_trackers_mutex, until the time end_us at the latest: it is held for
++ * ever in a child that was forked while another thread had it.  Every place that takes
++ * it does so here.
++ */
++static bool
++stereo_trackers_lock(int64_t end_us)
++{
++   while (pthread_mutex_trylock(&stereo_trackers_mutex)) {
++      if (os_time_get() >= end_us)
++         return false;
++      os_time_sleep(500);
++   }
++   return true;
++}
++
++static void
++stereo_trackers_unlock(void *unused)
++{
++   pthread_mutex_unlock(&stereo_trackers_mutex);
++}
++
++/* Ends the thread and joins it, until the time end_us at the latest.  Nothing here
++ * takes the tracker's mutex: the caller may be a signal handler that interrupted its
++ * holder.  Returns whether the thread is gone; the tracker is in use while it is not.
+  */
++static bool
++stereo_tracker_join(struct glx_stereo_tracker *tracker, int64_t end_us)
++{
++   /* A forked child has the tracker but not its thread. */
++   if (tracker->pid != getpid())
++      return true;
++   p_atomic_set(&tracker->stop, 1);
++   /* The thread may wait for a reply that does not come while another client, or
++    * this process, holds the X server grabbed: end its connection first.
++    */
++   shutdown(xcb_get_file_descriptor(tracker->conn), SHUT_RDWR);
++   char wake = 0;
++   if (write(tracker->wake[1], &wake, 1) < 0 && errno != EAGAIN)
++      glx_message(_LOADER_WARNING, "Failed to stop stereo window observer\n");
++   while (pthread_tryjoin_np(tracker->thread, NULL) == EBUSY) {
++      if (os_time_get() >= end_us)
++         return false;
++      os_time_sleep(500);
++   }
++   tracker->pid = 0;
++   return true;
++}
++
++static void
++stereo_trackers_atexit(void)
++{
++   const int64_t end_us = os_time_get() + STEREO_TRACKERS_END_US;
++   sigset_t saved;
++   stereo_block_signals(&saved);
++   bool locked = stereo_trackers_lock(end_us), ended = true;
++   if (locked) {
++      stereo_trackers_ended = true;
++      for (struct glx_stereo_tracker *tracker = stereo_trackers; tracker; tracker = tracker->next)
++         ended &= stereo_tracker_join(tracker, end_us);
++      stereo_trackers_unlock(NULL);
++   }
++   pthread_sigmask(SIG_SETMASK, &saved, NULL);
++   if (!locked)
++      glx_message(_LOADER_WARNING,
++                  "The list of stereo window observers was in use for %d ms; the program ends without it\n",
++                  STEREO_TRACKERS_END_US / 1000);
++   else if (!ended)
++      glx_message(_LOADER_WARNING,
++                  "The stereo window observer did not end in %d ms; the program ends without it\n",
++                  STEREO_TRACKERS_END_US / 1000);
++}
++
++/* Returns NULL when the thread runs, else what kept it from starting. */
++static const char *
++stereo_tracker_start(struct glx_stereo_tracker *tracker)
++{
++   const char *failed = NULL;
++   sigset_t saved;
++   stereo_block_signals(&saved);
++   if (stereo_trackers_lock(os_time_get() + STEREO_TRACKERS_END_US)) {
++      if (!stereo_trackers_handler)
++         stereo_trackers_handler = !atexit(stereo_trackers_atexit);
++      if (stereo_trackers_ended) {
++         failed = "the program is ending";
++      } else if (!stereo_trackers_handler) {
++         failed = "no exit handler could be added";
++      } else if (pthread_create(&tracker->thread, NULL, stereo_event_thread, tracker)) {
++         failed = "no thread could be started";
++      } else {
++         tracker->pid = getpid();
++         tracker->next = stereo_trackers;
++         stereo_trackers = tracker;
++      }
++      stereo_trackers_unlock(NULL);
++   } else {
++      failed = "the list of observers was in use";
++   }
++   pthread_sigmask(SIG_SETMASK, &saved, NULL);
++   return failed;
++}
++
++static struct glx_stereo_tracker *
++stereo_tracker_create(Display *dpy, const char **failed)
++{
++   struct glx_stereo_tracker *tracker = calloc(1, sizeof(*tracker));
++   if (!tracker) {
++      *failed = "no memory";
++      return NULL;
++   }
++   tracker->conn = xcb_connect(DisplayString(dpy), NULL);
++   *failed = "no second connection to the X server";
++   if (xcb_connection_has_error(tracker->conn))
++      goto fail;
++   const char name[] = "_KDE_NET_WM_STEREO_CONTENT_CHILDREN";
++   xcb_intern_atom_reply_t *reply = xcb_intern_atom_reply(tracker->conn,
++      xcb_intern_atom(tracker->conn, false, sizeof(name) - 1, name), NULL);
++   *failed = "no atom from the X server";
++   if (!reply)
++      goto fail;
++   tracker->atom = reply->atom;
++   free(reply);
++   *failed = "no pipe could be made";
++   if (pipe2(tracker->wake, O_CLOEXEC | O_NONBLOCK))
++      goto fail;
++   *failed = "no mutex could be made";
++   if (pthread_mutex_init(&tracker->mutex, NULL))
++      goto close_pipe;
++   *failed = stereo_tracker_start(tracker);
++   if (*failed) {
++      pthread_mutex_destroy(&tracker->mutex);
++      goto close_pipe;
++   }
++   return tracker;
++close_pipe:
++   close(tracker->wake[0]);
++   close(tracker->wake[1]);
++fail:
++   xcb_disconnect(tracker->conn);
++   free(tracker);
++   return NULL;
++}
++
+ void
+ glx_x11_declare_stereo_child(Display *dpy, Window window)
+ {
+-   static const char name[] = "_KDE_NET_WM_STEREO_CONTENT_CHILDREN";
+-   xcb_connection_t *conn = XGetXCBConnection(dpy);
+-   const xcb_window_t top = glx_x11_top_level_window(conn, window);
+-   if (top == XCB_WINDOW_NONE || top == window)
++   struct glx_display *display = __glXInitialize(dpy);
++   if (!display)
+       return;
+-
+-   xcb_intern_atom_reply_t *atom_reply =
+-      xcb_intern_atom_reply(conn, xcb_intern_atom(conn, false, strlen(name), name),
+-                            NULL);
+-   if (!atom_reply)
++   /* Complete the application's window creation before observing it through
++    * another connection. No application events are removed by XSync(False).
++    */
++   XSync(dpy, False);
++   __glXLock();
++   const char *failed = NULL;
++   if (!display->stereo_tracker)
++      display->stereo_tracker = stereo_tracker_create(dpy, &failed);
++   struct glx_stereo_tracker *tracker = display->stereo_tracker;
++   const bool say = !tracker && !display->stereo_tracker_failed;
++   if (say)
++      display->stereo_tracker_failed = true;
++   __glXUnlock();
++   if (say)
++      glx_message(_LOADER_WARNING,
++                  "The stereo window observer did not start: %s; stereo window 0x%lx is not followed to the window that holds it\n",
++                  failed, (unsigned long) window);
++   if (!tracker)
+       return;
+-   const xcb_atom_t atom = atom_reply->atom;
+-   free(atom_reply);
++   pthread_mutex_lock(&tracker->mutex);
++   /* Order old DestroyNotify events before a possibly reused XID. */
++   free(xcb_get_input_focus_reply(tracker->conn,
++      xcb_get_input_focus(tracker->conn), NULL));
++   stereo_drain_events(tracker);
++   struct glx_stereo_child *child;
++   for (child = tracker->children; child; child = child->next)
++      if (child->window == window)
++         break;
++   if (!child) {
++      child = calloc(1, sizeof(*child));
++      if (child) {
++         child->window = window;
++         child->next = tracker->children;
++         tracker->children = child;
++      }
++   }
++   stereo_reconcile(tracker);
++   pthread_mutex_unlock(&tracker->mutex);
++   char wake = 0;
++   if (write(tracker->wake[1], &wake, 1) < 0 && errno != EAGAIN)
++      glx_message(_LOADER_WARNING, "Failed to wake stereo window observer\n");
++}
+ 
+-   xcb_get_property_reply_t *property =
+-      xcb_get_property_reply(conn,
+-                             xcb_get_property(conn, false, top, atom,
+-                                              XCB_ATOM_WINDOW, 0, UINT32_MAX / 4),
+-                             NULL);
+-   if (!property)
++void
++glx_x11_destroy_stereo_tracker(struct glx_display *display)
++{
++   struct glx_stereo_tracker *tracker = display->stereo_tracker;
++   if (!tracker)
+       return;
+-   if (property->type != XCB_NONE &&
+-       (property->type != XCB_ATOM_WINDOW || property->format != 32)) {
+-      free(property);
++   const int64_t end_us = os_time_get() + STEREO_TRACKERS_END_US;
++   sigset_t saved;
++   stereo_block_signals(&saved);
++   bool locked = stereo_trackers_lock(end_us);
++   bool ended = false;
++   if (locked) {
++      /* The join can be a thread's last act: a cancelled thread gives the lock back. */
++      pthread_cleanup_push(stereo_trackers_unlock, NULL);
++      /* The exit has waited already where it could not end the thread. */
++      ended = stereo_tracker_join(tracker, stereo_trackers_ended ? 0 : end_us);
++      if (ended) {
++         struct glx_stereo_tracker **entry = &stereo_trackers;
++         while (*entry && *entry != tracker)
++            entry = &(*entry)->next;
++         if (*entry)
++            *entry = tracker->next;
++      }
++      pthread_cleanup_pop(1);
++   }
++   pthread_sigmask(SIG_SETMASK, &saved, NULL);
++   display->stereo_tracker = NULL;
++   if (!ended) {
++      /* The thread may still use the tracker, which stays on the list for the exit. */
++      glx_message(_LOADER_WARNING,
++                  locked ? "The stereo window observer did not end in %d ms\n" :
++                  "The list of stereo window observers was in use for %d ms; the display is closed without it\n",
++                  STEREO_TRACKERS_END_US / 1000);
+       return;
+    }
+-
+-   const xcb_window_t *children = xcb_get_property_value(property);
+-   const unsigned count = property->type == XCB_NONE ? 0 :
+-                          xcb_get_property_value_length(property) / 4;
+-   for (unsigned i = 0; i < count; i++) {
+-      if (children[i] == window) {
+-         free(property);
+-         return;
+-      }
++   /* Closing a GLX display is not permission to undeclare a live X window. */
++   xcb_disconnect(tracker->conn);
++   close(tracker->wake[0]);
++   close(tracker->wake[1]);
++   while (tracker->children) {
++      struct glx_stereo_child *child = tracker->children;
++      tracker->children = child->next;
++      free(child);
+    }
+-
+-   xcb_window_t *updated = malloc((count + 1) * sizeof(*updated));
+-   if (updated) {
+-      unsigned updated_count = 0;
+-      for (unsigned i = 0; i < count; i++) {
+-         xcb_get_window_attributes_reply_t *attributes =
+-            xcb_get_window_attributes_reply(conn,
+-                                            xcb_get_window_attributes(conn, children[i]),
+-                                            NULL);
+-         if (attributes)
+-            updated[updated_count++] = children[i];
+-         free(attributes);
+-      }
+-      updated[updated_count++] = window;
+-      free(xcb_request_check(conn,
+-                             xcb_change_property_checked(conn, XCB_PROP_MODE_REPLACE,
+-                                                         top, atom, XCB_ATOM_WINDOW,
+-                                                         32, updated_count, updated)));
+-      free(updated);
++   while (tracker->watches) {
++      struct glx_stereo_watch *watch = tracker->watches;
++      tracker->watches = watch->next;
++      free(watch);
+    }
++   pthread_mutex_destroy(&tracker->mutex);
++   free(tracker);
++}
++
++bool
++glx_x11_stereo_content_declared(Display *dpy, Window window)
++{
++   xcb_connection_t *conn = XGetXCBConnection(dpy);
++   const char name[] = "_KDE_NET_WM_STEREO_CONTENT";
++   xcb_intern_atom_reply_t *atom = xcb_intern_atom_reply(conn,
++      xcb_intern_atom(conn, true, sizeof(name) - 1, name), NULL);
++   if (!atom)
++      return false;
++   xcb_atom_t id = atom->atom;
++   free(atom);
++   if (!id)
++      return false;
++   xcb_get_property_reply_t *property = xcb_get_property_reply(conn,
++      xcb_get_property(conn, false, window, id, XCB_ATOM_CARDINAL, 0, 1), NULL);
++   bool declared = property && property->type == XCB_ATOM_CARDINAL &&
++      property->format == 32 && xcb_get_property_value_length(property) == 4 &&
++      *(uint32_t *)xcb_get_property_value(property) == 3;
+    free(property);
++   return declared;
+ }
+ 
+ #define __ATTRIB(attrib, field) \
+diff --git a/src/glx/dri_common.h b/src/glx/dri_common.h
+index 2077634..3862503 100644
+--- a/src/glx/dri_common.h
++++ b/src/glx/dri_common.h
+@@ -113,6 +113,10 @@ dri_bind_tex_image(__GLXDRIdrawable *base, int buffer, const int *attrib_list);
+ bool
+ dri_screen_init(struct glx_screen *psc, struct glx_display *priv, int screen, int fd, const struct dri_loader_funcs *loader_funcs, bool driver_name_is_inferred);
+ 
++bool
++glx_x11_stereo_content_declared(Display *dpy, Window window);
++void
++glx_x11_destroy_stereo_tracker(struct glx_display *display);
+ void
+ glx_x11_declare_stereo_child(Display *dpy, Window window);
+ #endif /* GLX_DIRECT_RENDERING */
+diff --git a/src/glx/glxclient.h b/src/glx/glxclient.h
+index c99d3f6..2ef35b7 100644
+--- a/src/glx/glxclient.h
++++ b/src/glx/glxclient.h
+@@ -621,6 +621,8 @@ struct glx_display
+    __glxHashTable *glXDrawHash;
+ 
+ #if defined(GLX_DIRECT_RENDERING)
++   struct glx_stereo_tracker *stereo_tracker;
++   bool stereo_tracker_failed; /* and that was said */
+    __glxHashTable *drawHash;
+ 
+    /**
+diff --git a/src/glx/glxext.c b/src/glx/glxext.c
+index 5a9c1dd..7dcd747 100644
+--- a/src/glx/glxext.c
++++ b/src/glx/glxext.c
+@@ -330,6 +330,7 @@ glx_display_free(struct glx_display *priv)
+ 
+    /* Needs to be done before free screen. */
+ #if defined(GLX_DIRECT_RENDERING)
++   glx_x11_destroy_stereo_tracker(priv);
+    _mesa_set_destroy(priv->zombieGLXDrawable, free_zombie_glx_drawable);
+ #endif
+ 
+diff --git a/src/mesa/state_tracker/st_util.h b/src/mesa/state_tracker/st_util.h
+index 9958ea8..1412afa 100644
+--- a/src/mesa/state_tracker/st_util.h
++++ b/src/mesa/state_tracker/st_util.h
+@@ -36,6 +36,7 @@
+ 
+ 
+ #include "state_tracker/st_context.h"
++#include "state_tracker/st_manager.h"
+ #include "main/context.h"
+ 
+ 
+@@ -120,6 +121,13 @@ st_validate_state(struct st_context *st, const st_state_bitset pipeline_state_ma
+ {
+    struct gl_context *ctx = st->ctx;
+ 
++   /* Loader events can change a drawable stamp without a GL state change.
++    * Validate it before filtering dirty atoms, otherwise framebuffer state
++    * can remain clean while rendering still targets the previous allocation.
++    */
++   if (BITSET_TEST(pipeline_state_mask, ST_NEW_FB_STATE))
++      st_manager_validate_framebuffers(st);
++
+    /* Inactive states are shader states not used by shaders at the moment. */
+    st_state_bitset dirty;
+    BITSET_COPY(dirty, pipeline_state_mask);

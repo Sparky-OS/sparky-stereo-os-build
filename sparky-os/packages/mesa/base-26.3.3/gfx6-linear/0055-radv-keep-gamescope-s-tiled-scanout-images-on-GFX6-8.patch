@@ -1,0 +1,29 @@
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Subject: [PATCH] radv: keep gamescope's tiled scanout images on GFX6-8
+
+gamescope creates its scanout images with the first modifier the
+display and VK_EXT_image_drm_format_modifier have in common, and falls
+back to implicit tiled images without the extension. With only the
+linear modifier listed on GFX6-8, hide the extension for gamescope.
+
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.5
+---
+diff --git a/src/amd/vulkan/00-radv-defaults.conf b/src/amd/vulkan/00-radv-defaults.conf
+index 7a238db..b27f548 100644
+--- a/src/amd/vulkan/00-radv-defaults.conf
++++ b/src/amd/vulkan/00-radv-defaults.conf
+@@ -228,6 +228,13 @@ Application bugs worked around in this file:
+             <option name="radv_force_exact_glsl_fma" value="true" />
+         </application>
+ 
++        <application name="gamescope" application_name_match="^gamescope$">
++            <!-- gamescope picks the scanout modifier from this extension, and
++                 with only the linear one on GFX6-8 it would scan out linear
++                 images instead of tiled ones. -->
++            <option name="radv_disable_drm_format_modifier_gfx6_8" value="true" />
++        </application>
++
+         <application name="Crimson Desert" application_name_match="CrimsonDesert.exe">
+             <!-- Using 64 byte descriptors lets vkd3d-proton work around
+                  descriptor type mismatches.
