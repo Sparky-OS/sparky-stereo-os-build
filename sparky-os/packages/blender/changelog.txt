@@ -12,3 +12,9 @@ blender (5.2.3+dfsg-1+stereo3d1) unstable; urgency=medium
   * Blender 5.2 has no Hausa, Khmer and Nepali catalogue any more (upstream
     took out languages with next to nothing translated) and gains Norwegian
     Bokmål.
+  * blender depends on python3-cattr and python3-requests, which its scripts
+    import: without them its extensions add-on (Preferences, Get Extensions)
+    did not load. From Viktor Pashaiev's merge request 33 to Debian's
+    packaging, https://bugs.debian.org/1151174.
+  * blender depends on python3-numpy, which its FBX and glTF importers and
+    exporters need. From Antoine Lassagne's change in Debian's 5.3.1+dfsg-1.
