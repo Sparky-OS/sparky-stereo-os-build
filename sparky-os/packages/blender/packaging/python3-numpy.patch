@@ -1,0 +1,20 @@
+Description: the package blender depends on python3-numpy
+ Blender's FBX and glTF importers and exporters, on by default, import numpy
+ where nothing catches its absence.
+ This is the last hunk of Debian's commit "d/control: enable Alembic, Draco,
+ NanoVDB and Rubber Band"; its other hunks belong to 5.3.1.
+Author: Antoine Lassagne
+Origin: vendor, https://salsa.debian.org/multimedia-team/blender/-/commit/6d0e75d785af9068468cc15f6bc655ce86ecdf52
+Applied-Upstream: Debian 5.3.1+dfsg-1
+---
+diff --git a/debian/control b/debian/control
+--- a/debian/control
++++ b/debian/control
+@@ -88,6 +92,7 @@ Package: blender
+ Architecture: any
+ Depends: blender-data (= ${source:Version}),
+          fonts-dejavu,
++         python3-numpy,
+          ${misc:Depends},
+          ${python3:Depends},
+          ${shlibs:Depends}
