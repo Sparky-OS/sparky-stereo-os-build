@@ -125,9 +125,9 @@ Measured in a session with a window (Stereo KWin in a container) on the publishe
 Only a headless browser needs it: without a window the graphics probe does not run, the WebGPU feature is blocklisted with `FEATURE_FAILURE_GLXTEST_FAILED` and `requestAdapter()` resolves `null`.
 `changelog23.top` is the entry.
 
-## Browser +stereo3d29
+## Browser +stereo3d30
 
-`browser/0041` to `0090` are the engine's commits, one patch each (WebXR on the flat stereo display), `0091` and `0092` the strings of the session's bar in the nine languages, `0093` the engine commit and the version; `changelog24m1.top` to `changelog29.top` are the entries since the published +stereo3d23.
+`browser/0041` to `0096` are the engine's commits, one patch each (WebXR on the flat stereo display), `0097` and `0098` the strings of the session's bar in the nine languages, `0099` the engine commit and the version; `changelog24m1.top` to `changelog30.top` are the entries since the published +stereo3d23.
 How far apart the two eye cameras of a real 3D scene stand is libstereo-policy's own number, by the kind of display: a program asks `stereo_policy_scene_eye_distance()` and holds no value.
 `check-eye-distance.py LAYER PATCH...` reads the values from the layer's library or source and fails when an added, a context or a removed line of a patch, or its description, holds one, in millimetres, centimetres, metres or inches, halved, signed, hexadecimal or without the zero before the point, or says one kind of display's distance as a part or a multiple of another's; the build runs it first, on every patch and changelog entry of the series.
 A search for the number with its unit misses `constexpr double kName = N;`, and a net diff misses a number that one patch adds and a later one removes, so it looks at every line of every patch. `test-check-eye-distance.py LAYER` plants each form in each place, a line per value, and twelve look-alikes.

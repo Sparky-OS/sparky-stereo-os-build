@@ -1,0 +1,25 @@
+sparky-stereo-browser (@DEBVERSION@) UNRELEASED; urgency=medium
+
+  * +stereo3d29, below, was built and never published.
+  * An updated browser in a session that still runs the desktop from before the
+    update says so over a flat scene, and that the updated desktop starts at the
+    next login, in ten languages. It said that the desktop does not tell the
+    kind of 3D screen, which named nothing to do.
+  * Each thing a scene waits for keeps its own count. With no depth limits from
+    the desktop and no depth from the page the two waits took turns for ever,
+    under a sentence about the desktop.
+  * The wait for the browser's main process ends like the others, after 300 of
+    the scene's frames and at least two seconds; then the bar says that the
+    browser could not find the viewing distance out.
+  * A page that puts its picture on another canvas starts clean there: no wait
+    given up before, no screen plane and no depth of the canvas before, also
+    when the page comes back to its first canvas.
+  * When such a canvas is refused full screen the 3D session ends and the web
+    console says why; the old picture stayed on the screen.
+  * Such a canvas may stand in a frame of the page: full screen stays, the
+    keys, drags and the wheel move the view there, and Exit 3D ends the session.
+  * The two sentences about the edition's stereo library name the edition's in
+    Japanese, Korean and both Chinese; they said the system's.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  @DATE@
+

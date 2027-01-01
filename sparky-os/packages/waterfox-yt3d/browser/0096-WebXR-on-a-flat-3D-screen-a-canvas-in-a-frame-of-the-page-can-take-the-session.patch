@@ -1,0 +1,198 @@
+Description: WebXR on a flat 3D screen: a canvas in a frame of the page can take the session
+ A session whose page moved its layer to a canvas in a frame ended: the full
+ screen of the document before was left, and with it the one the new canvas had
+ just been given. Documents of one page share its full screen, so it stays. The
+ keys, drags and wheel over such a canvas reach the frame's window, where the
+ session listens too; the bar's Exit, which stands in the frame's document,
+ finds the session of the page around it; and on the way back the frame is taken
+ out of the full screen first, for a document whose frame is full screen is
+ refused it for a canvas of its own.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.6
+---
+--- a/dom/base/Navigator.h
++++ b/dom/base/Navigator.h
+@@ -199,6 +199,8 @@ class Navigator final : public nsISupports, public nsWrapperCache {
+   bool IsWebVRContentPresenting() const;
+   void RequestVRPresentation(VRDisplay& aDisplay);
+   XRSystem* GetXr(ErrorResult& aRv);
++  // The page's XRSystem when it has asked for one.
++  XRSystem* GetExistingXr() const { return mXRSystem; }
+   already_AddRefed<Promise> RequestMIDIAccess(const MIDIOptions& aOptions,
+                                               ErrorResult& aRv);
+ 
+--- a/dom/vr/XRSession.cpp
++++ b/dom/vr/XRSession.cpp
+@@ -559,6 +559,42 @@ bool XRSession::IsFlat() const {
+                                gfx::kVRFlatDisplayEightCC;
+ }
+ 
++bool XRSession::ShowsFlatIn(const Document* aDoc) const {
++  return mFlatCanvas && mFlatCanvas->OwnerDoc() == aDoc;
++}
++
++// Whether two documents of one page share its full screen: a canvas in a frame
++// goes over a canvas of the page around it, and the other way.
++static bool SharesFullscreen(Document* aBefore, Document* aNow) {
++  return aBefore == aNow ||
++         nsContentUtils::GetInProcessSubtreeRootDocument(aBefore) ==
++             nsContentUtils::GetInProcessSubtreeRootDocument(aNow);
++}
++
++// A document whose frame is full screen is refused full screen for a canvas of
++// its own (Document's "SubDocFullScreen"): a session that goes from a canvas in
++// a frame back to one of the page around it takes the frame's out of the full
++// screen first. Never the page's last one: that would leave full screen wholly
++// and end the session.
++static void TakeFrameOutOfFullscreen(Document* aFrame, Document* aAround) {
++  bool inside = false;
++  for (Document* doc = aFrame->GetInProcessParentDocument(); doc && !inside;
++       doc = doc->GetInProcessParentDocument()) {
++    inside = doc == aAround;
++  }
++  if (!inside) {
++    return;
++  }
++  const RefPtr<Document> frame = aFrame;
++  for (size_t left = frame->CountFullscreenElements();
++       left > 0 && frame->GetUnretargetedFullscreenElement() &&
++       aAround->CountFullscreenElements() > 1;
++       left--) {
++    IgnoredErrorResult rv;
++    RefPtr<Promise> promise = frame->ExitFullscreen(rv);
++  }
++}
++
+ // An immersive session has exclusive access to the device's display
+ // (WebXR section 3.3): on the flat stereo display that is the whole screen,
+ // so the session's canvas, which shows its frames, goes full screen.
+@@ -574,8 +610,15 @@ void XRSession::StartFlatPresentation(HTMLCanvasElement* aCanvas) {
+   // leaving full screen, or taking a canvas out that is still in its stack,
+   // would end the session. What was put in is taken out at the session's end.
+   const bool changes = mFlatCanvas;
+-  StopFlatPresentation(mFlatCanvas &&
+-                       mFlatCanvas->OwnerDoc() == aCanvas->OwnerDoc());
++  const RefPtr<Document> before =
++      mFlatCanvas ? mFlatCanvas->OwnerDoc() : nullptr;
++  const bool stays =
++      before && aCanvas->IsInComposedDoc() &&
++      SharesFullscreen(before, aCanvas->OwnerDoc());
++  StopFlatPresentation(stays || (before && before == aCanvas->OwnerDoc()));
++  if (stays && before != aCanvas->OwnerDoc()) {
++    TakeFrameOutOfFullscreen(before, aCanvas->OwnerDoc());
++  }
+   mFlatCanvas = aCanvas;
+   mFlatFullscreen = false;
+   IgnoredErrorResult rv;
+@@ -627,6 +670,14 @@ void XRSession::StartFlatPresentation(HTMLCanvasElement* aCanvas) {
+     for (const auto& type : kFlatInputEvents) {
+       win->AddEventListener(type, mFlatInput, true);
+     }
++    nsPIDOMWindowInner* frame = aCanvas->OwnerDoc()->GetInnerWindow();
++    if (frame && nsGlobalWindowInner::Cast(frame) != win) {
++      for (const auto& type : kFlatInputEvents) {
++        nsGlobalWindowInner::Cast(frame)->AddEventListener(type, mFlatInput,
++                                                           true);
++      }
++      mFlatInputFrame = do_GetWeakReference(frame);
++    }
+     // The window becomes a reader of gamepads in StepFlatGamepad, only
+     // while it has the person's attention.
+   }
+@@ -684,6 +735,13 @@ void XRSession::StopFlatPresentation(const bool aStaysFullscreen) {
+         win->RemoveEventListener(type, mFlatInput, true);
+       }
+     }
++    if (nsCOMPtr<nsPIDOMWindowInner> frame = do_QueryReferent(mFlatInputFrame)) {
++      for (const auto& type : kFlatInputEvents) {
++        nsGlobalWindowInner::Cast(frame)->RemoveEventListener(type, mFlatInput,
++                                                              true);
++      }
++    }
++    mFlatInputFrame = nullptr;
+     static_cast<FlatInputListener*>(mFlatInput.get())->Disconnect();
+     mFlatInput = nullptr;
+   }
+--- a/dom/vr/XRSession.h
++++ b/dom/vr/XRSession.h
+@@ -25,6 +25,7 @@ class VRDisplayPresentation;
+ }  // namespace gfx
+ namespace dom {
+ 
++class Document;
+ class Event;
+ class HTMLCanvasElement;
+ class XRSystem;
+@@ -125,6 +126,8 @@ class XRSession final : public DOMEventTargetHelper, public nsARefreshObserver {
+     bool mReady = true;
+   };
+   bool IsFlat() const;
++  // The canvas an immersive session shows full screen is in this document.
++  bool ShowsFlatIn(const Document* aDoc) const;
+   bool IsInlineStereo() const { return mInlineStereo; }
+   void SetInlineStereo(bool aInlineStereo);
+   // An inline-stereo session on the flat display that was granted local or
+@@ -244,6 +247,10 @@ class XRSession final : public DOMEventTargetHelper, public nsARefreshObserver {
+   // the last was refused.
+   nsTArray<nsWeakPtr> mFlatCanvasesShown;
+   RefPtr<nsIDOMEventListener> mFlatInput;
++  // The window of the canvas's document where that is another than the
++  // session's (a canvas in a frame): the person's keys, drags and wheel over
++  // the full screen canvas reach that one.
++  nsWeakPtr mFlatInputFrame;
+   // An inline session's input (TakesInlineFlatInput): the listener, in the
+   // system group after the page's own, whether the session takes the keys,
+   // the wheel and the gamepad now, and a drag on its canvas.
+--- a/dom/vr/XRSystem.cpp
++++ b/dom/vr/XRSystem.cpp
+@@ -11,13 +11,16 @@
+ #include "mozilla/StaticPrefs_dom.h"
+ #include "mozilla/gfx/gfxVars.h"
+ #include "mozilla/dom/BindingCallContext.h"
++#include "mozilla/dom/BrowsingContext.h"
+ #include "mozilla/dom/Document.h"
+ #include "mozilla/dom/FeaturePolicyUtils.h"
++#include "mozilla/dom/Navigator.h"
+ #include "mozilla/dom/PermissionMessageUtils.h"
+ #include "mozilla/dom/Promise.h"
+ #include "mozilla/dom/XRPermissionRequest.h"
+ #include "mozilla/dom/XRSession.h"
+ #include "nsGlobalWindowInner.h"
++#include "nsPIDOMWindowInlines.h"
+ #include "nsThreadUtils.h"
+ 
+ namespace mozilla::dom {
+@@ -93,6 +96,31 @@ void XRSystem::Shutdown() {
+ void XRSystem::ExitFlatSession() {
+   if (RefPtr<XRSession> session = mActiveImmersiveSession) {
+     session->ExitPresent();
++    return;
++  }
++  // The bar stands in the document of the canvas the session shows, which may
++  // be another one of the page than the session's own: a canvas in a frame.
++  nsPIDOMWindowInner* window = GetOwnerWindow();
++  const Document* doc = window ? window->GetExtantDoc() : nullptr;
++  BrowsingContext* context = window ? window->GetBrowsingContext() : nullptr;
++  if (!doc || !context) {
++    return;
++  }
++  RefPtr<XRSession> shows;
++  context->Top()->PreOrderWalk([&](BrowsingContext* aContext) {
++    nsPIDOMWindowOuter* outer = aContext->GetDOMWindow();
++    nsPIDOMWindowInner* inner =
++        outer ? outer->GetCurrentInnerWindow() : nullptr;
++    const XRSystem* xr = inner ? inner->Navigator()->GetExistingXr() : nullptr;
++    XRSession* session = xr ? xr->mActiveImmersiveSession.get() : nullptr;
++    if (session && session->ShowsFlatIn(doc)) {
++      shows = session;
++      return BrowsingContext::WalkFlag::Stop;
++    }
++    return BrowsingContext::WalkFlag::Next;
++  });
++  if (shows) {
++    shows->ExitPresent();
+   }
+ }
+ 
