@@ -1,0 +1,61 @@
+Description: wayland: The kind of display is what the output is, not its 3D format
+ StereoDepth::displayKind() called every mode with VirtualStereo a headset, so
+ a television, monitor or projector switched by hand into a 3D format that
+ KWin packs itself had the depth limits of a headset, and programs that place
+ two eye cameras kept them as far apart as in one. An output is worn when it
+ is 3D glasses (known by their EDID, or by the person's switch in Display
+ Settings) or a panel that declares split eyes, in every mode, an HDMI 3D mode
+ included; a mode that shows the eyes in colours stays anaglyph; every other
+ output is a framed screen in every 3D format. The scene is painted again when
+ the switch changes, since the limits do.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: other, Sparky-OS
+Forwarded: not-needed
+Last-Update: 2026-12-23
+
+--- a/src/scene/stereodepth.cpp
++++ b/src/scene/stereodepth.cpp
+@@ -422,7 +422,9 @@ std::optional<int> StereoDepth::displayKind(const LogicalOutput *output)
+     if (flags & (OutputModeline::Flag::Stereo3DAnaglyphModern | OutputModeline::Flag::Stereo3DAnaglyphCrt)) {
+         return STEREO_POLICY_DISPLAY_ANAGLYPH;
+     }
+-    if (flags & OutputModeline::Flag::VirtualStereo) {
++    // what the output is, never how its picture is packed: 3D glasses and a panel worn in front of the eyes are worn in
++    // every mode, and a screen that is looked at has a frame in every 3D format
++    if (output->backendOutput()->stereoGlasses() || output->backendOutput()->isSplitEyeDisplay()) {
+         return STEREO_POLICY_DISPLAY_HEADSET;
+     }
+     return STEREO_POLICY_DISPLAY_FRAMED;
+--- a/src/scene/stereodepth.h
++++ b/src/scene/stereodepth.h
+@@ -170,8 +170,10 @@ public:
+      */
+     static std::pair<qreal, qreal> elementLimit(const LogicalOutput *output);
+     /**
+-     * The kind of display @a output is in its current mode (libstereo-policy's enum stereo_policy_display_kind), which the
+-     * limits above are built on and kde_stereo_depth_v1.display_kind tells programs. None without a mode.
++     * The kind of display @a output is (libstereo-policy's enum stereo_policy_display_kind), which the limits above are
++     * built on and kde_stereo_depth_v1.display_kind tells programs: anaglyph while it shows the eyes in colours, else a
++     * headset when it is worn (BackendOutput::stereoGlasses() or isSplitEyeDisplay()), else a framed screen, whatever 3D
++     * format it is driven in. None without a mode.
+      */
+     static std::optional<int> displayKind(const LogicalOutput *output);
+ 
+--- a/src/scene/workspacescene.cpp
++++ b/src/scene/workspacescene.cpp
+@@ -111,6 +111,15 @@ WorkspaceScene::WorkspaceScene()
+     connect(workspace(), &Workspace::stackingOrderChanged, this, &WorkspaceScene::repaintStereoDepth);
+     connect(workspace(), &Workspace::windowRemoved, this, &WorkspaceScene::repaintStereoDepth);
+     connect(workspace(), &Workspace::currentDesktopChanged, this, &WorkspaceScene::repaintStereoDepth);
++    // the limits of a worn display are not a framed screen's
++    const auto watchGlasses = [this](LogicalOutput *output) {
++        connect(output->backendOutput(), &BackendOutput::stereoGlassesChanged, this, &WorkspaceScene::repaintStereoDepth);
++    };
++    connect(workspace(), &Workspace::outputAdded, this, watchGlasses);
++    const auto outputs = workspace()->outputs();
++    for (LogicalOutput *output : outputs) {
++        watchGlasses(output);
++    }
+     connect(workspace(), &Workspace::windowAdded, this, [this](Window *window) {
+         connect(window, &Window::minimizedChanged, this, &WorkspaceScene::repaintStereoDepth);
+         connect(window, &Window::transientChanged, this, &WorkspaceScene::repaintStereoDepth);

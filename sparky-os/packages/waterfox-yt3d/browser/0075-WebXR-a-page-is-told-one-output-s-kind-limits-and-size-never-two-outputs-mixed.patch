@@ -1,0 +1,961 @@
+Description: WebXR: a page is told one output's kind, limits and size, never two outputs' mixed
+ The size came from GTK's monitor (the output entered last) and the kind from
+ KWin's group (the output the window is on), so a window lying across two
+ screens, or sent back and forth between them, was told one screen's kind with
+ the other's size and viewing distance. The outputs the surface has entered are
+ followed on the surface itself, each group is matched to its output, and the
+ facts of that one output are told together. A mix that cannot be told apart is
+ told as "not known yet". Whether the output shows 3D now is read from its
+ current mode and told beside them.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.6
+---
+--- a/dom/ipc/BrowserChild.cpp
++++ b/dom/ipc/BrowserChild.cpp
+@@ -1259,13 +1259,15 @@ mozilla::ipc::IPCResult BrowserChild::RecvStereoDepth(
+     const int32_t& aPopped100, const uint32_t& aOutputEdges,
+     const int32_t& aOutputWidth, const int32_t& aOutputHeight,
+     const int32_t& aOutputWidthMm, const int32_t& aOutputHeightMm,
+-    const uint8_t& aSceneEyes, const double& aSceneEyesMm) {
++    const uint8_t& aSceneEyes, const double& aSceneEyesMm,
++    const int32_t& aShowsStereo) {
+   mStereoScreen.mWidth = aOutputWidth;
+   mStereoScreen.mHeight = aOutputHeight;
+   mStereoScreen.mWidthMm = aOutputWidthMm;
+   mStereoScreen.mHeightMm = aOutputHeightMm;
+   mStereoScreen.mEyes = widget::StereoSceneEyes(aSceneEyes);
+   mStereoScreen.mEyesMm = aSceneEyesMm;
++  mStereoScreen.mShowsStereo = aShowsStereo;
+   widget::StereoDepthState state;
+   state.mAwake = aAwake;
+   state.mFromCompositor = aFromCompositor;
+--- a/dom/ipc/BrowserChild.h
++++ b/dom/ipc/BrowserChild.h
+@@ -278,7 +278,8 @@ class BrowserChild final : public nsMessageManagerScriptExecutor,
+       const int32_t& aPopped100, const uint32_t& aOutputEdges,
+       const int32_t& aOutputWidth, const int32_t& aOutputHeight,
+       const int32_t& aOutputWidthMm, const int32_t& aOutputHeightMm,
+-      const uint8_t& aSceneEyes, const double& aSceneEyesMm);
++      const uint8_t& aSceneEyes, const double& aSceneEyesMm,
++      const int32_t& aShowsStereo);
+   const mozilla::widget::StereoDepthState& StereoDepth() const {
+     return mStereoDepth;
+   }
+@@ -296,6 +297,8 @@ class BrowserChild final : public nsMessageManagerScriptExecutor,
+     mozilla::widget::StereoSceneEyes mEyes =
+         mozilla::widget::StereoSceneEyes::Waited;
+     double mEyesMm = 0.0;
++    // It shows 3D now: 1 yes, 0 no, -1 not known.
++    int32_t mShowsStereo = -1;
+   };
+   const StereoScreen& StereoScreenSize() const { return mStereoScreen; }
+ 
+--- a/dom/ipc/BrowserParent.cpp
++++ b/dom/ipc/BrowserParent.cpp
+@@ -1268,7 +1268,7 @@ void BrowserParent::UpdateStereoDepth() {
+   (void)SendStereoDepth(state.mAwake, state.mFromCompositor, state.mSunk100,
+                         state.mPopped100, state.mOutputEdges,
+                         state.mOutputWidth, screen[1], screen[2], screen[3],
+-                        uint8_t(eyes), eyesMm);
++                        uint8_t(eyes), eyesMm, state.mShowsStereo);
+ }
+ 
+ /* static */
+--- a/dom/ipc/PBrowser.ipdl
++++ b/dom/ipc/PBrowser.ipdl
+@@ -710,12 +710,14 @@ child:
+     // height in millimetres (wl_output's, 0 when the output does not say), and
+     // how far apart the two eye cameras of a real 3D scene stand on that kind
+     // of display, in millimetres, when it is known (sceneEyes is a
+-    // widget::StereoSceneEyes).
++    // widget::StereoSceneEyes). showsStereo: whether that output shows 3D now
++    // (1 yes, 0 no, -1 not known).
+     async StereoDepth(bool awake, bool fromCompositor, int32_t sunk100,
+                       int32_t popped100, uint32_t outputEdges,
+                       int32_t outputWidth, int32_t outputHeight,
+                       int32_t outputWidthMm, int32_t outputHeightMm,
+-                      uint8_t sceneEyes, double sceneEyesMm);
++                      uint8_t sceneEyes, double sceneEyesMm,
++                      int32_t showsStereo);
+ 
+     async ChildToParentMatrix(Matrix4x4? aMatrix,
+                               ScreenRect aRemoteDocumentRect);
+--- a/widget/StereoDepthState.h
++++ b/widget/StereoDepthState.h
+@@ -34,13 +34,17 @@ struct StereoDepthState {
+   static constexpr int32_t kKindNotSaid = -1;  // a compositor that never does
+   static constexpr int32_t kKindWaited = -2;   // one that will, or has not yet
+   int32_t mDisplayKind = kKindNotSaid;
++  // Whether the output the window is on shows 3D now, its present mode and not
++  // what it could be switched to: 1 yes, 0 no, -1 when nothing says it.
++  int32_t mShowsStereo = -1;
+ 
+   bool operator==(const StereoDepthState& aOther) const {
+     return mAwake == aOther.mAwake && mFromCompositor == aOther.mFromCompositor &&
+            mSunk100 == aOther.mSunk100 && mPopped100 == aOther.mPopped100 &&
+            mOutputEdges == aOther.mOutputEdges &&
+            mOutputWidth == aOther.mOutputWidth &&
+-           mDisplayKind == aOther.mDisplayKind;
++           mDisplayKind == aOther.mDisplayKind &&
++           mShowsStereo == aOther.mShowsStereo;
+   }
+   bool operator!=(const StereoDepthState& aOther) const {
+     return !(*this == aOther);
+--- a/widget/gtk/ScreenHelperGTK.cpp
++++ b/widget/gtk/ScreenHelperGTK.cpp
+@@ -643,6 +643,40 @@ RefPtr<Screen> ScreenHelperGTK::GetScreenForWindow(nsWindow* aWindow) {
+   return nullptr;
+ }
+ 
++#ifdef MOZ_WAYLAND
++struct wl_output* ScreenHelperGTK::GetOutputForMonitor(GdkMonitor* aMonitor) {
++  static auto sGetWlOutput = (struct wl_output * (*)(GdkMonitor*))
++      dlsym(RTLD_DEFAULT, "gdk_wayland_monitor_get_wl_output");
++  return aMonitor && sGetWlOutput ? sGetWlOutput(aMonitor) : nullptr;
++}
++
++GdkMonitor* ScreenHelperGTK::GetMonitorForOutput(struct wl_output* aOutput) {
++  if (!aOutput) {
++    return nullptr;
++  }
++  int index = -1;
++  while (GdkMonitor* monitor =
++             GdkDisplayGetMonitor(gdk_display_get_default(), ++index)) {
++    if (GetOutputForMonitor(monitor) == aOutput) {
++      return monitor;
++    }
++  }
++  return nullptr;
++}
++
++RefPtr<Screen> ScreenHelperGTK::GetScreenForMonitor(GdkMonitor* aMonitor) {
++  int index = -1;
++  while (GdkMonitor* monitor =
++             GdkDisplayGetMonitor(gdk_display_get_default(), ++index)) {
++    if (monitor == aMonitor) {
++      return ScreenManager::GetSingleton().CurrentScreenList().SafeElementAt(
++          index);
++    }
++  }
++  return nullptr;
++}
++#endif
++
+ bool ScreenGetterGtk::CheckGetterSerial() const {
+   if (mSerial != ScreenHelperGTK::GetLastSerial()) {
+     MOZ_DIAGNOSTIC_ASSERT(mSerial <= ScreenHelperGTK::GetLastSerial());
+--- a/widget/gtk/ScreenHelperGTK.h
++++ b/widget/gtk/ScreenHelperGTK.h
+@@ -25,6 +25,13 @@ class ScreenHelperGTK final : public ScreenManager::Helper {
+   static gint GetGTKMonitorScaleFactor(gint aMonitorNum = 0);
+   static float GetGTKMonitorFractionalScaleFactor(gint aMonitorNum = 0);
+   static RefPtr<widget::Screen> GetScreenForWindow(nsWindow* aWindow);
++#ifdef MOZ_WAYLAND
++  // GTK's monitor for the compositor's output, and back (Sparky Stereo OS: the
++  // screen the desktop's depth is told for); null when GTK has no such one.
++  static GdkMonitor* GetMonitorForOutput(struct wl_output* aOutput);
++  static struct wl_output* GetOutputForMonitor(GdkMonitor* aMonitor);
++  static RefPtr<widget::Screen> GetScreenForMonitor(GdkMonitor* aMonitor);
++#endif
+ 
+   static void RequestRefreshScreens(bool aInitialRefresh = false);
+   static int GetLastSerial() { return gLastSerial; }
+--- a/widget/gtk/nsWaylandDisplay.cpp
++++ b/widget/gtk/nsWaylandDisplay.cpp
+@@ -750,6 +750,8 @@ bool nsWaylandDisplay::RemoveMonitorConfig(int aId) {
+     if (mMonitors[i]->id == aId) {
+       LOG("nsWaylandDisplay remove Monitor ID %d num %d", aId, i);
+       mMonitors.RemoveElementAt(i);
++      // A later output may get a removed one's address.
++      mStereoGroups.Clear();
+       return true;
+     }
+   }
+@@ -818,6 +820,29 @@ struct nsWaylandDisplay::StereoOutputDevice {
+   nsTArray<std::pair<kde_output_device_mode_v2*, bool>> mModes;
+   bool mEnabled = true;
+   bool mPaired = false;
++  // Its place on the desktop, its present mode, its own name and the name of
++  // the output it copies.
++  int32_t mX = 0;
++  int32_t mY = 0;
++  kde_output_device_mode_v2* mCurrent = nullptr;
++  nsCString mUuid;
++  nsCString mCopies;
++
++  // Shows 3D now, where ShowsStereo is also true for an output that could.
++  bool ShowsStereoNow() const {
++    if (!mEnabled) {
++      return false;
++    }
++    if (mPaired) {
++      return true;
++    }
++    for (const auto& mode : mModes) {
++      if (mode.first == mCurrent) {
++        return mode.second;
++      }
++    }
++    return false;
++  }
+ 
+   bool ShowsStereo() const {
+     if (!mEnabled) {
+@@ -889,6 +914,33 @@ static void StereoOutputDone(void* aData, kde_output_device_v2* aDevice) {
+       ->mDisplay->UpdateStereoOutputs();
+ }
+ 
++static void StereoOutputGeometry(void* aData, kde_output_device_v2* aDevice,
++                                 int32_t aX, int32_t aY, int32_t aWidthMm,
++                                 int32_t aHeightMm, int32_t aSubpixel,
++                                 const char* aMake, const char* aModel,
++                                 int32_t aTransform) {
++  auto* device = static_cast<nsWaylandDisplay::StereoOutputDevice*>(aData);
++  device->mX = aX;
++  device->mY = aY;
++}
++
++static void StereoOutputCurrentMode(void* aData, kde_output_device_v2* aDevice,
++                                    kde_output_device_mode_v2* aMode) {
++  static_cast<nsWaylandDisplay::StereoOutputDevice*>(aData)->mCurrent = aMode;
++}
++
++static void StereoOutputUuid(void* aData, kde_output_device_v2* aDevice,
++                             const char* aUuid) {
++  static_cast<nsWaylandDisplay::StereoOutputDevice*>(aData)->mUuid.Assign(
++      aUuid ? aUuid : "");
++}
++
++static void StereoOutputCopies(void* aData, kde_output_device_v2* aDevice,
++                               const char* aSource) {
++  static_cast<nsWaylandDisplay::StereoOutputDevice*>(aData)->mCopies.Assign(
++      aSource ? aSource : "");
++}
++
+ static void StereoOutputEnabled(void* aData, kde_output_device_v2* aDevice,
+                                 int32_t aEnabled) {
+   static_cast<nsWaylandDisplay::StereoOutputDevice*>(aData)->mEnabled =
+@@ -909,14 +961,14 @@ static void StereoOutputRemoved(void* aData, kde_output_device_v2* aDevice) {
+ 
+ #define IGNORE_OUTPUT(event) WAYLAND_IGNORE(kde_output_device_v2_listener, event)
+ static const kde_output_device_v2_listener kStereoOutputListener = {
+-    .geometry = IGNORE_OUTPUT(geometry),
+-    .current_mode = IGNORE_OUTPUT(current_mode),
++    .geometry = StereoOutputGeometry,
++    .current_mode = StereoOutputCurrentMode,
+     .mode = StereoOutputMode,
+     .done = StereoOutputDone,
+     .scale = IGNORE_OUTPUT(scale),
+     .edid = IGNORE_OUTPUT(edid),
+     .enabled = StereoOutputEnabled,
+-    .uuid = IGNORE_OUTPUT(uuid),
++    .uuid = StereoOutputUuid,
+     .serial_number = IGNORE_OUTPUT(serial_number),
+     .eisa_id = IGNORE_OUTPUT(eisa_id),
+     .capabilities = IGNORE_OUTPUT(capabilities),
+@@ -936,7 +988,7 @@ static const kde_output_device_v2_listener kStereoOutputListener = {
+     .brightness = IGNORE_OUTPUT(brightness),
+     .color_power_tradeoff = IGNORE_OUTPUT(color_power_tradeoff),
+     .dimming = IGNORE_OUTPUT(dimming),
+-    .replication_source = IGNORE_OUTPUT(replication_source),
++    .replication_source = StereoOutputCopies,
+     .ddc_ci_allowed = IGNORE_OUTPUT(ddc_ci_allowed),
+     .max_bits_per_color = IGNORE_OUTPUT(max_bits_per_color),
+     .max_bits_per_color_range = IGNORE_OUTPUT(max_bits_per_color_range),
+@@ -1004,14 +1056,20 @@ static void StereoDepthLimitsEvent(void* aData, kde_stereo_depth_v1*,
+       wl_fixed_to_double(aSunk), wl_fixed_to_double(aPopped));
+ }
+ 
+-// The output's width and the element limit are not used here: the width is
+-// the screen's own (GetStereoDepthState), and pages have no element depth of
+-// the desktop's.
+-static void StereoDepthOutputWidthEvent(void*, kde_stereo_depth_v1*, uint32_t) {
++// The output's width and the element limit say no more here than whether two
++// groups are about one output (nsWindow::StereoGroupOutput): the width told to
++// the pages is the screen's own (GetStereoDepthState), and pages have no
++// element depth of the desktop's.
++static void StereoDepthOutputWidthEvent(void* aData, kde_stereo_depth_v1*,
++                                        uint32_t aWidth) {
++  static_cast<nsWindow*>(aData)->StereoDepthOutputWidthEvent(aWidth);
+ }
+ 
+-static void StereoDepthElementLimitEvent(void*, kde_stereo_depth_v1*,
+-                                         wl_fixed_t, wl_fixed_t) {}
++static void StereoDepthElementLimitEvent(void* aData, kde_stereo_depth_v1*,
++                                         wl_fixed_t aSunk, wl_fixed_t aPopped) {
++  static_cast<nsWindow*>(aData)->StereoDepthElementEvent(
++      wl_fixed_to_double(aSunk), wl_fixed_to_double(aPopped));
++}
+ 
+ static void StereoDepthDisplayKindEvent(void* aData, kde_stereo_depth_v1*,
+                                         uint32_t aKind) {
+@@ -1049,7 +1107,108 @@ void nsWaylandDisplay::UnfollowStereoDepth(kde_stereo_depth_v1* aDepth) {
+   }
+ }
+ 
++// The outputs a window's surface lies on. The listener stays on the surface for
++// its life, longer than the window's, so its events look the window up.
++static void StereoSurfaceEnter(void*, wl_surface* aSurface,
++                               wl_output* aOutput) {
++  WaylandDisplayGet()->StereoSurfaceEvent(aSurface, aOutput, true);
++}
++
++static void StereoSurfaceLeave(void*, wl_surface* aSurface,
++                               wl_output* aOutput) {
++  WaylandDisplayGet()->StereoSurfaceEvent(aSurface, aOutput, false);
++}
++
++static const wl_surface_listener kStereoSurfaceListener = {
++    .enter = StereoSurfaceEnter,
++    .leave = StereoSurfaceLeave,
++#ifdef WL_SURFACE_PREFERRED_BUFFER_SCALE_SINCE_VERSION
++    .preferred_buffer_scale =
++        WAYLAND_IGNORE(wl_surface_listener, preferred_buffer_scale),
++    .preferred_buffer_transform =
++        WAYLAND_IGNORE(wl_surface_listener, preferred_buffer_transform),
++#endif
++};
++
++void nsWaylandDisplay::FollowSurfaceOutputs(wl_surface* aSurface,
++                                            nsWindow* aWindow) {
++  if (!aSurface || !aWindow || !mStereoContentManager) {
++    return;
++  }
++  mStereoSurfaces.AppendElement(std::make_pair(aSurface, aWindow));
++  wl_surface_add_listener(aSurface, &kStereoSurfaceListener, nullptr);
++}
++
++void nsWaylandDisplay::UnfollowSurfaceOutputs(nsWindow* aWindow) {
++  mStereoSurfaces.RemoveElementsBy(
++      [&](const auto& entry) { return entry.second == aWindow; });
++}
++
++void nsWaylandDisplay::StereoSurfaceEvent(wl_surface* aSurface,
++                                          wl_output* aOutput, bool aEntered) {
++  for (const auto& entry : mStereoSurfaces) {
++    if (entry.first == aSurface) {
++      RefPtr<nsWindow> window = entry.second;
++      window->StereoSurfaceEvent(aOutput, aEntered);
++      return;
++    }
++  }
++}
++
++void nsWaylandDisplay::RememberStereoGroup(wl_output* aOutput,
++                                           const StereoDepthGroup& aGroup) {
++  for (auto& entry : mStereoGroups) {
++    if (entry.first == aOutput) {
++      entry.second = aGroup;
++      return;
++    }
++  }
++  mStereoGroups.AppendElement(std::make_pair(aOutput, aGroup));
++}
++
++const nsWaylandDisplay::StereoDepthGroup*
++nsWaylandDisplay::RememberedStereoGroup(wl_output* aOutput) const {
++  for (const auto& entry : mStereoGroups) {
++    if (entry.first == aOutput) {
++      return &entry.second;
++    }
++  }
++  return nullptr;
++}
++
++bool nsWaylandDisplay::StereoOutputsJustChanged() const {
++  return !mStereoOutputsChanged.IsNull() &&
++         (TimeStamp::Now() - mStereoOutputsChanged).ToSeconds() < 1.0;
++}
++
++int32_t nsWaylandDisplay::ShowsStereoNow(int32_t aX, int32_t aY) const {
++  for (const auto& device : mStereoOutputDevices) {
++    if (!device->mEnabled || !device->mCopies.IsEmpty() || device->mX != aX ||
++        device->mY != aY) {
++      continue;
++    }
++    if (device->ShowsStereoNow()) {
++      return 1;
++    }
++    // A 2D output has both eyes while a 3D one copies it.
++    for (const auto& copy : mStereoOutputDevices) {
++      if (!device->mUuid.IsEmpty() && copy->mCopies == device->mUuid &&
++          copy->ShowsStereoNow()) {
++        return 1;
++      }
++    }
++    return 0;
++  }
++  return -1;
++}
++
+ void nsWaylandDisplay::UpdateStereoOutputs() {
++  mStereoOutputsChanged = TimeStamp::Now();
++  // The pages are told whether their output shows 3D now.
++  for (const auto& entry : mStereoSurfaces.Clone()) {
++    RefPtr<nsWindow> window = entry.second;
++    window->StereoOutputsChanged();
++  }
+   bool stereo = false;
+   for (const auto& device : mStereoOutputDevices) {
+     stereo |= device->ShowsStereo();
+--- a/widget/gtk/nsWaylandDisplay.h
++++ b/widget/gtk/nsWaylandDisplay.h
+@@ -8,6 +8,8 @@
+ #include <time.h>
+ #include "DMABufDevice.h"
+ 
++#include "mozilla/TimeStamp.h"
++#include "mozilla/widget/StereoDepthState.h"
+ #include "mozilla/widget/mozwayland.h"
+ #include "mozilla/widget/fractional-scale-v1-client-protocol.h"
+ #include "mozilla/widget/gtk-primary-selection-client-protocol.h"
+@@ -112,6 +114,39 @@ class nsWaylandDisplay {
+   kde_stereo_depth_v1* FollowStereoDepth(wl_surface* aSurface,
+                                          nsWindow* aWindow);
+   void UnfollowStereoDepth(kde_stereo_depth_v1* aDepth);
++  // What the compositor says in one group about the output a window mainly
++  // sits on (kde_stereo_depth_v1's display_kind, element_limit, output_width and
++  // depth_limits, which ends the group). The group does not name the output.
++  struct StereoDepthGroup {
++    int32_t mKind = StereoDepthState::kKindNotSaid;
++    int32_t mSunk100 = 0;
++    int32_t mPopped100 = 0;
++    int32_t mElementSunk100 = 0;
++    int32_t mElementPopped100 = 0;
++    uint32_t mOutputWidth = 0;
++    bool operator==(const StereoDepthGroup& aOther) const {
++      return mKind == aOther.mKind && mSunk100 == aOther.mSunk100 &&
++             mPopped100 == aOther.mPopped100 &&
++             mElementSunk100 == aOther.mElementSunk100 &&
++             mElementPopped100 == aOther.mElementPopped100 &&
++             mOutputWidth == aOther.mOutputWidth;
++    }
++  };
++  // The outputs a window's surface lies on go to aWindow
++  // (nsWindow::StereoSurfaceEvent), until UnfollowSurfaceOutputs.
++  void FollowSurfaceOutputs(wl_surface* aSurface, nsWindow* aWindow);
++  void UnfollowSurfaceOutputs(nsWindow* aWindow);
++  void StereoSurfaceEvent(wl_surface* aSurface, wl_output* aOutput,
++                          bool aEntered);
++  // The group last known to be about an output, for every window of the
++  // browser (nsWindow::StereoGroupOutput); null when none is.
++  void RememberStereoGroup(wl_output* aOutput, const StereoDepthGroup& aGroup);
++  const StereoDepthGroup* RememberedStereoGroup(wl_output* aOutput) const;
++  // An output's own settings changed a moment ago.
++  bool StereoOutputsJustChanged() const;
++  // Whether the output at this place of the desktop shows 3D now: 1 yes, 0 no,
++  // -1 when the compositor lists no such output.
++  int32_t ShowsStereoNow(int32_t aX, int32_t aY) const;
+   // An output that shows stereo 3D, or can (Sparky Stereo OS): KWin lists a
+   // 3D mode for it (the display's own HDMI 1.4 3D modes, or the virtual 3D
+   // modes its stereo toggles turn on) or pairs it with another output, as
+@@ -293,6 +328,9 @@ class nsWaylandDisplay {
+   uint32_t mStereoContentManagerVersion = 0;
+   bool mHasStereoOutput = false;
+   nsTArray<UniquePtr<StereoOutputDevice>> mStereoOutputDevices;
++  mozilla::TimeStamp mStereoOutputsChanged;
++  nsTArray<std::pair<wl_surface*, nsWindow*>> mStereoSurfaces;
++  nsTArray<std::pair<wl_output*, StereoDepthGroup>> mStereoGroups;
+ 
+   AutoTArray<UniquePtr<MonitorConfig>, 4> mMonitors;
+ };
+--- a/widget/gtk/nsWindow.cpp
++++ b/widget/gtk/nsWindow.cpp
+@@ -637,6 +637,9 @@ void nsWindow::Destroy() {
+   mShell = nullptr;
+   mContainer = nullptr;
+ #ifdef MOZ_WAYLAND
++  if (mSurface) {
++    WaylandDisplayGet()->UnfollowSurfaceOutputs(this);
++  }
+   mSurface = nullptr;
+ #endif
+ 
+@@ -4422,6 +4425,9 @@ nsresult nsWindow::Create(nsIWidget* aParent, const LayoutDeviceIntRect& aRect,
+   if (GdkIsWaylandDisplay()) {
+     mSurface = new WaylandSurface();
+     mSurface->Init();
++    if (mWindowType == WindowType::TopLevel) {
++      WaylandDisplayGet()->FollowSurfaceOutputs(mSurface->GetWlSurface(), this);
++    }
+ 
+     // Child surfaces get scale from parent window so we need it to
+     // set it early.
+@@ -5274,8 +5280,34 @@ void nsWindow::PerformFullscreenTransition(FullscreenTransitionStage aStage,
+ // browsers, chrome documents ask the widget), so two windows never read each
+ // other's.
+ mozilla::widget::StereoDepthState nsWindow::GetStereoDepthState() {
+-  mozilla::widget::StereoDepthState state = mStereoDepthState;
+-  if (RefPtr<mozilla::widget::Screen> screen = GetWidgetScreen()) {
++  using State = mozilla::widget::StereoDepthState;
++  State state = mStereoDepthState;
++  RefPtr<mozilla::widget::Screen> screen;
++#ifdef MOZ_WAYLAND
++  if (GdkMonitor* monitor = StereoMonitor()) {
++    screen = ScreenHelperGTK::GetScreenForMonitor(monitor);
++    static auto sGetGeometry = (void (*)(GdkMonitor*, GdkRectangle*))dlsym(
++        RTLD_DEFAULT, "gdk_monitor_get_geometry");
++    if (GdkIsWaylandDisplay() && sGetGeometry) {
++      GdkRectangle place = {};
++      sGetGeometry(monitor, &place);
++      state.mShowsStereo =
++          WaylandDisplayGet()->ShowsStereoNow(place.x, place.y);
++    }
++  }
++  if (state.mFromCompositor && state.mAwake) {
++    state.mShowsStereo = 1;
++  }
++  if (mStereoGroup && state.mDisplayKind != State::kKindNotSaid &&
++      !ScreenHelperGTK::GetMonitorForOutput(mStereoOutputTold)) {
++    // The kind is told only with the output it was said for.
++    state.mDisplayKind = State::kKindWaited;
++  }
++#endif
++  if (!screen) {
++    screen = GetWidgetScreen();
++  }
++  if (screen) {
+     state.mOutputWidth = screen->GetRect().Width();
+   }
+   return state;
+@@ -5303,37 +5335,34 @@ void nsWindow::StereoDepthChanged() {
+   }
+ }
+ 
+-namespace mozilla::widget {
+-static bool StereoScreenSizeNow(nsIWidget* aWidget,
+-                                std::array<int32_t, 4>& aSize);
+-}
+-
+-// How long a new screen's size waits for the compositor's group about that
+-// screen, and a group for the new size. The two are one move of the window,
+-// some 30 ms apart as measured; a size whose group never comes is told after
+-// this.
++// How long a window that came to lie on one other output waits for the
++// compositor's group about it. KWin sends one for every output, some 30 ms
++// after the move as measured; a compositor that has nothing new to say means
++// the group it said last.
+ static constexpr uint32_t kStereoScreenWaitMs = 500;
+ 
+-// The compositor sends its events again when the window comes to another
+-// output: the window's entering of that output, which gives the screen's size,
+-// and, some frames later, the group with the kind of display and the limits.
+-// The pages are told both together (StereoScreenSettle). The group is taken
+-// after the events GTK is handling now, so an entering among them counts.
+-void nsWindow::StereoDepthTell(bool aRepaintChrome, bool aGroupEnded) {
++GdkMonitor* nsWindow::StereoMonitor() {
++#ifdef MOZ_WAYLAND
++  if (mStereoGroup && mStereoDepthState.mDisplayKind !=
++                          mozilla::widget::StereoDepthState::kKindNotSaid) {
++    if (GdkMonitor* monitor =
++            ScreenHelperGTK::GetMonitorForOutput(mStereoOutputTold)) {
++      return monitor;
++    }
++  }
++#endif
++  static auto sGetMonitorAtWindow =
++      (GdkMonitor * (*)(GdkDisplay*, GdkWindow*))
++          dlsym(RTLD_DEFAULT, "gdk_display_get_monitor_at_window");
++  GdkWindow* gdkWindow = GetToplevelGdkWindow();
++  return sGetMonitorAtWindow && gdkWindow
++             ? sGetMonitorAtWindow(gdk_display_get_default(), gdkWindow)
++             : nullptr;
++}
++
++void nsWindow::StereoDepthTell(bool aRepaintChrome) {
+   NS_DispatchToCurrentThread(NS_NewRunnableFunction(
+-      "nsWindow::StereoDepthTell",
+-      [self = RefPtr{this}, aRepaintChrome, aGroupEnded]() {
+-        self->mStereoDepthState.mDisplayKind = self->mStereoDepthKindSaid;
+-        if (aGroupEnded) {
+-          std::array<int32_t, 4> now;
+-          mozilla::widget::StereoScreenSizeNow(self, now);
+-          self->mStereoGroupAlone =
+-              self->mStereoScreenTold && *self->mStereoScreenTold == now
+-                  ? TimeStamp::Now()
+-                  : TimeStamp();
+-          self->mStereoScreenTold = Some(now);
+-          self->mStereoScreenWaits = TimeStamp();
+-        }
++      "nsWindow::StereoDepthTell", [self = RefPtr{this}, aRepaintChrome]() {
+         if (aRepaintChrome) {
+           self->StereoDepthChanged();
+         } else {
+@@ -5342,42 +5371,142 @@ void nsWindow::StereoDepthTell(bool aRepaintChrome, bool aGroupEnded) {
+       }));
+ }
+ 
+-// The kind of the screen the window left and the size of the one it came to
+-// would place a scene for neither, for a frame or two. A new size waits for
+-// the group that says the new screen's kind; the pages keep the size and the
+-// kind of the screen before until then. A compositor that does not say the
+-// kind has nothing to wait for, and a group that came alone just before the
+-// size is taken for this size's.
+-void nsWindow::StereoScreenSettle(std::array<int32_t, 4>& aSize) {
+-  const TimeStamp time = TimeStamp::Now();
+-  const auto within = [&](const TimeStamp& aSince) {
+-    return !aSince.IsNull() &&
+-           (time - aSince).ToMilliseconds() < double(kStereoScreenWaitMs);
+-  };
+-  const bool saysKind = mStereoDepth && mStereoDepthState.mDisplayKind !=
+-                                            mozilla::widget::StereoDepthState::
+-                                                kKindNotSaid;
+-  if (!mStereoScreenTold || !saysKind || *mStereoScreenTold == aSize ||
+-      within(mStereoGroupAlone) ||
+-      (!mStereoScreenWaits.IsNull() && !within(mStereoScreenWaits))) {
+-    if (mStereoScreenTold && *mStereoScreenTold != aSize) {
+-      mStereoGroupAlone = TimeStamp();
+-    }
+-    mStereoScreenTold = Some(aSize);
+-    mStereoScreenWaits = TimeStamp();
++// The outputs the window lies on, of those GTK has (the browser binds each
++// output a second time for itself, and the compositor names both).
++nsTArray<wl_output*> nsWindow::StereoEntered() const {
++  nsTArray<wl_output*> entered;
++  for (wl_output* output : mStereoEntered) {
++    if (ScreenHelperGTK::GetMonitorForOutput(output)) {
++      entered.AppendElement(output);
++    }
++  }
++  return entered;
++}
++
++// The output a group is about. The compositor means the one the window mainly
++// sits on and does not name it; it does say, before the group, which outputs
++// the window lies on (wl_surface.enter and leave), and it sends a group when
++// something in it changed or when the output did. So:
++//  - a window on one output: that one;
++//  - lying across several, with the same group said again: the output changed
++//    and nothing else, so the other one;
++//  - with another group: the one output it was last said for;
++//  - failing that: the one other output nothing was ever said for (of several,
++//    the one as wide as the group says), or, when there is none or an output's
++//    own settings changed just now, the same output with new settings.
++// Null while that does not tell: the pages are then told that the kind is
++// waited for, never one output's kind with another's size.
++wl_output* nsWindow::StereoGroupOutput(const StereoDepthGroup& aGroup) const {
++  const nsTArray<wl_output*> entered = StereoEntered();
++  if (entered.IsEmpty()) {
++    return nullptr;
++  }
++  if (entered.Length() == 1) {
++    return entered[0];
++  }
++  auto* display = WaylandDisplayGet();
++  const bool before = mStereoGroup && entered.Contains(mStereoGroupOutput);
++  nsTArray<wl_output*> said, never;
++  for (wl_output* output : entered) {
++    const bool same = before && output == mStereoGroupOutput;
++    const StereoDepthGroup* group = display->RememberedStereoGroup(output);
++    if (before && *mStereoGroup == aGroup) {
++      // Any of the others.
++      if (!same) {
++        said.AppendElement(output);
++      }
++    } else if (group && *group == aGroup) {
++      said.AppendElement(output);
++    } else if (!group && !same) {
++      never.AppendElement(output);
++    }
++  }
++  if (said.Length() == 1) {
++    return said[0];
++  }
++  if (!said.IsEmpty()) {
++    return nullptr;
++  }
++  if (never.Length() > 1) {
++    never.RemoveElementsBy([&](wl_output* aOutput) {
++      RefPtr<mozilla::widget::Screen> screen =
++          ScreenHelperGTK::GetScreenForMonitor(
++              ScreenHelperGTK::GetMonitorForOutput(aOutput));
++      return !screen ||
++             screen->GetRect().Width() != int32_t(aGroup.mOutputWidth);
++    });
++    return never.Length() == 1 ? never[0] : nullptr;
++  }
++  if (never.Length() == 1 &&
++      (!before || !display->StereoOutputsJustChanged())) {
++    return never[0];
++  }
++  return before ? mStereoGroupOutput : nullptr;
++}
++
++// The group that ended and the output it is about become what the pages are
++// told, both in one step, so no page ever has the one without the other.
++void nsWindow::StereoGroupTell() {
++  mStereoEnteredSerial++;
++  if (mStereoGroupOutput) {
++    WaylandDisplayGet()->RememberStereoGroup(mStereoGroupOutput, *mStereoGroup);
++  }
++  NS_DispatchToCurrentThread(NS_NewRunnableFunction(
++      "nsWindow::StereoGroupTell",
++      [self = RefPtr{this}, group = *mStereoGroup,
++       output = mStereoGroupOutput]() {
++        auto& state = self->mStereoDepthState;
++        const bool limits = !state.mFromCompositor ||
++                            state.mSunk100 != group.mSunk100 ||
++                            state.mPopped100 != group.mPopped100;
++        state.mFromCompositor = true;
++        state.mSunk100 = group.mSunk100;
++        state.mPopped100 = group.mPopped100;
++        state.mDisplayKind = group.mKind;
++        self->mStereoOutputTold = output;
++        if (limits) {
++          self->StereoDepthChanged();
++        } else {
++          // Said for another output with the same limits: the pages are told
++          // that output's size and kind (BrowserParent::UpdateStereoDepth
++          // tells only what changed).
++          mozilla::dom::BrowserParent::StereoDepthChanged(self);
++        }
++      }));
++}
++
++void nsWindow::StereoSurfaceEvent(wl_output* aOutput, bool aEntered) {
++  if (!aOutput) {
+     return;
+   }
+-  if (mStereoScreenWaits.IsNull()) {
+-    mStereoScreenWaits = time;
+-    NS_DelayedDispatchToCurrentThread(
+-        NS_NewRunnableFunction("nsWindow::StereoScreenSettle",
+-                               [self = RefPtr{this}]() {
+-                                 mozilla::dom::BrowserParent::StereoDepthChanged(
+-                                     self);
+-                               }),
+-        kStereoScreenWaitMs + 20);
++  const bool first = !mStereoGroupOutput && StereoEntered().IsEmpty();
++  mStereoEntered.RemoveElement(aOutput);
++  if (aEntered) {
++    mStereoEntered.AppendElement(aOutput);
+   }
+-  aSize = *mStereoScreenTold;
++  const uint32_t serial = ++mStereoEnteredSerial;
++  if (!mStereoGroup) {
++    return;
++  }
++  const nsTArray<wl_output*> entered = StereoEntered();
++  if (entered.Length() != 1 || entered[0] == mStereoGroupOutput) {
++    // Where it was, or across several: its group stands until another comes.
++    return;
++  }
++  NS_DelayedDispatchToCurrentThread(
++      NS_NewRunnableFunction("nsWindow::StereoSurfaceEvent",
++                             [self = RefPtr{this}, serial, output = entered[0]]() {
++                               if (self->mStereoEnteredSerial == serial &&
++                                   self->mStereoGroup) {
++                                 self->mStereoGroupOutput = output;
++                                 self->StereoGroupTell();
++                               }
++                             }),
++      first ? 0 : kStereoScreenWaitMs);
++}
++
++void nsWindow::StereoOutputsChanged() {
++  mozilla::dom::BrowserParent::StereoDepthChanged(this);
+ }
+ 
+ void nsWindow::StereoDepthStateEvent(bool aAwake, uint32_t aOutputEdges) {
+@@ -5396,8 +5525,13 @@ void nsWindow::StereoDepthStateEvent(bool aAwake, uint32_t aOutputEdges) {
+ 
+ void nsWindow::StereoDepthFollowed(bool aSaysKind) {
+   using State = mozilla::widget::StereoDepthState;
+-  mStereoDepthKindSaid = aSaysKind ? State::kKindWaited : State::kKindNotSaid;
+-  mStereoDepthState.mDisplayKind = mStereoDepthKindSaid;
++  mStereoDepthState.mDisplayKind =
++      aSaysKind ? State::kKindWaited : State::kKindNotSaid;
++  mStereoGroupNext = StereoDepthGroup();
++  mStereoGroupNext.mKind = mStereoDepthState.mDisplayKind;
++  mStereoGroup.reset();
++  mStereoGroupOutput = nullptr;
++  mStereoOutputTold = nullptr;
+ }
+ 
+ void nsWindow::StereoDepthKindEvent(uint32_t aKind) {
+@@ -5406,28 +5540,35 @@ void nsWindow::StereoDepthKindEvent(uint32_t aKind) {
+           ("nsWindow::StereoDepthKindEvent %p kind %u", this, aKind));
+   // "Unknown" is a window with no output or an output with no mode, so with no
+   // screen to place anything for: the kind is waited for.
+-  mStereoDepthKindSaid =
++  mStereoGroupNext.mKind =
+       aKind == KDE_STEREO_DEPTH_V1_DISPLAY_KIND_UNKNOWN || aKind > INT32_MAX
+           ? mozilla::widget::StereoDepthState::kKindWaited
+           : int32_t(aKind);
+ }
+ 
++void nsWindow::StereoDepthElementEvent(double aSunk, double aPopped) {
++  mStereoGroupNext.mElementSunk100 = int32_t(std::lround(aSunk * 100.0));
++  mStereoGroupNext.mElementPopped100 = int32_t(std::lround(aPopped * 100.0));
++}
++
++void nsWindow::StereoDepthOutputWidthEvent(uint32_t aWidth) {
++  mStereoGroupNext.mOutputWidth = aWidth;
++}
++
+ void nsWindow::StereoDepthLimitsEvent(double aSunk, double aPopped) {
+-  const int32_t sunk = int32_t(std::lround(aSunk * 100.0));
+-  const int32_t popped = int32_t(std::lround(aPopped * 100.0));
+-  // The limits end the compositor's group. Said again for another output, they
+-  // may be the same numbers: the pages are told all the same, for that
+-  // output's size and kind (BrowserParent::UpdateStereoDepth tells only what
+-  // changed).
+-  if (mStereoDepthState.mFromCompositor && mStereoDepthState.mSunk100 == sunk &&
+-      mStereoDepthState.mPopped100 == popped) {
+-    StereoDepthTell(false, true);
+-    return;
+-  }
+-  mStereoDepthState.mFromCompositor = true;
+-  mStereoDepthState.mSunk100 = sunk;
+-  mStereoDepthState.mPopped100 = popped;
+-  StereoDepthTell(true, true);
++  static mozilla::LazyLogModule sLog("StereoDepth");
++  // The limits end the compositor's group.
++  mStereoGroupNext.mSunk100 = int32_t(std::lround(aSunk * 100.0));
++  mStereoGroupNext.mPopped100 = int32_t(std::lround(aPopped * 100.0));
++  mStereoGroupOutput = StereoGroupOutput(mStereoGroupNext);
++  mStereoGroup = Some(mStereoGroupNext);
++  MOZ_LOG(sLog, mozilla::LogLevel::Debug,
++          ("nsWindow::StereoDepthLimitsEvent %p kind %d limits %d %d, on %zu "
++           "outputs, about %p",
++           this, mStereoGroup->mKind, mStereoGroup->mSunk100,
++           mStereoGroup->mPopped100, StereoEntered().Length(),
++           (void*)mStereoGroupOutput));
++  StereoGroupTell();
+ }
+ 
+ already_AddRefed<mozilla::widget::Screen> nsWindow::GetWidgetScreen() {
+@@ -5446,11 +5587,11 @@ already_AddRefed<mozilla::widget::Screen> nsWindow::GetWidgetScreen() {
+ }
+ 
+ namespace mozilla::widget {
+-// Sparky Stereo OS: the screen a top-level window is on (GTK's monitor for the
+-// window, from the compositor's wl_output on Wayland), its size in device
+-// pixels and its physical size in millimetres; the millimetres stay 0 when
+-// the monitor does not say (gdk_monitor_get_width_mm gives 0), never a size
+-// guessed from a stand-in resolution.
++// Sparky Stereo OS: the screen a top-level window is on
++// (nsWindow::StereoMonitor), its size in device pixels and its physical size in
++// millimetres; the millimetres stay 0 when the monitor does not say
++// (gdk_monitor_get_width_mm gives 0), never a size guessed from a stand-in
++// resolution.
+ static bool StereoScreenSizeNow(nsIWidget* aWidget,
+                                 std::array<int32_t, 4>& aSize) {
+   aSize.fill(0);
+@@ -5462,28 +5603,26 @@ static bool StereoScreenSizeNow(nsIWidget* aWidget,
+       aWidget->GetWindowType() == WindowType::Invisible) {
+     return false;
+   }
+-  RefPtr<Screen> screen = aWidget->GetWidgetScreen();
++  GdkMonitor* monitor = static_cast<nsWindow*>(aWidget)->StereoMonitor();
++  RefPtr<Screen> screen;
++#ifdef MOZ_WAYLAND
++  if (monitor) {
++    screen = ScreenHelperGTK::GetScreenForMonitor(monitor);
++  }
++#endif
++  if (!screen) {
++    screen = aWidget->GetWidgetScreen();
++  }
+   if (!screen) {
+     return false;
+   }
+   aSize[0] = screen->GetRect().Width();
+   aSize[1] = screen->GetRect().Height();
+-  static auto sGetMonitorAtWindow =
+-      (GdkMonitor * (*)(GdkDisplay*, GdkWindow*))
+-          dlsym(RTLD_DEFAULT, "gdk_display_get_monitor_at_window");
+   static auto sMonitorWidthMm =
+       (int (*)(GdkMonitor*))dlsym(RTLD_DEFAULT, "gdk_monitor_get_width_mm");
+   static auto sMonitorHeightMm =
+       (int (*)(GdkMonitor*))dlsym(RTLD_DEFAULT, "gdk_monitor_get_height_mm");
+-  GdkWindow* gdkWindow =
+-      static_cast<nsWindow*>(aWidget)->GetToplevelGdkWindow();
+-  if (!sGetMonitorAtWindow || !sMonitorWidthMm || !sMonitorHeightMm ||
+-      !gdkWindow) {
+-    return true;
+-  }
+-  GdkMonitor* monitor =
+-      sGetMonitorAtWindow(gdk_display_get_default(), gdkWindow);
+-  if (!monitor) {
++  if (!monitor || !sMonitorWidthMm || !sMonitorHeightMm) {
+     return true;
+   }
+   const int widthMm = sMonitorWidthMm(monitor);
+@@ -5495,15 +5634,11 @@ static bool StereoScreenSizeNow(nsIWidget* aWidget,
+   return true;
+ }
+ 
+-// The same as the pages are told it (nsWindow::StereoScreenSettle). Declared
+-// where it is used (dom/ipc/BrowserParent.cpp).
++// Declared where it is used (dom/ipc/BrowserParent.cpp).
+ bool StereoScreenSizeOf(nsIWidget* aWidget, int32_t* aWidth, int32_t* aHeight,
+                         int32_t* aWidthMm, int32_t* aHeightMm) {
+   std::array<int32_t, 4> size;
+   const bool known = StereoScreenSizeNow(aWidget, size);
+-  if (known) {
+-    static_cast<nsWindow*>(aWidget)->StereoScreenSettle(size);
+-  }
+   *aWidth = size[0];
+   *aHeight = size[1];
+   *aWidthMm = size[2];
+--- a/widget/gtk/nsWindow.h
++++ b/widget/gtk/nsWindow.h
+@@ -277,15 +277,21 @@ class nsWindow : public nsIWidget {
+   void StereoDepthLimitsEvent(double aSunk, double aPopped);
+   // The kind of display of the group the next limits end.
+   void StereoDepthKindEvent(uint32_t aKind);
++  void StereoDepthElementEvent(double aSunk, double aPopped);
++  void StereoDepthOutputWidthEvent(uint32_t aWidth);
++  // The window's surface came onto an output or left it.
++  void StereoSurfaceEvent(struct wl_output* aOutput, bool aEntered);
++  // An output's own settings changed (its mode, among others).
++  void StereoOutputsChanged();
+   // The window's depth is followed; aSaysKind: the compositor says the kind of
+   // display it is on.
+   void StereoDepthFollowed(bool aSaysKind);
+   void StereoDepthChanged();
+-  void StereoDepthTell(bool aRepaintChrome, bool aGroupEnded = false);
+-  // The size of the screen the window is on (width and height in device
+-  // pixels, then in millimetres), as the pages are told it: a new screen's
+-  // size waits here for the compositor's group about that screen.
+-  void StereoScreenSettle(std::array<int32_t, 4>& aSize);
++  void StereoDepthTell(bool aRepaintChrome);
++  // The monitor whose size the pages are told: the one the compositor's group
++  // told to them is about, GTK's monitor for the window when the compositor
++  // says no kind of display (or nothing yet).
++  GdkMonitor* StereoMonitor();
+   nsresult MakeFullScreen(bool aFullScreen) override;
+   void HideWindowChrome(bool aShouldHide) override;
+ 
+@@ -636,14 +642,20 @@ class nsWindow : public nsIWidget {
+   struct kde_stereo_depth_v1* mStereoDepth = nullptr;
+   // What KWin said about this window (limits come with their own event).
+   mozilla::widget::StereoDepthState mStereoDepthState;
+-  // The kind of display as last said, part of mStereoDepthState with the limits
+-  // that end its group.
+-  int32_t mStereoDepthKindSaid = mozilla::widget::StereoDepthState::kKindNotSaid;
+-  // StereoScreenSettle: the size told, since when a new one waits, and when a
+-  // group came with no new size before it.
+-  mozilla::Maybe<std::array<int32_t, 4>> mStereoScreenTold;
+-  mozilla::TimeStamp mStereoScreenWaits;
+-  mozilla::TimeStamp mStereoGroupAlone;
++  // The group being said, the last one that ended, the output that one is about
++  // (null while that is not known), and the output the pages have been told of.
++  using StereoDepthGroup = mozilla::widget::nsWaylandDisplay::StereoDepthGroup;
++  StereoDepthGroup mStereoGroupNext;
++  mozilla::Maybe<StereoDepthGroup> mStereoGroup;
++  struct wl_output* mStereoGroupOutput = nullptr;
++  struct wl_output* mStereoOutputTold = nullptr;
++  // The outputs the window's surface lies on, and how often they or the group
++  // changed.
++  nsTArray<struct wl_output*> mStereoEntered;
++  uint32_t mStereoEnteredSerial = 0;
++  nsTArray<struct wl_output*> StereoEntered() const;
++  struct wl_output* StereoGroupOutput(const StereoDepthGroup& aGroup) const;
++  void StereoGroupTell();
+ #endif
+   RefPtr<gfxImageSurface> mDragPopupSurface;
+   LayoutDeviceIntRegion mDragPopupSurfaceRegion;

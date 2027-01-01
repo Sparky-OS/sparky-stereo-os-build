@@ -1,0 +1,264 @@
+Description: WebXR: an inline session's wheel listeners stand on its canvas, only while it is active
+ The two non-passive wheel listeners of an inline
+ session that takes input stood on the window, for the session's whole life. A
+ non-passive wheel listener makes the asynchronous scrolling wait for the
+ page's answer over the element it stands on and shows the page
+ `cancelable` true on that element's wheels: on the window that was every
+ wheel of the page, also while the session was not active, after its
+ canvas had gone and while the page was hidden.
+ .
+ Now both listeners (the system group's, which moves the viewer and
+ prevents the scroll, and the default group's, which does nothing and keeps
+ the wheel cancelable) stand on the session's output canvas, and only while
+ the session is active: they are added when it becomes active (its start, a
+ click on the canvas) and removed when it stops being active (Escape, a
+ click outside the canvas, the canvas leaving the document, the document
+ hidden, the session's end); they follow the canvas when updateRenderState
+ changes it. The pointer, the keys and visibilitychange are still heard on
+ the window, in the system group, for the session's whole life.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.5
+---
+--- a/dom/vr/XRSession.cpp
++++ b/dom/vr/XRSession.cpp
+@@ -111,8 +111,8 @@ class InlineFlatInputListener final : public nsIDOMEventListener {
+ 
+   NS_IMETHOD HandleEvent(Event* aEvent) override {
+     // The listener acts only in the system group, after the page's own
+-    // listeners; in the default group it stands only to keep the wheel
+-    // cancelable (StartInlineFlatInput).
++    // listeners; in the default group it stands only to keep the wheel over
++    // the active session's canvas cancelable (UpdateInlineFlatWheel).
+     if (mSession && aEvent->WidgetEventPtr()->mFlags.mInSystemGroup) {
+       mSession->HandleInlineFlatInput(*aEvent);
+     }
+@@ -183,9 +183,11 @@ bool FlatKeyStep(const nsAString& aKey, double* aForward, double* aRight) {
+   return true;
+ }
+ 
++// The events an inline session hears on its window; the wheel is heard on
++// the output canvas (XRSession::UpdateInlineFlatWheel).
+ constexpr nsLiteralString kInlineFlatInputEvents[] = {
+-    u"mousedown"_ns, u"mousemove"_ns, u"mouseup"_ns,
+-    u"wheel"_ns,     u"keydown"_ns,   u"visibilitychange"_ns};
++    u"mousedown"_ns, u"mousemove"_ns, u"mouseup"_ns, u"keydown"_ns,
++    u"visibilitychange"_ns};
+ 
+ // The viewer reference space of an inline session whose viewer the person
+ // moves: its native origin is the viewer (WebXR 7.1, "viewer"). The spaces
+@@ -219,6 +221,7 @@ NS_IMPL_CYCLE_COLLECTION_TRAVERSE_BEGIN_INHERITED(XRSession,
+   NS_IMPL_CYCLE_COLLECTION_TRAVERSE(mViewerPosePool)
+   NS_IMPL_CYCLE_COLLECTION_TRAVERSE(mFramePool)
+   NS_IMPL_CYCLE_COLLECTION_TRAVERSE(mFlatCanvas)
++  NS_IMPL_CYCLE_COLLECTION_TRAVERSE(mInlineFlatWheelCanvas)
+ 
+   for (uint32_t i = 0; i < tmp->mFrameRequestCallbacks.Length(); ++i) {
+     NS_CYCLE_COLLECTION_NOTE_EDGE_NAME(cb, "mFrameRequestCallbacks[i]");
+@@ -235,6 +238,9 @@ NS_IMPL_CYCLE_COLLECTION_UNLINK_BEGIN_INHERITED(XRSession, DOMEventTargetHelper)
+   NS_IMPL_CYCLE_COLLECTION_UNLINK(mViewerPosePool)
+   NS_IMPL_CYCLE_COLLECTION_UNLINK(mFramePool)
+   NS_IMPL_CYCLE_COLLECTION_UNLINK(mFlatCanvas)
++  // The canvas keeps no wheel listener of a session that is gone.
++  tmp->SetInlineFlatActive(false);
++  NS_IMPL_CYCLE_COLLECTION_UNLINK(mInlineFlatWheelCanvas)
+ 
+   tmp->mFrameRequestCallbacks.Clear();
+ 
+@@ -489,6 +495,8 @@ void XRSession::ApplyPendingRenderState() {
+       }
+     }
+   }  // if (baseLayer)
++  // An active inline session's wheel follows its output canvas.
++  UpdateInlineFlatWheel();
+ }
+ 
+ bool XRSession::IsFlat() const {
+@@ -1002,44 +1010,32 @@ void XRSession::StartInlineFlatInput() {
+     return;
+   }
+   mInlineFlatInput = new InlineFlatInputListener(this);
+-  // Not passive: the listener prevents the wheel's scrolling over the active
+-  // canvas, and a wheel listener on the window is passive unless it says
+-  // otherwise (EventListenerManager::MaybeMarkPassive), so its
+-  // PreventDefault() was ignored and the page scrolled under the view.
++  // The pointer, the keys and visibilitychange are heard on the window, in
++  // the system group, for the session's whole life (a click on the canvas
++  // makes it active again); none of them is a wheel, so none makes the page's
++  // scrolling wait for it. The wheel is heard on the output canvas, and only
++  // while the session is active (UpdateInlineFlatWheel).
+   for (const auto& type : kInlineFlatInputEvents) {
+     elm->AddEventListenerByType(EventListenerHolder(mInlineFlatInput.get()),
+-                                type, TrustedEventsAtSystemGroupBubble(),
+-                                Optional<bool>(false));
+-  }
+-  // Before dispatch Gecko makes a wheel event uncancelable when no listener
+-  // on its path is non-passive, and it counts only the listeners of the
+-  // default group there (EventDispatcher, IsUncancelableIfOnlyPassiveListeners
+-  // and EventListenerManager::ListenerCanHandle), so the system group's
+-  // PreventDefault() above did nothing and the page scrolled under the view.
+-  // The same listener also stands in the default group for the wheel,
+-  // non-passive and doing nothing there: the wheel stays cancelable, and the
+-  // page's listeners still see it first and not prevented.
+-  elm->AddEventListenerByType(EventListenerHolder(mInlineFlatInput.get()),
+-                              u"wheel"_ns, TrustedEventsAtBubble(),
+-                              Optional<bool>(false));
++                                type, TrustedEventsAtSystemGroupBubble());
++  }
+   // The window becomes a reader of gamepads in StepFlatGamepad, only while
+   // the session is active and the window has the person's attention.
+   // The session the person just started takes the keys.
+-  mInlineFlatActive = true;
++  SetInlineFlatActive(true);
+ }
+ 
+ void XRSession::StopInlineFlatInput() {
+   if (!mInlineFlatInput) {
+     return;
+   }
++  SetInlineFlatActive(false);
+   if (nsGlobalWindowInner* win = GetOwnerWindow()) {
+     if (EventListenerManager* elm = win->GetExistingListenerManager()) {
+       for (const auto& type : kInlineFlatInputEvents) {
+         elm->RemoveEventListenerByType(mInlineFlatInput, type,
+                                        TrustedEventsAtSystemGroupBubble());
+       }
+-      elm->RemoveEventListenerByType(mInlineFlatInput, u"wheel"_ns,
+-                                     TrustedEventsAtBubble());
+     }
+     if (mFlatGamepadReader) {
+       win->RemoveXRGamepadReader();
+@@ -1048,10 +1044,70 @@ void XRSession::StopInlineFlatInput() {
+   }
+   static_cast<InlineFlatInputListener*>(mInlineFlatInput.get())->Disconnect();
+   mInlineFlatInput = nullptr;
+-  mInlineFlatActive = false;
+   mInlineFlatDragging = false;
+ }
+ 
++void XRSession::SetInlineFlatActive(bool aActive) {
++  mInlineFlatActive = aActive;
++  if (!aActive) {
++    mInlineFlatDragging = false;
++  }
++  UpdateInlineFlatWheel();
++}
++
++// The wheel over the session's output canvas moves the viewer while the
++// session is active (HandleInlineFlatInput), and its default, scrolling the
++// page, is prevented there. Two things make that prevention work, and both
++// cost the page something wherever the listener stands, so it stands on the
++// canvas and only while the session is active:
++// - A wheel listener is non-passive only when it says so: on the window or
++//   the document Gecko makes it passive otherwise
++//   (EventListenerManager::MaybeMarkPassive), and a passive listener's
++//   PreventDefault() is ignored.
++// - Before dispatch Gecko makes a wheel event uncancelable when no listener
++//   on its path is non-passive, and it counts only the default group's
++//   listeners there (EventDispatcher, IsUncancelableIfOnlyPassiveListeners,
++//   and EventListenerManager::ListenerCanHandle), so the system group's
++//   PreventDefault() alone does nothing: the same listener also stands in the
++//   default group for the wheel, non-passive and doing nothing there, so the
++//   wheel stays cancelable and the page's own listeners still see it first
++//   and not prevented.
++// A non-passive wheel listener makes the asynchronous scrolling wait for the
++// page's answer over the element it stands on, and shows the page
++// `cancelable` true on that element's wheels. On the window that was every
++// wheel of the page, for the session's whole life; on the canvas, while
++// active, it is the wheels the session takes.
++void XRSession::UpdateInlineFlatWheel() {
++  HTMLCanvasElement* want =
++      mInlineFlatInput && mInlineFlatActive && !mEnded && mActiveRenderState
++          ? mActiveRenderState->GetOutputCanvas()
++          : nullptr;
++  if (want == mInlineFlatWheelCanvas) {
++    return;
++  }
++  if (mInlineFlatWheelCanvas && mInlineFlatInput) {
++    if (EventListenerManager* elm =
++            mInlineFlatWheelCanvas->GetExistingListenerManager()) {
++      elm->RemoveEventListenerByType(mInlineFlatInput, u"wheel"_ns,
++                                     TrustedEventsAtSystemGroupBubble());
++      elm->RemoveEventListenerByType(mInlineFlatInput, u"wheel"_ns,
++                                     TrustedEventsAtBubble());
++    }
++  }
++  mInlineFlatWheelCanvas = nullptr;
++  EventListenerManager* elm = want ? want->GetOrCreateListenerManager() : nullptr;
++  if (!elm) {
++    return;
++  }
++  elm->AddEventListenerByType(EventListenerHolder(mInlineFlatInput.get()),
++                              u"wheel"_ns, TrustedEventsAtSystemGroupBubble(),
++                              Optional<bool>(false));
++  elm->AddEventListenerByType(EventListenerHolder(mInlineFlatInput.get()),
++                              u"wheel"_ns, TrustedEventsAtBubble(),
++                              Optional<bool>(false));
++  mInlineFlatWheelCanvas = want;
++}
++
+ bool XRSession::InlineFlatInputShown() const {
+   HTMLCanvasElement* canvas =
+       mActiveRenderState ? mActiveRenderState->GetOutputCanvas() : nullptr;
+@@ -1091,8 +1147,7 @@ void XRSession::HandleInlineFlatInput(Event& aEvent) {
+     // what it moves: its canvas left the document, or the document is hidden
+     // (visibilitychange, which has no event message of its own here). A
+     // click on the canvas takes it back, as after a click outside it.
+-    mInlineFlatActive = false;
+-    mInlineFlatDragging = false;
++    SetInlineFlatActive(false);
+     return;
+   }
+   if (message == eUnidentifiedEvent || aEvent.DefaultPrevented()) {
+@@ -1106,7 +1161,7 @@ void XRSession::HandleInlineFlatInput(Event& aEvent) {
+   switch (message) {
+     case eMouseDown: {
+       MouseEvent* mouse = aEvent.AsMouseEvent();
+-      mInlineFlatActive = onCanvas;
++      SetInlineFlatActive(onCanvas);
+       mInlineFlatDragging = onCanvas && mouse && mouse->Button() == 0;
+       break;
+     }
+@@ -1136,8 +1191,7 @@ void XRSession::HandleInlineFlatInput(Event& aEvent) {
+       nsAutoString name;
+       key->GetKey(name);
+       if (name.EqualsLiteral("Escape")) {
+-        mInlineFlatActive = false;
+-        mInlineFlatDragging = false;
++        SetInlineFlatActive(false);
+         break;
+       }
+       if (key->AltKey() || key->CtrlKey() || key->MetaKey() ||
+@@ -1192,8 +1246,7 @@ void XRSession::StepFlatGamepad() {
+   mFlatGamepadStep = now;
+   if (mInlineFlatInput && mInlineFlatActive && !InlineFlatInputShown()) {
+     // As in HandleInlineFlatInput: nothing the person sees is moved.
+-    mInlineFlatActive = false;
+-    mInlineFlatDragging = false;
++    SetInlineFlatActive(false);
+   }
+   const bool takes = IsImmersive() ? bool(mFlatCanvas)
+                                    : mInlineFlatInput && mInlineFlatActive;
+--- a/dom/vr/XRSession.h
++++ b/dom/vr/XRSession.h
+@@ -162,6 +162,10 @@ class XRSession final : public DOMEventTargetHelper, public nsARefreshObserver {
+   void StopFlatPresentation();
+   void StartInlineFlatInput();
+   void StopInlineFlatInput();
++  // Whether an inline session takes the keys, the wheel and the gamepad now;
++  // its wheel listeners stand on the output canvas only while it does.
++  void SetInlineFlatActive(bool aActive);
++  void UpdateInlineFlatWheel();
+   // A step along the ground in the direction the viewer faces, and a turn,
+   // in metres and radians.
+   void MoveFlatViewer(double aForward, double aRight);
+@@ -225,6 +229,8 @@ class XRSession final : public DOMEventTargetHelper, public nsARefreshObserver {
+   // system group after the page's own, whether the session takes the keys,
+   // the wheel and the gamepad now, and a drag on its canvas.
+   RefPtr<nsIDOMEventListener> mInlineFlatInput;
++  // The canvas the inline session's wheel listeners stand on (while active).
++  RefPtr<HTMLCanvasElement> mInlineFlatWheelCanvas;
+   bool mInlineFlatActive = false;
+   bool mInlineFlatDragging = false;
+   double mFlatYaw = 0.0;

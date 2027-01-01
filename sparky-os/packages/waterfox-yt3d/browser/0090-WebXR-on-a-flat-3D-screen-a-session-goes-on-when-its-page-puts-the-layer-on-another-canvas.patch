@@ -1,0 +1,124 @@
+Description: WebXR on a flat 3D screen: a session goes on when its page puts the layer on another canvas
+ The canvas before left full screen as the new one entered it, and a session
+ ends when its canvas is no longer full screen: a page that changed its canvas
+ lost its session. The new canvas now goes over the one before in the document's
+ full screen. A canvas the browser put into the page stays until the session
+ ends, since taking it out leaves full screen as well, and the keyboard goes back
+ to the element that had it before the first canvas.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.6
+---
+--- a/browser/actors/StereoXRChild.sys.mjs
++++ b/browser/actors/StereoXRChild.sys.mjs
+@@ -468,7 +468,12 @@ export class StereoXRChild extends JSWindowActorChild {
+     this.#hide();
+     const doc = this.document;
+     if (!inline) {
+-      this.#focused = doc && doc.activeElement != doc.body ? doc.activeElement : null;
++      // A session whose canvas changes ends and starts for the bar without
++      // leaving full screen: the element from before the first start stays
++      // the one to give the keyboard back to.
++      this.#focused =
++        doc && doc.activeElement != doc.body ? doc.activeElement : this.#refocus;
++      this.#refocus = null;
+     }
+     const win = this.contentWindow;
+     if (!doc || !win) {
+--- a/dom/vr/XRSession.cpp
++++ b/dom/vr/XRSession.cpp
+@@ -271,6 +271,7 @@ NS_IMPL_CYCLE_COLLECTION_TRAVERSE_BEGIN_INHERITED(XRSession,
+   NS_IMPL_CYCLE_COLLECTION_TRAVERSE(mViewerPosePool)
+   NS_IMPL_CYCLE_COLLECTION_TRAVERSE(mFramePool)
+   NS_IMPL_CYCLE_COLLECTION_TRAVERSE(mFlatCanvas)
++  NS_IMPL_CYCLE_COLLECTION_TRAVERSE(mFlatCanvasesInserted)
+   NS_IMPL_CYCLE_COLLECTION_TRAVERSE(mInlineFlatWheelCanvas)
+ 
+   for (uint32_t i = 0; i < tmp->mFrameRequestCallbacks.Length(); ++i) {
+@@ -288,6 +289,7 @@ NS_IMPL_CYCLE_COLLECTION_UNLINK_BEGIN_INHERITED(XRSession, DOMEventTargetHelper)
+   NS_IMPL_CYCLE_COLLECTION_UNLINK(mViewerPosePool)
+   NS_IMPL_CYCLE_COLLECTION_UNLINK(mFramePool)
+   NS_IMPL_CYCLE_COLLECTION_UNLINK(mFlatCanvas)
++  NS_IMPL_CYCLE_COLLECTION_UNLINK(mFlatCanvasesInserted)
+   // The canvas keeps no wheel listener of a session that is gone.
+   tmp->SetInlineFlatActive(false);
+   NS_IMPL_CYCLE_COLLECTION_UNLINK(mInlineFlatWheelCanvas)
+@@ -566,7 +568,11 @@ void XRSession::StartFlatPresentation(HTMLCanvasElement* aCanvas) {
+   // a cause that still holds is said again to the new one, at this frame's
+   // placement (PlaceFlatViews).
+   SetFlatReason(Nothing(), mFlatCanvas);
+-  StopFlatPresentation();
++  // The new canvas goes over the one before in the document's full screen:
++  // leaving full screen, or taking a canvas out that is still in its stack,
++  // would end the session. What was put in is taken out at the session's end.
++  StopFlatPresentation(mFlatCanvas &&
++                       mFlatCanvas->OwnerDoc() == aCanvas->OwnerDoc());
+   mFlatCanvas = aCanvas;
+   mFlatFullscreen = false;
+   IgnoredErrorResult rv;
+@@ -580,7 +586,9 @@ void XRSession::StartFlatPresentation(HTMLCanvasElement* aCanvas) {
+     Element* root = doc ? doc->GetRootElement() : nullptr;
+     if (root && aCanvas->OwnerDoc() == doc) {
+       root->AppendChild(*aCanvas, rv);
+-      mFlatCanvasInserted = !rv.Failed();
++      if (!rv.Failed()) {
++        mFlatCanvasesInserted.AppendElement(aCanvas);
++      }
+     }
+   }
+   RefPtr<Promise> promise =
+@@ -606,7 +614,7 @@ void XRSession::NotifyFlatSession(bool aStarted) {
+   }
+ }
+ 
+-void XRSession::StopFlatPresentation() {
++void XRSession::StopFlatPresentation(const bool aStaysFullscreen) {
+   if (mFlatCanvas) {
+     NotifyFlatSession(false);
+   }
+@@ -627,12 +635,15 @@ void XRSession::StopFlatPresentation() {
+   }
+   if (mFlatCanvas) {
+     Document* doc = mFlatCanvas->OwnerDoc();
+-    if (doc->GetUnretargetedFullscreenElement() == mFlatCanvas) {
+-      Document::AsyncExitFullscreen(doc);
+-    }
+-    if (mFlatCanvasInserted) {
+-      mFlatCanvas->Remove();
+-      mFlatCanvasInserted = false;
++    if (!aStaysFullscreen) {
++      if (doc->GetUnretargetedFullscreenElement() == mFlatCanvas) {
++        Document::AsyncExitFullscreen(doc);
++      }
++      const nsTArray<RefPtr<HTMLCanvasElement>> inserted =
++          std::move(mFlatCanvasesInserted);
++      for (const RefPtr<HTMLCanvasElement>& canvas : inserted) {
++        canvas->Remove();
++      }
+     }
+     mFlatCanvas = nullptr;
+   }
+--- a/dom/vr/XRSession.h
++++ b/dom/vr/XRSession.h
+@@ -166,7 +166,7 @@ class XRSession final : public DOMEventTargetHelper, public nsARefreshObserver {
+   void ExitPresentInternal();
+   void ApplyPendingRenderState();
+   void StartFlatPresentation(HTMLCanvasElement* aCanvas);
+-  void StopFlatPresentation();
++  void StopFlatPresentation(bool aStaysFullscreen = false);
+   void StartInlineFlatInput();
+   void StopInlineFlatInput();
+   // Whether an inline session takes the keys, the wheel and the gamepad now;
+@@ -230,8 +230,9 @@ class XRSession final : public DOMEventTargetHelper, public nsARefreshObserver {
+   // The canvas an immersive session on the flat display shows full screen.
+   RefPtr<HTMLCanvasElement> mFlatCanvas;
+   bool mFlatFullscreen = false;
+-  // The session's canvas was not in the page: the browser put it there.
+-  bool mFlatCanvasInserted = false;
++  // The session's canvases that were not in the page: the browser put them
++  // there, and takes them out when the session ends.
++  nsTArray<RefPtr<HTMLCanvasElement>> mFlatCanvasesInserted;
+   RefPtr<nsIDOMEventListener> mFlatInput;
+   // An inline session's input (TakesInlineFlatInput): the listener, in the
+   // system group after the page's own, whether the session takes the keys,

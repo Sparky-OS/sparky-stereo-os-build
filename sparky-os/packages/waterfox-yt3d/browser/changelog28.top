@@ -1,0 +1,15 @@
+sparky-stereo-browser (@DEBVERSION@) UNRELEASED; urgency=medium
+
+  * +stereo3d27, below, was built and never published.
+  * A 3D scene whose depth cannot be read, on a graphics driver without fences
+    or buffer mapping or in a page that keeps transform feedback active, is
+    told as that. The bar said that the scene is flat until the browser finds
+    depth in it, for ever.
+  * A stereo library that answers without a viewing distance is told as one
+    that does not work; the scene stayed flat with nothing said.
+  * The twelve sentences that say why a 3D scene is flat, why it shows no
+    picture, or why a chosen view was refused are in the nine languages beside
+    English.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  @DATE@
+

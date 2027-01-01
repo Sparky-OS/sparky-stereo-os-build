@@ -1,0 +1,70 @@
+Description: WebXR: a frame whose page got no views is not read for the scene's depth
+ A page that gets no viewer pose draws nothing, and its frame is presented all
+ the same. The host read that frame's depth buffer with the terms of the views
+ the page did not get: an untouched buffer gave a nearest thing at the near
+ plane, and the next frame with views was placed for it, the screen plane at a
+ tenth of a metre.
+ .
+ Such a frame now carries no depth terms, and the host does not read it: the
+ scene stays the one last read.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.6
+---
+--- a/dom/canvas/ClientWebGLContext.cpp
++++ b/dom/canvas/ClientWebGLContext.cpp
+@@ -661,7 +661,8 @@ void ClientWebGLContext::OnStereoRedraw(const webgl::StereoRedraw aKind) {
+ // The depth terms of the projection the session's views carry (XRSession
+ // takes them from VRFieldOfView::ConstructProjectionMatrix, which maps the
+ // near and the far plane to clip depth 0 and 1): the host decodes the depth
+-// the page drew with exactly those.
++// the page drew with exactly those. Both 0: the page got no views for its next
++// frame, which the host then does not read.
+ void ClientWebGLContext::SetXRDepthTerms(const float aA, const float aNumerator) {
+   if (!std::isfinite(aA) || !std::isfinite(aNumerator) || aNumerator >= 0.0f) {
+     mXRDepthA = 0.0f;
+--- a/dom/canvas/WebGLContext.cpp
++++ b/dom/canvas/WebGLContext.cpp
+@@ -3774,9 +3774,13 @@ void WebGLContext::ReadXRScene(const gl::MozFramebuffer& fb,
+   // (XRSession::PlaceFlatViews places their screen plane from it once a
+   // frame): every frame, every pixel of its depth, decoded with the depth
+   // terms of the session's own projection, read the way the camera route
+-  // reads (IssueStereoDepthRead) and taken when it has come back.
+-  if ((!options.flatXR || StaticPrefs::webgl_stereo_camera_scene_plane()) &&
+-      options.stereoDepthNumerator != 0.0f) {
++  // reads (IssueStereoDepthRead) and taken when it has come back. A frame whose
++  // page got no views comes with no depth terms and is not read.
++  if (options.stereoDepthNumerator == 0.0f) {
++    mFlatSceneFB = 0;
++    return;
++  }
++  if (!options.flatXR || StaticPrefs::webgl_stereo_camera_scene_plane()) {
+     TakeStereoDepthReads(StereoTakeAt::Present);
+     mStereoPresentSerial++;
+     mStereoXRPresents++;
+--- a/dom/vr/XRSession.cpp
++++ b/dom/vr/XRSession.cpp
+@@ -2004,12 +2004,20 @@ void XRSession::StartFrame() {
+             .ConstructProjectionMatrix(float(mActiveRenderState->DepthNear()),
+                                        float(mActiveRenderState->DepthFar()),
+                                        true);
+-    const float a = projection._33 * projection._34;
+-    baseLayer->mWebGL->SetXRDepthTerms(a, projection._43 - a * projection._44);
++    float a = projection._33 * projection._34;
++    float numerator = projection._43 - a * projection._44;
+     if (mInlineStereo || (mFlatCanvas && IsImmersive())) {
+       PlaceFlatViews();
+       baseLayer->mWebGL->AskStereoScene();
++      if (TakeFlatScreen().SizeKnown() && !mFlatDepth.mReady) {
++        // The page gets no views this frame (GetWindowViews), so nothing it
++        // leaves in the depth buffer was drawn through them: no terms, and the
++        // frame is not read. An untouched buffer would read as a thing at the
++        // near plane, and the next frames would be placed for that.
++        a = numerator = 0.0f;
++      }
+     }
++    baseLayer->mWebGL->SetXRDepthTerms(a, numerator);
+   }
+ 
+   if (!IsImmersive() && mActiveRenderState->GetOutputCanvas() == nullptr) {

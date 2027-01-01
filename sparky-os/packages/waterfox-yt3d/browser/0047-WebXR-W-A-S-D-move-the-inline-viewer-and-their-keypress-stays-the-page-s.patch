@@ -1,0 +1,106 @@
+Description: WebXR: W, A, S, D move the inline viewer and their keypress stays the page's
+ An active inline session prevented the default of every key it moved the
+ viewer with, letters included; a canceled keydown dispatches no keypress
+ (UI Events, keydown: "If this event is canceled, the associated event types
+ MUST NOT be dispatched"), so a page reading W, A, S or D through keypress
+ never got them while the session was active. Only the arrows' default is
+ prevented now (scrolling the page, which the moving view replaces), with the
+ wheel's as before; a letter moves the viewer and reaches the page whole.
+ .
+ W, A, S and D are compared without case in the inline and the immersive
+ branch alike (Caps Lock gives "W"), through one helper for both.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.5
+---
+--- a/dom/vr/XRSession.cpp
++++ b/dom/vr/XRSession.cpp
+@@ -119,6 +119,26 @@ class InlineFlatInputListener final : public nsIDOMEventListener {
+ 
+ NS_IMPL_ISUPPORTS(InlineFlatInputListener, nsIDOMEventListener)
+ 
++// The keys that move the viewer on the flat display, 0.1 m a press: the
++// arrows, and W, A, S and D in either case (Caps Lock gives "W").
++bool FlatKeyStep(const nsAString& aKey, double* aForward, double* aRight) {
++  if (aKey.EqualsLiteral("ArrowUp") || aKey.LowerCaseEqualsLiteral("w")) {
++    *aForward = 0.1;
++  } else if (aKey.EqualsLiteral("ArrowDown") ||
++             aKey.LowerCaseEqualsLiteral("s")) {
++    *aForward = -0.1;
++  } else if (aKey.EqualsLiteral("ArrowLeft") ||
++             aKey.LowerCaseEqualsLiteral("a")) {
++    *aRight = -0.1;
++  } else if (aKey.EqualsLiteral("ArrowRight") ||
++             aKey.LowerCaseEqualsLiteral("d")) {
++    *aRight = 0.1;
++  } else {
++    return false;
++  }
++  return true;
++}
++
+ constexpr nsLiteralString kInlineFlatInputEvents[] = {
+     u"mousedown"_ns, u"mousemove"_ns, u"mouseup"_ns, u"wheel"_ns,
+     u"keydown"_ns};
+@@ -906,14 +926,9 @@ void XRSession::HandleFlatInput(Event& aEvent) {
+       ExitPresentInternal();
+       return;
+     }
+-    if (name.EqualsLiteral("ArrowUp") || name.EqualsLiteral("w")) {
+-      move(0.1, 0.0);
+-    } else if (name.EqualsLiteral("ArrowDown") || name.EqualsLiteral("s")) {
+-      move(-0.1, 0.0);
+-    } else if (name.EqualsLiteral("ArrowLeft") || name.EqualsLiteral("a")) {
+-      move(0.0, -0.1);
+-    } else if (name.EqualsLiteral("ArrowRight") || name.EqualsLiteral("d")) {
+-      move(0.0, 0.1);
++    double forward = 0.0, right = 0.0;
++    if (FlatKeyStep(name, &forward, &right)) {
++      move(forward, right);
+     }
+   }
+ }
+@@ -984,8 +999,10 @@ void XRSession::StopInlineFlatInput() {
+ // after the page did, and leaves alone any event whose default the page
+ // prevented. A drag that starts on the session's canvas turns the viewer. The
+ // session just started is active; while it is, the arrows and W, A, S, D
+-// (with no modifier) and the wheel over the canvas move it, and their default
+-// (scrolling the page) is prevented: the page still had the event first. A
++// (with no modifier, in either case) and the wheel over the canvas move it;
++// the default of the arrows and the wheel (scrolling the page) is
++// prevented, a letter's is not (its keypress stays the page's); the page
++// still had the event first. A
+ // click outside the canvas or Escape makes it inactive, and the keys and the
+ // wheel are the page's again; a click on the canvas makes it active again.
+ // No key is taken while a text field, or any other form control but a
+@@ -1058,20 +1075,18 @@ void XRSession::HandleInlineFlatInput(Event& aEvent) {
+         }
+       }
+       double forward = 0.0, right = 0.0;
+-      if (name.EqualsLiteral("ArrowUp") || name.EqualsLiteral("w")) {
+-        forward = 0.1;
+-      } else if (name.EqualsLiteral("ArrowDown") || name.EqualsLiteral("s")) {
+-        forward = -0.1;
+-      } else if (name.EqualsLiteral("ArrowLeft") || name.EqualsLiteral("a")) {
+-        right = -0.1;
+-      } else if (name.EqualsLiteral("ArrowRight") ||
+-                 name.EqualsLiteral("d")) {
+-        right = 0.1;
+-      } else {
++      if (!FlatKeyStep(name, &forward, &right)) {
+         break;
+       }
+       MoveFlatViewer(forward, right);
+-      aEvent.PreventDefault();
++      // The arrows' default, scrolling the page, is what the moving view
++      // replaces. A letter has none to replace, and a canceled keydown
++      // dispatches no keypress (UI Events, keydown: "If this event is
++      // canceled, the associated event types MUST NOT be dispatched"), so a
++      // letter stays the page's too.
++      if (StringBeginsWith(name, u"Arrow"_ns)) {
++        aEvent.PreventDefault();
++      }
+       break;
+     }
+     default:

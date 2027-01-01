@@ -1,0 +1,60 @@
+Description: WebXR on a flat 3D screen: an answer without a viewing distance is the stereo library's failure, and is said
+ libstereo-policy answering with success and a distance of 0 or less left the
+ scene flat with nothing said, and the older placement would have divided by it.
+ Such a library does not work, so its answer is refused where it comes in, like
+ one that reports an error: no views, the sentence that says so, and a log line
+ with the result and the distance that were given.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.6
+---
+--- a/dom/vr/XRSession.cpp
++++ b/dom/vr/XRSession.cpp
+@@ -653,10 +653,16 @@ void XRSession::AskFlatDepth(int32_t aKind, int32_t aWidthMm, int32_t aHeightMm,
+             if (self->mFlatDepthAsked != aKey) {
+               return;
+             }
+-            if (ok != 0) {
++            if (ok != 0 || distance <= 0) {
+               // The package depends on libstereo-policy1, so this is a library
+-              // that was removed or replaced: no views from now on, said on
+-              // the session's next frame (PlaceFlatViews).
++              // that was removed or replaced, or one that does not work: a
++              // distance of 0 or less is none to place a scene by. No views
++              // from now on, said on the session's next frame
++              // (PlaceFlatViews).
++              MOZ_LOG(gWebXRFlatLog, LogLevel::Warning,
++                      ("the stereo library's answer cannot be used: result "
++                       "%d, watched from %d mm",
++                       ok, distance));
+               self->mFlatDepthAnswer = FlatDepthAnswer::NoLibrary;
+               self->mFlatDepth.mReady = false;
+               self->mFlatDepthCame.mReady = false;
+@@ -1190,15 +1196,19 @@ void XRSession::PlaceFlatViews() {
+     mFlatPlacement.mNearestMm = std::numeric_limits<double>::infinity();
+     mFlatPlacement.mFarthestInverse = 0.0;
+   }
+-  if (!mFlatPlacement.mMeasured || !mFlatDepth.mReady ||
+-      mFlatDepth.mViewingDistanceMm <= 0) {
+-    // Nothing looked at yet, or the screen's distance not known yet: the
+-    // views stay flat, and that is said when it lasts.
+-    if (!mFlatPlacement.mMeasured) {
+-      wait(FlatReason::DepthWaited);
+-    }
++  if (!mFlatPlacement.mMeasured) {
++    // Nothing looked at yet: the views stay flat, and that is said when it
++    // lasts.
++    wait(FlatReason::DepthWaited);
++    return;
++  }
++  if (!mFlatDepth.mReady) {
++    // The distance is asked for with the next frame's views (GetWindowViews),
++    // and the wait for it is the one above.
+     return;
+   }
++  // An answer without a distance is refused where it comes in (AskFlatDepth).
++  MOZ_ASSERT(mFlatDepth.mViewingDistanceMm > 0);
+   SetFlatReason(Nothing(), canvas);
+   const double viewer = double(mFlatDepth.mViewingDistanceMm);
+   const bool forward = 2.0 * mFlatPlacement.mNearestMm < viewer;
