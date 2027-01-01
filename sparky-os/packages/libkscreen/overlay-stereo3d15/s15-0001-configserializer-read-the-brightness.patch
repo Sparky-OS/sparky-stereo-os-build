@@ -1,0 +1,111 @@
+Description: configserializer: read the brightness the service writes
+ Since 6.4.0 the serializer writes "brightness" for an output with the
+ BrightnessControl capability (3cecfce2abad, "configserializer: add missing
+ settings to output serialization"), and deserializeOutput() has no case for
+ it: it takes the key for an unknown one and drops the whole configuration, so
+ a client that reads the screen service over D-Bus gets none. The case is
+ written as the ones of 41073652489861dc2b9a2f3975c42b9c524aad74 ("repair
+ config deserialization", Harald Sitter), which added hdr, sdr-brightness and
+ wcg after the same fault. Upstream has no such read: Plasma 6.8 removed the
+ reader with the out-of-process backends (fa080ec3c15d, ae004eecc7af).
+ The test sends the written configuration over the session bus, as the service
+ does, and reads it back.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: other, Sparky Stereo OS
+Forwarded: no
+Last-Update: 2027-01-01
+---
+diff --git a/autotests/testconfigserializer.cpp b/autotests/testconfigserializer.cpp
+index 41f0bf2..e406e6c 100644
+--- a/autotests/testconfigserializer.cpp
++++ b/autotests/testconfigserializer.cpp
+@@ -5,18 +5,39 @@
+  *
+  */
+ 
++#include <QDBusConnection>
++#include <QDBusMessage>
++#include <QDBusPendingCallWatcher>
++#include <QDBusPendingReply>
+ #include <QObject>
+ #include <QSignalSpy>
+ #include <QTest>
+ #include <cstdint>
+ #include <utility>
+ 
++#include "../src/config.h"
+ #include "../src/configserializer_p.h"
+ #include "../src/mode.h"
+ #include "../src/output.h"
+ #include "../src/screen.h"
+ #include "../src/types.h"
+ 
++// Answers as the backend launcher does: the reader takes a configuration as it arrives over D-Bus
++class ConfigAnswer : public QObject
++{
++    Q_OBJECT
++    Q_CLASSINFO("D-Bus Interface", "org.kde.kscreen.TestConfigAnswer")
++
++public:
++    QVariantMap config;
++
++public Q_SLOTS:
++    QVariantMap getConfig() const
++    {
++        return config;
++    }
++};
++
+ class TestConfigSerializer : public QObject
+ {
+     Q_OBJECT
+@@ -318,6 +339,36 @@ private Q_SLOTS:
+         QCOMPARE(QMetaEnum::fromType<KScreen::Output::Capability>().keyToValue("ColorIntensity"), 0x2000000);
+     }
+ 
++    void testDeserializeBrightness()
++    {
++        KScreen::OutputPtr output(new KScreen::Output);
++        output->setId(1);
++        output->setName(QStringLiteral("HDMI-A-1"));
++        output->setCapabilities(KScreen::Output::Capability::BrightnessControl);
++        output->setBrightness(0.35);
++        KScreen::ConfigPtr config(new KScreen::Config);
++        config->addOutput(output);
++
++        ConfigAnswer answer;
++        answer.config = KScreen::ConfigSerializer::serializeConfig(config).toVariantMap();
++        QDBusConnection service = QDBusConnection::connectToBus(QDBusConnection::SessionBus, QStringLiteral("config-answer"));
++        QVERIFY(service.registerObject(QStringLiteral("/answer"), &answer, QDBusConnection::ExportAllSlots));
++        const auto call = QDBusMessage::createMethodCall(service.baseService(),
++                                                         QStringLiteral("/answer"),
++                                                         QStringLiteral("org.kde.kscreen.TestConfigAnswer"),
++                                                         QStringLiteral("getConfig"));
++        QDBusPendingCallWatcher watcher(QDBusConnection::sessionBus().asyncCall(call));
++        QSignalSpy finished(&watcher, &QDBusPendingCallWatcher::finished);
++        QVERIFY(finished.wait());
++        const QDBusPendingReply<QVariantMap> reply = watcher;
++        QVERIFY2(!reply.isError(), qPrintable(reply.error().message()));
++
++        const KScreen::ConfigPtr received = KScreen::ConfigSerializer::deserializeConfig(reply.value());
++        QVERIFY(received);
++        QCOMPARE(received->outputs().size(), 1);
++        QCOMPARE(received->output(1)->brightness(), 0.35);
++    }
++
+     void testSerializeViewport()
+     {
+         KScreen::ModePtr mode(new KScreen::Mode);
+diff --git a/src/configserializer.cpp b/src/configserializer.cpp
+index 9af99c3..a991e6b 100644
+--- a/src/configserializer.cpp
++++ b/src/configserializer.cpp
+@@ -381,6 +381,8 @@ OutputPtr ConfigSerializer::deserializeOutput(const QDBusArgument &arg)
+             output->setSdrBrightness(value.toUInt());
+         } else if (key == "wcg"_L1) {
+             output->setWcgEnabled(value.toBool());
++        } else if (key == "brightness"_L1) {
++            output->setBrightness(value.toDouble());
+         } else {
+             qCWarning(KSCREEN) << "Invalid key in Output map: " << key;
+             return OutputPtr();
