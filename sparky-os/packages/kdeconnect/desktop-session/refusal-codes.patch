@@ -1,0 +1,306 @@
+Description: Remote desktop: send a stable code beside the reason of a refusal
+ The reason why a computer gives no desktop was only a sentence in the language
+ of the computer, so a phone in another language could not say it. A code and
+ what the reason names go with the sentence. The sentence stays where it was:
+ an older phone reads it as before.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor
+Forwarded: no
+Last-Update: 2026-12-31
+
+diff --git a/plugins/virtualmonitor/README b/plugins/virtualmonitor/README
+--- a/plugins/virtualmonitor/README
++++ b/plugins/virtualmonitor/README
+@@ -111,6 +111,17 @@
+ packet. This prevents both certificate substitution and turning KDE Connect
+ into an arbitrary RDP launcher.
+ 
++A computer that gives no desktop says why twice: in a sentence in its own
++language (`remoteDesktopUnavailableReason`, or `message` in a failed status)
++and as a stable code (`remoteDesktopUnavailableCode`, or `messageCode`), with
++what the reason names in `remoteDesktopUnavailableDetail` or `messageDetail`.
++A device that knows the code shows its own sentence for it, so the reason is
++in the language of the person who reads it. A device that does not know the
++code shows the computer's sentence. The codes are `krdpMissing`,
++`noSessionBus`, `noWayland`, `noScreen`, `notLinux`, `krdpNotStarted`,
++`krdpCheckTimedOut`, `krdpCrashed`, `krdpCheckFailed`, `krdpIncompatible`,
++`krdpNoPlasma`, `noPortals`, `noPort` and `accessRevoked`.
++
+ The preferred graphics profile is RDPGFX with AVC420/H.264 and progressive
+ graphics. Audio and clipboard redirection are intentionally disabled in the
+ Android integration. AVC444 is not advertised by the KRdp exporter until both
+diff --git a/plugins/virtualmonitor/virtualmonitorplugin.cpp b/plugins/virtualmonitor/virtualmonitorplugin.cpp
+--- a/plugins/virtualmonitor/virtualmonitorplugin.cpp
++++ b/plugins/virtualmonitor/virtualmonitorplugin.cpp
+@@ -136,7 +136,7 @@
+ 
+         const QString message = i18n("Remote desktop access was revoked on the computer.");
+         if (m_pendingPermissionRequest) {
+-            rejectRemoteDesktopPermission(m_pendingPermissionRequest->sessionId, message);
++            rejectRemoteDesktopPermission(m_pendingPermissionRequest->sessionId, message, QStringLiteral("accessRevoked"));
+         }
+         if (active() || m_serverReady) {
+             m_lastError = message;
+@@ -172,23 +172,28 @@
+     });
+ }
+ 
+-QString VirtualMonitorPlugin::remoteDesktopPreflightError() const
++VirtualMonitorPlugin::Refusal VirtualMonitorPlugin::remoteDesktopPreflightError() const
+ {
++    // The code names the reason for the remote device, which has its own
++    // sentence for it. The sentence here is in this computer's language.
++    const auto refuse = [](const QString &code, const QString &message, const QString &detail = {}) {
++        return Refusal{message, code, detail};
++    };
+ #if !defined(Q_OS_LINUX)
+-    return i18n("Remote desktop export is currently supported only on Linux.");
++    return refuse(QStringLiteral("notLinux"), i18n("Remote desktop export is currently supported only on Linux."));
+ #else
+     const QString executable = QStandardPaths::findExecutable(QStringLiteral("krdpserver"));
+     if (executable.isEmpty()) {
+-        return i18n("The krdp package is required on the local device.");
++        return refuse(QStringLiteral("krdpMissing"), i18n("The krdp package is required on the local device."));
+     }
+     if (!QDBusConnection::sessionBus().isConnected()) {
+-        return i18n("Remote desktop requires a working desktop session bus.");
++        return refuse(QStringLiteral("noSessionBus"), i18n("Remote desktop requires a working desktop session bus."));
+     }
+     if (!QGuiApplication::platformName().contains(QLatin1String("wayland"), Qt::CaseInsensitive)) {
+-        return i18n("Remote desktop requires a Wayland desktop session.");
++        return refuse(QStringLiteral("noWayland"), i18n("Remote desktop requires a Wayland desktop session."));
+     }
+     if (QGuiApplication::screens().isEmpty()) {
+-        return i18n("Remote desktop requires an active graphical session with at least one screen.");
++        return refuse(QStringLiteral("noScreen"), i18n("Remote desktop requires an active graphical session with at least one screen."));
+     }
+ 
+     // Asking QCommandLineParser for help exercises the executable and its
+@@ -199,29 +204,35 @@
+     helpProcess.setProcessChannelMode(QProcess::MergedChannels);
+     helpProcess.start();
+     if (!helpProcess.waitForStarted(RdpPreflightStartTimeoutMs)) {
+-        return i18n("The KRdp server could not be started: %1", helpProcess.errorString());
++        return refuse(QStringLiteral("krdpNotStarted"), i18n("The KRdp server could not be started: %1", helpProcess.errorString()), helpProcess.errorString());
+     }
+     if (!helpProcess.waitForFinished(RdpPreflightTimeoutSeconds * 1000)) {
+         helpProcess.kill();
+         helpProcess.waitForFinished();
+-        return i18n("The KRdp server compatibility check timed out after %1 seconds.", RdpPreflightTimeoutSeconds);
++        return refuse(QStringLiteral("krdpCheckTimedOut"),
++                      i18n("The KRdp server compatibility check timed out after %1 seconds.", RdpPreflightTimeoutSeconds),
++                      QString::number(RdpPreflightTimeoutSeconds));
+     }
+     const QString help = QString::fromLocal8Bit(helpProcess.readAll());
+     if (helpProcess.exitStatus() != QProcess::NormalExit) {
+-        return i18n("The KRdp server crashed during the compatibility check.");
++        return refuse(QStringLiteral("krdpCrashed"), i18n("The KRdp server crashed during the compatibility check."));
+     }
+     if (helpProcess.exitCode() != 0) {
+-        return i18n("The KRdp server compatibility check exited with code %1.", helpProcess.exitCode());
++        return refuse(QStringLiteral("krdpCheckFailed"),
++                      i18n("The KRdp server compatibility check exited with code %1.", helpProcess.exitCode()),
++                      QString::number(helpProcess.exitCode()));
+     }
+     for (const QString &option : RequiredKrdpOptions) {
+         if (!help.contains(option)) {
+-            return i18n("The installed KRdp server is incompatible because it does not support %1.", option);
++            return refuse(QStringLiteral("krdpIncompatible"),
++                          i18n("The installed KRdp server is incompatible because it does not support %1.", option),
++                          option);
+         }
+     }
+ 
+     if (isUsingPlasmaWayland()) {
+         if (!help.contains(QLatin1String("--plasma"))) {
+-            return i18n("The installed KRdp server does not support Plasma desktop sessions.");
++            return refuse(QStringLiteral("krdpNoPlasma"), i18n("The installed KRdp server does not support Plasma desktop sessions."));
+         }
+     } else {
+         QDBusInterface remoteDesktopPortal(QStringLiteral("org.freedesktop.portal.Desktop"),
+@@ -233,12 +244,12 @@
+                                         QStringLiteral("org.freedesktop.portal.ScreenCast"),
+                                         QDBusConnection::sessionBus());
+         if (!remoteDesktopPortal.isValid() || !screenCastPortal.isValid()) {
+-            return i18n("Remote desktop requires working ScreenCast and RemoteDesktop desktop portals.");
++            return refuse(QStringLiteral("noPortals"), i18n("Remote desktop requires working ScreenCast and RemoteDesktop desktop portals."));
+         }
+     }
+ 
+     if (findAvailablePort() == 0) {
+-        return i18n("No TCP port is currently available for the RDP server.");
++        return refuse(QStringLiteral("noPort"), i18n("No TCP port is currently available for the RDP server."));
+     }
+     return {};
+ #endif
+@@ -246,15 +257,15 @@
+ 
+ void VirtualMonitorPlugin::updateLocalRemoteDesktopCapabilities()
+ {
+-    m_remoteDesktopUnavailableReason = remoteDesktopPreflightError();
+-    const bool available = m_remoteDesktopUnavailableReason.isEmpty();
++    m_remoteDesktopRefusal = remoteDesktopPreflightError();
++    const bool available = m_remoteDesktopRefusal.message.isEmpty();
+     m_capabilitiesLocal.virtualMonitor = available;
+     m_capabilitiesLocal.remoteDesktop = available;
+ 
+     if (available) {
+         qCInfo(KDECONNECT_PLUGIN_VIRTUALMONITOR) << "KRdp runtime preflight passed";
+     } else {
+-        qCWarning(KDECONNECT_PLUGIN_VIRTUALMONITOR) << "KRdp runtime preflight failed:" << m_remoteDesktopUnavailableReason;
++        qCWarning(KDECONNECT_PLUGIN_VIRTUALMONITOR) << "KRdp runtime preflight failed:" << m_remoteDesktopRefusal.code << m_remoteDesktopRefusal.message;
+     }
+ }
+ 
+@@ -269,7 +280,7 @@
+ 
+     const QString message = i18n("Remote desktop access was revoked on the computer.");
+     if (m_pendingPermissionRequest) {
+-        rejectRemoteDesktopPermission(m_pendingPermissionRequest->sessionId, message);
++        rejectRemoteDesktopPermission(m_pendingPermissionRequest->sessionId, message, QStringLiteral("accessRevoked"));
+     }
+     if (active() || m_serverReady) {
+         m_lastError = message;
+@@ -394,7 +405,9 @@
+                          {QStringLiteral("supports_virt_mon"), m_capabilitiesLocal.virtualMonitor},
+                          {QStringLiteral("supports_remote_desktop"), m_capabilitiesLocal.remoteDesktop},
+                          {QStringLiteral("nativePanelVersion"), 1},
+-                         {QStringLiteral("remoteDesktopUnavailableReason"), m_remoteDesktopUnavailableReason},
++                         {QStringLiteral("remoteDesktopUnavailableReason"), m_remoteDesktopRefusal.message},
++                         {QStringLiteral("remoteDesktopUnavailableCode"), m_remoteDesktopRefusal.code},
++                         {QStringLiteral("remoteDesktopUnavailableDetail"), m_remoteDesktopRefusal.detail},
+                          {QStringLiteral("sessionModes"), QJsonArray{ModeMonitor, ModeWorkspace, ModeVirtualMonitor}},
+                          {QStringLiteral("rdpFeatures"),
+                           QJsonObject{
+@@ -530,7 +543,7 @@
+ 
+     updateLocalRemoteDesktopCapabilities();
+     if (!m_capabilitiesLocal.remoteDesktop) {
+-        sendStatusForSession(sessionId, QStringLiteral("failed"), m_remoteDesktopUnavailableReason);
++        sendStatusForSession(sessionId, QStringLiteral("failed"), m_remoteDesktopRefusal.message, m_remoteDesktopRefusal);
+         return;
+     }
+ 
+@@ -578,7 +591,9 @@
+     }
+ 
+     if (!startRdpSession(request)) {
+-        sendStatus(QStringLiteral("failed"), m_lastError);
++        // Without a capability the preflight gave the reason; any other
++        // failure of the start has only its sentence.
++        sendStatusForSession(request.sessionId, QStringLiteral("failed"), m_lastError, m_remoteDesktopRefusal);
+     }
+ }
+ 
+@@ -656,11 +671,13 @@
+ 
+     m_lastError.clear();
+     if (!startRdpSession(request)) {
+-        sendStatus(QStringLiteral("failed"), m_lastError);
++        // Without a capability the preflight gave the reason; any other
++        // failure of the start has only its sentence.
++        sendStatusForSession(request.sessionId, QStringLiteral("failed"), m_lastError, m_remoteDesktopRefusal);
+     }
+ }
+ 
+-void VirtualMonitorPlugin::rejectRemoteDesktopPermission(const QString &sessionId, const QString &message)
++void VirtualMonitorPlugin::rejectRemoteDesktopPermission(const QString &sessionId, const QString &message, const QString &code)
+ {
+     if (!m_pendingPermissionRequest || m_pendingPermissionRequest->sessionId != sessionId) {
+         return;
+@@ -669,7 +686,7 @@
+     clearRemoteDesktopPermissionPrompt();
+     m_lastError = message;
+     qCInfo(KDECONNECT_PLUGIN_VIRTUALMONITOR) << "Remote desktop permission rejected for" << device()->name() << sessionId.left(8);
+-    sendStatusForSession(sessionId, QStringLiteral("failed"), message);
++    sendStatusForSession(sessionId, QStringLiteral("failed"), message, {message, code, {}});
+ }
+ 
+ void VirtualMonitorPlugin::clearRemoteDesktopPermissionPrompt()
+@@ -750,7 +767,7 @@
+     if (!isVirtualMonitorAvailable()) {
+         updateLocalRemoteDesktopCapabilities();
+         if (!isVirtualMonitorAvailable()) {
+-            addError(m_remoteDesktopUnavailableReason);
++            addError(m_remoteDesktopRefusal.message);
+         }
+     }
+     if (m_remoteResolution.isEmpty()) {
+@@ -776,7 +793,7 @@
+     m_currentRequest = request;
+     updateLocalRemoteDesktopCapabilities();
+     if (!m_capabilitiesLocal.remoteDesktop) {
+-        m_lastError = m_remoteDesktopUnavailableReason;
++        m_lastError = m_remoteDesktopRefusal.message;
+         return false;
+     }
+ 
+@@ -1070,7 +1087,7 @@
+     sendStatusForSession(m_currentRequest.sessionId, status, message);
+ }
+ 
+-void VirtualMonitorPlugin::sendStatusForSession(const QString &sessionId, const QString &status, const QString &message)
++void VirtualMonitorPlugin::sendStatusForSession(const QString &sessionId, const QString &status, const QString &message, const Refusal &refusal)
+ {
+     NetworkPacket np(PACKET_TYPE_VIRTUALMONITOR,
+                      {
+@@ -1083,6 +1100,10 @@
+     if (!message.isEmpty()) {
+         np.set(QStringLiteral("message"), message);
+     }
++    if (!refusal.code.isEmpty()) {
++        np.set(QStringLiteral("messageCode"), refusal.code);
++        np.set(QStringLiteral("messageDetail"), refusal.detail);
++    }
+     sendPacket(np);
+ }
+ 
+diff --git a/plugins/virtualmonitor/virtualmonitorplugin.h b/plugins/virtualmonitor/virtualmonitorplugin.h
+--- a/plugins/virtualmonitor/virtualmonitorplugin.h
++++ b/plugins/virtualmonitor/virtualmonitorplugin.h
+@@ -87,9 +87,17 @@
+         QJsonObject panel;
+     };
+ 
++    /// Why this computer gives no desktop: its own sentence, the stable code of
++    /// the reason and what the reason names (an option, a number), if anything.
++    struct Refusal {
++        QString message;
++        QString code;
++        QString detail;
++    };
++
+     bool checkRdpClient() const;
+     bool checkDefaultSchemeHandler(const QString &scheme) const;
+-    QString remoteDesktopPreflightError() const;
++    Refusal remoteDesktopPreflightError() const;
+     void updateLocalRemoteDesktopCapabilities();
+     void sendLocalCapabilities();
+     bool isUsingPlasmaWayland() const;
+@@ -97,7 +105,7 @@
+     QString pairedDeviceCertificateFingerprint() const;
+     void requestRemoteDesktopPermission(const SessionRequest &request);
+     void allowRemoteDesktopPermission(const QString &sessionId);
+-    void rejectRemoteDesktopPermission(const QString &sessionId, const QString &message);
++    void rejectRemoteDesktopPermission(const QString &sessionId, const QString &message, const QString &code = {});
+     void clearRemoteDesktopPermissionPrompt();
+     bool startRdpSession(const SessionRequest &request);
+     void stopSession(bool notifyRemote);
+@@ -106,7 +114,7 @@
+     void probeServerReady(quint64 generation, int attemptsRemaining);
+     void sendConnectionInfo();
+     void sendStatus(const QString &status, const QString &message = {});
+-    void sendStatusForSession(const QString &sessionId, const QString &status, const QString &message = {});
++    void sendStatusForSession(const QString &sessionId, const QString &status, const QString &message = {}, const Refusal &refusal = {});
+     bool prepareTlsCredentials();
+     quint16 findAvailablePort() const;
+ 
+@@ -136,7 +144,7 @@
+     bool m_clientConnected = false;
+     bool m_stopping = false;
+     bool m_deviceLifecycleConnected = false;
+-    QString m_remoteDesktopUnavailableReason;
++    Refusal m_remoteDesktopRefusal;
+     QString m_lastError;
+     QByteArray m_serverErrors;
+ };
