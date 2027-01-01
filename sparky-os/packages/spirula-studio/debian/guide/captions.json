@@ -1,0 +1,272 @@
+{
+  "01-workflow-six-steps.svg": {
+    "after": "# How to capture a scene for Spirula Studio",
+    "alt": {
+      "en": "Six numbered cards linked left to right by arrows: cameras ringing a subject, photos and video entering a folder, sparse points and camera pyramids, overlapping splat ellipses with a progress bar, three comparison panes with a check lens, and a side-by-side 3D display.",
+      "pl": "Sześć ponumerowanych kart połączonych strzałkami: kamery wokół obiektu, zdjęcia i wideo trafiające do folderu, chmura punktów z kamerami, nakładające się elipsy splatów z paskiem postępu, trzy pola porównania z lupą oraz ekran 3D z widokiem side-by-side.",
+      "pt-BR": "Seis quadros numerados ligados por setas: câmeras ao redor do objeto, fotos e vídeo indo para uma pasta, pontos esparsos e câmeras, elipses de splats com barra de progresso, três quadros de comparação com lupa e tela 3D lado a lado.",
+      "fr": "Six cartes numérotées reliées par des flèches : caméras autour du sujet, photos et vidéo vers un dossier, points épars et caméras, ellipses de splats avec barre de progression, trois volets de comparaison avec loupe et écran 3D côte à côte.",
+      "de": "Sechs nummerierte Karten mit Pfeilen von links nach rechts: Kameras rund um ein Motiv, Fotos und Video in einen Ordner, Punktwolke mit Kameras, farbige Splat-Ellipsen mit Fortschrittsbalken, drei Vergleichsfelder mit Lupe und ein 3D-Bildschirm nebeneinander.",
+      "es": "Seis tarjetas numeradas unidas por flechas: cámaras rodeando un sujeto, fotos y vídeo entrando en una carpeta, puntos dispersos y cámaras, elipses de splats con barra de progreso, tres paneles de comparación con lupa y pantalla 3D lado a lado.",
+      "ja": "左から右へ矢印でつながる6枚の番号付きカード。被写体を囲むカメラ、フォルダへ入る写真と動画、点群とカメラ錐台、重なるスプラット楕円と進捗バー、3枚の比較枠と確認ルーペ、左右並んだ3D画面を示す。",
+      "ko": "왼쪽에서 오른쪽으로 화살표로 이어진 번호 붙은 카드 6장: 피사체를 둘러싼 카메라, 폴더로 들어가는 사진과 동영상, 희소 점군과 카메라, 겹친 색 타원 스플랫과 진행 막대, 비교 창 3개와 돋보기, 나란히 표시된 3D 화면.",
+      "zh-CN": "六张从左向右用箭头相连的编号卡片：环绕主体的相机、进入文件夹的照片与视频、稀疏点云与相机锥体、重叠彩色泼溅椭圆及进度条、三格对比窗与检查放大镜，以及左右并排的 3D 显示器。",
+      "zh-TW": "六張由左至右以箭頭相連的編號卡片：環繞主體的相機、進入資料夾的相片與影片、稀疏點雲與相機錐體、重疊彩色潑濺橢球與進度列、三格比較窗與檢查放大鏡，以及左右並排的 3D 螢幕。"
+    },
+    "caption": {
+      "en": "1: walk around the subject; 2: add photos or video to a dataset; 3: reconstruct and check the camera path; 4: train the splats; 5: inspect photo, render and error; 6: view in 3D with View > Enable 3D. Spirula Studio runs steps 2 through 6 in one program.",
+      "pl": "1: obejdź obiekt dookoła; 2: dodaj zdjęcia lub wideo do zbioru danych; 3: wykonaj rekonstrukcję i sprawdź ścieżkę kamer; 4: przeprowadź trening splatów; 5: porównaj zdjęcie, render i błąd; 6: oglądaj w 3D przez View > Włącz 3D (View: Widok). Spirula Studio wykonuje etapy od 2 do 6 w jednym programie.",
+      "pt-BR": "1: caminhe ao redor do objeto; 2: adicione fotos ou vídeo a um conjunto de dados; 3: reconstrua e confira o caminho das câmeras; 4: treine os splats; 5: compare foto, renderização e erro; 6: veja em 3D com Exibir > Ativar 3D. O Spirula Studio executa das etapas 2 a 6 em um único programa.",
+      "fr": "1 : tournez autour du sujet ; 2 : importez photos ou vidéo dans un jeu de données ; 3 : reconstruisez et vérifiez la trajectoire des caméras ; 4 : entraînez les splats ; 5 : comparez photo, rendu et erreur ; 6 : regardez en 3D avec Affichage > Activer la 3D. Spirula Studio assure les étapes 2 à 6 dans un seul programme.",
+      "de": "1: Gehen Sie um das Motiv herum; 2: Laden Sie Fotos oder Videos in einen Datensatz; 3: Rekonstruieren und prüfen Sie die Kamerabahn; 4: Trainieren Sie die Splats; 5: Prüfen Sie Foto, Rendering und Fehler; 6: Betrachten Sie das Ergebnis in 3D mit Ansicht > 3D aktivieren. Spirula Studio erledigt die Schritte 2 bis 6 in einem Programm.",
+      "es": "1: rodee el sujeto; 2: añada fotos o vídeo a un conjunto de datos; 3: reconstruya y revise la trayectoria de las cámaras; 4: entrene los splats; 5: compare foto, render y error; 6: véalo en 3D con Ver > Activar 3D. Spirula Studio ejecuta los pasos 2 a 6 en un solo programa.",
+      "ja": "1: 被写体の周囲を歩く、2: 写真や動画をデータセットに読み込む、3: 再構成してカメラ軌道を確認する、4: スプラットを学習させる、5: 写真・レンダリング・誤差を見比べる、6: 表示 > 3D を有効にする で立体表示する。Spirula Studio は手順 2 から 6 までを 1 つのソフトで完結させます。",
+      "ko": "1: 피사체 주위를 돌며 촬영, 2: 사진이나 동영상을 데이터셋으로 가져오기, 3: 복원 후 카메라 경로 확인, 4: 스플랫 학습, 5: 사진·렌더링·오차 비교, 6: 보기 > 3D 사용으로 입체 감상. Spirula Studio는 2단계부터 6단계까지 한 프로그램 안에서 모두 처리합니다.",
+      "zh-CN": "1：围绕主体走动拍摄；2：将照片或视频导入数据集；3：完成重建并检查相机轨迹；4：训练泼溅模型；5：对比照片、渲染与误差；6：通过“视图 > 启用 3D”立体观看。Spirula Studio 在同一个程序中完成第 2 到第 6 步。",
+      "zh-TW": "1：圍繞主體走動拍攝；2：將相片或影片匯入資料集；3：完成重建並檢查相機軌跡；4：訓練潑濺模型；5：比較照片、算繪與誤差；6：透過「檢視 > 啟用 3D」立體觀看。Spirula Studio 在同一個程式中完成第 2 到第 6 步。"
+    }
+  },
+  "02-lighting-even-vs-hard.svg": {
+    "after": "## Light, lens and shutter",
+    "alt": {
+      "en": "Three numbered lighting panels: panel 1 (solid frame, checkmark) shows soft overcast rays evenly lighting a pot; panel 2 (dashed frame, cross) shows direct sun casting glare and a hatched shadow; panel 3 (dashed frame, cross) shows a photographer's shadow crossing the pot.",
+      "pl": "Trzy panele oświetlenia: panel 1 (ciągła ramka, haczyk) pokazuje miękkie światło chmur równomiernie oświetlające doniczkę; panel 2 (przerywana ramka, krzyżyk) pokazuje słońce z odblaskiem i cieniem; panel 3 pokazuje cień fotografa padający na doniczkę.",
+      "pt-BR": "Três painéis de iluminação: o painel 1 (borda contínua, visto) mostra luz difusa uniforme sobre um vaso; o painel 2 (borda tracejada, cruz) mostra sol direto com reflexo e sombra hachurada; o painel 3 mostra a sombra do fotógrafo sobre o vaso.",
+      "fr": "Trois panneaux d'éclairage : le 1 (cadre plein, coche) montre une lumière diffuse uniforme sur un pot ; le 2 (pointillé, croix) montre un soleil direct créant reflet dur et ombre hachurée ; le 3 (pointillé, croix) montre l'ombre du photographe sur le pot.",
+      "de": "Drei Lichtfelder: Feld 1 (durchgehender Rahmen, Haken) zeigt weiches Wolkenlicht gleichmäßig auf einem Topf; Feld 2 (gestrichelt, Kreuz) zeigt direktes Sonnenlicht mit Glanzpunkt und schraffiertem Schatten; Feld 3 zeigt den eigenen Schatten auf dem Topf.",
+      "es": "Tres paneles de iluminación: el 1 (borde continuo, verificación) muestra luz difusa uniforme sobre una maceta; el 2 (discontinuo, aspa) muestra sol directo con reflejo intenso y sombra rayada; el 3 muestra la sombra del fotógrafo sobre la maceta.",
+      "ja": "3つの番号付き照明比較パネル。1は緑の実線枠とチェック印で、曇天の柔らかな光が植木鉢を均一に照らす様子。2は赤の破線枠とバツ印で、直射日光が強い反射と斜線の影を作る様子。3は撮影者自身の影が植木鉢にかかる様子を示す。",
+      "ko": "번호가 붙은 조명 비교 패널 3개. 1은 초록 실선 테두리와 체크 표시로 흐린 구름의 고른 빛이 화분을 비추는 모습, 2는 빨간 점선 테두리와 엑스 표시로 직사광선이 눈부심과 빗금 그림자를 만드는 모습, 3은 촬영자 그림자가 화분을 덮는 모습입니다.",
+      "zh-CN": "三格编号光线对比图：图 1 为绿色实线框配对勾，展示阴天漫射光均匀照亮花盆；图 2 为红色虚线框配叉号，展示直射阳光产生刺眼反光与斜线硬影；图 3 展示拍摄者自身阴影投射在花盆上。",
+      "zh-TW": "三格編號光線比較圖：圖 1 為綠色實線框配勾號，展示陰天漫射光均勻照亮花盆；圖 2 為紅色虛線框配叉號，展示直射陽光產生刺眼反光與斜線硬影；圖 3 展示拍攝者自身陰影投射在花盆上。"
+    },
+    "caption": {
+      "en": "1: soft, even overcast or diffused indoor light keeps colours steady; 2: direct sun or one hard lamp casts stark shadows and bright glare; 3: light behind you throws your own shadow across the subject as you walk. Shoot in soft, even light and keep your shadow out of frame.",
+      "pl": "1: miękkie, równomierne światło zachmurzonego nieba lub rozproszone w pokoju utrzymuje stałe barwy; 2: bezpośrednie słońce albo jedna ostra lampa daje twarde cienie i odblaski; 3: światło za plecami rzuca własny cień na obiekt podczas chodzenia. Fotografuj w miękkim, równomiernym świetle i trzymaj własny cień poza kadrem.",
+      "pt-BR": "1: luz suave e uniforme de céu nublado ou ambiente difuso mantém as cores constantes; 2: sol direto ou uma lâmpada dura gera sombras marcadas e reflexos fortes; 3: luz atrás de você projeta sua própria sombra no objeto ao caminhar. Fotografe sob luz suave e uniforme e mantenha sua sombra fora do quadro.",
+      "fr": "1 : une lumière douce et uniforme, ciel couvert ou éclairage diffus, garde les couleurs constantes ; 2 : le soleil direct ou une seule lampe dure projette ombres nettes et reflets durs ; 3 : la lumière derrière vous projette votre ombre sur le sujet en marchant. Photographiez sous une lumière douce et uniforme, sans votre ombre dans le cadre.",
+      "de": "1: Weiches, gleichmäßiges Licht bei bedecktem Himmel oder diffusem Innenlicht hält die Farben stabil; 2: Direktes Sonnenlicht oder eine einzelne harte Lampe erzeugt scharfe Schatten und grelle Reflexe; 3: Licht im Rücken wirft beim Herumgehen Ihren eigenen Schatten auf das Motiv. Fotografieren Sie bei weichem, gleichmäßigem Licht und halten Sie Ihren Schatten aus dem Bild.",
+      "es": "1: luz suave y uniforme de cielo nublado o interior difuso mantiene estables los colores; 2: sol directo o una sola lámpara dura crea sombras marcadas y reflejos intensos; 3: la luz a su espalda proyecta su propia sombra sobre el sujeto al caminar. Fotografíe con luz suave y uniforme y mantenga su sombra fuera del encuadre.",
+      "ja": "1: 曇り空や拡散した室内光のような柔らかく均一な光は色を一定に保つ、2: 直射日光や強い単一光源は濃い影と強い反射を生む、3: 背後からの光は歩くたびに自分の影を被写体に落とす。柔らかく均一な光で撮影し、自分の影を画角に入れないでください。",
+      "ko": "1: 흐린 하늘이나 확산된 실내 조명 같은 부드럽고 고른 빛은 색을 일정하게 유지함, 2: 직사광선이나 강한 단일 조명은 진한 그림자와 눈부심을 만듦, 3: 등 뒤의 빛은 걸을 때마다 본인 그림자를 피사체에 드리움. 부드럽고 고른 빛에서 촬영하고 본인 그림자는 화면 밖에 두세요.",
+      "zh-CN": "1：阴天或漫射室内光等柔和均匀光线可保持色彩稳定；2：直射阳光或单个硬光源会投下生硬阴影与刺眼反光；3：背光走动时会把自己的影子投在主体上。请在柔和均匀的光线下拍摄，并避免自身阴影入镜。",
+      "zh-TW": "1：陰天或漫射室內光等柔和均勻光線可維持色彩一致；2：直射陽光或單一硬光源會投下生硬陰影與刺眼反光；3：背光走動時會將自己的影子投在主體上。請在柔和均勻的光線下拍攝，並避免自身陰影入鏡。"
+    }
+  },
+  "03-shutter-sharp-vs-blur.svg": {
+    "after": "## Light, lens and shutter",
+    "alt": {
+      "en": "Two comparison panels: left (solid frame, checkmark) shows a narrow shutter pulse (1) producing a sharp pot with crisp corner dots (2); right (dashed frame, cross) shows a wide hatched shutter window with a moving camera (3) producing smeared ghosted edges (4).",
+      "pl": "Dwa panele porównania: po lewej (ciągła ramka, haczyk) krótki impuls migawki (1) daje ostrą doniczkę z wyraźnymi punktami na rogach (2); po prawej (przerywana ramka, krzyżyk) długie okno migawki w ruchu (3) daje rozmazane kontury (4).",
+      "pt-BR": "Dois painéis de comparação: à esquerda (borda contínua, visto), pulso curto do obturador (1) gera vaso nítido com pontos nos cantos (2); à direita (tracejada, cruz), janela longa em movimento (3) gera bordas borradas e arrastadas (4).",
+      "fr": "Deux panneaux : à gauche (cadre plein, coche), courte ouverture d'obturateur (1) donnant un pot net aux points d'alignement précis (2) ; à droite (pointillé, croix), longue pose en mouvement (3) donnant des bords flous dédoublés (4).",
+      "de": "Zwei Vergleichsfelder: Links (durchgehend, Haken) zeigt ein kurzes Verschlussfenster (1) einen scharfen Topf mit klaren Eckpunkten (2); rechts (gestrichelt, Kreuz) zeigt eine lange Belichtung in Bewegung (3) verwischte Konturen (4).",
+      "es": "Dos paneles de comparación: a la izquierda (borde continuo, verificación), pulso breve del obturador (1) con maceta nítida y puntos claros en esquinas (2); a la derecha (discontinuo, aspa), exposición larga en movimiento (3) con bordes borrosos (4).",
+      "ja": "2つの番号付き比較パネル。左の緑の実線枠とチェック印は、短いシャッター時間（1）で角に明確な特徴点を持つくっきりした植木鉢の写真（2）を示す。右の赤の破線枠とバツ印は、動きながらの長い露光（3）で輪郭がぶれた写真（4）を示す。",
+      "ko": "번호가 붙은 비교 패널 2개. 왼쪽 초록 실선 패널과 체크 표시는 짧은 셔터 구간(1)으로 모서리에 선명한 정렬 점이 잡힌 또렷한 화분 사진(2)을 보여 줍니다. 오른쪽 빨간 점선 패널과 엑스 표시는 움직이는 동안 긴 노출(3)로 가장자리가 번진 사진(4)을 보여 줍니다.",
+      "zh-CN": "左右两格编号对比图：左侧绿色实线框配对勾显示短暂快门窗口（1）拍出边缘锐利、角点清晰的花盆画面（2）；右侧红色虚线框配叉号显示移动中的较长快门窗口（3）拍出重影拖尾的模糊画面（4）。",
+      "zh-TW": "左右兩格編號比較圖：左側綠色實線框配勾號顯示短暫快門視窗（1）拍出邊緣銳利、角點清晰的花盆畫面（2）；右側紅色虛線框配叉號顯示移動中的較長快門視窗（3）拍出重影拖尾的模糊畫面（4）。"
+    },
+    "caption": {
+      "en": "1: brief exposure from a fast shutter; 2: crisp edges that keep alignment points clean; 3: long exposure from a slow shutter while moving; 4: smeared edges that turn into haze. Use a fast shutter speed so every frame stays crisp.",
+      "pl": "1: krótkie naświetlanie przy szybkim czasie migawki; 2: ostre krawędzie zachowujące wyraźne punkty dopasowania; 3: długie naświetlanie w ruchu przy wolnej migawce; 4: rozmazane krawędzie zamieniające się w mgłę. Ustaw krótki czas naświetlania, aby każda klatka była ostra.",
+      "pt-BR": "1: exposição curta com obturador rápido; 2: bordas nítidas que mantêm os pontos de alinhamento limpos; 3: exposição longa com obturador lento em movimento; 4: bordas arrastadas que viram névoa. Use uma velocidade rápida do obturador para manter cada quadro nítido.",
+      "fr": "1 : pose brève avec une vitesse d'obturation élevée ; 2 : bords nets qui conservent des points d'alignement précis ; 3 : pose longue en mouvement avec une vitesse lente ; 4 : bords filés qui se transforment en brume. Utilisez une vitesse d'obturation élevée pour garder chaque image nette.",
+      "de": "1: Kurze Belichtung durch eine kurze Verschlusszeit; 2: Scharfe Kanten mit klaren Punkten für die Ausrichtung; 3: Lange Belichtung bei langsamer Verschlusszeit in Bewegung; 4: Verwischte Kanten, die zu Dunst werden. Wählen Sie eine kurze Verschlusszeit, damit jedes Bild scharf bleibt.",
+      "es": "1: exposición breve con obturador rápido; 2: bordes nítidos que conservan claros los puntos de alineamiento; 3: exposición larga con obturador lento en movimiento; 4: bordes borrosos que se vuelven neblina. Use una velocidad de obturación rápida para que cada fotograma salga nítido.",
+      "ja": "1: 速いシャッタースピードによる短い露光、2: 位置合わせ用の点が明瞭に残るくっきりした輪郭、3: 動きながらの遅いシャッターによる長い露光、4: かすみに変わるぶれた輪郭。各フレームをくっきり保つため速いシャッタースピードを使ってください。",
+      "ko": "1: 빠른 셔터 속도의 짧은 노출, 2: 정렬 점이 또렷하게 남는 선명한 경계, 3: 움직이는 동안 느린 셔터의 긴 노출, 4: 뿌옇게 번진 경계. 모든 프레임이 또렷하게 남도록 빠른 셔터 속도를 사용하세요.",
+      "zh-CN": "1：高速快门带来的短暂曝光；2：清晰锐利的边缘，便于对齐特征点；3：移动过程中慢速快门造成的较长曝光；4：糊成雾气的拖影边缘。请使用较快的快门速度，让每一帧都保持锐利。",
+      "zh-TW": "1：高速快門帶來的短暫曝光；2：清晰銳利的邊緣，便於對齊特徵點；3：移動過程中慢速快門造成的較長曝光；4：化成霧氣的動態模糊邊緣。請使用較快的快門速度，讓每一格都清晰銳利。"
+    }
+  },
+  "04-orbit-three-rings.svg": {
+    "after": "## Moving through the scene and coverage",
+    "alt": {
+      "en": "Two views of walking around a subject: left top-down view shows a pot at the centre (1) inside a circle of eight cameras aimed inward (2); right side view shows three rings around the pot at high (3), eye-level (4), and low (5) heights.",
+      "pl": "Dwa widoki obchodzenia obiektu: po lewej rzut z góry pokazuje doniczkę w środku (1) otoczoną kołem ośmiu kamer skierowanych do środka (2); po prawej widok z boku pokazuje trzy pierścienie wokół doniczki na wysokości górnej (3), oczu (4) i dolnej (5).",
+      "pt-BR": "Duas vistas da caminhada ao redor de um objeto: à esquerda, vista de cima mostra um vaso no centro (1) dentro de um anel de oito câmeras voltadas para dentro (2); à direita, vista lateral mostra três anéis em altura alta (3), dos olhos (4) e baixa (5).",
+      "fr": "Deux vues autour d'un sujet : à gauche, vue de dessus avec un pot au centre (1) entouré de huit caméras tournées vers lui (2) ; à droite, vue de côté montrant trois anneaux autour du pot en hauteur (3), à hauteur des yeux (4) et plus bas (5).",
+      "de": "Zwei Ansichten des Rundgangs: Links zeigt die Draufsicht einen Topf in der Mitte (1) im Kreis aus acht nach innen gerichteten Kameras (2); rechts zeigt die Seitenansicht drei Ringe um den Topf auf hoher (3), mittlerer (4) und tiefer (5) Höhe.",
+      "es": "Dos vistas alrededor de un sujeto: a la izquierda, vista superior de una maceta en el centro (1) dentro de un anillo de ocho cámaras apuntando hacia dentro (2); a la derecha, vista lateral con tres anillos arriba (3), a altura de ojos (4) y abajo (5).",
+      "ja": "被写体の周囲を歩く2つの視点図。左の上面図は中央の植木鉢（1）と、内側を向く8台のカメラが並ぶ円形の歩行経路（2）を示す。右の側面図は植木鉢を囲む高い位置（3）、目線の高さ（4）、低い位置（5）の3つの輪を示す。",
+      "ko": "피사체 주위를 도는 두 가지 시점 그림. 왼쪽 평면도는 중앙의 화분(1)과 안쪽을 향한 카메라 8대가 둘러싼 원형 이동 경로(2)를 보여 줍니다. 오른쪽 측면도는 화분 주위의 높은 고리(3), 눈높이 고리(4), 낮은 고리(5)를 보여 줍니다.",
+      "zh-CN": "围绕主体行走的两张视图：左侧俯视图显示中心花盆（1）以及八台朝向中心、沿环形路径分布的相机（2）；右侧侧视图显示环绕花盆的高位（3）、平视（4）与低位（5）三圈路径。",
+      "zh-TW": "圍繞主體行走的兩張視圖：左側俯視圖顯示中心花盆（1）以及八台朝向中心、沿環形路徑分佈的相機（2）；右側側視圖顯示環繞花盆的高位（3）、平視（4）與低位（5）三圈路徑。"
+    },
+    "caption": {
+      "en": "1: still subject at the centre; 2: full circle around the subject from above with every shot aimed inward; 3: high ring angled slightly down; 4: eye-level ring; 5: low ring angled slightly up. Walk completely around the subject in overlapping rings at three heights.",
+      "pl": "1: nieruchomy obiekt pośrodku; 2: pełne okrążenie obiektu widziane z góry z każdym ujęciem skierowanym do środka; 3: górny okrąg lekko w dół; 4: okrąg na wysokości oczu; 5: dolny okrąg lekko w górę. Obchodź obiekt dookoła po nachodzących na siebie okręgach na trzech wysokościach.",
+      "pt-BR": "1: objeto imóvel no centro; 2: volta completa ao redor do objeto vista de cima com todas as fotos apontadas para dentro; 3: anel mais alto inclinado para baixo; 4: anel na altura dos olhos; 5: anel mais baixo inclinado para cima. Caminhe ao redor do objeto em anéis com sobreposição em três alturas.",
+      "fr": "1 : sujet immobile au centre ; 2 : tour complet vu de dessus avec chaque prise orientée vers le centre ; 3 : anneau haut incliné vers le bas ; 4 : anneau à hauteur des yeux ; 5 : anneau bas incliné vers le haut. Tournez complètement autour du sujet en anneaux qui se chevauchent à trois hauteurs.",
+      "de": "1: Ruhiges Motiv in der Mitte; 2: Vollständiger Rundgang von oben mit jeder Aufnahme nach innen gerichtet; 3: Hoher Kreis leicht nach unten geneigt; 4: Kreis auf Augenhöhe; 5: Tiefer Kreis leicht nach oben geneigt. Gehen Sie in überlappenden Kreisen auf drei Höhen ganz um das Motiv herum.",
+      "es": "1: sujeto inmóvil en el centro; 2: vuelta completa vista desde arriba con cada toma apuntando hacia dentro; 3: anillo superior inclinado hacia abajo; 4: anillo a la altura de los ojos; 5: anillo inferior inclinado hacia arriba. Rodee por completo el sujeto en anillos que se solapen a tres alturas.",
+      "ja": "1: 中央の動かない被写体、2: 上から見た全周の歩行軌道と内側を向くカメラ、3: やや下向きに撮る高い位置の輪、4: 目線の高さの輪、5: やや上向きに撮る低い位置の輪。3つの高さで重なり合う輪を描くように被写体の周囲を歩いてください。",
+      "ko": "1: 중앙의 움직이지 않는 피사체, 2: 위에서 본 전체 원형 경로와 안쪽을 향한 카메라, 3: 약간 아래를 향하는 높은 고리, 4: 눈높이 고리, 5: 약간 위를 향하는 낮은 고리. 세 가지 높이에서 겹치는 고리를 그리며 피사체 주위를 완전히 도세요.",
+      "zh-CN": "1：位于中心的静止主体；2：俯视下围绕主体走完一整圈且镜头始终朝内；3：略微俯拍的高位环绕；4：平视高度环绕；5：略微仰拍的低位环绕。请在三个高度上以相互重叠的环绕路线完整走完主体四周。",
+      "zh-TW": "1：位於中心的靜止主體；2：俯視下圍繞主體走完一整圈且鏡頭始終朝內；3：略微俯拍的高位環繞；4：平視高度環繞；5：略微仰拍的低位環繞。請在三個高度上以相互重疊的環繞路徑完整走完主體四周。"
+    }
+  },
+  "05-parallax-and-overlap.svg": {
+    "after": "## Moving through the scene and coverage",
+    "alt": {
+      "en": "Three geometry panels: panel 1 (solid frame, checkmark) shows two sideways cameras whose rays cross at a near object; panel 2 (dashed frame, cross) shows one camera pivoting in place without crossing rays; panel 3 shows two frames (3 and 4) sharing a hatched middle overlap (5).",
+      "pl": "Trzy panele geometrii: panel 1 (ciągła ramka, haczyk) pokazuje dwie przesunięte w bok kamery z przecinającymi się promieniami; panel 2 (przerywana, krzyżyk) pokazuje obrót w jednym miejscu bez paralaksy; panel 3 pokazuje dwa kadry (3 i 4) ze wspólną zakładką (5).",
+      "pt-BR": "Três painéis de geometria: o 1 (contínuo, visto) mostra duas câmeras deslocadas de lado com raios cruzando no objeto próximo; o 2 (tracejado, cruz) mostra uma câmera girando no lugar; o 3 mostra dois quadros (3 e 4) com ampla sobreposição hachurada (5).",
+      "fr": "Trois panneaux de géométrie : le 1 (cadre plein, coche) montre deux caméras décalées dont les rayons se croisent sur l'objet ; le 2 (pointillé, croix) montre une caméra pivotant sur place ; le 3 montre deux cadres (3 et 4) partageant une zone hachurée (5).",
+      "de": "Drei Geometriefelder: Feld 1 (durchgehend, Haken) zeigt zwei seitlich versetzte Kameras mit kreuzenden Sehstrahlen am Objekt; Feld 2 (gestrichelt, Kreuz) zeigt Drehen auf der Stelle; Feld 3 zeigt zwei Rahmen (3 und 4) mit breiter schraffierter Überlappung (5).",
+      "es": "Tres paneles de geometría: el 1 (continuo, verificación) muestra dos cámaras desplazadas lateralmente con rayos cruzándose en el objeto; el 2 (discontinuo, aspa) muestra una cámara girando en el sitio; el 3 muestra dos encuadres (3 y 4) con solapamiento rayado (5).",
+      "ja": "3つの番号付き幾何図。パネル1（緑の実線枠とチェック印）は横に動いた2台のカメラからの視線が近い物体で交差し背景の別位置に映る視差を示す。パネル2（赤の破線枠とバツ印）はその場回転で視差が生まれない様子。パネル3は隣り合う2枠（3と4）が中央の網掛け部分（5）を大きく共有する様子を示す。",
+      "ko": "번호가 붙은 기하학 패널 3개. 패널 1(초록 실선과 체크)은 옆으로 이동한 두 카메라의 시선이 가까운 물체에서 교차해 배경의 서로 다른 지점에 닿는 시차를, 패널 2(빨간 점선과 엑스)는 제자리 회전으로 시차가 없는 상태를, 패널 3은 이웃한 두 프레임(3과 4)이 가운데 빗금 영역(5)을 넓게 공유하는 모습을 보여 줍니다.",
+      "zh-CN": "三格编号几何图：图 1（绿色实线框配对勾）展示横向移动的两个机位视线在近处物体交汇并投向不同背景点；图 2（红色虚线框配叉号）展示原地旋转无交汇视线；图 3 展示两张相邻画面（3 与 4）共享中间交叉斜线重叠区（5）。",
+      "zh-TW": "三格編號幾何圖：圖 1（綠色實線框配勾號）展示橫向移動的兩個機位視線在近處物體交會並投向不同背景點；圖 2（紅色虛線框配叉號）展示原地轉動無交會視線；圖 3 展示兩張相鄰畫面（3 與 4）共享中間交叉斜線重疊區（5）。"
+    },
+    "caption": {
+      "en": "1: stepping sideways shifts the subject against the background (parallax) so depth can be measured; 2: turning in place from one spot gives no parallax; 3: first shot's view; 4: next shot's view; 5: shared overlap covering the same surface. Step sideways rather than turning in place, and overlap every surface across neighbouring shots.",
+      "pl": "1: krok w bok przesuwa obiekt względem tła (paralaksa), co pozwala wyznaczyć głębię; 2: obracanie się w jednym miejscu nie daje paralaksy; 3: kadr pierwszego zdjęcia; 4: kadr kolejnego zdjęcia; 5: wspólna zakładka tej samej powierzchni. Przesuwaj się bokiem zamiast obracać w miejscu i zapewnij zakładkę każdej powierzchni między sąsiednimi ujęciami.",
+      "pt-BR": "1: dar passos laterais desloca o objeto sobre o fundo (paralaxe) para medir a profundidade; 2: girar no mesmo lugar não gera paralaxe; 3: enquadramento da primeira foto; 4: enquadramento da foto vizinha; 5: área sobreposta cobrindo a mesma superfície. Dê passos laterais em vez de girar no lugar e sobreponha cada superfície entre fotos vizinhas.",
+      "fr": "1 : se déplacer latéralement décale le sujet devant l'arrière-plan (parallaxe) afin de mesurer la profondeur ; 2 : pivoter sur place ne crée aucune parallaxe ; 3 : cadrage de la première photo ; 4 : cadrage de la photo voisine ; 5 : zone de recouvrement sur la même surface. Déplacez-vous latéralement et faites chevaucher chaque surface entre prises voisines.",
+      "de": "1: Seitliches Weitergehen verschiebt das Motiv vor dem Hintergrund (Parallaxe), sodass Tiefe berechnet werden kann; 2: Drehen auf der Stelle liefert keine Parallaxe; 3: Bildausschnitt der ersten Aufnahme; 4: Ausschnitt der nächsten Aufnahme; 5: Gemeinsame Überlappung derselben Fläche. Gehen Sie seitlich weiter statt auf der Stelle zu drehen und überlappen Sie jede Fläche.",
+      "es": "1: desplazarse de lado mueve el sujeto respecto al fondo (paralaje) para medir la profundidad; 2: girar sobre el mismo sitio no genera paralaje; 3: encuadre de la primera toma; 4: encuadre de la toma vecina; 5: solapamiento común sobre la misma superficie. Desplácese de lado en vez de girar en el sitio y solape cada superficie entre tomas contiguas.",
+      "ja": "1: 横に踏み出すと背景に対して被写体がずれる（視差）ため奥行きを測れる、2: その場で回転するだけでは視差が生まれない、3: 1枚目の画角、4: 隣の画角、5: 同じ面を共有する重なり。その場で回らず横に歩いて移動し、隣り合う写真どうしですべての面を重ねてください。",
+      "ko": "1: 옆으로 발을 옮기면 배경에 대해 피사체가 어긋나(시차) 깊이를 잴 수 있음, 2: 제자리에서 돌기만 하면 시차가 생기지 않음, 3: 첫 사진의 화각, 4: 이웃 사진의 화각, 5: 같은 면을 함께 담은 겹침 영역. 제자리 회전 대신 옆으로 이동하며 이웃한 사진마다 모든 표면을 겹쳐 찍으세요.",
+      "zh-CN": "1：横向迈步让主体相对背景位移（视差），从而测出深度；2：站在原地转动不会产生视差；3：第一张照片的视角；4：相邻照片的视角；5：覆盖同一表面的重叠区域。请横向迈步而非原地转动，并让相邻照片在每处表面都有充分重叠。",
+      "zh-TW": "1：橫向邁步讓主體相對背景位移（視差），進而測出深度；2：原地轉身不會產生視差；3：第一張相片的視角；4：相鄰相片的視角；5：覆蓋同一表面的重疊區域。請橫向邁步而非原地轉身，並讓相鄰相片在每處表面充分重疊。"
+    }
+  },
+  "06-matte-vs-shiny.svg": {
+    "after": "## Matte against shiny objects",
+    "alt": {
+      "en": "Three surface panels: panel 1 (checkmark) shows a textured matte block scattering rays evenly to two cameras; panel 2 (dashed, cross) shows a glossy block bouncing one harsh beam to one camera; panel 3 (checkmark) shows cameras locking onto matte base points (3) around a shiny bottle (4).",
+      "pl": "Trzy panele powierzchni: panel 1 (haczyk) pokazuje matowy blok rozpraszający światło równo do dwóch kamer; panel 2 (przerywany, krzyżyk) pokazuje gładki blok odbijający promień w jedną kamerę; panel 3 (haczyk) pokazuje punkty na matowym otoczeniu (3) wokół błyszczącej butelki (4).",
+      "pt-BR": "Três painéis de superfície: o 1 (visto) mostra um bloco fosco espalhando raios por igual para duas câmeras; o 2 (tracejado, cruz) mostra um bloco brilhante refletindo um feixe para uma câmera; o 3 (visto) mostra pontos na base fosca (3) ao redor de um frasco brilhante (4).",
+      "fr": "Trois panneaux de surfaces : le 1 (coche) montre un bloc mat diffusant la lumière vers deux caméras ; le 2 (pointillé, croix) montre un bloc brillant renvoyant un reflet vers une caméra ; le 3 (coche) montre des repères mats (3) autour d'un objet brillant (4).",
+      "de": "Drei Oberflächenfelder: Feld 1 (Haken) zeigt einen matten Block mit gleichmäßiger Streuung zu zwei Kameras; Feld 2 (gestrichelt, Kreuz) zeigt eine glänzende Fläche mit einem scharfen Reflexstrahl; Feld 3 (Haken) zeigt Ankerpunkte auf matter Unterlage (3) um ein glänzendes Objekt (4).",
+      "es": "Tres paneles de superficies: el 1 (verificación) muestra un bloque mate dispersando luz por igual a dos cámaras; el 2 (discontinuo, aspa) muestra un bloque brillante reflejando un haz a una cámara; el 3 (verificación) muestra puntos en la base mate (3) en torno a un objeto brillante (4).",
+      "ja": "表面の反射を比べる3つの番号付きパネル。1（緑・チェック）は質感あるマットな面が光を均等に散らし2台のカメラが同じ点を見る様子。2（赤破線・バツ）は光沢面が鋭い反射を一方向だけに飛ばす様子。3（緑・チェック）は光沢ある瓶（4）の周囲のマットな構造（3）の点でカメラを固定する様子を示す。",
+      "ko": "표면 반사를 비교하는 번호 붙은 패널 3개. 1(초록, 체크)은 질감 있는 무광 면이 빛을 고르게 흩어 두 카메라가 같은 점을 보는 모습, 2(빨간 점선, 엑스)는 유광 면이 한 방향으로만 강한 반사를 튕기는 모습, 3(초록, 체크)은 유광 병(4) 주변의 무광 바닥(3) 기준점으로 카메라를 고정하는 모습입니다.",
+      "zh-CN": "三格编号材质对比图：图 1（绿框对勾）展示带纹理的哑光表面均匀散射光线，两台相机看到相同特征点；图 2（红虚线叉号）展示光滑反光表面仅向一个方向反射强光；图 3（绿框对勾）展示两台相机通过亮面物体（4）周围哑光结构（3）上的锚点锁定机位。",
+      "zh-TW": "三格編號材質比較圖：圖 1（綠框勾號）展示有紋理的霧面均勻散射光線，兩台相機看到相同特徵點；圖 2（紅虛線叉號）展示光滑亮面僅向單一方向反射強光；圖 3（綠框勾號）展示兩台相機透過亮面物體（4）周圍霧面結構（3）上的錨點鎖定機位。"
+    },
+    "caption": {
+      "en": "1: matte, textured surfaces look consistent from every angle and align easily; 2: glossy or transparent surfaces shift appearance as you move, giving fewer points; 3: nearby matte structure photographed thoroughly to lock cameras; 4: shiny subject framed inside it. Always capture plenty of surrounding matte structure around glossy parts.",
+      "pl": "1: matowe powierzchnie z fakturą wyglądają spójnie pod każdym kątem i łatwo się dopasowują; 2: błyszczące lub przezroczyste powierzchnie zmieniają wygląd podczas ruchu i dają mniej punktów; 3: pobliska matowa struktura dokładnie sfotografowana, aby zakotwiczyć kamery; 4: błyszczący obiekt wewnątrz tego otoczenia. Zawsze dokładnie obejmuj matowe otoczenie wokół błyszczących części.",
+      "pt-BR": "1: superfícies foscas com textura mantêm a aparência de qualquer ângulo e alinham fácil; 2: superfícies brilhantes ou transparentes mudam conforme você se move e geram menos pontos; 3: estrutura fosca vizinha fotografada com cuidado para travar as câmeras; 4: objeto brilhante cercado por ela. Sempre cubra bem as estruturas foscas em torno das partes brilhantes.",
+      "fr": "1 : les surfaces mates et texturées restent constantes sous tout angle et s'alignent facilement ; 2 : les surfaces brillantes ou transparentes changent d'aspect en bougeant et offrent moins de points ; 3 : structure mate voisine bien photographiée pour caler les caméras ; 4 : sujet brillant entouré de ce décor. Couvrez soigneusement les structures mates autour des parties brillantes.",
+      "de": "1: Matte, strukturierte Flächen bleiben aus jedem Winkel konstant und richten sich leicht aus; 2: Glänzende oder durchsichtige Flächen verändern sich bei jeder Bewegung und liefern weniger Punkte; 3: Gründlich erfasste matte Struktur rundherum zum Verankern der Kameras; 4: Glänzendes Objekt darin. Erfassen Sie matte Strukturen rund um glänzende Bereiche besonders gründlich.",
+      "es": "1: las superficies mate con textura se ven constantes desde cualquier ángulo y se alinean fácilmente; 2: las superficies brillantes o transparentes cambian al moverse y dan menos puntos; 3: estructura mate cercana cubierta a fondo para fijar las cámaras; 4: sujeto brillante rodeado por ella. Cubra siempre bien la estructura mate alrededor de las zonas brillantes.",
+      "ja": "1: マットで質感がある面はどの角度でも見え方が一定で位置合わせしやすい、2: 光沢や透明な面は動くと見え方が変わり点が少ない、3: カメラ位置を固定するため周囲をしっかり撮るマットな構造、4: その内側の光沢ある被写体。光沢部分の周囲にあるマットな構造を十分に写し込んでください。",
+      "ko": "1: 질감 있는 무광 표면은 어느 각도에서 봐도 일정해 정렬이 쉬움, 2: 유광이나 투명 표면은 움직일수록 달라져 정렬 점이 적음, 3: 카메라 위치를 고정하기 위해 충분히 담는 주변 무광 구조, 4: 그 안에 놓인 유광 피사체. 유광 부위 주변의 무광 구조를 꼼꼼히 함께 촬영하세요.",
+      "zh-CN": "1：哑光有纹理的表面从各角度外观一致，易于对齐；2：反光或透明表面会随移动变化，可用特征点更少；3：充分拍摄周围哑光结构以牢牢锁定相机；4：被其包围的反光主体。拍摄反光部位时务必把周围的哑光结构拍全。",
+      "zh-TW": "1：霧面有紋理的表面從各角度外觀一致，容易對齊；2：亮面或透明表面會隨移動改變，可用特徵點較少；3：充分拍攝周圍霧面結構以牢牢鎖定相機；4：被其包圍的亮面主體。拍攝亮面部位時務必把周圍的霧面結構拍完整。"
+    }
+  },
+  "07-photos-vs-video-frames.svg": {
+    "after": "## How many pictures, and video against photos",
+    "alt": {
+      "en": "Two tracks: top shows five spaced sharp photos (1) beside a dashed box with cross holding six piled duplicate burst shots (2); bottom shows video in three windows of three frames (3), blurry frames crossed out and one sharp frame kept per window (4).",
+      "pl": "Dwa tory: górny pokazuje pięć rozstawionych ostrych zdjęć (1) obok przerywanej ramki z krzyżykiem ze stosem sześciu podobnych ujęć seryjnych (2); dolny pokazuje wideo w trzech oknach po trzy klatki (3), gdzie z każdego zostaje jedna najostrzejsza klatka (4).",
+      "pt-BR": "Duas trilhas: a superior mostra cinco fotos nítidas espaçadas (1) ao lado de uma caixa tracejada com cruz e seis fotos empilhadas de rajada (2); a inferior mostra vídeo em três janelas de três quadros (3), descartando borrados e mantendo o mais nítido (4).",
+      "fr": "Deux bandes : en haut, cinq photos nettes espacées (1) à côté d'un cadre pointillé avec croix contenant six rafales quasi identiques empilées (2) ; en bas, vidéo en trois fenêtres de trois images (3), images floues barrées et une image nette gardée par fenêtre (4).",
+      "de": "Zwei Spuren: Oben fünf getrennte scharfe Standbilder (1) neben einem gestrichelten Feld mit Kreuz und sechs gestapelten Serienbildern (2); unten ein Video in drei Fenstern zu je drei Bildern (3), mit gestrichenen unscharfen Bildern und je einem scharfen Bild (4).",
+      "es": "Dos pistas: arriba cinco fotos nítidas espaciadas (1) junto a un recuadro discontinuo con aspa con seis fotos de ráfaga apiladas (2); abajo vídeo en tres ventanas de tres fotogramas (3), tachando los borrosos y conservando el más nítido por ventana (4).",
+      "ja": "2本の番号付き横帯図。上段は間隔を空けた5枚の鮮明な静止画（1）と、右側の赤破線枠・バツ印内に重なったほぼ同じ6枚の連写（2）。下段は3フレームずつ3つの青破線区間に分けた動画（3）で、ぶれたフレームにバツを付け各区間から最もシャープな緑枠の1枚を残す様子（4）。",
+      "ko": "번호가 붙은 가로 트랙 2개. 위쪽 트랙은 간격을 둔 선명한 정지 사진 5장(1)과 오른쪽 빨간 점선 상자·엑스 표시 안에 겹쳐 쌓인 거의 같은 연사 6장(2)을, 아래쪽 트랙은 3프레임씩 3개 파란 창으로 나뉜 동영상(3)에서 흐린 프레임은 제외하고 창마다 초록 테두리의 가장 선명한 1장을 남기는 모습(4)을 보여 줍니다.",
+      "zh-CN": "上下两条编号横轨：上轨展示五张间隔清晰、边缘锐利的静态照片（1），右侧红虚线框配叉号内堆叠着六张几乎重复的连拍照片（2）；下轨展示分为三组、每组三帧的视频窗口（3），模糊帧被打叉跳过，每组保留最清晰的一帧绿框画面（4）。",
+      "zh-TW": "上下兩條編號橫軌：上軌展示五張間隔清晰、邊緣銳利的靜態相片（1），右側紅虛線框配叉號內堆疊著六張幾乎重複的連拍相片（2）；下軌展示分為三組、每組三影格的影片視窗（3），模糊影格被打叉略過，每組保留最清晰的一格綠框畫面（4）。"
+    },
+    "caption": {
+      "en": "1: still photographs give sharp edges at spaced viewpoints; 2: near-duplicate burst shots add no new views and should be thinned before importing; 3: video split into short windows with blurry frames skipped; 4: the sharpest frame kept automatically from each window. Prefer sharp spaced photos, or move slowly with a fast shutter when shooting video.",
+      "pl": "1: zdjęcia dają ostre krawędzie w kolejnych punktach widzenia; 2: niemal identyczne ujęcia z serii nie dodają nowych widoków i warto je przerzedzić przed importem; 3: wideo podzielone na krótkie wycinki z pomijaniem rozmazanych klatek; 4: najostrzejsza klatka wybierana automatycznie z każdego wycinka. Wybieraj ostre zdjęcia, a przy wideo poruszaj się powoli z krótkim czasem naświetlania.",
+      "pt-BR": "1: fotografias trazem bordas nítidas em pontos bem espaçados; 2: fotos quase idênticas de rajadas não somam novos ângulos e devem ser descartadas antes de importar; 3: vídeo dividido em pequenas janelas descartando quadros borrados; 4: o quadro mais nítido escolhido automaticamente em cada janela. Prefira fotos nítidas espaçadas ou mova-se devagar com obturador rápido no vídeo.",
+      "fr": "1 : les photographies donnent des bords nets à des points de vue espacés ; 2 : les rafales quasi identiques n'ajoutent aucun angle et doivent être triées avant l'importation ; 3 : vidéo découpée en courts intervalles où les images floues sont écartées ; 4 : image la plus nette retenue automatiquement par intervalle. Préférez des photos nettes espacées, ou filmez lentement avec une vitesse rapide.",
+      "de": "1: Standbilder liefern scharfe Kanten aus verteilten Blickwinkeln; 2: Fast identische Serienbilder bringen keine neuen Perspektiven und sollten vor dem Import ausgedünnt werden; 3: Video in kurzen Abschnitten mit aussortierten unscharfen Bildern; 4: Pro Abschnitt wird automatisch das schärfste Bild behalten. Nutzen Sie scharfe Standbilder oder bewegen Sie sich bei Video langsam mit kurzer Verschlusszeit.",
+      "es": "1: las fotografías fijas ofrecen bordes nítidos desde ángulos espaciados; 2: las ráfagas casi repetidas no añaden nuevos ángulos y conviene descartarlas antes de importar; 3: vídeo dividido en ventanas cortas omitiendo los fotogramas borrosos; 4: el fotograma más nítido elegido automáticamente en cada ventana. Prefiera fotos nítidas espaciadas, o muévase despacio con obturador rápido en vídeo.",
+      "ja": "1: 間隔を空けた静止画は輪郭が鮮明、2: ほぼ同じ連写は新しい視点を増やさないため読み込み前に間引く、3: ぶれたフレームを省く動画の短い区間、4: 各区間から自動で選ばれる最もシャープなフレーム。可能なら鮮明な静止画を、動画なら速いシャッターでゆっくり動いて撮ってください。",
+      "ko": "1: 간격을 두고 찍은 정지 사진은 경계가 선명함, 2: 거의 같은 연사 컷은 새 시점을 더하지 않으므로 가져오기 전에 덜어 내야 함, 3: 흐린 프레임을 거르는 동영상의 짧은 구간, 4: 각 구간에서 자동으로 선택되는 가장 선명한 프레임. 가능하면 선명한 사진을 쓰고, 동영상은 빠른 셔터로 천천히 움직여 촬영하세요.",
+      "zh-CN": "1：间隔拍摄的静态照片边缘更锐利；2：几乎重复的连拍不增加新视角，导入前应先筛掉；3：视频按短窗口分段并跳过模糊帧；4：每段自动保留最清晰的一帧。优先拍摄锐利且有间距的照片；若拍视频，请高速快门并缓慢移动。",
+      "zh-TW": "1：間隔拍攝的靜態相片邊緣更銳利；2：幾乎重複的連拍不增加新視角，匯入前應先篩掉；3：影片按短視窗分段並略過模糊影格；4：每段自動保留最清晰的一格。優先拍攝銳利且有間距的相片；若錄影，請高速快門並緩慢移動。"
+    }
+  },
+  "08-splats-and-sh-balance.svg": {
+    "after": "## Training the scene",
+    "alt": {
+      "en": "Four numbered boxes in two columns: left shows few large smooth ellipses with checkmark (1) above many tiny speckled ellipses with cross (2); right shows three cameras seeing different shapes and colours on one splat (3) above three seeing the same matte circle (4).",
+      "pl": "Cztery pola w dwóch kolumnach: po lewej kilka dużych gładkich elips z haczykiem (1) nad wieloma drobnymi elipsami z krzyżykiem (2); po prawej trzy kamery widzące różne symbole i kolory splatu (3) nad trzema widzącymi ten sam matowy kolor (4).",
+      "pt-BR": "Quatro quadros em duas colunas: à esquerda, poucas elipses grandes suaves com visto (1) acima de muitas elipses minúsculas pontilhadas com cruz (2); à direita, três câmeras vendo cores e formas distintas (3) acima de três vendo o mesmo círculo fosco (4).",
+      "fr": "Quatre cadres en deux colonnes : à gauche, quelques grandes ellipses lisses avec coche (1) au-dessus de nombreuses petites ellipses mouchetées avec croix (2) ; à droite, trois caméras voyant des formes et couleurs différentes (3) au-dessus d'un même cercle mat (4).",
+      "de": "Vier Felder in zwei Spalten: Links wenige große glatte Ellipsen mit Haken (1) über vielen winzigen fleckigen Ellipsen mit Kreuz (2); rechts drei Kameras mit verschiedenen Farben und Formen (3) über drei Kameras mit demselben matten Kreis (4).",
+      "es": "Cuatro recuadros en dos columnas: a la izquierda, pocas elipses grandes suaves con verificación (1) sobre muchas pequeñas moteadas con aspa (2); a la derecha, tres cámaras viendo formas y colores distintos (3) sobre tres viendo el mismo círculo mate (4).",
+      "ja": "2列4枠の番号付き比較図。左列の上は緑のチェック印付きで光沢曲面を滑らかに覆う少数の大きな楕円（1）、下は赤破線とバツ印付きで斑点状に密集する多数の小さな楕円（2）。右列の上は3方向のカメラから異なる色と形で見えるスプラット（3）、下は3方向すべて同じ均一なマット色で見えるスプラット（4）。",
+      "ko": "두 열로 배치된 번호 붙은 상자 4개. 왼쪽 위는 초록 체크 표시와 함께 유광 곡면을 매끈하게 덮는 적고 큰 타원(1), 왼쪽 아래는 빨간 점선·엑스 표시와 함께 얼룩지게 몰린 수많은 작은 타원(2). 오른쪽 위는 세 방향 카메라마다 다른 색과 모양으로 보이는 스플랫(3), 아래는 세 방향 모두 같은 무광 원으로 보이는 스플랫(4)입니다.",
+      "zh-CN": "两列四格编号对比图：左列上方绿框对勾展示少数较大的平滑椭圆覆于反光曲面（1），下方红虚线叉号展示大量细碎斑点状小椭圆（2）；右列上方三台相机从不同角度看到同一泼溅的不同颜色与形状（3），下方三台相机看到一致的哑光纯色圆点（4）。",
+      "zh-TW": "兩欄四格編號比較圖：左欄上方綠框勾號展示少數較大的平滑橢球覆於亮面曲面（1），下方紅虛線叉號展示大量細碎斑點狀小橢球（2）；右欄上方三台相機從不同角度看到同一潑濺的不同顏色與形狀（3），下方三台相機看到一致的霧面純色圓點（4）。"
+    },
+    "caption": {
+      "en": "1: fewer, larger splats keep glossy reflections smooth; 2: too many tiny splats leave shiny surfaces speckled; 3: higher Color detail (SH) lets colour and shine change by viewing angle; 4: lower Color detail (SH) keeps flat matte colour and saves video memory. Match Max splats and Color detail (SH) to shiny or matte subjects.",
+      "pl": "1: mniej, ale większych splatów utrzymuje gładkie odbicia na błyszczących powierzchniach; 2: zbyt wiele drobnych splatów daje plamisty wygląd; 3: wyższe Color detail (SH) zmienia kolor i połysk zależnie od kąta; 4: niższe Color detail (SH) zachowuje stały matowy kolor i oszczędza pamięć wideo. Dopasuj Max splats oraz Color detail (SH) do obiektów błyszczących lub matowych.",
+      "pt-BR": "1: menos splats, e maiores, mantêm reflexos brilhantes lisos; 2: splats minúsculos em excesso deixam superfícies brilhantes pontilhadas; 3: Detalhe de cor (SH) mais alto varia cor e brilho conforme o ângulo; 4: Detalhe de cor (SH) mais baixo mantém cor fosca constante e economiza memória de vídeo. Ajuste Splats máximos e Detalhe de cor (SH) conforme o objeto seja brilhante ou fosco.",
+      "fr": "1 : des splats moins nombreux mais plus grands gardent les reflets brillants lisses ; 2 : trop de petits splats mouchettent les surfaces brillantes ; 3 : un Détail des couleurs (SH) élevé fait varier couleur et reflets selon l'angle ; 4 : un Détail des couleurs (SH) bas garde une couleur mate uniforme et économise la mémoire vidéo. Adaptez Splats maximum et Détail des couleurs (SH) aux sujets brillants ou mats.",
+      "de": "1: Weniger, größere Splats halten glänzende Reflexionen glatt; 2: Zu viele winzige Splats machen glänzende Flächen fleckig; 3: Ein höheres Farbdetail (SH) verändert Farbe und Glanz je nach Blickwinkel; 4: Ein niedrigeres Farbdetail (SH) hält matte Farben konstant und spart Grafikspeicher. Stimmen Sie Maximale Splats und Farbdetail (SH) auf glänzende oder matte Motive ab.",
+      "es": "1: menos splats, pero más grandes, mantienen suaves los reflejos brillantes; 2: demasiados splats pequeños motean las superficies brillantes; 3: un Detalle de color (SH) más alto cambia el color y el brillo según el ángulo; 4: un Detalle de color (SH) más bajo mantiene un color mate constante y ahorra memoria de vídeo. Ajuste Splats máximos y Detalle de color (SH) a sujetos brillantes o mate.",
+      "ja": "1: 少なめで大きめのスプラットは光沢の反射を滑らかに保つ、2: 小さなスプラットが多すぎると光沢面が斑点状になる、3: 高い 色の細かさ（SH）は見る角度で色や光沢を変える、4: 低い 色の細かさ（SH）はマットな色を一定に保ちビデオメモリを抑える。光沢かマットかに合わせて スプラット数の上限 と 色の細かさ（SH）を調整してください。",
+      "ko": "1: 수가 적고 큰 스플랫은 유광 반사를 매끈하게 유지함, 2: 작은 스플랫이 너무 많으면 유광 표면이 얼룩짐, 3: 높은 색 디테일(SH)은 시야각에 따라 색과 광택을 바꿈, 4: 낮은 색 디테일(SH)은 무광 색을 일정하게 유지하고 비디오 메모리를 줄임. 유광인지 무광인지에 맞춰 최대 스플랫 수와 색 디테일(SH)을 조절하세요.",
+      "zh-CN": "1：数量较少、尺寸较大的泼溅能保持反光顺滑；2：过多细小泼溅会让亮面显得斑驳；3：较高的“颜色细节（SH）”让色彩和光泽随视角变化；4：较低的“颜色细节（SH）”保持哑光恒定色并节省显存。请根据主体反光或哑光特性调整“最大泼溅数”与“颜色细节（SH）”。",
+      "zh-TW": "1：數量較少、尺寸較大的潑濺能維持反光平滑；2：過多細小潑濺會讓亮面顯得斑駁；3：較高的「顏色細節（SH）」讓色彩與光澤隨視角變化；4：較低的「顏色細節（SH）」維持霧面固定色彩並節省顯示記憶體。請依主體亮面或霧面特性調整「最大潑濺數」與「顏色細節（SH）」。"
+    }
+  },
+  "09-compare-and-floaters.svg": {
+    "after": "## Reading the result and fixing poor geometry",
+    "alt": {
+      "en": "Two zones: left shows three panes with a clean photo (1), a render with a notched rim and two wisps (2), and a dark error map highlighting those flaws in hatched amber (3); right top-down view shows the camera arc (4) and an off-path view revealing hatched wisps in mid-air (5).",
+      "pl": "Dwie części: po lewej trzy pola pokazują czyste zdjęcie (1), render z ubytkiem i smugami (2) oraz ciemną mapę błędów z jasnym kreskowaniem (3); po prawej widok z góry pokazuje ścieżkę kamer (4) i spojrzenie z boku ujawniające unoszące się w powietrzu zakratkowane smugi (5).",
+      "pt-BR": "Duas áreas: à esquerda, foto limpa (1), renderização com falha na borda e dois fiapos (2) e mapa de erro escuro marcando essas falhas em âmbar hachurado (3); à direita, vista de cima mostra o trajeto das câmeras (4) e vista lateral revelando resíduos flutuantes hachurados (5).",
+      "fr": "Deux zones : à gauche, photo nette (1), rendu avec bord creusé et deux traînées (2) et carte d'erreur sombre illuminant ces écarts en ambre hachuré (3) ; à droite, vue de dessus montrant l'arc des caméras (4) et une vue de côté révélant des artefacts flottants hachurés (5).",
+      "de": "Zwei Bereiche: Links zeigen drei Felder ein sauberes Foto (1), ein Rendering mit Randfehler und zwei Schlieren (2) und eine dunkle Fehlerkarte mit schraffierten Markierungen (3); rechts zeigt eine Draufsicht den Kamerabogen (4) und eine Seitenansicht auf schraffierte Schwebeteile (5).",
+      "es": "Dos zonas: a la izquierda, foto limpia (1), render con muesca y dos velos (2) y mapa de error oscuro resaltando esos fallos en ámbar rayado (3); a la derecha, vista superior del arco de cámaras (4) y giro lateral que revela restos flotantes rayados en el aire (5).",
+      "ja": "左右2つの領域。左側の3枠はきれいな参照写真（1）、縁の欠けと2つの淡いもやがあるレンダリング（2）、その3か所を明るい斜線で強調した暗い誤差マップ（3）。右側の上面図は撮影カメラの軌道（4）と、横に回り込んで空中の赤い斜線のもや（5）を見つける視点を描く。",
+      "ko": "좌우 두 영역. 왼쪽 세 창은 깨끗한 원본 사진(1), 테두리가 패이고 흐린 얼룩 두 개가 뜬 렌더링(2), 그 세 결함을 밝은 빗금으로 강조한 어두운 오차 맵(3)을 보여 줍니다. 오른쪽 평면도는 원래 카메라 경로(4)와 옆으로 시점을 돌려 허공의 빨간 빗금 부유물(5)을 드러내는 모습을 보여 줍니다.",
+      "zh-CN": "左右两区示意图：左侧三格依次为干净的参考照片（1）、边缘缺口并带有两团杂影的渲染图（2），以及用亮琥珀斜线标出这三处偏差的深色误差图（3）；右侧俯视图展示原相机轨迹（4），以及旋转到侧面视角后显露在空中的红色斜线漂浮物（5）。",
+      "zh-TW": "左右兩區示意圖：左側三格依序為乾淨的參考照片（1）、邊緣缺口並帶有兩團雜影的算繪圖（2），以及用亮琥珀斜線標出這三處偏差的深色誤差圖（3）；右側俯視圖展示原相機軌跡（4），以及旋轉到側面視角後顯露在空中的紅色斜線漂浮物（5）。"
+    },
+    "caption": {
+      "en": "1: Photograph; 2: Render showing a soft edge flaw and stray wisps; 3: Detail error highlighting each mismatch; 4: camera path where scores can still look high; 5: stray wisps (floaters) revealed when orbiting off-path. Check Images with Error map enabled, and orbit off the camera path to catch floaters.",
+      "pl": "1: Photograph (Zdjęcie); 2: Render (Rendering) z ubytkiem na krawędzi i smugami; 3: Detail error (Błąd szczegółów) wskazujący każdą rozbieżność; 4: ścieżka kamer, na której wyniki wciąż mogą być wysokie; 5: luźne smugi („floaters”) widoczne po obrocie poza ścieżką. Sprawdzaj zakładkę Images z opcją Error map i obracaj widok poza ścieżkę kamer, aby wychwycić smugi.",
+      "pt-BR": "1: Foto; 2: Renderização mostrando falha de borda e fiapos soltos; 3: Erro de detalhe destacando cada diferença; 4: trajeto das câmeras onde as pontuações ainda podem parecer altas; 5: fiapos soltos (resíduos flutuantes) revelados ao girar fora do percurso. Verifique Imagens com Mapa de erro marcado e gire para fora do trajeto das câmeras para encontrar resíduos flutuantes.",
+      "fr": "1 : Photo ; 2 : Rendu présentant un défaut de bord et des traînées ; 3 : Erreur de détail mettant chaque écart en évidence ; 4 : trajectoire des caméras où les scores peuvent rester élevés ; 5 : traînées parasites (artefacts flottants) visibles hors trajectoire. Vérifiez Images avec Carte d'erreur cochée et tournez hors de la trajectoire des caméras pour repérer les artefacts flottants.",
+      "de": "1: Foto; 2: Rendering mit Kantenfehler und losen Schlieren; 3: Detailfehler, der jede Abweichung hervorhebt; 4: Kamerabahn, auf der die Werte noch hoch wirken können; 5: Lose Schlieren (Schwebeteile), die erst abseits der Bahn auffallen. Prüfen Sie Bilder mit angehakter Fehlerkarte und drehen Sie die Ansicht abseits der Kamerabahn, um Schwebeteile zu entdecken.",
+      "es": "1: Foto; 2: Render con un fallo en el borde y velos sueltos; 3: Error de detalle resaltando cada diferencia; 4: trayectoria de las cámaras donde las puntuaciones aún pueden ser altas; 5: velos sueltos (restos flotantes) visibles al girar fuera de la trayectoria. Revise Imágenes con Mapa de error marcado y gire fuera del recorrido de las cámaras para detectar restos flotantes.",
+      "ja": "1: 写真、2: 縁の欠けや浮遊するもやが出た レンダリング、3: ずれを強調表示する 詳細の誤差、4: スコアが高く見えても問題が隠れる撮影カメラ軌道、5: 軌道の外へ回ると見つかる浮遊ノイズ。誤差マップ をオンにして 画像 を比べ、カメラ軌道の外へ回して浮遊ノイズを確認してください。",
+      "ko": "1: 사진, 2: 경계 결함과 떠다니는 얼룩이 보이는 렌더링, 3: 불일치 부분을 강조하는 디테일 오차, 4: 점수가 높게 나올 수 있는 원래 카메라 경로, 5: 경로 밖으로 돌릴 때 드러나는 부유물. 오차 맵을 켜고 이미지를 비교하며, 카메라 경로 밖으로 시점을 돌려 부유물을 확인하세요.",
+      "zh-CN": "1：照片；2：出现边缘缺损与飘散杂影的渲染；3：标出每处不一致的细节误差；4：得分仍可能偏高的原相机轨迹；5：偏离轨迹旋转后现形的漂浮物。请勾选误差图检查图像对比，并旋转到相机轨迹之外排查漂浮物。",
+      "zh-TW": "1：照片；2：出現邊緣缺損與飄散雜影的算繪；3：標出每處不一致的細節誤差；4：分數仍可能偏高的原相機軌跡；5：偏離軌跡旋轉後現形的漂浮物。請勾選誤差圖檢查影像比較，並旋轉到相機軌跡之外排查漂浮物。"
+    }
+  },
+  "10-stereo-two-eyes-to-depth.svg": {
+    "after": "## Seeing it in 3D",
+    "alt": {
+      "en": "Left-to-right stereo flow: one frame split into a left-eye view (1) and a right-eye view (2) with the pot shifted slightly horizontally in opposite directions, passing through a desktop stereo box (3) into a 3D monitor showing one pot with depth in front of a recessed plane (4).",
+      "pl": "Schemat stereo od lewej do prawej: jedna klatka podzielona na widok lewego (1) i prawego oka (2) z lekkim poziomym przesunięciem doniczki, trafia przez blok pulpitu (3) do ekranu 3D pokazującego jedną doniczkę z głębią przed cofniętym tłem (4).",
+      "pt-BR": "Fluxo estéreo da esquerda para a direita: um quadro dividido em vista esquerda (1) e direita (2), com o vaso deslocado levemente em direções opostas, passando pelo filtro da área de trabalho (3) até um monitor 3D exibindo uma imagem com profundidade (4).",
+      "fr": "Schéma stéréo de gauche à droite : une image divisée en vue gauche (1) et droite (2) avec le pot légèrement décalé horizontalement en sens opposé, passant par le bloc du bureau (3) vers un écran 3D affichant un pot avec profondeur devant un fond en retrait (4).",
+      "de": "Stereo-Ablauf von links nach rechts: Ein Rahmen geteilt in die linke (1) und rechte Augenansicht (2) mit waagerecht gegeneinander versetztem Topf, über das Desktop-Filterfeld (3) zu einem 3D-Bildschirm mit räumlichem Bild vor zurückgesetztem Hintergrund (4).",
+      "es": "Flujo estéreo de izquierda a derecha: un marco dividido en vista izquierda (1) y derecha (2) con la maceta desplazada ligeramente en sentidos opuestos, pasando por el bloque del escritorio (3) hacia una pantalla 3D que muestra una imagen con profundidad (4).",
+      "ja": "左から右への立体表示の流れ。青緑の左目画像（1）と青の右目画像（2）が1つのフルサイドバイサイド枠に並び、前景の植木鉢が中央線からわずかに左右へずれている。それが紫のデスクトップ出力（3）を通り、奥行きある1枚の立体映像として3Dディスプレイ（4）に映る。",
+      "ko": "왼쪽에서 오른쪽으로 이어지는 입체 3D 흐름. 청록색 왼쪽 눈 영상(1)과 파란색 오른쪽 눈 영상(2)이 하나의 풀 사이드 바이 사이드 프레임에 나란히 담겨 화분이 중심선에서 좌우로 살짝 어긋나 있고, 보라색 데스크톱 출력 필터(3)를 거쳐 3D 디스플레이에 깊이감 있는 한 화면(4)으로 표시됩니다.",
+      "zh-CN": "从左向右的立体 3D 流程：同一画框左右并排青色左眼视图（1）与蓝色右眼视图（2），前景花盆相对中心线略微水平偏移，经过紫色桌面输出模块（3），在 3D 显示器上呈现带有前后景深的单个立体画面（4）。",
+      "zh-TW": "由左至右的立體 3D 流程：同一畫框左右並排青色左眼視圖（1）與藍色右眼視圖（2），前景花盆相對中心線略微水平偏移，經過紫色桌面輸出模組（3），在 3D 螢幕上呈現帶有前後景深的單一立體畫面（4）。"
+    },
+    "caption": {
+      "en": "1: left-eye view; 2: right-eye view beside it in one full side-by-side frame; 3: the desktop adapting the pair to your 3D screen's format; 4: one picture with depth on your display. Keep View > Enable 3D ticked, and set screen format, eye order and depth limits in View > Display Settings.",
+      "pl": "1: widok dla lewego oka; 2: widok dla prawego oka obok w pełnej klatce side-by-side; 3: pulpit dopasowujący parę do formatu ekranu 3D; 4: jeden obraz z głębią na wyświetlaczu. Zostaw zaznaczoną opcję View > Włącz 3D (View: Widok), a format ekranu, kolejność oczu i granice głębi ustaw w View > Ustawienia ekranu.",
+      "pt-BR": "1: vista do olho esquerdo; 2: vista do olho direito ao lado em um quadro lado a lado completo; 3: a área de trabalho adaptando o par ao formato da tela 3D; 4: uma imagem com profundidade na tela. Mantenha Exibir > Ativar 3D marcado e ajuste formato, ordem dos olhos e limites de profundidade em Exibir > Configurações de tela.",
+      "fr": "1 : vue de l'œil gauche ; 2 : vue de l'œil droit à côté dans une image côte à côte complète ; 3 : le bureau adaptant la paire au format de votre écran 3D ; 4 : une seule image avec profondeur à l'écran. Gardez Affichage > Activer la 3D coché et réglez format, ordre des yeux et limites de profondeur dans Affichage > Configuration de l’affichage.",
+      "de": "1: Ansicht für das linke Auge; 2: Ansicht für das rechte Auge daneben in einem vollständigen Side-by-Side-Bild; 3: Der Desktop wandelt das Paar in das Format Ihres 3D-Bildschirms um; 4: Ein räumliches Bild mit Tiefe auf dem Bildschirm. Lassen Sie Ansicht > 3D aktivieren angehakt und stellen Sie Format, Augenreihenfolge und Tiefengrenzen unter Ansicht > Anzeigeeinstellungen ein.",
+      "es": "1: vista del ojo izquierdo; 2: vista del ojo derecho junto a ella en un cuadro lado a lado completo; 3: el escritorio adaptando el par al formato de su pantalla 3D; 4: una sola imagen con profundidad en pantalla. Deje marcado Ver > Activar 3D y ajuste formato, orden de los ojos y límites de profundidad en Ver > Configuración de pantalla.",
+      "ja": "1: 左目用の画像、2: 隣に並ぶ右目用の画像（フルサイドバイサイド）、3: お使いの3D画面形式へ変換するデスクトップ出力、4: ディスプレイ上に奥行きを持って見える1枚の立体像。表示 > 3D を有効にする にチェックを入れ、形式・左右の順序・奥行きの制限は 表示 > ディスプレイ設定 で設定します。",
+      "ko": "1: 왼쪽 눈 영상, 2: 옆에 나란히 붙은 오른쪽 눈 영상(풀 사이드 바이 사이드), 3: 3D 화면 형식에 맞게 변환하는 데스크톱 출력, 4: 디스플레이에 깊이감 있게 보이는 하나의 입체 화면. 보기 > 3D 사용을 켜 두고, 화면 형식·눈 순서·깊이 한도는 보기 > 디스플레이 설정에서 조절하세요.",
+      "zh-CN": "1：左眼视图；2：紧邻其旁的右眼视图（完整左右并排帧）；3：桌面将双眼画面转换为 3D 屏幕所需格式；4：显示器上呈现带有深度的立体画面。请保持勾选“视图 > 启用 3D”，并在“视图 > 显示设置”中调整屏幕格式、左右眼顺序与深度限制。",
+      "zh-TW": "1：左眼視圖；2：緊鄰其旁的右眼視圖（完整左右並排影格）；3：桌面將雙眼畫面轉換為 3D 螢幕所需格式；4：螢幕上呈現帶有深度的立體畫面。請保持勾選「檢視 > 啟用 3D」，並在「檢視 > 顯示設定」中調整螢幕格式、左右眼順序與深度限制。"
+    }
+  }
+}

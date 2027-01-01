@@ -1,4 +1,4 @@
-#!/usr/bin/python3
+#!/usr/bin/python3 -I
 # Copyright 2026 Daniel Ramos (Capitain Jack), GPL-3.0-or-later.
 """Installer-owned, pinned model profiles. The package's debconf question owns consent."""
 import argparse
@@ -34,10 +34,10 @@ def words(key, **values):
     return texts.get(notice.language(), texts['en'])[key].format(**values)
 
 
-def profile(identifier):
+def profile(identifier, data=None):
     if not re.fullmatch(r'[a-z0-9][a-z0-9-]*', identifier):
         raise ValueError(identifier)
-    p = json.loads((DATA / 'profiles' / (identifier + '.json')).read_text())
+    p = json.loads(((data or DATA) / 'profiles' / (identifier + '.json')).read_text())
     if p['package'] != identifier or not re.fullmatch(r'[a-z0-9][a-z0-9+.-]*', p['package']):
         raise ValueError(identifier)
     root = Path(p['root'])
@@ -81,34 +81,201 @@ def verified(path, artifact):
     return not path.is_symlink() and path.is_file() and path.stat().st_size == artifact['bytes'] and digest(path) == artifact['sha256']
 
 
-def describe(p):
-    print(words('plan', profile=p['title'], size=notice.human(p['download_bytes'])), flush=True)
+def absent(p):
+    """The files still to be fetched: what an update announces and transfers."""
+    root = Path(p['root'])
+    return [f for f in p['files'] if not verified(root / f['file'], f)]
+
+
+def describe(p, missing):
+    need = sum(f['bytes'] for f in missing)
+    print(words('plan', profile=p['title'], size=notice.human(need)) if missing else words('present', profile=p['title']), flush=True)
     print(words('purge', package=p['package']), flush=True)
-    for f in p['files']:
+    for f in missing:
         print(f"{f['file']}: {f['bytes']} | {f['sha256']} | {f['url']}", flush=True)
-    row = dict(package=p['package'], version=p['version'], size=p['download_bytes'], source=p['files'][0]['url'])
+    if not missing:
+        return
+    row = dict(package=p['package'], version=p['version'], size=need, source=missing[0]['url'])
     for line in notice.assess([row], question='not-asked')['text']:
         print(line, flush=True)
 
 
-def terms(p):
+def licence_body(licence, data=None):
+    body = ((data or DATA) / 'licences' / licence['file']).read_bytes()
+    if licence.get('sha256') and hashlib.sha256(body).hexdigest() != licence['sha256']:
+        raise ValueError(licence['file'] + ': SHA256')
+    return body
+
+
+def stanza_fields(stanza):
+    """One stanza as debconf's Debconf/Template.pm (load) reads it: each field in lower case with its value, and in `text` the fields
+    with a continuation that is not empty. None where debconf refuses the stanza."""
+    fields, text, field = {}, set(), ''
+    for line in stanza.split(b'\n'):
+        start = re.match(rb'([-_@.A-Za-z0-9]*):\s?(.*)', line)
+        if start:
+            field = start[1].decode().lower()
+            if field in fields:
+                return None
+            if field:
+                fields[field] = start[2].rstrip().decode('utf-8')
+        elif not line[:1].isspace():
+            return None
+        elif field and line.strip() not in (b'', b'.'):
+            text.add(field)
+    return (fields, text) if fields.get('template') not in (None, '', '0') else None
+
+
+def licence_parts(package):
+    """Check the ordered notes shipped by dpkg, read as debconf reads the file. Debconf can still know notes from earlier versions."""
+    first = package + '/licence'
+    path = Path('/var/lib/dpkg/info') / (package + '.templates')
+    try:
+        data = path.read_bytes()
+    except FileNotFoundError:
+        raise ValueError(first) from None
+    if b'\r' in data:
+        raise ValueError(first)
+    notes = []
+    # debconf reads up to each empty line. A third one in a row, or a second one at the end, leaves it a stanza without a name.
+    for number, stanza in enumerate(re.findall(rb'(?s).*?\n\n|.+', data), 1):
+        read = stanza_fields(stanza.strip(b'\n'))
+        if not read:
+            name = re.search(rb'(?mi)^(?:\xef\xbb\xbf)?template:\s?(\S*)', stanza)
+            name = name[1].decode('utf-8', 'replace') if name else ''
+            raise ValueError(name if name.startswith(first) else f'{path} #{number}')
+        name = read[0]['template']
+        if name.startswith(first):
+            if any(name == note['template'] for note, _ in notes):
+                raise ValueError(name)
+            notes.append(read)
+    if not notes:
+        raise ValueError(first)
+    for number, (note, text) in enumerate(notes, 1):
+        part = first if number == 1 else f'{first}-{number}'
+        if note['template'] != part or note.get('type') != 'note':
+            raise ValueError(part)
+        titles = [note.get('description', '')] + [value for field, value in note.items() if field.startswith('description-')]
+        if not all(titles) or 'description' not in text:
+            raise ValueError(part)
+        if number == 1:
+            suffix = re.search(r' \(1/([1-9][0-9]*)\)$', titles[0])
+            if not suffix:
+                if len(notes) != 1 or re.search(r'\(\d+/', titles[0]):
+                    raise ValueError(first)
+                return 1
+            count = int(suffix[1])
+            if count < len(notes):
+                raise ValueError(first)
+        if any(not title.endswith(f' ({number}/{count})') for title in titles):
+            raise ValueError(part)
+    if count != len(notes):
+        raise ValueError(f'{first}-{len(notes)+1}')
+    return len(notes)
+
+
+def terms(p, data=None):
     notes = p.get('licence_notes', {})
     if notes:
         print(notes.get(notice.language(), notes['en']), flush=True)
     for licence in p['licences']:
         print(licence['name'] + '\n' + licence['url'], flush=True)
-        body = (DATA / 'licences' / licence['file']).read_bytes()
-        if licence.get('sha256') and hashlib.sha256(body).hexdigest() != licence['sha256']:
-            raise ValueError(licence['file'] + ': SHA256')
-        print(body.decode('utf-8'), flush=True)
+        print(licence_body(licence, data).decode('utf-8'), flush=True)
 
 
-def install(p, consent):
-    describe(p)
-    terms(p)
+def consented_to(p, data=None):
+    """Include every language of the note, each licence name, URL and text hash, and each file name, URL, size and hash.
+    The session language, package version, title and order of parts do not affect the digest."""
+    subject = dict(notes=p.get('licence_notes', {}),
+                   licences=sorted([x['name'], x['url'], hashlib.sha256(licence_body(x, data)).hexdigest()] for x in p['licences']),
+                   files=sorted([f['file'], f['url'], f['bytes'], f['sha256']] for f in p['files']))
+    return dict(digest=hashlib.sha256(json.dumps(subject, sort_keys=True).encode()).hexdigest(), root=p['root'], **subject)
+
+
+def read_json(folder, package):
+    path = STATE / folder / (package + '.json')
+    return json.loads(path.read_text()) if path.is_file() and not path.is_symlink() else {}
+
+
+def write_json(folder, package, record):
+    owned_directory(STATE / folder)
+    temp = STATE / folder / (package + '.json.new')
+    temp.write_text(json.dumps(record, indent=2) + '\n')
+    temp.chmod(0o644)
+    temp.replace(temp.with_suffix(''))
+
+
+def consent_state(p, previous):
+    """How an earlier answer stands towards this profile:
+    same: consent was recorded for this digest (see consented_to); receipt: installed before consent was recorded, from a profile
+    that differed in its version alone, with its files whole; changed: consent or an installation exists for other terms or files;
+    damaged: a matching receipt has missing or damaged files; refused: these or other terms were refused since; none: nothing was installed."""
+    record = read_json('consents', p['package'])
+    if record.get('refused'):
+        return 'refused'
+    if record.get('accepted'):
+        return 'same' if record['accepted']['digest'] == consented_to(p)['digest'] else 'changed'
+    receipt = read_json('receipts', p['package'])
+    if not receipt:
+        return 'none'
+    if not from_receipt(p, receipt, previous):
+        return 'changed'
+    # A matching receipt with damaged files cannot establish consent or a change of terms.
+    return 'damaged' if absent(p) else 'receipt'
+
+
+def from_receipt(p, receipt, previous):
+    """Whether the receipt was written for this profile but for the version, the one configured before."""
+    return bool(previous) and receipt.get('profile_sha256') == profile_digest(dict(p, version=previous))
+
+
+def profile_digest(p):
+    return hashlib.sha256(json.dumps(p, sort_keys=True).encode()).hexdigest()
+
+
+def earlier_model(p, previous):
+    """Whether the model installed earlier is still on the disk: each accepted file by its size and SHA-256, or, for an installation
+    from before consent was recorded, each file its receipt names (a receipt holds no sums: this profile gives them where
+    it differs in its version alone)."""
+    accepted = read_json('consents', p['package']).get('accepted')
+    if accepted:
+        return all(verified(Path(accepted['root']) / name, dict(bytes=size, sha256=sum_)) for name, url, size, sum_ in accepted['files'])
+    receipt = read_json('receipts', p['package'])
+    if not receipt:
+        return False
+    if not receipt['files'] or from_receipt(p, receipt, previous):
+        return not absent(p)
+    paths = [Path(receipt['root']) / name for name in receipt['files']]
+    return all(path.is_file() and not path.is_symlink() for path in paths)
+
+
+def refuse(p, previous, keep=False):
+    """A refusal, or no answer: with the earlier model whole, the package stays installed with it (0) and the refusal is recorded, so the
+    next update asks; without one, nothing was installed (1). `keep` leaves the recorded choice as it is."""
+    if not earlier_model(p, previous):
+        return 1
+    if keep:
+        return 0
+    record = read_json('consents', p['package'])
+    record['refused'] = consented_to(p)['digest']
+    write_json('consents', p['package'], record)
+    return 0
+
+
+def install(p, consent, prepared=False):
+    missing = absent(p)
+    describe(p, missing)
+    if missing or not consent:
+        terms(p)
     if p['consent_required'] and not consent:
         print(words('declined'), file=sys.stderr)
         return 1
+    if p['consent_required']:
+        # recorded before the transfer: a download that fails is tried again without asking again
+        accepted = consented_to(p)
+        write_json('consents', p['package'], dict(accepted=accepted))
+        if prepared:
+            print(words('prepared', package=p['package'], digest=accepted['digest']), flush=True)
     root = owned_directory(p['root'])
     owned_directory(STATE / 'receipts')
     with (STATE / 'install.lock').open('a') as lock:
@@ -138,7 +305,7 @@ def install(p, consent):
                 owned_directory(path.parent)
                 if path.is_symlink() or (path.exists() and name not in owned):
                     raise PermissionError(str(path))
-            missing = [f for f in p['files'] if not verified(root / f['file'], f)]
+            missing = absent(p)
             need = sum(f['bytes'] for f in missing)
             if shutil.disk_usage(root).free < need + p.get('postprocess_disk_bytes', 0) + 128 * 1024 * 1024:
                 raise OSError('ENOSPC')
@@ -176,11 +343,8 @@ def install(p, consent):
                 target.replace(destination)
             receipt = dict(profile=p['package'], package=p['package'], group=p['group'], root=str(root),
                            files=[f['file'] for f in p['files'] if f['file'] not in unowned] + generated,
-                           profile_sha256=hashlib.sha256(json.dumps(p, sort_keys=True).encode()).hexdigest())
-            temp = STATE / 'receipts' / (p['package'] + '.json.new')
-            temp.write_text(json.dumps(receipt, indent=2) + '\n')
-            temp.chmod(0o644)
-            temp.replace(temp.with_suffix(''))
+                           profile_sha256=profile_digest(p))
+            write_json('receipts', p['package'], receipt)
             if p.get('postprocess'):
                 env = dict(os.environ, XDG_CONFIG_HOME=str(work / 'config'), XDG_CACHE_HOME=str(work / 'cache'))
                 subprocess.run(p['postprocess'], env=env, check=True)
@@ -232,30 +396,79 @@ def purge(identifier):
         purge_unlocked(identifier)
 
 
+def forget(identifier):
+    """The package's own purge forgets its consent, as debconf forgets the answer. Purging the application leaves it: debconf still holds
+    the answer then, and the record says what it was given to."""
+    if not re.fullmatch(r'[a-z0-9][a-z0-9-]*', identifier):
+        raise ValueError(identifier)
+    (STATE / 'consents' / (identifier + '.json')).unlink(missing_ok=True)
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('operation', choices=['plan', 'terms', 'install', 'purge', 'purge-group'])
+    parser.add_argument('operation', choices=['plan', 'terms', 'digest', 'parts', 'consent', 'incomplete', 'refuse', 'install', 'purge', 'purge-group'])
     parser.add_argument('profile')
+    parser.add_argument('--data-dir', type=Path, help='unpacked sparky-install-models directory (terms, digest)')
+    parser.add_argument('--prepared', action='store_true')
+    parser.add_argument('--unused', choices=['unnamed', 'different', 'changed', 'terms_only', 'unanswered'])
     parser.add_argument('--consented', action='store_true')
+    parser.add_argument('--previous', default='', help='the version configured before (consent, refuse)')
+    parser.add_argument('--part', default='', help='the part of the licence that is not there (incomplete)')
+    parser.add_argument('--keep', action='store_true', help='leave the recorded choice as it is (refuse)')
+    parser.add_argument('--reconfigure', action='store_true', help='inside dpkg-reconfigure: the package is configured (refuse)')
+    parser.add_argument('--again', action='store_true', help='the terms were shown again unchanged (refuse)')
     args = parser.parse_args()
-    if args.operation in ('install', 'purge', 'purge-group') and os.geteuid() != 0:
+    if args.data_dir and args.operation not in ('terms', 'digest'):
+        parser.error('--data-dir requires terms or digest')
+    if args.operation in ('refuse', 'install', 'purge', 'purge-group') and os.geteuid() != 0:
         print(words('root'), file=sys.stderr)
         return 1
     if args.operation == 'purge':
         purge(args.profile)
+        forget(args.profile)
     elif args.operation == 'purge-group':
         for path in (STATE / 'receipts').glob('*.json'):
             if json.loads(path.read_text())['group'] == args.profile:
                 purge(path.stem)
     else:
-        p = profile(args.profile)
-        if args.operation == 'terms':
+        p = profile(args.profile, args.data_dir)
+        if args.operation == 'digest':
+            print(consented_to(p, args.data_dir)['digest'])
+        elif args.operation == 'parts':
+            print(licence_parts(p['package']))
+        elif args.operation == 'terms':
             print(words('consent', profile=p['title']))
-            terms(p)
+            terms(p, args.data_dir)
         elif args.operation == 'plan':
-            describe(p)
+            describe(p, absent(p))
+        elif args.operation == 'consent':
+            print(consent_state(p, args.previous))
+        elif args.operation == 'incomplete':
+            raise ValueError(args.part)
+        elif args.operation == 'refuse':
+            result = refuse(p, args.previous, args.keep)
+            if args.unused:
+                if not result:
+                    key = 'retained' if args.unused == 'changed' else 'unchanged'
+                    print(words(key, profile=p['title']), file=sys.stderr)
+                print(words(args.unused), file=sys.stderr)
+                print(words('prepare', package=p['package']), file=sys.stderr)
+                if args.reconfigure:
+                    retry, command = 'retry_reconfigure', 'dpkg-reconfigure'
+                elif result:
+                    retry, command = 'retry_first', 'dpkg --configure'
+                else:
+                    retry, command = 'retry_update', 'apt-get install --reinstall'
+                print(words(retry), file=sys.stderr)
+                print(command, p['package'], file=sys.stderr)
+                return result
+            if result:
+                return result
+            print(words('kept_again' if args.again else 'kept', profile=p['title'], package=p['package']))
         else:
-            return install(p, args.consented)
+            if args.unused:
+                print(words(args.unused), file=sys.stderr)
+            return install(p, args.consented, args.prepared)
     return 0
 
 
