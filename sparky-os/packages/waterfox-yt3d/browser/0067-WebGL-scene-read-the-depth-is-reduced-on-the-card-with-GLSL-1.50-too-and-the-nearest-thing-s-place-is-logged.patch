@@ -1,0 +1,125 @@
+Description: WebGL scene read: the depth is reduced on the card with GLSL 1.50 too, and the nearest thing's place is logged
+ A context whose shading language is 1.50 read the whole depth through the pixel pack buffer and scanned it
+ on the processor, because the reduction asked for GLSL 3.30 for its output
+ location. GLSL 1.50 declares the one output without a location; the linker
+ assigns it a colour number (OpenGL 4.6 core, 15.2), which is checked to be
+ 0 after the link, and the card is not used when it is not.
+ .
+ The flat route's read logs where its nearest value lies (a pixel of the
+ whole depth, or a cell of the card's reduction), so a measured gap between
+ a predicted and a measured near side can be traced to the thing that made
+ it.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.5
+---
+--- a/dom/canvas/WebGLContext.cpp
++++ b/dom/canvas/WebGLContext.cpp
+@@ -1967,7 +1967,11 @@ void main() {
+ static const char kStereoReduceFragment[] = R"(
+ uniform sampler2D uSource;
+ uniform ivec2 uSourceSize;
++#ifdef ONE_OUTPUT
++out vec4 oPair;
++#else
+ layout(location = 0) out vec4 oPair;
++#endif
+ void main() {
+   ivec2 base = ivec2(gl_FragCoord.xy) * 8;
+   float nearest = 2.0;
+@@ -1997,9 +2001,13 @@ void main() {
+ )";
+ 
+ // The way the depth is read, chosen once for the context and said once: on
+-// the card (a float target, GLSL 3.30 or ES 3.00), else the whole depth
+-// through the pixel pack buffer; without fences or buffer mapping there is no
+-// read that does not wait, and none is made.
++// the card (a float target, GLSL 1.50 or newer, or ES 3.00), else the whole
++// depth through the pixel pack buffer; without fences or buffer mapping there
++// is no read that does not wait, and none is made. GLSL 1.50 has no output
++// locations: "the linker will automatically assign a fragment color number,
++// using any color number not already assigned" (OpenGL 4.6 core, 15.2), so
++// the program's one output is checked to be at colour 0 after the link
++// (GetFragDataLocation), and the card is not used when it is not.
+ bool WebGLContext::EnsureStereoReduce() {
+   if (mStereoReduceWay != StereoReduceWay::Unknown) {
+     return mStereoReduceWay != StereoReduceWay::None;
+@@ -2026,6 +2034,8 @@ bool WebGLContext::EnsureStereoReduce() {
+     }
+   } else if (language >= 330) {
+     version.AssignLiteral("#version 330\n");
++  } else if (language >= 150) {
++    version.AssignLiteral("#version 150\n#define ONE_OUTPUT 1\n");
+   }
+   nsCString why;
+   if (version.IsEmpty()) {
+@@ -2074,6 +2084,20 @@ bool WebGLContext::EnsureStereoReduce() {
+       gl->fDeleteProgram(program);
+       break;
+     }
++    if (version.Find("ONE_OUTPUT") != kNotFound) {
++      const GLint location =
++          gl->IsSupported(gl::GLFeature::gpu_shader4)
++              ? gl->fGetFragDataLocation(program, "oPair")
++              : -1;
++      if (location != 0) {
++        why = nsPrintfCString(
++            "the linker put its reduction's output at fragment colour %d, not "
++            "0 (GLSL %u has no output locations)",
++            location, language);
++        gl->fDeleteProgram(program);
++        break;
++      }
++    }
+     mStereoReduceProgram[i] = program;
+     mStereoReduceSrcSize[i] = gl->fGetUniformLocation(program, "uSourceSize");
+     gl->fUseProgram(program);
+@@ -2417,6 +2441,9 @@ void WebGLContext::TakeStereoDepthReads(const StereoTakeAt aAt) {
+       frame = read.present;
+     }
+   }
++  // Where the nearest value lies, for the log: its index in what was read
++  // (a pixel of the whole depth, or a cell of the card's reduction).
++  size_t nearestAt = 0;
+   const auto map = [&](const StereoDepthRead& aRead, float* aNearest,
+                        float* aFarthest, float* aMost) {
+     const size_t bytes =
+@@ -2435,12 +2462,18 @@ void WebGLContext::TakeStereoDepthReads(const StereoTakeAt aAt) {
+           const float d = data[j];
+           *aMost = std::max(*aMost, d);
+           if (d < 1.0f) {
++            if (d < *aNearest) {
++              nearestAt = j;
++            }
+             *aNearest = std::min(*aNearest, d);
+             *aFarthest = std::max(*aFarthest, d);
+           }
+         }
+       } else {
+         for (size_t j = 0; j < bytes / sizeof(float); j += 4) {
++          if (data[j] < *aNearest) {
++            nearestAt = j / 4;
++          }
+           *aNearest = std::min(*aNearest, data[j]);
+           *aFarthest = std::max(*aFarthest, data[j + 1]);
+           *aMost = std::max(*aMost, data[j + 2]);
+@@ -2464,6 +2497,18 @@ void WebGLContext::TakeStereoDepthReads(const StereoTakeAt aAt) {
+         const bool ok = map(read, &n, &f, &m);
+         const StereoDepthRead answer = read;
+         release(read);
++        if (ok && n < 1.0f && answer.picture.width > 0) {
++          // Where the nearest thing of the frame is, in the read's own
++          // coordinates (x to the right, y up from the bottom row, both eyes
++          // side by side in the immersive session's picture).
++          MOZ_LOG(gWebGLStereoLog, LogLevel::Debug,
++                  ("flat read %u: nearest at %s (%zu, %zu) of %dx%d",
++                   answer.serial,
++                   answer.wholeDepth ? "pixel" : "cell of the card's reduction",
++                   nearestAt % size_t(answer.picture.width),
++                   nearestAt / size_t(answer.picture.width),
++                   answer.picture.width, answer.picture.height));
++        }
+         if (ok) {
+           const double ms = (TimeStamp::Now() - start).ToMilliseconds();
+           mStereoTaken++;

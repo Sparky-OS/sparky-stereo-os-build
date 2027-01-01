@@ -1,0 +1,22 @@
+Description: kscreen-doctor: end with a message when there is no configuration
+ configReceived() returned on a failed read without leaving the event loop, so
+ the program waited for ever. It now prints the operation's error on stderr and
+ exits 1.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: other, Sparky Stereo OS
+Forwarded: no
+Last-Update: 2027-01-01
+---
+diff --git a/src/doctor/doctor.cpp b/src/doctor/doctor.cpp
+index a8da96c..589b346 100644
+--- a/src/doctor/doctor.cpp
++++ b/src/doctor/doctor.cpp
+@@ -774,6 +774,8 @@ void Doctor::configReceived(KScreen::ConfigOperation *op)
+ 
+     if (!m_config) {
+         qCWarning(KSCREEN_DOCTOR) << "Invalid config.";
++        cerr << "Could not read the screen configuration: " << op->errorString() << Qt::endl;
++        qApp->exit(1);
+         return;
+     }
+ 

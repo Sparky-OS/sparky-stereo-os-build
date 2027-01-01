@@ -1,3 +1,28 @@
+## A depth group says which output it is about (6.7.4-3+stereo3d4)
+
+`kde_stereo_depth_v1` version 9 has one more event, `selected_output`: it opens every group with the client's own `wl_output` objects for the output the group describes, one event for each object the client has bound, as `wl_surface.enter` does.
+A window can lie across several outputs. The group names the kind, the width and the limits of one of them, and a program that also needs a fact the group does not carry, such as the physical size, had to guess which: a change of the limits while the window lies across two, two outputs of one width and three outputs each broke a guess.
+`StereoDepthStates::update()` knows the output (`window->output()`), and `StereoDepthSurfaceV1::nameOutput()` sends it. A client that binds the output after its group gets the group again, whole. A group without `selected_output` is about no output the client has bound.
+Objects of version 8 and older hear what they heard: the resource's version guards the event and the comparison that decides whether a group is sent.
+`testSelectedOutput`, `testSelectedOutputBoundLater` and the rows of `testResourceVersion` in testStereoDepthExchange hold this.
+KWin's top CMakeLists.txt takes the installed plasma-wayland-protocols only when its kde-stereo-content-v1.xml has `selected_output`; until then the build uses the copy in the source.
+
+This version also carries the kind of display, which no published build had:
+
+A screen is the kind it is, not the format it is driven in.
+`StereoDepth::displayKind()` is the one place that decides, for `kde_stereo_depth_v1` (`display_kind`, version 8, with libstereo-policy's numbers; the depth and element limits), the X11 property and the wallpaper cut:
+
+1. A mode that shows the eyes in colours: anaglyph, on any output.
+2. An output that is worn, in every mode, an HDMI 3D mode and 2D included: headset. Two facts say so: `BackendOutput::stereoGlasses()` (the table of glasses by EDID in outputconfigurationstore.cpp, or the person's switch in Display Settings, saved per output) and `isSplitEyeDisplay()` (a network panel's own declaration, the phone worn as a headset).
+3. Every other output: framed, in every 3D format: HDMI and DisplayPort 3D modes, half and full side by side, top and bottom, rows, columns, checkerboard and frame sequential packed by KWin, a stereo pair of two outputs, a network screen that declares no split eyes (a thrown television).
+
+What moves against 6.7.4-3+stereo3d1, in pixels of a view 1920 wide (sunk/popped): a 24 inch monitor in a hand-chosen format 21.96/8.78 to 10/4, a 46 inch television in one 11.45/4.58 to 11.80/4.72, glasses on a real HDMI 3D mode or in 2D 13.25/5.30 to 5.16/2.06, their values in the formats KWin packs. Screens in their own HDMI 3D modes, screens in colours, glasses and split-eye panels in KWin's formats, and outputs without a size keep their numbers.
+When the switch changes, the programs that follow the depth are told the kind and the limits again and the scene is painted again.
+An output replicated into a headset keeps the kind of the output that is replicated, as before.
+The distance between the eye cameras per kind is libstereo-policy's (`stereo_policy_scene_eye_distance`, 1.27), never KWin's or a program's.
+
+Use `prepare-source-6.7.4-3+stereo3d4.sh PUBLISHED_DIR OUT` with SOURCE_DATE_EPOCH from the recipe commit, then `build-6.7.4-3+stereo3d4.sh WORK OUT ROUND ARCHIVE PUBLISHED_DIR`; `test-element-limit.sh` builds and runs testStereoDepthExchange alone.
+
 ## Reconnecting a headset replica (+stereo3d82)
 
 A returning headset can have a restored desktop larger than its stream. Check the transmission bound when admitting a split-eye panel. Automatic mode selects the replica size after the initial mirror scale and offset were calculated. Render that desktop at the source scale with zero offset so that only the stream fit scales the picture. Other virtual panels still have to match the requested mode.

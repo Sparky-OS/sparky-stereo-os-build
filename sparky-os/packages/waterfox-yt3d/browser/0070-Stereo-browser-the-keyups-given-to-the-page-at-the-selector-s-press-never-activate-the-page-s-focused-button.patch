@@ -1,0 +1,61 @@
+Description: Stereo browser: the keyups given to the page at the selector's press never activate the page's focused button
+ The keyups the actor gives the page when the selector's list takes the
+ keyboard are dispatched during the press, while the page's button still
+ has the focus, so a Space held on that button clicked it
+ (nsGenericHTMLElement::HandleKeyboardActivation). Their default action is
+ now cancelled by a listener of the system group on the window, which runs
+ after every listener of the page: the page sees the keyup as before, and
+ the button is not activated, as with any other press elsewhere, which
+ moves the focus away before the key comes up.
+ .
+ The listener is added with addEventListener's mozSystemGroup option, the
+ form Gecko's own actors use (FormValidationChild); this Gecko has no
+ Services.els.addSystemEventListener. It listens in the capture phase: the
+ button's activation runs at the target in the system group
+ (EventTargetChainItem::HandleEventTargetChain calls the target's
+ PostHandleEvent before the bubble phase), so a bubbling listener on the
+ window comes after the click.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.5
+---
+--- a/browser/actors/StereoXRChild.sys.mjs
++++ b/browser/actors/StereoXRChild.sys.mjs
+@@ -282,8 +282,36 @@ export class StereoXRChild extends JSWindowActorChild {
+   // page holds down would stay down for it: the page gets its keyup now, at
+   // its keydown's target (trusted, as an event the browser's own code
+   // dispatches is: EventDispatcher::DispatchDOMEvent).
++  //
++  // The keyup's default action is cancelled after every listener of the page
++  // has run and before the element's own default action: a listener of the
++  // system group, which runs after the page's own, in the capture phase on the
++  // window, because the element's default action runs at the target in the
++  // system group (EventTargetChainItem::HandleEventTargetChain calls the
++  // target's PostHandleEvent before the bubble phase reaches the window, so a
++  // bubbling listener there comes after the click): a person who holds Space or
++  // Enter on a focused button and presses the selector never activates that
++  // button, as with any other press elsewhere, which moves the focus away
++  // before the key comes up (nsGenericHTMLElement::HandleKeyboardActivation
++  // activates only while the event's status is still "ignore"). The page's own
++  // listeners see it as any keyup, not default-prevented.
+   #releasePageKeys() {
+     const win = this.contentWindow;
++    if (!this.#pageDown.size || !win) {
++      this.#pageDown.clear();
++      return;
++    }
++    const noDefault = (event) => event.preventDefault();
++    const systemGroup = { mozSystemGroup: true, capture: true };
++    win.addEventListener("keyup", noDefault, systemGroup);
++    try {
++      this.#dispatchPageKeyups(win);
++    } finally {
++      win.removeEventListener("keyup", noDefault, systemGroup);
++    }
++  }
++
++  #dispatchPageKeyups(win) {
+     for (const down of [...this.#pageDown.values()].flat()) {
+       const target = down.target?.isConnected ? down.target : win?.document;
+       try {

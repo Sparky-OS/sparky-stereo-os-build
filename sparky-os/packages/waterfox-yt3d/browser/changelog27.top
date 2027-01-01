@@ -1,0 +1,27 @@
+sparky-stereo-browser (@DEBVERSION@) UNRELEASED; urgency=medium
+
+  * +stereo3d24 and +stereo3d25, below, and +stereo3d26, whose entries are
+    here, were built and never published.
+  * The session's bar and its hint are no longer left under the scene. In some
+    3D sessions nothing painted after the browser had put them back on top of
+    the full screen scene, so the picture kept the old order: an element put
+    back on top of the page now asks for that paint itself.
+  * A window that lies across two 3D screens, or goes back and forth between
+    them, tells its page the kind, the size and the viewing distance of one
+    and the same screen, for every frame, and its scene keeps its depth on the
+    way, at the first move and at every later one.
+  * Which screen the desktop's kind of display and depth limits are about is
+    taken from the desktop, which says it since KWin 4:6.7.4-3+stereo3d3
+    (kde_stereo_depth_v1, version 9). With an older KWin the browser works it
+    out as before, and can be wrong while a window lies across two screens
+    whose limits change.
+  * A frame for which the page got no views is no longer read for the scene's
+    depth: the next frame was placed for a thing a few centimetres away.
+  * A page that draws less than one frame a second is told why it is flat;
+    only a hidden page or another cause starts that wait again.
+  * On a screen that shows no 3D now, the bar gives no cause for a flat scene.
+  * While the browser still waits for the distance a screen is watched from,
+    the bar says that, and no longer that the distance could not be found.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  @DATE@
+

@@ -1,0 +1,407 @@
+Description: wayland: A depth group says which output it is about
+ kde_stereo_depth_v1 tells a program the kind of display, its width and its
+ depth limits, but not which output they are of. A window can lie across
+ several outputs, and wl_surface.enter names them all; a program that also
+ needs a fact the group does not carry, such as the output's physical size,
+ had to guess whose it was, and guessed wrong when the limits of the selected
+ output changed while the window lay across two, or when two outputs had one
+ width. Version 9 adds one event, selected_output, that opens the group with
+ the client's own wl_output objects for that output; the group is sent again
+ when the client binds the output later. Objects of version 8 and older get
+ exactly what they got.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: other, Sparky-OS
+Forwarded: not-needed
+Last-Update: 2026-12-26
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index aa77401..1997474 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -234,12 +234,12 @@ if(EXISTS ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-stereo-content-v1.xml)
+ endif()
+ # kde_stereo_depth_v1 came with version 3 of kde-stereo-content-v1; stereo_glasses with version 29 of kde-output-device-v2,
+ # stereo_sequential_displayport with version 30; transmission_size and automatic_mode with version 32; color_intensity
+-# with version 33; display_kind with version 8 of kde-stereo-content-v1
++# with version 33; display_kind with version 8 of kde-stereo-content-v1, selected_output with version 9
+ if(NOT _kwin_output_device_xml MATCHES "stereo_l_depth_graphics" OR NOT _kwin_output_device_xml MATCHES "stereo_glasses" OR NOT _kwin_output_device_xml MATCHES "transmission_size"
+    OR NOT _kwin_output_device_xml MATCHES "color_intensity"
+    OR NOT _kwin_output_device_xml MATCHES "name=\"interlaced\" value=\"0x2000000\"" OR NOT _kwin_output_device_xml MATCHES "stereo_sequential_displayport" OR NOT _kwin_stereo_content_xml MATCHES "kde_stereo_depth_v1"
+    OR NOT _kwin_stereo_content_xml MATCHES "set_view_source" OR NOT _kwin_stereo_content_xml MATCHES "name=\"in_front\" type=\"fixed\""
+-   OR NOT _kwin_stereo_content_xml MATCHES "name=\"display_kind\"")
++   OR NOT _kwin_stereo_content_xml MATCHES "name=\"display_kind\"" OR NOT _kwin_stereo_content_xml MATCHES "name=\"selected_output\"")
+     set(KWIN_STEREO_PROTOCOLS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/src/wayland/protocols/stereo)
+     set(KWIN_STEREO_PROTOCOLS_IN_TREE TRUE)
+ endif()
+diff --git a/src/scene/stereodepthstates.cpp b/src/scene/stereodepthstates.cpp
+index 4ac48da..6a1ebc8 100644
+--- a/src/scene/stereodepthstates.cpp
++++ b/src/scene/stereodepthstates.cpp
+@@ -10,11 +10,16 @@
+ #include "core/output.h"
+ #include "options.h"
+ #include "scene/stereodepth.h"
++#include "wayland/display.h"
++#include "wayland/output.h"
+ #include "wayland/surface.h"
++#include "wayland_server.h"
+ #include "window.h"
+ #include "workspace.h"
+ #include "x11window.h"
+ 
++#include <algorithm>
++
+ namespace KWin
+ {
+ 
+@@ -80,6 +85,16 @@ void StereoDepthStates::scheduleUpdate()
+     QMetaObject::invokeMethod(this, &StereoDepthStates::update, Qt::QueuedConnection);
+ }
+ 
++// the wl_output of an output, none for a placeholder
++static OutputInterface *waylandOutput(const LogicalOutput *output)
++{
++    const auto outputs = waylandServer()->display()->outputs();
++    const auto it = std::ranges::find_if(outputs, [output](const OutputInterface *candidate) {
++        return candidate->handle() == output;
++    });
++    return output && it != outputs.end() ? *it : nullptr;
++}
++
+ void StereoDepthStates::update()
+ {
+     m_scheduled = false;
+@@ -111,9 +126,10 @@ void StereoDepthStates::update()
+         const uint32_t outputWidth = output ? output->pixelSize().width() : 0;
+         const QUuid outputId = output ? QUuid(output->backendOutput()->uuid()) : QUuid();
+         const std::optional<int> kind = StereoDepth::displayKind(output);
+-        surface->traverseTree([awake, edges, sunk, popped, outputWidth, outputId, element, kind](SurfaceInterface *child) {
++        OutputInterface *named = waylandOutput(output);
++        surface->traverseTree([awake, edges, sunk, popped, outputWidth, outputId, element, kind, named](SurfaceInterface *child) {
+             if (child->followsStereoDepth()) {
+-                child->setStereoDepthState(awake, edges, sunk, popped, outputWidth, outputId, element, kind);
++                child->setStereoDepthState(awake, edges, sunk, popped, outputWidth, outputId, element, kind, named);
+             }
+         });
+     }
+diff --git a/src/wayland/protocols/stereo/kde-stereo-content-v1.xml b/src/wayland/protocols/stereo/kde-stereo-content-v1.xml
+index 0db5cb6..e885579 100644
+--- a/src/wayland/protocols/stereo/kde-stereo-content-v1.xml
++++ b/src/wayland/protocols/stereo/kde-stereo-content-v1.xml
+@@ -6,7 +6,7 @@
+     SPDX-License-Identifier: MIT-CMU
+     ]]></copyright>
+ 
+-<interface name="kde_stereo_content_manager_v1" version="8">
++<interface name="kde_stereo_content_manager_v1" version="9">
+   <description summary="declare stereo content of surfaces">
+     A program tells the compositor that a surface's picture holds two
+     views packed full side by side, with the left view first.
+@@ -16,8 +16,8 @@
+     Since version 3, a program may also follow a surface's desktop depth
+     with get_depth, to draw the elements inside the surface at their own
+     depths; since version 7 it is also told the user's element limit, the
+-    step of depth inside a window, and since version 8 the kind of display
+-    the surface is on.
++    step of depth inside a window, since version 8 the kind of display
++    the surface is on, and since version 9 which output that display is.
+ 
+     Clients may use this protocol to declare stereo content. The version 1
+     wire values are stable; future requests must use a new interface version.
+@@ -54,7 +54,7 @@
+   </request>
+ </interface>
+ 
+-<interface name="kde_stereo_content_v1" version="8">
++<interface name="kde_stereo_content_v1" version="9">
+   <description summary="stereo content declaration of one surface">
+     The declaration of one surface, created with
+     kde_stereo_content_manager_v1.create.
+@@ -70,7 +70,7 @@
+ 
+     Version 3 changes nothing in this interface.
+     Version 4 adds a double-buffered native source rectangle for each view.
+-    Versions 5 to 8 change nothing in this interface.
++    Versions 5 to 9 change nothing in this interface.
+   </description>
+ 
+   <enum name="error">
+@@ -128,7 +128,7 @@
+   </request>
+ </interface>
+ 
+-<interface name="kde_stereo_depth_v1" version="8">
++<interface name="kde_stereo_depth_v1" version="9">
+   <description summary="desktop depth of one surface">
+     The compositor shows the desktop's own surfaces at depth levels: the
+     active window at the screen, the windows lying behind it sunk, menus,
+@@ -162,6 +162,13 @@
+     client that draws a real 3D scene with two cameras needs it: how far
+     apart the cameras stand follows the kind of display, not the limits.
+ 
++    Since version 9 the compositor also names the selected output
++    (selected_output). A surface can lie across several outputs, and
++    wl_surface.enter and wl_surface.leave do not say which of them the group
++    is about: a client that needs a fact of that output the group does not
++    carry, such as its size in wl_output.geometry, takes it from the output
++    named here.
++
+     A surface may have any number of these objects. The depth state is sent
+     to each of them. The surface is marked as desktop depth while any of
+     its objects marks it, and its place is the one set most recently by any
+@@ -290,7 +297,8 @@
+       Sent to resources of version 7 or newer immediately before
+       output_width, so before every depth_limits event, and whenever the
+       value changes; depth_limits ends the group, and all three describe the
+-      same selected output. Since version 8 display_kind comes before it.
++      same selected output. Since version 8 display_kind comes before it,
++      and since version 9 selected_output before that.
+ 
+       behind and in_front are the non-negative distances an element may lie
+       behind or in front of what it lies on. They are the user's element
+@@ -320,7 +328,8 @@
+       Sent to resources of version 8 or newer before element_limit, so it
+       opens the group that depth_limits ends, and all four events describe
+       the same selected output. The group is sent again when the kind
+-      changes, also when no other value of it does.
++      changes, also when no other value of it does. Since version 9
++      selected_output opens the group instead.
+ 
+       kind is the kind of display the compositor decided for the output the
+       surface mainly sits on, the one its depth limits are built on. A
+@@ -330,6 +339,24 @@
+     <arg name="kind" type="uint" enum="display_kind" summary="the kind of the selected output"/>
+   </event>
+ 
++  <event name="selected_output" since="9">
++    <description summary="The output the group is about">
++      Sent to resources of version 9 or newer before display_kind, in every
++      group, and names the output the other events of the group describe:
++      the one the surface mainly sits on. It is sent once for each
++      wl_output object the client has bound for that output, as
++      wl_surface.enter is, so a client may be given an object that another
++      part of it bound, and leaves out the ones it does not know.
++
++      A group without this event is about no output the client has bound:
++      the surface has no output (display_kind is then unknown), or the
++      client has not bound it yet. The compositor sends the group again when
++      the client binds the output, and when the surface's output changes,
++      also when no other value of the group does.
++    </description>
++    <arg name="output" type="object" interface="wl_output" summary="a wl_output object of the client for the selected output"/>
++  </event>
++
+ </interface>
+ 
+ </protocol>
+diff --git a/src/wayland/stereocontent_v1.cpp b/src/wayland/stereocontent_v1.cpp
+index 6da521b..e22698c 100644
+--- a/src/wayland/stereocontent_v1.cpp
++++ b/src/wayland/stereocontent_v1.cpp
+@@ -5,8 +5,10 @@
+ */
+ #include "stereocontent_v1.h"
+ 
++#include "clientconnection.h"
+ #include "display.h"
+ #include "effect/globals.h"
++#include "output.h"
+ #include "subcompositor.h"
+ #include "surface.h"
+ #include "surface_p.h"
+@@ -16,7 +18,7 @@
+ namespace KWin
+ {
+ 
+-static constexpr uint32_t s_version = 8;
++static constexpr uint32_t s_version = 9;
+ 
+ static constexpr StereoContent toStereoContent(uint32_t content)
+ {
+@@ -59,7 +61,7 @@ void StereoContentManagerV1::kde_stereo_content_manager_v1_get_depth(Resource *r
+     }
+     // a surface whose state is known tells a new follower at once
+     if (const auto state = SurfaceInterfacePrivate::get(surf)->stereoDepthState) {
+-        depth->sendState(state->awake, state->outputEdges, state->sunk, state->popped, state->outputWidth, state->outputId, state->elementLimit, state->displayKind);
++        depth->sendState(state->awake, state->outputEdges, state->sunk, state->popped, state->outputWidth, state->outputId, state->elementLimit, state->displayKind, state->output);
+     }
+ }
+ 
+@@ -141,6 +143,7 @@ StereoDepthSurfaceV1::StereoDepthSurfaceV1(wl_client *client, uint32_t id, uint3
+ 
+ StereoDepthSurfaceV1::~StereoDepthSurfaceV1()
+ {
++    QObject::disconnect(m_namedOutputBound);
+     if (m_surface) {
+         const auto priv = SurfaceInterfacePrivate::get(m_surface);
+         priv->stereoDepths.removeOne(this);
+@@ -169,7 +172,7 @@ quint64 StereoDepthSurfaceV1::placeSerial() const
+ }
+ 
+ void StereoDepthSurfaceV1::sendState(bool awake, uint32_t outputEdges, qreal sunk, qreal popped, uint32_t outputWidth, const QUuid &outputId,
+-                                     const std::pair<qreal, qreal> &elementLimit, uint32_t displayKind)
++                                     const std::pair<qreal, qreal> &elementLimit, uint32_t displayKind, OutputInterface *output)
+ {
+     if (!m_surface) {
+         return;
+@@ -180,18 +183,23 @@ void StereoDepthSurfaceV1::sendState(bool awake, uint32_t outputEdges, qreal sun
+         send_depth_state(awake ? 1 : 0, outputEdges);
+     }
+     const auto limits = std::make_pair(sunk, popped);
+-    const auto output = std::make_pair(outputWidth, outputId);
++    const auto outputFacts = std::make_pair(outputWidth, outputId);
+     const bool hasOutputWidth = resource()->version() >= KDE_STEREO_DEPTH_V1_OUTPUT_WIDTH_SINCE_VERSION;
+-    // depth_limits ends the group; before it come output_width, since version 7 element_limit and since version 8 display_kind
++    // depth_limits ends the group; before it come output_width, since version 7 element_limit, since version 8 display_kind
++    // and since version 9 selected_output
+     const bool hasElementLimit = resource()->version() >= KDE_STEREO_DEPTH_V1_ELEMENT_LIMIT_SINCE_VERSION;
+     const bool hasDisplayKind = resource()->version() >= KDE_STEREO_DEPTH_V1_DISPLAY_KIND_SINCE_VERSION;
++    const bool hasSelectedOutput = resource()->version() >= KDE_STEREO_DEPTH_V1_SELECTED_OUTPUT_SINCE_VERSION;
+     if (resource()->version() >= KDE_STEREO_DEPTH_V1_DEPTH_LIMITS_SINCE_VERSION
+-        && (m_sentLimits != limits || (hasOutputWidth && m_sentOutput != output) || (hasElementLimit && m_sentElementLimit != elementLimit)
+-            || (hasDisplayKind && m_sentDisplayKind != displayKind))) {
++        && (m_sentLimits != limits || (hasOutputWidth && m_sentOutput != outputFacts) || (hasElementLimit && m_sentElementLimit != elementLimit)
++            || (hasDisplayKind && m_sentDisplayKind != displayKind) || (hasSelectedOutput && m_namedOutput != output))) {
+         m_sentLimits = limits;
+-        m_sentOutput = output;
++        m_sentOutput = outputFacts;
+         m_sentElementLimit = elementLimit;
+         m_sentDisplayKind = displayKind;
++        if (hasSelectedOutput) {
++            nameOutput(output);
++        }
+         if (hasDisplayKind) {
+             send_display_kind(displayKind);
+         }
+@@ -205,6 +213,40 @@ void StereoDepthSurfaceV1::sendState(bool awake, uint32_t outputEdges, qreal sun
+     }
+ }
+ 
++void StereoDepthSurfaceV1::nameOutput(OutputInterface *output)
++{
++    if (m_namedOutput != output) {
++        QObject::disconnect(m_namedOutputBound);
++        m_namedOutput = output;
++        if (output) {
++            // a wl_output bound after the group was sent: the group is sent again, whole, and names it
++            m_namedOutputBound = QObject::connect(output, &OutputInterface::bound, m_surface, [this](ClientConnection *client, wl_resource *boundResource) {
++                if (client->client() != resource()->client()) {
++                    return;
++                }
++                const auto state = SurfaceInterfacePrivate::get(m_surface)->stereoDepthState;
++                if (state && state->output == m_namedOutput) {
++                    m_sentLimits.reset();
++                    // while its bind is handled the object is not among the client's own yet
++                    m_boundOutput = boundResource;
++                    sendState(state->awake, state->outputEdges, state->sunk, state->popped, state->outputWidth, state->outputId, state->elementLimit, state->displayKind, state->output);
++                    m_boundOutput = nullptr;
++                }
++            });
++        }
++    }
++    if (!output) {
++        return;
++    }
++    const auto resources = output->clientResources(resource()->client());
++    for (wl_resource *outputResource : resources) {
++        send_selected_output(outputResource);
++    }
++    if (m_boundOutput && !resources.contains(m_boundOutput)) {
++        send_selected_output(m_boundOutput);
++    }
++}
++
+ void StereoDepthSurfaceV1::kde_stereo_depth_v1_destroy_resource(Resource *resource)
+ {
+     delete this;
+diff --git a/src/wayland/stereocontent_v1.h b/src/wayland/stereocontent_v1.h
+index 79ade68..8b244a5 100644
+--- a/src/wayland/stereocontent_v1.h
++++ b/src/wayland/stereocontent_v1.h
+@@ -20,6 +20,7 @@ namespace KWin
+ {
+ 
+ class Display;
++class OutputInterface;
+ class SurfaceInterface;
+ 
+ class KWIN_EXPORT StereoContentManagerV1 : public QObject, private QtWaylandServer::kde_stereo_content_manager_v1
+@@ -67,7 +68,7 @@ public:
+ 
+     // sends the state unless it is the one this object last received
+     void sendState(bool awake, uint32_t outputEdges, qreal sunk, qreal popped, uint32_t outputWidth = 0, const QUuid &outputId = {},
+-                   const std::pair<qreal, qreal> &elementLimit = {1, 1}, uint32_t displayKind = display_kind_unknown);
++                   const std::pair<qreal, qreal> &elementLimit = {1, 1}, uint32_t displayKind = display_kind_unknown, OutputInterface *output = nullptr);
+ 
+ private:
+     void kde_stereo_depth_v1_destroy_resource(Resource *resource) override;
+@@ -76,6 +77,9 @@ private:
+     void kde_stereo_depth_v1_set_place(Resource *resource, wl_fixed_t depth) override;
+     void kde_stereo_depth_v1_unset_place(Resource *resource) override;
+ 
++    // follows the wl_output objects the client binds for the output the group names
++    void nameOutput(OutputInterface *output);
++
+     const QPointer<SurfaceInterface> m_surface;
+     bool m_desktopDepth = false;
+     std::optional<qreal> m_place;
+@@ -85,6 +89,10 @@ private:
+     std::optional<std::pair<uint32_t, QUuid>> m_sentOutput;
+     std::optional<std::pair<qreal, qreal>> m_sentElementLimit;
+     std::optional<uint32_t> m_sentDisplayKind;
++    // the output the last group named, since version 9
++    QPointer<OutputInterface> m_namedOutput;
++    QMetaObject::Connection m_namedOutputBound;
++    wl_resource *m_boundOutput = nullptr;
+ };
+ 
+ }
+diff --git a/src/wayland/surface.cpp b/src/wayland/surface.cpp
+index a9c74e9..2ca33dc 100644
+--- a/src/wayland/surface.cpp
++++ b/src/wayland/surface.cpp
+@@ -1375,13 +1375,13 @@ bool SurfaceInterface::followsStereoDepth() const
+ }
+ 
+ void SurfaceInterface::setStereoDepthState(bool awake, Qt::Edges outputEdges, qreal sunk, qreal popped, uint32_t outputWidth, const QUuid &outputId,
+-                                           const std::pair<qreal, qreal> &elementLimit, std::optional<int> displayKind)
++                                           const std::pair<qreal, qreal> &elementLimit, std::optional<int> displayKind, OutputInterface *output)
+ {
+     const SurfaceInterfacePrivate::StereoDepthState state{awake, uint32_t(outputEdges.toInt()), sunk, popped, outputWidth, outputId, elementLimit,
+-                                                           displayKind ? uint32_t(*displayKind) : uint32_t(KDE_STEREO_DEPTH_V1_DISPLAY_KIND_UNKNOWN)};
++                                                           displayKind ? uint32_t(*displayKind) : uint32_t(KDE_STEREO_DEPTH_V1_DISPLAY_KIND_UNKNOWN), output};
+     d->stereoDepthState = state;
+     for (StereoDepthSurfaceV1 *depth : std::as_const(d->stereoDepths)) {
+-        depth->sendState(state.awake, state.outputEdges, state.sunk, state.popped, state.outputWidth, state.outputId, state.elementLimit, state.displayKind);
++        depth->sendState(state.awake, state.outputEdges, state.sunk, state.popped, state.outputWidth, state.outputId, state.elementLimit, state.displayKind, state.output);
+     }
+ }
+ 
+diff --git a/src/wayland/surface.h b/src/wayland/surface.h
+index 32582c4..94585ed 100644
+--- a/src/wayland/surface.h
++++ b/src/wayland/surface.h
+@@ -375,9 +375,10 @@ public:
+      * Tells the clients following the surface's desktop depth whether elements inside it may be
+      * shown in depth now (@a awake) and which of its edges lie on its output's edge. Only changes
+      * are sent. @a displayKind is the output's kind (StereoDepth::displayKind), none when it is not known.
++     * @a output is the output itself, which a client that asks for it is told by name.
+      */
+     void setStereoDepthState(bool awake, Qt::Edges outputEdges, qreal sunk, qreal popped, uint32_t outputWidth = 0, const QUuid &outputId = {},
+-                             const std::pair<qreal, qreal> &elementLimit = {1, 1}, std::optional<int> displayKind = std::nullopt);
++                             const std::pair<qreal, qreal> &elementLimit = {1, 1}, std::optional<int> displayKind = std::nullopt, OutputInterface *output = nullptr);
+ 
+     /**
+      * Returns the current release point for the buffer on this surface. The buffer keeps the
+diff --git a/src/wayland/surface_p.h b/src/wayland/surface_p.h
+index 7088e8c..48732fe 100644
+--- a/src/wayland/surface_p.h
++++ b/src/wayland/surface_p.h
+@@ -230,6 +230,7 @@ public:
+         QUuid outputId;
+         std::pair<qreal, qreal> elementLimit{1, 1};
+         uint32_t displayKind = 0; // kde_stereo_depth_v1.display_kind
++        QPointer<OutputInterface> output; // the output all of it is about
+     };
+     std::optional<StereoDepthState> stereoDepthState;
+     // takes the desktop depth mark and the place from the surface's kde_stereo_depth_v1 objects

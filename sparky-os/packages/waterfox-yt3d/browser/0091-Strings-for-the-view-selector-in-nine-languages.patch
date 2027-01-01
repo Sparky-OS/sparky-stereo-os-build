@@ -1,0 +1,176 @@
+Description: The view selector's five texts in nine languages
+ The label and the four entries of the session bar's view selector
+ (its two patches are above); the Spanish text is the same in
+ es-ES, es-MX, es-AR and es-CL. Not read by native speakers.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Gemini 4 Neon, Claude Fable 5.2, Claude Opus 5.5, Claude Sonnet 5.5
+---
+--- a/waterfox/browser/locales/de/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/de/browser/browser/browserContext.ftl
+@@ -289,6 +289,11 @@
+ 
+ stereo-xr-mode-tv = Flacher Fernseher oder Ausgang
+ stereo-xr-unfitted = Diese Szene wird flach gezeigt: Die Seite zeichnet sie ohne Tiefe, daher lassen sich ihre zwei Ansichten nicht an Ihre Tiefengrenzen anpassen.
++stereo-xr-view-label = Ansicht
++stereo-xr-view-90 = Ganze Szene (90°)
++stereo-xr-view-64 = Herangezoomt (64°)
++stereo-xr-view-45 = Weiter herangezoomt (45°)
++stereo-xr-view-window = Bildschirm als Fenster
+ 
+ ## The access keys for "Show Controls" and "Hide Controls" are the same
+ ## because the two context-menu items are mutually exclusive.
+--- a/waterfox/browser/locales/es-AR/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/es-AR/browser/browser/browserContext.ftl
+@@ -287,6 +287,11 @@
+ stereo-xr-hint-flat = Esc sale de 3D. Arrastra con el ratón para mirar; W, A, S, D o las flechas y la rueda te mueven.
+ stereo-xr-mode-tv = TV o salida plana
+ stereo-xr-unfitted = Esta escena se muestra plana: la página la dibuja sin profundidad, así que sus dos vistas no se pueden ajustar a tus límites de profundidad.
++stereo-xr-view-label = Vista
++stereo-xr-view-90 = Escena completa (90°)
++stereo-xr-view-64 = Con zoom (64°)
++stereo-xr-view-45 = Con más zoom (45°)
++stereo-xr-view-window = Pantalla como una ventana
+ 
+ ## The access keys for "Show Controls" and "Hide Controls" are the same
+ ## because the two context-menu items are mutually exclusive.
+--- a/waterfox/browser/locales/es-CL/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/es-CL/browser/browser/browserContext.ftl
+@@ -287,6 +287,11 @@
+ stereo-xr-hint-flat = Esc sale de 3D. Arrastra con el ratón para mirar; W, A, S, D o las flechas y la rueda te mueven.
+ stereo-xr-mode-tv = TV o salida plana
+ stereo-xr-unfitted = Esta escena se muestra plana: la página la dibuja sin profundidad, así que sus dos vistas no se pueden ajustar a tus límites de profundidad.
++stereo-xr-view-label = Vista
++stereo-xr-view-90 = Escena completa (90°)
++stereo-xr-view-64 = Con zoom (64°)
++stereo-xr-view-45 = Con más zoom (45°)
++stereo-xr-view-window = Pantalla como una ventana
+ 
+ ## The access keys for "Show Controls" and "Hide Controls" are the same
+ ## because the two context-menu items are mutually exclusive.
+--- a/waterfox/browser/locales/es-ES/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/es-ES/browser/browser/browserContext.ftl
+@@ -287,6 +287,11 @@
+ stereo-xr-hint-flat = Esc sale de 3D. Arrastra con el ratón para mirar; W, A, S, D o las flechas y la rueda te mueven.
+ stereo-xr-mode-tv = TV o salida plana
+ stereo-xr-unfitted = Esta escena se muestra plana: la página la dibuja sin profundidad, así que sus dos vistas no se pueden ajustar a tus límites de profundidad.
++stereo-xr-view-label = Vista
++stereo-xr-view-90 = Escena completa (90°)
++stereo-xr-view-64 = Con zoom (64°)
++stereo-xr-view-45 = Con más zoom (45°)
++stereo-xr-view-window = Pantalla como una ventana
+ 
+ ## The access keys for "Show Controls" and "Hide Controls" are the same
+ ## because the two context-menu items are mutually exclusive.
+--- a/waterfox/browser/locales/es-MX/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/es-MX/browser/browser/browserContext.ftl
+@@ -287,6 +287,11 @@
+ stereo-xr-hint-flat = Esc sale de 3D. Arrastra con el ratón para mirar; W, A, S, D o las flechas y la rueda te mueven.
+ stereo-xr-mode-tv = TV o salida plana
+ stereo-xr-unfitted = Esta escena se muestra plana: la página la dibuja sin profundidad, así que sus dos vistas no se pueden ajustar a tus límites de profundidad.
++stereo-xr-view-label = Vista
++stereo-xr-view-90 = Escena completa (90°)
++stereo-xr-view-64 = Con zoom (64°)
++stereo-xr-view-45 = Con más zoom (45°)
++stereo-xr-view-window = Pantalla como una ventana
+ 
+ ## The access keys for "Show Controls" and "Hide Controls" are the same
+ ## because the two context-menu items are mutually exclusive.
+--- a/waterfox/browser/locales/fr/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/fr/browser/browser/browserContext.ftl
+@@ -289,6 +289,11 @@
+ 
+ stereo-xr-mode-tv = TV ou sortie à plat
+ stereo-xr-unfitted = Cette scène est affichée à plat : la page la dessine sans profondeur, ses deux vues ne peuvent donc pas être ajustées à vos limites de profondeur.
++stereo-xr-view-label = Vue
++stereo-xr-view-90 = Scène entière (90°)
++stereo-xr-view-64 = Zoomée (64°)
++stereo-xr-view-45 = Plus zoomée (45°)
++stereo-xr-view-window = Écran comme une fenêtre
+ 
+ ## The access keys for "Show Controls" and "Hide Controls" are the same
+ ## because the two context-menu items are mutually exclusive.
+--- a/waterfox/browser/locales/ja/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/ja/browser/browser/browserContext.ftl
+@@ -289,6 +289,11 @@
+ 
+ stereo-xr-mode-tv = フラット TV／出力
+ stereo-xr-unfitted = このシーンは平面で表示されます。ページが奥行きなしで描画しているため、2 つのビューを奥行きの上限に合わせられません。
++stereo-xr-view-label = 視野
++stereo-xr-view-90 = シーン全体（90°）
++stereo-xr-view-64 = ズーム（64°）
++stereo-xr-view-45 = さらにズーム（45°）
++stereo-xr-view-window = 窓としての画面
+ 
+ ## The access keys for "Show Controls" and "Hide Controls" are the same
+ ## because the two context-menu items are mutually exclusive.
+--- a/waterfox/browser/locales/ko/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/ko/browser/browser/browserContext.ftl
+@@ -289,6 +289,11 @@
+ 
+ stereo-xr-mode-tv = 평면 TV 또는 출력
+ stereo-xr-unfitted = 이 장면은 평면으로 표시됩니다. 페이지가 깊이 없이 그리므로 두 시점을 깊이 한도에 맞출 수 없습니다.
++stereo-xr-view-label = 시야
++stereo-xr-view-90 = 전체 장면 (90°)
++stereo-xr-view-64 = 줌인됨 (64°)
++stereo-xr-view-45 = 더 줌인됨 (45°)
++stereo-xr-view-window = 창문 같은 화면
+ 
+ ## The access keys for "Show Controls" and "Hide Controls" are the same
+ ## because the two context-menu items are mutually exclusive.
+--- a/waterfox/browser/locales/pl/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/pl/browser/browser/browserContext.ftl
+@@ -289,6 +289,11 @@
+ 
+ stereo-xr-mode-tv = Płaski telewizor lub wyjście
+ stereo-xr-unfitted = Ta scena jest pokazywana płasko: strona rysuje ją bez głębi, więc jej dwóch widoków nie da się dopasować do Twoich granic głębi.
++stereo-xr-view-label = Widok
++stereo-xr-view-90 = Cała scena (90°)
++stereo-xr-view-64 = Zbliżenie (64°)
++stereo-xr-view-45 = Większe zbliżenie (45°)
++stereo-xr-view-window = Ekran jako okno
+ 
+ ## The access keys for "Show Controls" and "Hide Controls" are the same
+ ## because the two context-menu items are mutually exclusive.
+--- a/waterfox/browser/locales/pt-BR/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/pt-BR/browser/browser/browserContext.ftl
+@@ -289,6 +289,11 @@
+ 
+ stereo-xr-mode-tv = TV ou saída plana
+ stereo-xr-unfitted = Esta cena é mostrada plana: a página a desenha sem profundidade, então suas duas vistas não podem ser ajustadas aos seus limites de profundidade.
++stereo-xr-view-label = Visão
++stereo-xr-view-90 = Cena inteira (90°)
++stereo-xr-view-64 = Com zoom (64°)
++stereo-xr-view-45 = Com mais zoom (45°)
++stereo-xr-view-window = Tela como uma janela
+ 
+ ## The access keys for "Show Controls" and "Hide Controls" are the same
+ ## because the two context-menu items are mutually exclusive.
+--- a/waterfox/browser/locales/zh-CN/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/zh-CN/browser/browser/browserContext.ftl
+@@ -289,6 +289,11 @@
+ 
+ stereo-xr-mode-tv = 平面电视或输出
+ stereo-xr-unfitted = 此场景以平面显示：页面绘制时没有深度，因此无法将其两个视图调整到您的深度上限之内。
++stereo-xr-view-label = 视野
++stereo-xr-view-90 = 完整场景（90°）
++stereo-xr-view-64 = 已拉近（64°）
++stereo-xr-view-45 = 已进一步拉近（45°）
++stereo-xr-view-window = 屏幕当作窗户
+ 
+ ## The access keys for "Show Controls" and "Hide Controls" are the same
+ ## because the two context-menu items are mutually exclusive.
+--- a/waterfox/browser/locales/zh-TW/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/zh-TW/browser/browser/browserContext.ftl
+@@ -289,6 +289,11 @@
+ 
+ stereo-xr-mode-tv = 平面電視或輸出
+ stereo-xr-unfitted = 此場景以平面顯示：頁面繪製時沒有深度，因此無法將其兩個視圖調整到您的深度上限之內。
++stereo-xr-view-label = 視野
++stereo-xr-view-90 = 完整場景（90°）
++stereo-xr-view-64 = 已拉近（64°）
++stereo-xr-view-45 = 已進一步拉近（45°）
++stereo-xr-view-window = 螢幕當作窗戶
+ 
+ ## The access keys for "Show Controls" and "Hide Controls" are the same
+ ## because the two context-menu items are mutually exclusive.

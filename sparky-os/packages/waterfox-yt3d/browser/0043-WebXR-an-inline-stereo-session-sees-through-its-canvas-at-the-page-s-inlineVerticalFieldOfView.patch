@@ -1,0 +1,86 @@
+Description: WebXR: an inline-stereo session sees through its canvas at the page's inlineVerticalFieldOfView
+ WebXR 4.2, XRRenderState: inlineVerticalFieldOfView "defines the default
+ vertical field of view in radians used when computing projection
+ matrices" of an inline session, and with inline-stereo the per-view
+ projection matrices are computed "using the output canvas geometry". The
+ one-view inline session used the attribute; the inline-stereo views
+ ignored it and took the canvas as a window seen from the viewing
+ distance, a few degrees wide.
+ .
+ The two views now have the page's vertical angle (PI / 2 unless the page
+ sets another), and the canvas's shape gives their width. The fit to the
+ person's depth limits is unchanged in kind: it runs on that view's focal
+ length in output pixels, half the canvas's height over the tangent of
+ half the angle, so the nearest pixel stands at the popped limit and the
+ farthest at the sunk limit, at any canvas width. 0 stands for PI / 2, as
+ in the one-view session.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.5
+---
+--- a/dom/vr/XRSession.cpp
++++ b/dom/vr/XRSession.cpp
+@@ -762,13 +762,39 @@ XRSession::WindowViews XRSession::GetWindowViews() const {
+   }
+   const double viewer = mFlatDepth.mViewingDistanceMm;
+   double separation, plane;
++  double windowWidth = 0.0, windowHeight = 0.0;
+   if (mInlineStereo) {
+-    // The lens frames the canvas. Fit in output pixels, as in the immersive
+-    // case, so narrowing the canvas never changes the screen's limits.
++    // The page's view through its canvas: inlineVerticalFieldOfView, "the
++    // default vertical field of view in radians used when computing
++    // projection matrices" of an inline session, with the canvas's shape
++    // giving the width ("per-view projection matrices using the output
++    // canvas geometry", WebXR 4.2 XRRenderState). 0 stands for PI / 2, as
++    // in the one-view inline session (XRFrame::ConstructInlineProjection),
++    // and PI, whose tangent is infinite, for a hair less.
++    double vertical = M_PI * 0.5;
++    if (mActiveRenderState &&
++        !mActiveRenderState->GetInlineVerticalFieldOfView().IsNull()) {
++      vertical = mActiveRenderState->GetInlineVerticalFieldOfView().Value();
++    }
++    if (!(vertical > 0.0)) {
++      vertical = M_PI * 0.5;
++    }
++    vertical = std::min(vertical, M_PI * 0.999);
++    const double halfTangent = tan(vertical / 2.0);
++    // The fit on that view's focal length, in output pixels (the canvas's
++    // device pixels are the output's), so narrowing the canvas never
++    // changes the screen's limits.
++    const double focalPx = pixels.height / (2.0 * halfTangent);
+     const int32_t output = widget::StereoDepthProcessLimits::sOutputWidth;
+-    const double outputMm =
+-        (output > 0 ? output : screenPixels.width) * 25.4 / dpi;
+-    FlatFit(outputMm, viewer, &separation, &plane);
++    FlatFit(double(output > 0 ? output : screenPixels.width), focalPx,
++            &separation, &plane);
++    windowHeight = 2.0 * plane * halfTangent;
++    windowWidth = windowHeight * pixels.width / pixels.height;
++    MOZ_LOG(gWebXRFlatLog, LogLevel::Verbose,
++            ("inline views: vertical %.4f rad, canvas %dx%d px, focal %.2f "
++             "px, separation %.4f, screen plane %.4f",
++             vertical, pixels.width, pixels.height, focalPx, separation,
++             plane));
+   } else if (IsImmersive() && StaticPrefs::dom_vr_flat_scene_plane()) {
+     // An immersive session: this frame's fit (FlatFit), the separation and
+     // the plane both from the person's limits and the frame's depth.
+@@ -779,11 +805,13 @@ XRSession::WindowViews XRSession::GetWindowViews() const {
+              separation, plane, width, viewer));
+   } else {
+     plane = FlatScenePlaneMm(1000.0);
+-    const double windowWidth = width * plane / viewer;
+-    separation = mFlatDepth.mSunkPx / 1920.0 * windowWidth;
++    separation = mFlatDepth.mSunkPx / 1920.0 * (width * plane / viewer);
++  }
++  if (!mInlineStereo) {
++    // The screen, seen from the viewing distance.
++    windowWidth = width * plane / viewer;
++    windowHeight = height * plane / viewer;
+   }
+-  const double windowWidth = width * plane / viewer;
+-  const double windowHeight = height * plane / viewer;
+ 
+   // Each eye's frustum through the window: the window's edge on the eye's
+   // own side is nearer to it by half the separation, the other edge farther.

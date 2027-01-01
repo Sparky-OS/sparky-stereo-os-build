@@ -1,0 +1,84 @@
+sparky-stereo-browser (@DEBVERSION@) UNRELEASED; urgency=medium
+
+  * The Immersive Web group's inline-stereo sample, the view angle, and the
+    eye cameras of the flat stereo display.
+  * WebXR: an inline request asking only for inline-stereo needs no
+    gesture, so the Immersive Web group's inline-stereo sample starts by
+    itself (WebXR 13.2).
+  * WebXR: local and local-floor for an inline-stereo session on the flat
+    stereo display, moved by the person with the mouse, the keys and the
+    wheel; the page comes first.
+  * WebXR: the two inline views see through the canvas at the page's
+    inlineVerticalFieldOfView.
+  * WebXR: a gamepad moves the viewer on the flat display, inline and
+    immersive, unless the page reads gamepads itself.
+  * WebXR: XRSession.enabledFeatures.
+  * WebXR: local and local-floor on the flat display follow the
+    xr-spatial-tracking permissions policy (in force only with Gecko's
+    dom.security.featurePolicy.experimental.enabled).
+  * WebXR: W, A, S, D keep their keypress; the wheel and the arrows alone
+    have their default prevented, and the wheel stays cancelable (its
+    listener is not passive and also stands, doing nothing, in the default
+    group), so the page does not scroll under the view.
+  * WebXR: the gamepad moves the view only while the window has the
+    person's attention; the input is released when the canvas leaves the
+    document or the document is hidden.
+  * WebXR: a pad without the standard mapping is said in the web console,
+    once per pad by its index and id; the wheel steps by its unit; one
+    floor height per session.
+  * WebXR: an inline session's wheel listeners stand on its canvas, only
+    while the session is active, so a wheel elsewhere on the page stays
+    uncancelable and its scrolling does not wait for the page's answer
+    (measured outside the canvas; over the active canvas it still waits,
+    by design); the input is released when the canvas moves into another
+    document.
+  * WebXR: the immersive view on the flat display is 90 degrees vertical
+    by default; the session's bar offers "Zoomed in (64°)", "Zoomed in more
+    (45°)" and "Screen as a window", kept in dom.vr.flat.view-angle.
+  * WebXR: the gamepad reader logs why it reads or not (WebXRFlat).
+  * Stereo browser: keys aimed at the session's bar are the bar's; a key
+    held while the focus moves, or while the selector's list opens, stays
+    one key for the page; a view chosen with the mouse gives the arrows
+    back to the scene.
+  * Stereo browser: the bar's selector shows the view in force; a refused
+    or locked view is said in the bar (English only for now) and its cause
+    in the browser console; the hint leaves at its time.
+  * WebXR: an inline session lets go of the input when the page's style
+    hides its canvas (display, visibility, opacity 0, out of the window).
+  * WebXR: the flat display's two eye cameras are parallel, as far apart as
+    libstereo-policy 1.27 says for the kind of display the desktop says
+    (kde_stereo_depth_v1 version 8, KWin 4:6.7.4-3+stereo3d3), and the screen plane
+    stands at the screen's viewing distance, brought forward to twice the
+    nearest thing in view when that is nearer, eased, in place of the fit to
+    the desktop's depth limits. The browser holds no distance of its own. A
+    desktop that does not say the kind, or a library that does not answer,
+    gives a flat view with its sentence. The parallel off-axis cameras and
+    "closer than half the focal length should be avoided" are Paul Bourke's
+    ("Calculating Stereo Pairs", 1999); his other clauses (the thirtieth,
+    the twentieth, negative parallax within the eye separation, 1.5 degrees,
+    the aperture, the boundary) are not applied.
+  * WebXR: the flat display places for the screen the browser's window is
+    on, and again when the window moves to another screen; a screen that
+    does not say its size gets no placement, and the session says so.
+    Each cause of a flat session has its own sentence in the console and
+    in the session's bar (no depth to read, the reading switched off, the
+    screen's size unknown, the kind of display unknown, libstereo-policy
+    not answering), and the bar's sentence leaves when its cause ends; the
+    older placement says so in the console, with what it does.
+    The five bar sentences are English in every language for now; the
+    translations of the earlier sentence (stereo-xr-unfitted, patch 0028)
+    stay in the catalogues, no longer used.
+  * WebGL: the scene's depth is reduced on the card with GLSL 1.50 too,
+    and the nearest thing's place is logged.
+  * Stereo browser: the view selector's texts in nine languages.
+  * Stereo browser: a held key's repeats give the page nothing after the
+    keyup it was given when the selector's list opened, and a key held
+    while the focus comes to the closed selector chooses no view.
+  * Depends on libstereo-policy1 1.27.0.
+  * Stereo browser: a press of another mouse button on the view selector
+    leaves the page's keys alone; keys with no code are told apart; the
+    keyups given to the page when the selector's list opens never activate
+    the page's focused button.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  @DATE@
+

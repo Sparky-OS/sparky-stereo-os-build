@@ -1,0 +1,411 @@
+Description: autotests: A kind of display for every way an output shows 3D
+ Every 3D format KWin packs and every mode a display declares, each looked at
+ and worn; glasses known by their EDID; network panels with and without split
+ eyes; a saved mode; a stereo pair; the Display Settings switch changed while a
+ program follows its depth.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: other, Sparky-OS
+Forwarded: not-needed
+Last-Update: 2026-12-23
+
+diff --git a/autotests/integration/stereo_depth_exchange_test.cpp b/autotests/integration/stereo_depth_exchange_test.cpp
+index 3b8c3af..1186162 100644
+--- a/autotests/integration/stereo_depth_exchange_test.cpp
++++ b/autotests/integration/stereo_depth_exchange_test.cpp
+@@ -8,8 +8,10 @@
+ 
+ #include <KWayland/Client/subsurface.h>
+ 
++#include "backends/virtual/virtual_backend.h"
+ #include "core/backendoutput.h"
+ #include "core/output.h"
++#include "core/outputbackend.h"
+ #include "core/outputconfiguration.h"
+ #include "effect/globals.h"
+ #include "options.h"
+@@ -26,6 +28,7 @@
+ #include <KWayland/Client/registry.h>
+ #include <KWayland/Client/surface.h>
+ 
++#include <QFile>
+ #include <QScopeGuard>
+ 
+ #include <functional>
+@@ -60,7 +63,16 @@ private Q_SLOTS:
+     void testLimitsFollowTheOutput();
+     void testLimitsOnDeclaredSubsurface();
+     void testElementLimit();
++    void testDisplayKind_data();
+     void testDisplayKind();
++    void testDisplayKindFollowsTheWindow();
++    void testDisplayKindOfGlassesByEdid();
++    void testDisplayKindOfNetworkScreens_data();
++    void testDisplayKindOfNetworkScreens();
++    void testDisplayKindOfASavedMode_data();
++    void testDisplayKindOfASavedMode();
++    void testDisplayKindOfAStereoPair();
++    void testGlassesSwitchedWhileFollowed();
+     void testDisplayKindChangesAlone();
+     void testResourceVersion_data();
+     void testResourceVersion();
+@@ -415,8 +427,8 @@ void StereoDepthExchangeTest::testLimitsFollowTheOutput()
+         double sunk;
+         double popped;
+     };
+-    // a window on an output of the given physical size and mode kind; the limits it is told
+-    auto limitsOn = [](const QSize &mm, OutputModeline::Flags kind) {
++    // a window on an output of the given physical size and mode kind, worn or not; the limits it is told
++    auto limitsOn = [](const QSize &mm, OutputModeline::Flags kind, bool worn = false) {
+         const OutputModeline mode(s_outputSize, 60000, OutputModeline::Flag::Stereo3DSideBySideFull | kind);
+         Test::setOutputConfig({Test::OutputInfo{
+             .geometry = Rect(QPoint(), s_outputSize),
+@@ -425,6 +437,7 @@ void StereoDepthExchangeTest::testLimitsFollowTheOutput()
+         }});
+         OutputConfiguration configuration;
+         configuration.changeSet(workspace()->outputs().front()->backendOutput())->currentMode = mode;
++        configuration.changeSet(workspace()->outputs().front()->backendOutput())->stereoGlasses = worn;
+         workspace()->applyOutputConfiguration(configuration);
+         if (!Test::waylandSync() || !workspace()->outputs().front()->hasStereoEyes()) {
+             return Limits{-1, -1};
+@@ -455,8 +468,12 @@ void StereoDepthExchangeTest::testLimitsFollowTheOutput()
+     // angle between the eyes' copies (its pixels are larger, so it takes more of them)
+     const Limits television = limitsOn(QSize(1440, 810), {});
+     QVERIFY(television.sunk > monitor.sunk);
++    // the 3D format it is driven in does not: a format KWin packs itself gives what an HDMI 3D mode gives
++    const Limits byHand = limitsOn(QSize(531, 299), OutputModeline::Flag::VirtualStereo);
++    QCOMPARE(byHand.sunk, monitor.sunk);
++    QCOMPARE(byHand.popped, monitor.popped);
+     // a headset more than either
+-    const Limits headset = limitsOn(QSize(531, 299), OutputModeline::Flag::VirtualStereo);
++    const Limits headset = limitsOn(QSize(531, 299), OutputModeline::Flag::VirtualStereo, true);
+     QVERIFY(headset.sunk > monitor.sunk);
+     QVERIFY(headset.sunk > television.sunk);
+     QVERIFY(qAbs(headset.popped / headset.sunk - 0.4) < 0.01);
+@@ -563,15 +580,98 @@ void StereoDepthExchangeTest::testElementLimit()
+     QCOMPARE(depth->order, QByteArrayLiteral("kewl"));
+ }
+ 
+-// The kind of display of the output the window mainly sits on, the one the limits are built on: a framed 3D screen, a screen
+-// shown in colours, and a mode in which the compositor packs the eyes itself. It follows the window from output to output.
++// The kind of display is what the output is, never how its picture is packed: a screen that is looked at is framed in every
++// 3D format, the ones KWin packs itself (VirtualStereo) and the ones HDMI and DisplayPort carry alike, a display that is worn
++// is a headset in all of them and in 2D, and a mode that shows the eyes in colours is anaglyph on any output.
++void StereoDepthExchangeTest::testDisplayKind_data()
++{
++    using Flag = OutputModeline::Flag;
++    QTest::addColumn<int>("layout");
++    QTest::addColumn<bool>("glasses");
++    QTest::addColumn<uint32_t>("kind");
++    const struct
++    {
++        const char *name;
++        OutputModeline::Flags flags;
++        bool anaglyph = false;
++    } modes[] = {
++        {"2D", {}},
++        // the twins of a connector's modes, packed by KWin
++        {"packed by KWin, half side by side", Flag::VirtualStereo | Flag::Stereo3DSideBySideHalf},
++        {"packed by KWin, full side by side", Flag::VirtualStereo | Flag::Stereo3DSideBySideFull},
++        {"packed by KWin, top and bottom", Flag::VirtualStereo | Flag::Stereo3DTopAndBottom},
++        {"packed by KWin, rows", Flag::VirtualStereo | Flag::Stereo3DRowsLeftFirst},
++        {"packed by KWin, columns", Flag::VirtualStereo | Flag::Stereo3DColumnsLeftFirst},
++        {"packed by KWin, checkerboard", Flag::VirtualStereo | Flag::Stereo3DCheckerboardLeftFirst},
++        {"packed by KWin, frame sequential", Flag::VirtualStereo | Flag::Stereo3DSequentialLeftFirst},
++        {"packed by KWin, DisplayPort sequential", Flag::VirtualStereo | Flag::Stereo3DSequentialDisplayPort},
++        {"packed by KWin, modern anaglyph", Flag::VirtualStereo | Flag::Stereo3DAnaglyphModern, true},
++        {"packed by KWin, CRT anaglyph", Flag::VirtualStereo | Flag::Stereo3DAnaglyphCrt, true},
++        // the modes the display itself declares
++        {"HDMI frame packing", Flag::Stereo3DFramePacking},
++        {"HDMI half side by side", Flag::Stereo3DSideBySideHalf},
++        {"HDMI top and bottom", Flag::Stereo3DTopAndBottom},
++        {"HDMI full side by side", Flag::Stereo3DSideBySideFull},
++        {"HDMI field alternative", Flag::Stereo3DFieldAlternative},
++        {"HDMI line alternative", Flag::Stereo3DLineAlternative},
++        {"HDMI L + depth", Flag::Stereo3DLDepth},
++        {"HDMI L + depth + graphics", Flag::Stereo3DLDepthGraphics},
++        {"DisplayPort sequential", Flag::Stereo3DSequentialDisplayPort},
++    };
++    for (const auto &mode : modes) {
++        for (const bool glasses : {false, true}) {
++            const uint32_t kind = mode.anaglyph ? Test::StereoDepthV1::display_kind_anaglyph
++                : glasses ? Test::StereoDepthV1::display_kind_headset
++                          : Test::StereoDepthV1::display_kind_framed;
++            QTest::addRow("%s, %s", mode.name, glasses ? "worn" : "looked at") << int(mode.flags) << glasses << kind;
++        }
++    }
++}
++
+ void StereoDepthExchangeTest::testDisplayKind()
++{
++    QFETCH(int, layout);
++    QFETCH(bool, glasses);
++    QFETCH(uint32_t, kind);
++
++    const OutputModeline mode(s_outputSize, 60000, OutputModeline::Flags::fromInt(layout));
++    Test::setOutputConfig({Test::OutputInfo{
++        .geometry = Rect(QPoint(), s_outputSize),
++        .physicalSizeInMM = QSize(531, 299),
++        .modes = {plainMode(), mode},
++    }});
++    OutputConfiguration configuration;
++    auto change = configuration.changeSet(workspace()->outputs().front()->backendOutput());
++    change->currentMode = layout ? mode : plainMode();
++    change->stereoGlasses = glasses;
++    QCOMPARE(workspace()->applyOutputConfiguration(configuration), OutputConfigurationError::None);
++
++    const LogicalOutput *output = workspace()->outputs().front();
++    QCOMPARE(output->backendOutput()->currentMode()->flags().toInt(), layout ? layout : plainMode().flags().toInt());
++    QCOMPARE(output->backendOutput()->stereoGlasses(), glasses);
++    QCOMPARE(StereoDepth::displayKind(output), std::optional<int>(int(kind)));
++
++    // the program is told the same, and the limits it gets are that kind's
++    auto window = createWindow(QPointF(100, 100));
++    QVERIFY(window->window);
++    auto depth = follow(window->surface.get());
++    QVERIFY(waitFor(depth.get(), [&] { return depth->kind == kind && depth->order == "kewl"; }));
++    // (libstereo-policy's values for a 24 inch 16:9 display, 100 %)
++    const double sunk = kind == Test::StereoDepthV1::display_kind_headset ? 21.957 : kind == Test::StereoDepthV1::display_kind_anaglyph ? 7.0 : 10.0;
++    const double popped = kind == Test::StereoDepthV1::display_kind_headset ? 8.781 : kind == Test::StereoDepthV1::display_kind_anaglyph ? 2.8 : 4.0;
++    QCOMPARE_LT(std::abs(depth->sunk - sunk), 0.01);
++    QCOMPARE_LT(std::abs(depth->popped - popped), 0.01);
++}
++
++// It follows the window from output to output.
++void StereoDepthExchangeTest::testDisplayKindFollowsTheWindow()
+ {
+     const auto stereo = [](OutputModeline::Flags flags) {
+         return OutputModeline(s_outputSize, 60000, OutputModeline::Flag::Stereo3DSideBySideFull | flags);
+     };
+-    const QList<OutputModeline> modes{stereo({}), stereo(OutputModeline::Flag::Stereo3DAnaglyphModern | OutputModeline::Flag::VirtualStereo),
+-                                      stereo(OutputModeline::Flag::VirtualStereo)};
++    const QList<OutputModeline> modes{stereo(OutputModeline::Flag::VirtualStereo),
++                                      OutputModeline(s_outputSize, 60000, OutputModeline::Flag::Stereo3DAnaglyphModern | OutputModeline::Flag::VirtualStereo),
++                                      stereo({})};
+     const QList<uint32_t> kinds{Test::StereoDepthV1::display_kind_framed, Test::StereoDepthV1::display_kind_anaglyph,
+                                 Test::StereoDepthV1::display_kind_headset};
+     QList<Test::OutputInfo> infos;
+@@ -585,7 +685,9 @@ void StereoDepthExchangeTest::testDisplayKind()
+     Test::setOutputConfig(infos);
+     OutputConfiguration configuration;
+     for (int i = 0; i < modes.size(); ++i) {
+-        configuration.changeSet(workspace()->outputs().at(i)->backendOutput())->currentMode = modes[i];
++        auto change = configuration.changeSet(workspace()->outputs().at(i)->backendOutput());
++        change->currentMode = modes[i];
++        change->stereoGlasses = i == 2;
+     }
+     workspace()->applyOutputConfiguration(configuration);
+     QVERIFY(Test::waylandSync());
+@@ -603,8 +705,196 @@ void StereoDepthExchangeTest::testDisplayKind()
+     QCOMPARE(StereoDepth::displayKind(nullptr), std::nullopt);
+ }
+ 
+-// An output without a physical size has a kind as well. Its limits are the person's in every mode, so when its mode changes
+-// the kind changes alone: the group is sent again to an object that knows the kind, and nothing to an older one.
++static QByteArray readEdid(const QString &path)
++{
++    QFile file(path);
++    return file.open(QIODeviceBase::ReadOnly) ? file.readAll() : QByteArray();
++}
++
++// 3D glasses known by their EDID are worn without a setting, in the side by side (full) twin KWin chooses for them and in 2D.
++void StereoDepthExchangeTest::testDisplayKindOfGlassesByEdid()
++{
++    const QByteArray edid = readEdid(QFINDTESTDATA("data/xreal-one-pro-full.bin"));
++    QVERIFY(!edid.isEmpty());
++    const OutputModeline wide(QSize(3840, 1080), 60000, OutputModeline::Flag::Preferred);
++    const OutputModeline twin(wide.size(), 60000, OutputModeline::Flag::VirtualStereo | OutputModeline::Flag::Stereo3DSideBySideFull);
++    auto backend = qobject_cast<VirtualBackend *>(kwinApp()->outputBackend());
++    backend->setVirtualOutputs({VirtualBackend::OutputInfo{
++        .size = wide.size(),
++        .modes = {wide, twin},
++        .edid = edid,
++    }});
++    const LogicalOutput *output = workspace()->outputs().front();
++    QVERIFY(output->backendOutput()->stereoGlasses());
++    QCOMPARE(output->backendOutput()->currentMode()->flags(), twin.flags());
++    QCOMPARE(StereoDepth::displayKind(output), std::optional<int>(int(Test::StereoDepthV1::display_kind_headset)));
++
++    OutputConfiguration configuration;
++    configuration.changeSet(output->backendOutput())->currentMode = wide;
++    QCOMPARE(workspace()->applyOutputConfiguration(configuration), OutputConfigurationError::None);
++    QVERIFY(!output->hasStereoEyes());
++    QCOMPARE(StereoDepth::displayKind(output), std::optional<int>(int(Test::StereoDepthV1::display_kind_headset)));
++}
++
++// A panel fed over the network is worn when it declares split eyes, in its split modes and in its plain ones. A screen that
++// declares none (a thrown television) is framed, in 2D and in a 3D format chosen for it by hand.
++void StereoDepthExchangeTest::testDisplayKindOfNetworkScreens_data()
++{
++    QTest::addColumn<bool>("splitEye");
++    QTest::addColumn<QSize>("millimetres");
++    QTest::addColumn<uint32_t>("kind");
++    QTest::newRow("split-eye panel") << true << QSize(152, 68) << uint32_t(Test::StereoDepthV1::display_kind_headset);
++    QTest::newRow("split-eye panel without a size") << true << QSize(0, 0) << uint32_t(Test::StereoDepthV1::display_kind_headset);
++    QTest::newRow("thrown television") << false << QSize(0, 0) << uint32_t(Test::StereoDepthV1::display_kind_framed);
++}
++
++void StereoDepthExchangeTest::testDisplayKindOfNetworkScreens()
++{
++    QFETCH(bool, splitEye);
++    QFETCH(QSize, millimetres);
++    QFETCH(uint32_t, kind);
++
++    auto backend = qobject_cast<VirtualBackend *>(kwinApp()->outputBackend());
++    BackendOutput *screen = backend->createVirtualOutput(VirtualOutputProperties{
++        .name = QStringLiteral("kind-%1").arg(QString::fromUtf8(QTest::currentDataTag()).remove(QLatin1Char(' '))),
++        .pixelSize = splitEye ? QSize(2560, 1024) : s_outputSize,
++        .refreshRate = 60000,
++        .physicalSize = millimetres,
++        .splitEye = splitEye,
++        .networked = true,
++    });
++    QVERIFY(screen);
++    const auto remove = qScopeGuard([&] {
++        backend->removeVirtualOutput(screen);
++    });
++    LogicalOutput *output = workspace()->findOutput(screen);
++    QVERIFY(output);
++    QCOMPARE(output->hasStereoEyes(), splitEye);
++    QCOMPARE(StereoDepth::displayKind(output), std::optional<int>(int(kind)));
++
++    if (!splitEye) {
++        // the person offers and chooses a 3D format for it
++        OutputConfiguration offer;
++        offer.changeSet(screen)->otherStereoFormats = true;
++        QCOMPARE(workspace()->applyOutputConfiguration(offer), OutputConfigurationError::None);
++    }
++    int layouts = 0;
++    const auto modes = screen->modes();
++    for (const auto &mode : modes) {
++        OutputConfiguration configuration;
++        auto change = configuration.changeSet(screen);
++        change->automaticMode = false;
++        change->currentMode = mode->modeline();
++        QCOMPARE(workspace()->applyOutputConfiguration(configuration), OutputConfigurationError::None);
++        QCOMPARE(screen->currentMode()->flags(), mode->flags());
++        QCOMPARE(StereoDepth::displayKind(workspace()->findOutput(screen)), std::optional<int>(int(kind)));
++        layouts += bool(mode->flags() & OutputModeline::Flag::VirtualStereo);
++    }
++    QVERIFY(layouts >= 2);
++    QVERIFY(layouts < modes.size());
++}
++
++// A 3D format restored from the saved configuration has the kind of the output it is restored on.
++void StereoDepthExchangeTest::testDisplayKindOfASavedMode_data()
++{
++    QTest::addColumn<bool>("glasses");
++    QTest::newRow("looked at") << false;
++    QTest::newRow("worn by the person's switch") << true;
++}
++
++void StereoDepthExchangeTest::testDisplayKindOfASavedMode()
++{
++    QFETCH(bool, glasses);
++    const OutputModeline twin(s_outputSize, 60000, OutputModeline::Flag::VirtualStereo | OutputModeline::Flag::Stereo3DSideBySideHalf);
++    const VirtualBackend::OutputInfo saved{
++        .size = s_outputSize,
++        .modes = {plainMode(), twin},
++        .edidIdentifierOverride = glasses ? QByteArrayLiteral("KindSavedWorn") : QByteArrayLiteral("KindSavedLookedAt"),
++    };
++    auto backend = qobject_cast<VirtualBackend *>(kwinApp()->outputBackend());
++    backend->setVirtualOutputs({saved});
++    {
++        OutputConfiguration configuration;
++        auto change = configuration.changeSet(backend->outputs().front());
++        change->otherStereoFormats = true;
++        change->stereoGlasses = glasses;
++        change->currentMode = twin;
++        change->desiredMode = twin;
++        QCOMPARE(workspace()->applyOutputConfiguration(configuration), OutputConfigurationError::None);
++    }
++    backend->setVirtualOutputs({VirtualBackend::OutputInfo{.size = s_outputSize, .edidIdentifierOverride = QByteArrayLiteral("KindOther")}});
++    QCOMPARE(StereoDepth::displayKind(workspace()->outputs().front()), std::optional<int>(int(Test::StereoDepthV1::display_kind_framed)));
++    backend->setVirtualOutputs({saved});
++    const LogicalOutput *output = workspace()->outputs().front();
++    QCOMPARE(output->backendOutput()->currentMode()->flags(), twin.flags());
++    QCOMPARE(output->backendOutput()->stereoGlasses(), glasses);
++    QCOMPARE(StereoDepth::displayKind(output), std::optional<int>(glasses ? int(Test::StereoDepthV1::display_kind_headset) : int(Test::StereoDepthV1::display_kind_framed)));
++}
++
++// Two projectors that show one picture together are looked at.
++void StereoDepthExchangeTest::testDisplayKindOfAStereoPair()
++{
++    Test::setOutputConfig({
++        Test::OutputInfo{.geometry = Rect(QPoint(), s_outputSize), .modes = {plainMode()}},
++        Test::OutputInfo{.geometry = Rect(QPoint(s_outputSize.width(), 0), s_outputSize), .modes = {plainMode()}},
++    });
++    const auto screens = kwinApp()->outputBackend()->outputs();
++    OutputConfiguration configuration;
++    for (int i = 0; i < 2; ++i) {
++        auto change = configuration.changeSet(screens[i]);
++        change->stereoPartner = screens[1 - i]->uuid();
++        change->stereoPairMode = StereoPairMode::DualProjection;
++        change->stereoPairRole = i ? StereoPairRole::Right : StereoPairRole::Left;
++    }
++    QCOMPARE(workspace()->applyOutputConfiguration(configuration), OutputConfigurationError::None);
++    QVERIFY(screens[0]->isStereoPair());
++    const auto outputs = workspace()->outputs();
++    for (const LogicalOutput *output : outputs) {
++        QCOMPARE(StereoDepth::displayKind(output), std::optional<int>(int(Test::StereoDepthV1::display_kind_framed)));
++    }
++}
++
++// The person says in Display Settings that an output is glasses, or takes it back, while a program shows a scene on it: the
++// program is told the kind and the limits again, in one group each time.
++void StereoDepthExchangeTest::testGlassesSwitchedWhileFollowed()
++{
++    const OutputModeline twin(s_outputSize, 60000, OutputModeline::Flag::VirtualStereo | OutputModeline::Flag::Stereo3DSideBySideHalf);
++    Test::setOutputConfig({Test::OutputInfo{
++        .geometry = Rect(QPoint(), s_outputSize),
++        .physicalSizeInMM = QSize(1018, 573),
++        .modes = {plainMode(), twin},
++    }});
++    OutputConfiguration configuration;
++    configuration.changeSet(workspace()->outputs().front()->backendOutput())->currentMode = twin;
++    QCOMPARE(workspace()->applyOutputConfiguration(configuration), OutputConfigurationError::None);
++
++    auto window = createWindow(QPointF(100, 100));
++    QVERIFY(window->window);
++    auto depth = follow(window->surface.get());
++    QVERIFY(waitFor(depth.get(), [&depth] { return depth->limits > 0; }));
++    QCOMPARE(depth->kind, uint32_t(Test::StereoDepthV1::display_kind_framed));
++    const double framed = depth->sunk;
++    double other = framed;
++    for (const bool worn : {true, false}) {
++        const int groups = depth->limits;
++        const int kinds = depth->kinds;
++        OutputConfiguration change;
++        change.changeSet(workspace()->outputs().front()->backendOutput())->stereoGlasses = worn;
++        QCOMPARE(workspace()->applyOutputConfiguration(change), OutputConfigurationError::None);
++        const uint32_t kind = worn ? Test::StereoDepthV1::display_kind_headset : Test::StereoDepthV1::display_kind_framed;
++        QVERIFY(waitFor(depth.get(), [&] { return depth->kind == kind && depth->limits > groups; }));
++        QVERIFY(Test::waylandSync());
++        QCOMPARE(depth->limits, groups + 1);
++        QCOMPARE(depth->kinds, kinds + 1);
++        QCOMPARE(depth->order, QByteArrayLiteral("kewl"));
++        QVERIFY(depth->sunk != other);
++        other = depth->sunk;
++    }
++    QCOMPARE(depth->sunk, framed);
++}
++
++// An output without a physical size has a kind as well. Its limits are the same worn and looked at, so when it turns out to be
++// glasses the kind changes alone: the group is sent again to an object that knows the kind, and nothing to an older one.
+ void StereoDepthExchangeTest::testDisplayKindChangesAlone()
+ {
+     auto window = createWindow(QPointF(100, 100));
+@@ -615,13 +905,8 @@ void StereoDepthExchangeTest::testDisplayKindChangesAlone()
+     const int groups = depth->limits;
+     const double sunk = depth->sunk;
+ 
+-    const OutputModeline packed(s_outputSize, 60000, OutputModeline::Flag::Stereo3DSideBySideFull | OutputModeline::Flag::VirtualStereo);
+-    Test::setOutputConfig({Test::OutputInfo{
+-        .geometry = Rect(QPoint(), s_outputSize),
+-        .modes = {plainMode(), stereoMode(), packed},
+-    }});
+     OutputConfiguration configuration;
+-    configuration.changeSet(workspace()->outputs().front()->backendOutput())->currentMode = packed;
++    configuration.changeSet(workspace()->outputs().front()->backendOutput())->stereoGlasses = true;
+     workspace()->applyOutputConfiguration(configuration);
+     QVERIFY(waitFor(depth.get(), [&depth] { return depth->kind == Test::StereoDepthV1::display_kind_headset; }));
+     QVERIFY(depth->limits > groups);

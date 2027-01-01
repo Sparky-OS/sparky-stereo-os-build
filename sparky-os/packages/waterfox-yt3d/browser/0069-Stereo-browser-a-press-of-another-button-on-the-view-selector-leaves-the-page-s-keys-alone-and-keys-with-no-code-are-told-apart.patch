@@ -1,0 +1,137 @@
+Description: Stereo browser: a press of another button on the view selector leaves the page's keys alone, and keys with no code are told apart
+ The view selector's list opens only for the primary button, so only a
+ press of it gives the page the keyups of the keys it holds; a right or
+ middle press keeps them held for the page, as they are.
+ .
+ A physical key is known by KeyboardEvent.code; a key the platform gives
+ no code ("", as Gecko gives evdev's KEY_PROG1 and KEY_PROG2) is known by
+ its key and keyCode, and each identity keeps a list, so two such keys
+ held together each get their own keyup.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.5
+---
+--- a/browser/actors/StereoXRChild.sys.mjs
++++ b/browser/actors/StereoXRChild.sys.mjs
+@@ -89,11 +89,40 @@ export class StereoXRChild extends JSWindowActorChild {
+   #viewNames = [];
+   #viewObserver = null;
+   #keysOn = null;
+-  // The physical keys (KeyboardEvent.code) down now whose keydown went to the
+-  // page (with what a keyup of theirs needs), and those whose keydown was the
+-  // bar's.
++  // The physical keys down now whose keydown went to the page (with what a
++  // keyup of theirs needs), and those whose keydown was the bar's, each by
++  // its identity (#keyId); a list for each identity, since two keys the
++  // platform gives no code can share one.
+   #pageDown = new Map();
+-  #barDown = new Set();
++  #barDown = new Map();
++
++  // A physical key's identity: KeyboardEvent.code; a key the platform gives
++  // no code ("", as Gecko gives evdev's KEY_PROG1 and KEY_PROG2) by its key
++  // and keyCode.
++  static #keyId(event) {
++    return event.code || `${event.key}|${event.keyCode}`;
++  }
++
++  static #add(map, id, value) {
++    const list = map.get(id);
++    if (list) {
++      list.push(value);
++    } else {
++      map.set(id, [value]);
++    }
++  }
++
++  static #take(map, id) {
++    const list = map.get(id);
++    if (!list) {
++      return false;
++    }
++    list.shift();
++    if (!list.length) {
++      map.delete(id);
++    }
++    return true;
++  }
+   // How the selector was last used: "mouse" (a press on it) or "keys".
+   #selectorBy = "";
+ 
+@@ -199,17 +228,22 @@ export class StereoXRChild extends JSWindowActorChild {
+       return;
+     }
+     const inBar = bar.contains(target);
++    const id = StereoXRChild.#keyId(event);
+     const code = event.code;
+     let barKey = inBar;
+     if (event.type == "keydown") {
+-      if (this.#barDown.has(code)) {
++      if (event.repeat && this.#barDown.has(id)) {
+         // Repeats of a key that went down in the bar.
+         barKey = true;
+-      } else if (inBar && !this.#pageDown.has(code)) {
+-        this.#barDown.add(code);
+-      } else if (!inBar) {
+-        this.#pageDown.set(code, {
++      } else if (event.repeat && this.#pageDown.has(id)) {
++        // Repeats of a key the page holds: kept once (where they go is the
++        // target's, as before).
++      } else if (inBar) {
++        StereoXRChild.#add(this.#barDown, id, true);
++      } else {
++        StereoXRChild.#add(this.#pageDown, id, {
+           key: event.key,
++          code,
+           keyCode: event.keyCode,
+           location: event.location,
+           target: event.target,
+@@ -219,11 +253,11 @@ export class StereoXRChild extends JSWindowActorChild {
+         this.#selectorBy = "keys";
+       }
+     } else if (event.type == "keypress") {
+-      barKey = inBar || this.#barDown.has(code);
+-    } else if (this.#pageDown.delete(code)) {
++      barKey = inBar || this.#barDown.has(id);
++    } else if (StereoXRChild.#take(this.#pageDown, id)) {
+       // The keyup of a key the page holds down: the page's.
+       barKey = false;
+-    } else if (this.#barDown.delete(code)) {
++    } else if (StereoXRChild.#take(this.#barDown, id)) {
+       barKey = true;
+     }
+     if (!barKey) {
+@@ -250,7 +284,7 @@ export class StereoXRChild extends JSWindowActorChild {
+   // dispatches is: EventDispatcher::DispatchDOMEvent).
+   #releasePageKeys() {
+     const win = this.contentWindow;
+-    for (const [code, down] of this.#pageDown) {
++    for (const down of [...this.#pageDown.values()].flat()) {
+       const target = down.target?.isConnected ? down.target : win?.document;
+       try {
+         target.dispatchEvent(
+@@ -260,7 +294,7 @@ export class StereoXRChild extends JSWindowActorChild {
+             composed: true,
+             view: win,
+             key: down.key,
+-            code,
++            code: down.code,
+             keyCode: down.keyCode,
+             location: down.location,
+           })
+@@ -444,7 +478,13 @@ export class StereoXRChild extends JSWindowActorChild {
+     this.#select = select;
+     this.#viewNames = viewNames;
+     select.value = this.#viewInForce();
+-    select.addEventListener("mousedown", () => {
++    select.addEventListener("mousedown", (event) => {
++      // Only the primary button opens the list, which takes the keyboard; a
++      // press of another button leaves the keys and the way of choosing as
++      // they are.
++      if (event.button != 0) {
++        return;
++      }
+       this.#selectorBy = "mouse";
+       this.#releasePageKeys();
+     });

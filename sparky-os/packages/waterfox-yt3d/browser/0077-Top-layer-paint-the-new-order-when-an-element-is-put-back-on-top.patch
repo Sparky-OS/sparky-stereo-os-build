@@ -1,0 +1,32 @@
+Description: Top layer: paint the new order when an element is put back on top
+ A popover hidden and shown again in one task goes to the end of the top
+ layer, but its style and its frame are the same afterwards, so no style
+ change asks for a paint: Document::TopLayerPush only marked the frame for a
+ rebuild of its display items. The picture kept the old order until
+ something else on the page painted.
+ .
+ The session's bar and hint are raised that way over the full screen canvas
+ at fullscreenchange. In about one session in eight nothing else painted
+ afterwards and they stayed under the scene: no Exit 3D, no sentence.
+ .
+ A plain page shows the same: two popovers over each other, the lower one
+ hidden and shown again in one task, with retained display lists on or off.
+ When the page paints anything else afterwards the order is right.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.6
+---
+--- a/dom/base/Document.cpp
++++ b/dom/base/Document.cpp
+@@ -15943,6 +15943,10 @@ void Document::TopLayerPush(Element& aElement) {
+   TopLayerPop(aElement);
+   if (nsIFrame* f = aElement.GetPrimaryFrame()) {
+     f->MarkNeedsDisplayItemRebuild();
++    // An element taken out and put back in one task (a popover hidden and shown
++    // again to raise it) keeps its style and its frame, so nothing else asks
++    // for the paint that shows the new order.
++    f->SchedulePaint();
+   }
+ 
+   mTopLayer.AppendElement(do_GetWeakReference(&aElement));

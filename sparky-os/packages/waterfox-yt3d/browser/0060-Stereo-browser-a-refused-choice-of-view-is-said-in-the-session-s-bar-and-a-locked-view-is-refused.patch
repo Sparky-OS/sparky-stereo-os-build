@@ -1,0 +1,160 @@
+Description: Stereo browser: a refused choice of view is said in the session's bar, and a locked view is refused
+ A choice the browser could not keep put the selector back and wrote one
+ line in the browser console, so the person saw the selector snap back with
+ no reason. The bar now says it in a sentence: that the view is fixed by
+ this computer's browser settings (the preference is locked), or that the
+ chosen view could not be kept and the console says why; the selector shows
+ the view in force, and the sentence goes at the next choice that is kept.
+ A locked dom.vr.flat.view-angle took the write without error and kept its
+ value, so the choice was reported as kept while nothing changed: both write
+ routes (the main process's and the VR manager's) now refuse it.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.5
+---
+--- a/browser/actors/StereoXRChild.sys.mjs
++++ b/browser/actors/StereoXRChild.sys.mjs
+@@ -29,7 +29,7 @@
+ // the session shows it at its next frame without ending. The selector shows
+ // the view in force whatever changed it (another window's selector,
+ // about:config). A choice that could not be kept puts the selector back on
+-// the view in force and says why in the browser console.
++// the view in force and says so in the bar, and why in the browser console.
+ //
+ // Keys pressed while the focus is in the bar (Tab to the selector, the arrows
+ // that change it, Enter on Exit) are the bar's: the bar is anonymous content
+@@ -60,6 +60,7 @@ export class StereoXRChild extends JSWindowActorChild {
+   #unfitted = false;
+   #inlineWarnings = 0;
+   #select = null;
++  #viewNames = [];
+   #viewObserver = null;
+   #keysOn = null;
+ 
+@@ -197,6 +198,37 @@ export class StereoXRChild extends JSWindowActorChild {
+     }
+   }
+ 
++  // The sentence in the bar when a choice of view is refused: the view in
++  // force stays, and the selector shows it.
++  #tellViewRefused() {
++    const bar = this.#bar;
++    if (!bar) {
++      return;
++    }
++    const inForce = this.#viewInForce();
++    const index = VIEWS.findIndex(([value]) => value == inForce);
++    let locked = false;
++    try {
++      locked = Services.prefs.prefIsLocked(VIEW_PREF);
++    } catch (e) {
++      // not known here
++    }
++    const l10n = new Localization(["browser/browserContext.ftl"], true);
++    const [text] = l10n.formatValuesSync([
++      {
++        id: locked ? "stereo-xr-view-locked" : "stereo-xr-view-not-kept",
++        args: { view: this.#viewNames[index] ?? inForce },
++      },
++    ]);
++    let line = bar.querySelector("#stereo-xr-view-refused");
++    if (!line) {
++      line = this.document.createElement("span");
++      line.id = "stereo-xr-view-refused";
++      bar.prepend(line);
++    }
++    line.textContent = text;
++  }
++
+   // The sentence in the bar, beside the mode and the Exit control.
+   #tellUnfitted() {
+     const bar = this.#bar;
+@@ -247,7 +279,7 @@ export class StereoXRChild extends JSWindowActorChild {
+       #stereo-xr-hint { bottom: 24px; left: 50%; transform: translateX(-50%);
+                         max-width: 80vw; text-align: center; }
+       #stereo-xr-hint[hidden] { display: none; }
+-      #stereo-xr-unfitted { max-width: 46vw; }
++      #stereo-xr-unfitted, #stereo-xr-view-refused { max-width: 46vw; }
+       button { font: inherit; color: #fff; background: #b3261e; border: 0;
+                border-radius: 6px; padding: 6px 14px; cursor: pointer; }
+       button:hover { background: #d0382e; }
+@@ -295,6 +327,7 @@ export class StereoXRChild extends JSWindowActorChild {
+       select.append(option);
+     }
+     this.#select = select;
++    this.#viewNames = viewNames;
+     select.value = this.#viewInForce();
+     select.addEventListener("change", () => {
+       let kept;
+@@ -303,10 +336,16 @@ export class StereoXRChild extends JSWindowActorChild {
+       } catch (e) {
+         kept = Promise.reject(e);
+       }
+-      kept.catch(e => {
+-        this.#showViewInForce();
+-        console.error("StereoXR: the view could not be kept", e);
+-      });
++      kept.then(
++        () => {
++          this.#bar?.querySelector("#stereo-xr-view-refused")?.remove();
++        },
++        e => {
++          this.#showViewInForce();
++          this.#tellViewRefused();
++          console.error("StereoXR: the view could not be kept", e);
++        }
++      );
+     });
+     view.append(viewLabel, select);
+     bar.append(label, view, button);
+--- a/browser/locales/en-US/browser/browserContext.ftl
++++ b/browser/locales/en-US/browser/browserContext.ftl
+@@ -323,6 +323,11 @@ stereo-xr-view-90 = Whole scene (90°)
+ stereo-xr-view-64 = Zoomed in (64°)
+ stereo-xr-view-45 = Zoomed in more (45°)
+ stereo-xr-view-window = Screen as a window
++# Said in the session's bar when the person's choice of view is refused.
++# Variables:
++#   $view (String) - the name of the view in force, as the selector shows it
++stereo-xr-view-locked = The view is fixed by this computer’s browser settings, so it stays “{ $view }”.
++stereo-xr-view-not-kept = The chosen view could not be kept, so the view stays “{ $view }”. The browser console says why.
+ 
+ ## The access keys for "Show Controls" and "Hide Controls" are the same
+ ## because the two context-menu items are mutually exclusive.
+--- a/dom/vr/XRSystem.cpp
++++ b/dom/vr/XRSystem.cpp
+@@ -127,8 +127,14 @@ already_AddRefed<Promise> XRSystem::SetFlatViewAngle(const nsACString& aValue,
+     return promise.forget();
+   }
+   if (XRE_IsParentProcess()) {
+-    if (NS_SUCCEEDED(Preferences::SetCString("dom.vr.flat.view-angle",
+-                                             aValue))) {
++    // A locked preference (a policy or the browser's own configuration file)
++    // takes a write without error and keeps its value: refuse it, so that
++    // the bar shows the view in force and says why.
++    if (Preferences::IsLocked("dom.vr.flat.view-angle")) {
++      promise->MaybeRejectWithNotAllowedError(
++          "The view angle is locked by this computer's browser settings.");
++    } else if (NS_SUCCEEDED(Preferences::SetCString("dom.vr.flat.view-angle",
++                                                    aValue))) {
+       promise->MaybeResolveWithUndefined();
+     } else {
+       promise->MaybeRejectWithNotAllowedError(
+--- a/gfx/vr/ipc/VRManagerParent.cpp
++++ b/gfx/vr/ipc/VRManagerParent.cpp
+@@ -247,8 +247,12 @@ mozilla::ipc::IPCResult VRManagerParent::RecvSetFlatViewAngle(
+   NS_DispatchToMainThread(NS_NewRunnableFunction(
+       "VRManagerParent::RecvSetFlatViewAngle",
+       [value = aValue, here, resolve = std::move(aResolve)]() {
+-        const bool kept = NS_SUCCEEDED(
+-            Preferences::SetCString("dom.vr.flat.view-angle", value));
++        // A locked preference takes the write without error and keeps its
++        // value, so it is not kept.
++        const bool kept =
++            !Preferences::IsLocked("dom.vr.flat.view-angle") &&
++            NS_SUCCEEDED(
++                Preferences::SetCString("dom.vr.flat.view-angle", value));
+         here->Dispatch(NS_NewRunnableFunction(
+             "VRManagerParent::RecvSetFlatViewAngle answer",
+             [resolve, kept]() { resolve(kept); }));

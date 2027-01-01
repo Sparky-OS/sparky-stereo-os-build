@@ -1,0 +1,38 @@
+Description: WebXR on a flat 3D screen: the cause of a flat scene is said again on another canvas
+ A page may put its layer on another canvas during an immersive session. The
+ session's bar ends with the canvas before and starts anew with the next, empty,
+ while the session kept the cause as said: a scene that stayed flat had a bar
+ that said nothing. The cause ends with the canvas now, and the frame's own
+ placement says it again when it still holds. A canvas that is in another
+ document has that document's bar told as well.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.6
+---
+--- a/dom/vr/XRSession.cpp
++++ b/dom/vr/XRSession.cpp
+@@ -555,6 +555,10 @@ void XRSession::StartFlatPresentation(HTMLCanvasElement* aCanvas) {
+   if (!aCanvas || mFlatCanvas == aCanvas) {
+     return;
+   }
++  // The bar of the canvas before ends with it, and with the bar what it said:
++  // a cause that still holds is said again to the new one, at this frame's
++  // placement (PlaceFlatViews).
++  SetFlatReason(Nothing(), mFlatCanvas);
+   StopFlatPresentation();
+   mFlatCanvas = aCanvas;
+   mFlatFullscreen = false;
+@@ -731,7 +735,11 @@ double XRSession::FlatScenePlaneMm(const double aDefault) const {
+ void XRSession::SetFlatReason(const Maybe<FlatReason> aReason,
+                               HTMLCanvasElement* aCanvas) {
+   if (mFlatReason == aReason) {
+-    return;
++    const nsCOMPtr<Document> told = do_QueryReferent(mFlatReasonDoc);
++    if (!aReason || !aCanvas || told == aCanvas->OwnerDoc()) {
++      return;
++    }
++    // The canvas went to another document, whose bar does not know it.
+   }
+   const auto tell = [this](Document* aDoc, const FlatReason aFor,
+                            const bool aOver) {

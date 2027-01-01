@@ -1,0 +1,154 @@
+Description: WebXR: the flat display's local and local-floor follow the xr-spatial-tracking permissions policy
+ WebXR 3.3's feature requirements table requires the "xr-spatial-tracking"
+ permissions policy for local and local-floor, and "resolve the requested
+ features" refuses a required feature the document may not use (the request
+ fails with NotSupportedError) and skips an optional one. The flat stereo
+ display grants both to an inline-stereo session without a device
+ (FromFlatDisplay), on a path that never reached the device path's
+ FeaturePolicyBlocked(); the check is now made for that grant, read once per
+ request. A required one refused this way says why: "The xr-spatial-tracking
+ permissions policy does not allow local or local-floor in this document."
+ .
+ Gecko lists xr-spatial-tracking among its experimental features
+ (dom/security/featurepolicy/FeaturePolicyUtils.cpp): while the preference
+ dom.security.featurePolicy.experimental.enabled is false, its default, the
+ allow attribute does not carry it and every document is allowed to use it,
+ for this path as for the device path.
+ .
+ The comments on the grant and on "poses may be reported" now say what is
+ read and what is our reading of the consent section.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.5
+---
+--- a/dom/vr/XRSession.cpp
++++ b/dom/vr/XRSession.cpp
+@@ -287,9 +287,12 @@ XRVisibilityState XRSession::VisibilityState() const {
+ }
+ 
+ // https://immersive-web.github.io/webxr/#poses-may-be-reported
+-// Given that an XRSession cannot be requested without explicit consent
+-// by the user, the only necessary check is whether the XRSession's
+-// visiblityState is 'visible'.
++// A session on a device is granted only after the person's explicit
++// consent; the flat stereo display's inline-stereo session with local or
++// local-floor reads no sensor, its pose being only what the person does over
++// the page (step 3: pose data "known by the user agent to not expose
++// fingerprintable sensor data"). So the check left is whether the
++// XRSession's visiblityState is 'visible' (step 2).
+ bool XRSession::CanReportPoses() const {
+   return VisibilityState() == XRVisibilityState::Visible;
+ }
+--- a/dom/vr/XRSystem.cpp
++++ b/dom/vr/XRSystem.cpp
+@@ -265,6 +265,14 @@ already_AddRefed<Promise> XRSystem::RequestSession(
+       aMode, presentationGroup, promise, requiredReferenceSpaceTypes,
+       optionalReferenceSpaceTypes);
+   request->mInlineStereo = inlineStereo;
++  // WebXR 3.3: local and local-floor require the "xr-spatial-tracking"
++  // permissions policy ("resolve the requested features": a required one the
++  // document may not use fails the request, an optional one is not granted).
++  // The flat display grants them without a device (FromFlatDisplay), so the
++  // check the device path makes is made here for that grant.
++  if (inlineStereo) {
++    request->mSpatialTrackingAllowed = !FeaturePolicyBlocked();
++  }
+   if (request->WantsHardware()) {
+     QueueSessionRequestWithEnumeration(request);
+   } else {
+@@ -406,7 +414,11 @@ void XRSystem::ResolveSessionRequests(
+         break;
+       }
+     }
+-    if (!session) {
++    if (!session && request->RequiredBlockedByPolicy()) {
++      request->mPromise->MaybeRejectWithNotSupportedError(
++          "The xr-spatial-tracking permissions policy does not allow local "
++          "or local-floor in this document.");
++    } else if (!session) {
+       request->mPromise->MaybeRejectWithNotSupportedError(
+           "A device supporting the required XRSession configuration "
+           "could not be found.");
+@@ -594,10 +606,11 @@ bool RequestSessionRequest::ResolveSupport(
+         return false;
+       }
+     } else if (type != XRReferenceSpaceType::Viewer &&
+-               !FromFlatDisplay(type)) {
++               !(FromFlatDisplay(type) && mSpatialTrackingAllowed)) {
+       // If we don't have a device, We only support
+       // XRReferenceSpaceType::Viewer (and, for an inline-stereo session on
+-      // the flat stereo display, local and local-floor)
++      // the flat stereo display, local and local-floor where the
++      // xr-spatial-tracking permissions policy allows them)
+       return false;
+     }
+     if (!aEnabledReferenceSpaceTypes.Contains(type)) {
+@@ -605,9 +618,9 @@ bool RequestSessionRequest::ResolveSupport(
+     }
+   }
+   for (XRReferenceSpaceType type : mOptionalReferenceSpaceTypes) {
+-    const bool supported = aDisplay
+-                               ? aDisplay->IsReferenceSpaceTypeSupported(type)
+-                               : FromFlatDisplay(type);
++    const bool supported =
++        aDisplay ? aDisplay->IsReferenceSpaceTypeSupported(type)
++                 : FromFlatDisplay(type) && mSpatialTrackingAllowed;
+     if (supported && !aEnabledReferenceSpaceTypes.Contains(type)) {
+       aEnabledReferenceSpaceTypes.AppendElement(type);
+     }
+@@ -616,10 +629,15 @@ bool RequestSessionRequest::ResolveSupport(
+ }
+ 
+ // WebXR 3.3 (feature requirements): local needs the person's consent in an
+-// inline session and local-floor always does. On the flat stereo display no
+-// sensor is read: the pose is only what the person does with the mouse, the
+-// keys, the wheel and a gamepad over the page, so the request's own gesture
+-// (13.2) is the consent and no permission window is shown; bounded-floor and
++// inline session and local-floor always does, and both need the
++// xr-spatial-tracking permissions policy (checked where they are granted,
++// mSpatialTrackingAllowed). On the flat stereo display no sensor is read:
++// the pose is only what the person does with the mouse, the keys, the wheel
++// and a gamepad over the page, and local-floor's height is a constant. Our
++// reading, not the specification's words: that is the user agent's
++// judgement the consent section allows ("implicit consent"), with the pose
++// data known "to not expose fingerprintable sensor data" ("poses may be
++// reported", step 3), so no permission window is shown; bounded-floor and
+ // unbounded still need a device.
+ bool RequestSessionRequest::FromFlatDisplay(XRReferenceSpaceType aType) const {
+   return mSessionMode == XRSessionMode::Inline && mInlineStereo &&
+@@ -627,6 +645,18 @@ bool RequestSessionRequest::FromFlatDisplay(XRReferenceSpaceType aType) const {
+           aType == XRReferenceSpaceType::Local_floor);
+ }
+ 
++bool RequestSessionRequest::RequiredBlockedByPolicy() const {
++  if (mSpatialTrackingAllowed) {
++    return false;
++  }
++  for (XRReferenceSpaceType type : mRequiredReferenceSpaceTypes) {
++    if (FromFlatDisplay(type)) {
++      return true;
++    }
++  }
++  return false;
++}
++
+ bool RequestSessionRequest::IsImmersive() const {
+   return (mSessionMode == XRSessionMode::Immersive_vr ||
+           mSessionMode == XRSessionMode::Immersive_ar);
+--- a/dom/vr/XRSystem.h
++++ b/dom/vr/XRSystem.h
+@@ -51,6 +51,13 @@ class RequestSessionRequest {
+   uint32_t GetPresentationGroup() const;
+   // The inline-stereo feature (WebXR section 3.4) was granted.
+   bool mInlineStereo = false;
++  // The requesting document may use the "xr-spatial-tracking" permissions
++  // policy, which local and local-floor require (WebXR 3.3, the feature
++  // requirements table); read once for an inline-stereo request.
++  bool mSpatialTrackingAllowed = true;
++  // A required local or local-floor that the flat stereo display would
++  // grant, refused because that policy does not allow it.
++  bool RequiredBlockedByPolicy() const;
+ 
+  private:
+   ~RequestSessionRequest() = default;

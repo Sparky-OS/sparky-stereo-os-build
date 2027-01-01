@@ -1,0 +1,137 @@
+Description: Stereo browser: a held key stays one key for the page, and a mouse choice gives the arrows back
+ The bar's guard stopped keydown, keypress and keyup by each event's own
+ target, so a key held while the focus moved between the page and the bar
+ reached the page as half a key: W held on the scene and released after a
+ click on the view selector gave the page no keyup, and its own walk went
+ on; X pressed in the bar and released on the scene gave the page 23
+ repeats and a keyup with no keydown. The actor now keeps, by the key's
+ code, where each key went down: a key the page got down gets its keyup
+ there, wherever the focus is; a key that went down in the bar gives the
+ page neither its repeats nor its keyup.
+ .
+ A view chosen with the mouse is finished: the focus leaves the selector,
+ so ArrowUp walks again instead of choosing the entry above. A keyboard
+ user keeps the focus in the selector.
+ .
+ The bar's Escape now ends the session only when the bar has the key. A
+ branch added for Escape with the selector's list open never runs: that
+ Escape stays in the browser's main process, which closes the list itself
+ (nsXULPopupManager), so full screen stays; the branch is taken out again
+ by the commit "Stereo browser: the selector's open list no longer keeps a
+ key down for the page".
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.5
+---
+--- a/browser/actors/StereoXRChild.sys.mjs
++++ b/browser/actors/StereoXRChild.sys.mjs
+@@ -37,7 +37,15 @@
+ // page and to the session, which moves the viewer on the arrows. They are
+ // stopped before the page's own listeners, at the tab's chrome event handler
+ // (the way the screenshots overlay keeps its events from the page); the
+-// select still takes them, in the system group. Escape there still leaves 3D.
++// select still takes them, in the system group. Escape there still leaves 3D,
++// once the selector's list is closed: with the list open it closes the list.
++// A key held while the focus moves between the page and the bar stays one
++// key for the page: a key whose keydown the page got also gets its keyup,
++// wherever the focus is when it is released (the page's own walk on W stops),
++// and a key that went down in the bar gives the page neither its repeats
++// nor its keyup (UI Events: a keyup follows the keydown of the same key).
++// A view chosen with the mouse is finished: the focus leaves the selector,
++// so the arrows walk again; a keyboard user keeps the focus in it.
+ 
+ const HINT_SECONDS = 9;
+ const VIEW_PREF = "dom.vr.flat.view-angle";
+@@ -63,6 +71,12 @@ export class StereoXRChild extends JSWindowActorChild {
+   #viewNames = [];
+   #viewObserver = null;
+   #keysOn = null;
++  // The physical keys (KeyboardEvent.code) down now whose keydown went to the
++  // page, and those whose keydown was the bar's.
++  #pageDown = new Set();
++  #barDown = new Set();
++  // How the selector was last used: "mouse" (a press on it) or "keys".
++  #selectorBy = "";
+ 
+   handleEvent(event) {
+     if (BAR_KEYS.includes(event.type)) {
+@@ -147,16 +161,50 @@ export class StereoXRChild extends JSWindowActorChild {
+     this.#hide();
+   }
+ 
+-  // A key whose target is in the bar is not the page's and moves nothing.
++  // A key whose target is in the bar is not the page's and moves nothing; a
++  // key keeps going where its keydown went until it is released.
+   #barKey(event) {
+     const target = event.originalTarget;
+     const bar = this.#bar;
+-    if (!event.isTrusted || !bar || bar.dataset.inline || !target ||
+-        !bar.contains(target)) {
++    if (!event.isTrusted || !bar || bar.dataset.inline || !target) {
++      return;
++    }
++    const inBar = bar.contains(target);
++    const code = event.code;
++    let barKey = inBar;
++    if (event.type == "keydown") {
++      if (this.#barDown.has(code)) {
++        // Repeats of a key that went down in the bar.
++        barKey = true;
++      } else if (inBar && !this.#pageDown.has(code)) {
++        this.#barDown.add(code);
++      } else if (!inBar) {
++        this.#pageDown.add(code);
++      }
++      if (inBar) {
++        this.#selectorBy = "keys";
++      }
++    } else if (event.type == "keypress") {
++      barKey = inBar || this.#barDown.has(code);
++    } else if (this.#pageDown.delete(code)) {
++      // The keyup of a key the page holds down: the page's.
++      barKey = false;
++    } else if (this.#barDown.delete(code)) {
++      barKey = true;
++    }
++    if (!barKey) {
+       return;
+     }
+     event.stopImmediatePropagation();
+-    if (event.type == "keydown" && event.key == "Escape") {
++    if (inBar && event.type == "keydown" && event.key == "Escape") {
++      if (this.#select?.openInParentProcess) {
++        // Escape closes the selector's open list first (the select's own);
++        // consumed here, it does not also leave full screen at its keyup
++        // (PresShell's Escape in full screen gives way to a chrome listener
++        // that prevented the keydown).
++        event.preventDefault();
++        return;
++      }
+       try {
+         this.contentWindow.navigator.xr.exitFlatSession();
+       } catch (e) {
+@@ -332,7 +380,14 @@ export class StereoXRChild extends JSWindowActorChild {
+     this.#select = select;
+     this.#viewNames = viewNames;
+     select.value = this.#viewInForce();
++    select.addEventListener("mousedown", () => {
++      this.#selectorBy = "mouse";
++    });
+     select.addEventListener("change", () => {
++      if (this.#selectorBy == "mouse") {
++        // Chosen with the mouse: the focus goes back to the scene.
++        select.blur();
++      }
+       let kept;
+       try {
+         kept = win.navigator.xr.setFlatViewAngle(select.value);
+@@ -408,5 +463,8 @@ export class StereoXRChild extends JSWindowActorChild {
+     this.#select = null;
+     this.#bar = null;
+     this.#popovers = [];
++    this.#pageDown.clear();
++    this.#barDown.clear();
++    this.#selectorBy = "";
+   }
+ }

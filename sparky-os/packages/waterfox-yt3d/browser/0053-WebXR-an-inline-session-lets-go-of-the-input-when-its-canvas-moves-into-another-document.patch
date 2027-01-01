@@ -1,0 +1,48 @@
+Description: WebXR: an inline session lets go of the input when its canvas moves into another document
+ The release tested only whether the session's output
+ canvas was in a document at all (IsInComposedDoc). A canvas moved into
+ another document, such as a frame's of the same page, stayed "shown": the
+ arrows in the original page still moved a view that now stood elsewhere,
+ and the page did not scroll.
+ Now the canvas must be in the session's own document; a click on it once
+ it is back takes the input again.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.5
+---
+--- a/dom/vr/XRSession.cpp
++++ b/dom/vr/XRSession.cpp
+@@ -1108,14 +1108,19 @@ void XRSession::UpdateInlineFlatWheel() {
+   mInlineFlatWheelCanvas = want;
+ }
+ 
++// Whether the person can see what the inline session's input moves: its
++// output canvas is in the session's own document (not out of every document,
++// and not moved into another one, such as a frame's, whose events never
++// reach this window), and that document is not hidden.
+ bool XRSession::InlineFlatInputShown() const {
+   HTMLCanvasElement* canvas =
+       mActiveRenderState ? mActiveRenderState->GetOutputCanvas() : nullptr;
+-  if (canvas && !canvas->IsInComposedDoc()) {
+-    return false;
+-  }
+   nsGlobalWindowInner* win = GetOwnerWindow();
+   Document* doc = win ? win->GetExtantDoc() : nullptr;
++  if (canvas && (!canvas->IsInComposedDoc() ||
++                 (doc && canvas->GetComposedDoc() != doc))) {
++    return false;
++  }
+   return !doc || !doc->Hidden();
+ }
+ 
+@@ -1144,7 +1149,8 @@ void XRSession::HandleInlineFlatInput(Event& aEvent) {
+   }
+   if (!InlineFlatInputShown()) {
+     // The session lets go of the input when the person can no longer see
+-    // what it moves: its canvas left the document, or the document is hidden
++    // what it moves: its canvas left the document (or went into another
++    // one), or the document is hidden
+     // (visibilitychange, which has no event message of its own here). A
+     // click on the canvas takes it back, as after a click outside it.
+     SetInlineFlatActive(false);

@@ -1,0 +1,22 @@
+sparky-stereo-browser (@DEBVERSION@) UNRELEASED; urgency=medium
+
+  * +stereo3d24, below, was built and never published.
+  * WebXR on a flat 3D screen: a sentence in the session's bar for every
+    state in which a page's 3D session shows no depth, true in each. When
+    the stereo library is missing, or the main process does not answer,
+    the page draws no picture, and the bar says that instead of "shown
+    flat"; a missing answer is asked for again at the next session. A
+    screen whose kind is not known yet, and a scene that shows no depth
+    of its own after two seconds, are said too.
+  * The sentence of a library too old to know the kind of screen says so,
+    and no sentence a person reads names the library.
+  * A window that moves between two 3D screens tells its page the kind and
+    the size of the same screen; for two frames a scene could be placed for
+    the kind of the one and the size of the other.
+  * A scene is placed by what the session draws; its first frames were placed
+    by the picture the page had drawn before the person started 3D.
+  * The kind of screen is what the screen is, whatever 3D format it is
+    driven in, with KWin 4:6.7.4-3+stereo3d3.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  @DATE@
+
