@@ -1,0 +1,64 @@
+Description: Remote desktop: announce the security that the server requires
+ A session without a headset panel was announced with TLS alone. KRdp accepts
+ only Network Level Authentication when it is started with a user name and a
+ password, and this plugin starts it that way for every such session. The
+ client followed the announcement and the server refused it before a picture.
+ Every session is now announced as the panel sessions are, with NLA. The
+ package already depends on a KRdp that offers it.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor
+Forwarded: no
+Last-Update: 2026-12-31
+
+diff --git a/plugins/virtualmonitor/README b/plugins/virtualmonitor/README
+--- a/plugins/virtualmonitor/README
++++ b/plugins/virtualmonitor/README
+@@ -102,14 +102,14 @@
+ 
+ ## Security and media profile
+ 
+-RDP uses a random per-session password over TLS. KRdp 6.6 does not offer NLA,
+-so the exporter advertises `security: tls` and `nla: false` instead of forcing
+-an unsupported security layer. The certificate is generated per session and
++RDP uses a random per-session user name and password with Network Level
++Authentication. A KRdp server started with `--username` and `--password`
++accepts nothing weaker, so the exporter advertises `security: nla` and
++`nla: true` for every session. The certificate is generated per session and
+ its SHA-256 fingerprint is sent inside KDE Connect's already authenticated
+ channel. Android pins that fingerprint and never trusts a host supplied by the
+ packet. This prevents both certificate substitution and turning KDE Connect
+-into an arbitrary RDP launcher. Exporters that support NLA can advertise
+-`security: nla` in a future-compatible way.
++into an arbitrary RDP launcher.
+ 
+ The preferred graphics profile is RDPGFX with AVC420/H.264 and progressive
+ graphics. Audio and clipboard redirection are intentionally disabled in the
+diff --git a/plugins/virtualmonitor/virtualmonitorplugin.cpp b/plugins/virtualmonitor/virtualmonitorplugin.cpp
+--- a/plugins/virtualmonitor/virtualmonitorplugin.cpp
++++ b/plugins/virtualmonitor/virtualmonitorplugin.cpp
+@@ -401,7 +401,7 @@
+                               {QStringLiteral("graphicsPipeline"), true},
+                               {QStringLiteral("h264"), true},
+                               {QStringLiteral("progressive"), true},
+-                              {QStringLiteral("nla"), false},
++                              {QStringLiteral("nla"), true},
+                               {QStringLiteral("tls"), true},
+                               {QStringLiteral("tlsFingerprint"), true},
+                           }},
+@@ -1048,14 +1048,14 @@
+                          {QStringLiteral("port"), int(m_port)},
+                          {QStringLiteral("certificateFingerprint"), m_certificateFingerprint},
+                          {QStringLiteral("certificateHash"), QStringLiteral("sha256")},
+-                         {QStringLiteral("security"), m_currentRequest.panel.isEmpty() ? QStringLiteral("tls") : QStringLiteral("nla")},
++                         {QStringLiteral("security"), QStringLiteral("nla")},
+                          {QStringLiteral("status"), QStringLiteral("ready")},
+                          {QStringLiteral("rdpFeatures"),
+                           QJsonObject{
+                               {QStringLiteral("graphicsPipeline"), true},
+                               {QStringLiteral("h264"), true},
+                               {QStringLiteral("progressive"), true},
+-                              {QStringLiteral("nla"), !m_currentRequest.panel.isEmpty()},
++                              {QStringLiteral("nla"), true},
+                               {QStringLiteral("tls"), true},
+                           }},
+                      });

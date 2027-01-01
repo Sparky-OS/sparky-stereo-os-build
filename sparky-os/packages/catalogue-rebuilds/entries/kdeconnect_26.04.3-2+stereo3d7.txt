@@ -1,0 +1,10 @@
+kdeconnect (26.04.3-2+stereo3d7) unstable; urgency=medium
+
+  * Remote desktop: a session without a headset panel is announced with
+    Network Level Authentication, as the panel sessions are. It was announced
+    with TLS alone, which KRdp refuses when it is started with a user name and
+    a password, so a second screen opened on this computer ended before its
+    first picture.
+  * Remote desktop: the reason why this computer gives no desktop goes to the
+    phone with a stable code beside its sentence, so a phone in another
+    language can say it in its own. Older phones read the sentence as before.
