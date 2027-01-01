@@ -1,0 +1,69 @@
+Description: Exercise both orders of a clock timeout and a delayed reply
+Author: Daniel Campos Ramos
+Forwarded: not-needed
+--- a/autotests/stereotracking/SessionTest.cpp
++++ b/autotests/stereotracking/SessionTest.cpp
+@@ -261,6 +261,63 @@
+         const auto told = statusOf(sent.back());
+         row(wrong.closed() && told == "STATUS 4 reason 3" && readers.registered == 0, "a grant for another peer: the phone is told " + told + " (Error, PermissionDenied)");
+     }
++    for (bool answerBeforeTick : {false, true}) {
++        Consumer reader;
++        Session session(grant(), 7, {}, 19, reader, writer, start);
++        uint64_t at = start, sequence = 0;
++        auto reply = [&](uint64_t probe, uint64_t received) {
++            Message message{Type::ClockResponse, 19, sequence++, 0, std::vector<uint8_t>(24)};
++            put(message.payload, 0, probe, 8);
++            put(message.payload, 8, probe + 5001000000, 8);
++            put(message.payload, 16, probe + 5001100000, 8);
++            return session.receive(encode(message), received);
++        };
++        auto pose = [&] {
++            session.receive(encode(posture(19, sequence++, at + 5001100000)), at + 2200000);
++        };
++        check(establish(session, sent, 19, at, sequence), "initial clock");
++        pose();
++        check(reader.poses == 1, "initial delivery");
++        at += 250000000;
++        session.tick(at);
++        const auto probe = at;
++        at += 1000000001;
++        const auto before = sent.size();
++        if (answerBeforeTick)
++            reply(probe, at);
++        session.tick(at);
++        bool warned = false;
++        for (auto i = before; i < sent.size(); ++i)
++            warned |= statusOf(sent[i]) == "STATUS 3 reason 7";
++        const auto label = answerBeforeTick ? "late reply before tick" : "timeout before late reply";
++        row(warned && !session.closed() && reader.lastReason == TrackingReason::TimingUnavailable && !reader.removed,
++            std::string(label) + " invalidates the pose and reports unavailable without closing");
++        if (session.closed())
++            continue;
++        if (!answerBeforeTick) {
++            const auto next = at;
++            at += 1000000001;
++            session.tick(at);
++            check(reply(probe, at) && reply(next, at), "retired answers must not close the channel");
++        }
++        for (unsigned i = 0; i < 8; ++i) {
++            session.tick(at);
++            check(sent.back().type == Type::ClockRequest && get(sent.back().payload, 0, 8) == at, "missing fresh probe");
++            check(reply(at, at + 2100000), "fresh exchange");
++            pose();
++            if (i < 7)
++                check(!session.clockUncertainty(at + 2200000) && reader.poses == 1, "old estimate reused");
++            at += 25000000;
++        }
++        check(session.clockUncertainty(at).has_value(), "no estimate after eight fresh answers");
++        pose();
++        check(reader.poses == 1, "fresh pose recovery too early");
++        at += 25000000;
++        pose();
++        session.tick(at + 2300000);
++        row(reader.poses == 2 && reader.registered == 1 && !reader.removed && statusOf(sent.back()) == "STATUS 1 reason 0",
++            std::string(label) + " resumes delivery and reports active on the same source");
++    }
+     std::cout << "SESSION PASS fragmented HELLO/select nonce, 8 clock probes, capture mapping, idle/revoke, unavailable rate, replay, timeout\n";
+     std::cout << (failures ? "FAIL" : "PASS") << ": " << failures << " failing row(s) of continuation 3\n";
+     return failures ? 1 : 0;

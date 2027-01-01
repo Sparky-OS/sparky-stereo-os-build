@@ -1,0 +1,43 @@
+Description: Document mutual KDE Connect pairing and removal of trust
+Author: Daniel Campos Ramos
+Forwarded: not-needed
+--- a/discovery/README.md
++++ b/discovery/README.md
+@@ -17,17 +17,22 @@
+ addresses on the selected interface's subnet, with bounded HTTP/XML and
+ control messages. Redirects and XML DTDs are rejected.
+
+-The user approves the identity in a desktop notification before any RDP
+-credentials are sent. Approval is remembered for that certificate;
+-`--forget-identity` removes automatic approval for future connections.
+-This is first-use trust, not an authority-signed device identity. The phone
+-accepts control connections only while its user arms the viewer. This
+-protocol authenticates the phone to the desktop; it does not authenticate
+-the desktop with a client certificate. RDP credentials and its pinned
+-certificate fingerprint travel inside that TLS connection. The phone
++Pair the phone and computer in KDE Connect before starting the viewer.
++The computer looks up the paired phone certificate by the announced
++identity and presents its own KDE Connect certificate over TLS. The
++Android viewer checks that the computer is paired. The computer checks
++the peer certificate against the announcement and its current pairings
++before requesting a session. The control connection carries the RDP
++credentials and the pinned RDP certificate fingerprint. The phone
+ restricts the RDP endpoint to the control connection's peer address.
+
+-Each approved connection holds an owner lease. The central owner reuses
++There is no separate desktop approval prompt. Unpair in KDE Connect to
++revoke access. The computer checks the pairing again on each heartbeat
++and disconnects if it has been removed. The obsolete `--approve-identity`
++option returns an error. `--forget-identity` only clears an old standalone
++approval record.
++
++Each paired connection holds an owner lease. The central owner reuses
+ one panel session across frontends. A lost connection releases its lease;
+ heartbeats bound silent connection loss. This custom discovery device is
+ not a DLNA MediaRenderer and does not establish DLNA conformance.
+@@ -36,4 +41,4 @@
+ three-clause BSD licence, Intel Corporation, Rémi Turboult, Michel Pfeiffer
+ and the pupnp contributors. No pupnp source is vendored here.
+
+-With multicast unavailable, use `--interface INTERFACE --description http://PHONE:PORT/description.xml`. This fetches only that description without starting SSDP. It keeps the same local-subnet validation, certificate pinning, first-use approval and owner lease. It is an explicit desktop fallback, not automatic cable discovery.
++With multicast unavailable, use `--interface INTERFACE --description http://PHONE:PORT/description.xml`. This fetches only that description without starting SSDP. It keeps the same local-subnet validation, certificate pinning, pairing checks and owner lease. It is an explicit desktop fallback, not automatic cable discovery.
