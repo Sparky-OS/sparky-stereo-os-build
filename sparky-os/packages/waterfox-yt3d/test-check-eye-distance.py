@@ -7,6 +7,7 @@ CHECK=FILE in the environment tries another version of the check."""
 import importlib.util
 import os
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -40,6 +41,12 @@ for v in mm:
             ("inches, one digit", f"about {inches(1)} in between lenses"), ("inches by a sign", f'a pair of cameras {inches(2)}" from each other'),
             ("centimetres without a name", f"const double b = {cm};"), ("an unknown name", f"constexpr double kGap = {a};"),
             ("an unknown name in JSON", f'  "gap": {a},'), ("an unknown #define", f"#define BASELINE {a}"), ("an exponent", f"const w = {v / 1000:e};")]
+    um = plain(v * 1000)
+    bad += [("in quotation marks, metres", f'pref("dom.flat.gap", "{metres}");'), ("in quotation marks, mm", f'set("gap", "{a}");'), ("in single quotation marks", f"set('gap', '{a}')"),
+            ("quoted in JSON", f'  "gap": "{a}",'), ("quoted in markup", f'<view gap="{a}"/>'), ("micrometres by a name", f"int32_t eyes_um = {um};"), ("micrometres", f"// {um} µm between the cameras"),
+            ("micrometres in words", f"{um} micrometres"), ("digits set apart by '", f"um = {um[:-3]}'{um[-3:]};"), ("digits set apart by _", f"gap_um = {um[:-3]}_{um[-3:]}"),
+            ("digits set apart by a space", f"{um[:-3]} {um[-3:]} um"), ("a space that does not break", f"// {a}\u00a0mm between them"),
+            ("for a kind of screen", f"Use {a} for this kind of screen"), ("for a television", f"xr: a television takes {a}"), ("a table's cell", f"| headset | {a} |"), ("for a headset", f"It is {a} on a headset now.")]
     if v == v.to_integral_value():
         bad += [("whole hexadecimal", f"const int gap = {int(v):#x};"), ("whole hexadecimal by a name", f"// eye separation, {int(v):#X}")]
 # One display's distance told by another's: every word of PARTS, each display on either side, so these lines state nothing.
@@ -51,7 +58,8 @@ number = plain(max(mm))
 good = [f"@@ -{number},7 +{number},9 @@ the two eyes' separation", f" kwin +stereo3d{number}, build-{number}.sh, the eyes apart", "double eyes = 0.0;", "double eyesMm = 0;",
         f" color: rgb({number}, 0, 0);", "eyes = policy->sceneEyeDistance(kind, &eyesMm);", f" frame {number}: 12 draws", "the screen plane at 1000 mm",
         "half side by side on a television: the two eyes' pictures, each at half the width", "a framed screen and a headset have eye distances of their own",
-        "each camera moves by half the separation", "a 3D screen at 50 % brightness"]
+        "each camera moves by half the separation", "a 3D screen at 50 % brightness", f"a television of {number} inches", f"{number} frames on a headset", f"{number} % of a television's width",
+        f"line {number} of the log. A television follows."]
 OWNED = "--- a/src/policy/stereo-policy-display.c\n+++ b/src/policy/stereo-policy-display.c\n@@ -1,1 +1,2 @@\n int a;\n+#define SCENE_EYES_X_MM {}\n"
 
 
@@ -91,7 +99,30 @@ if owned != 0:
 if ask(OWNED.format(number) + f"--- a/README.md\n+++ b/README.md\n@@ -1,1 +1,2 @@\n a\n+the eyes stand {number} mm apart\n").returncode != 1:
     wrong += 1
     print("not found: the file after an owner")
+
+
+def named(name, listed=False):
+    """the check's exit status on a clean file of that name, or on a list that holds it"""
+    with tempfile.TemporaryDirectory() as t:
+        f = pathlib.Path(t) / ("list.txt" if listed else name)
+        f.write_text(f"docs/{name}\n" if listed else "int frames;\n")
+        got = subprocess.run([sys.executable, "-I", str(CHECK), sys.argv[1]] + (["--names"] if listed else []) + [str(f)], capture_output=True, text=True)
+        return got.returncode if not any(plain(v) in got.stdout for v in mm) else "a value printed"
+
+
+for v in mm:
+    for name in (f"eyes-{plain(v)}mm.png", f"{plain(v)}mm-view.txt", f"eyes_{plain(v).replace('.', '_')}.pns", f"gap-{plain(v * 1000)}um.txt"):
+        for listed in (False, True):
+            if named(name, listed) != 1:
+                wrong += 1
+                print("not found: in a file's name", "listed" if listed else "given", re.sub("[0-9]", "#", name))
+    if ask(f"diff --git a/a.png b/docs/eyes-{plain(v)}mm.png\nnew file mode 100644\n").returncode != 1:
+        wrong += 1
+        print("not found: in a file's name, of a patch")
+if named(f"kwin-{number}.patch") != 0 or named(f"00{number}-a-view.patch", True) != 0:
+    wrong += 1
+    print("taken for a value: a patch's number in its name")
 absent = subprocess.run([sys.executable, "-I", str(CHECK), sys.argv[1], "/nonexistent.patch"], capture_output=True).returncode
 wrong += absent != 2
-print(f"test-check-eye-distance: {len(bad)} lines of {len({f for f, _ in bad})} forms in 4 places, {len(good)} look-alikes, a missing file exits {absent}: {'PASS' if not wrong else f'{wrong} WRONG'}")
+print(f"test-check-eye-distance: {len(bad)} lines of {len({f for f, _ in bad})} forms in 4 places, 4 forms of a file's name given and listed, {len(good) + 2} look-alikes, a missing file exits {absent}: {'PASS' if not wrong else f'{wrong} WRONG'}")
 sys.exit(bool(wrong))
