@@ -1,0 +1,36 @@
+Description: Remote desktop: keep the session's name while its request is cleared
+ rejectRemoteDesktopPermission() took a reference to the session's name. The
+ callers pass the name inside the pending request, which the function clears
+ before it reads the name for the answer. The text lived on only because a
+ timer held another copy.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor
+Forwarded: no
+Last-Update: 2027-01-01
+
+diff --git a/plugins/virtualmonitor/virtualmonitorplugin.cpp b/plugins/virtualmonitor/virtualmonitorplugin.cpp
+--- a/plugins/virtualmonitor/virtualmonitorplugin.cpp
++++ b/plugins/virtualmonitor/virtualmonitorplugin.cpp
+@@ -677,7 +677,7 @@
+     }
+ }
+ 
+-void VirtualMonitorPlugin::rejectRemoteDesktopPermission(const QString &sessionId, const QString &message, const QString &code)
++void VirtualMonitorPlugin::rejectRemoteDesktopPermission(const QString sessionId, const QString &message, const QString &code)
+ {
+     if (!m_pendingPermissionRequest || m_pendingPermissionRequest->sessionId != sessionId) {
+         return;
+diff --git a/plugins/virtualmonitor/virtualmonitorplugin.h b/plugins/virtualmonitor/virtualmonitorplugin.h
+--- a/plugins/virtualmonitor/virtualmonitorplugin.h
++++ b/plugins/virtualmonitor/virtualmonitorplugin.h
+@@ -105,7 +105,9 @@
+     QString pairedDeviceCertificateFingerprint() const;
+     void requestRemoteDesktopPermission(const SessionRequest &request);
+     void allowRemoteDesktopPermission(const QString &sessionId);
+-    void rejectRemoteDesktopPermission(const QString &sessionId, const QString &message, const QString &code = {});
++    /// The session is taken by value: the callers name the pending request, which
++    /// this function clears before it uses the name for the last time.
++    void rejectRemoteDesktopPermission(const QString sessionId, const QString &message, const QString &code = {});
+     void clearRemoteDesktopPermissionPrompt();
+     bool startRdpSession(const SessionRequest &request);
+     void stopSession(bool notifyRemote);

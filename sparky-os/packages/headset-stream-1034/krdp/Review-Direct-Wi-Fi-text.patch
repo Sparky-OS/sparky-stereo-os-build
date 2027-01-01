@@ -1,0 +1,27 @@
+Description: Match Direct Wi-Fi instructions and launcher names to their controls
+Author: Daniel Campos Ramos
+Forwarded: not-needed
+--- a/discovery/directwifi/org.kde.krdp-direct-wifi.desktop
++++ b/discovery/directwifi/org.kde.krdp-direct-wifi.desktop
+@@ -16,5 +16,5 @@
+ Comment[de]=Direkt mit einem Telefon mit Flat Headset verbinden
+-Name[ja]=直接 Wi-Fi で Throw (送る)
++Name[ja]=Wi-Fi 直接接続で Throw (送る)
+ Comment[ja]=Flat Headset を実行中の電話に直接接続
+-Name[ko]=직접 Wi-Fi로 Throw (보내다)
++Name[ko]=Wi-Fi 직접 연결로 Throw (보내다)
+ Comment[ko]=Flat Headset이 실행 중인 휴대전화에 직접 연결
+--- a/discovery/directwifi/DirectWifiController.cpp
++++ b/discovery/directwifi/DirectWifiController.cpp
+@@ -284,3 +284,3 @@
+     m_poll.stop();
+-    m_status = wasConnected ? i18n("Direct connection ended. Start on the phone and scan again.")
++    m_status = wasConnected ? i18n("Direct connection ended. Start it on the phone, then scan again here.")
+                            : i18n("Direct pairing failed before an IP address was assigned. Check the phone invitation, then scan again.");
+--- a/discovery/directwifi/Main.qml
++++ b/discovery/directwifi/Main.qml
+@@ -20,3 +20,3 @@
+             Layout.fillWidth: true
+-            text: i18n("On your phone, open Flat Headset, choose Direct Wi-Fi to computer, and start waiting. Then scan and select your phone here.")
++            text: i18n("On your phone, open Flat Headset, choose “Direct Wi-Fi to computer”, and start waiting. Then scan and select your phone here.")
+             wrapMode: Text.WordWrap

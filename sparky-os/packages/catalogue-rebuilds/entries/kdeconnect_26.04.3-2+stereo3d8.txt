@@ -1,0 +1,13 @@
+kdeconnect (26.04.3-2+stereo3d8) unstable; urgency=medium
+
+  * Remote desktop: when the permission is taken back during a session, the
+    phone is told why the session ended. It was told only that it stopped.
+  * Remote desktop: a server that ends by itself, one that does not start and
+    a headset panel that the panel service does not give each have a code, so
+    the phone says the reason in its own language. What the server and the
+    system say about it stays in the journal.
+  * Remote desktop: the session's password goes to krdpserver on its standard
+    input. It was an argument of the program, which every user of the computer
+    can read while the session runs. This needs krdp 6.7.4-1+stereo3d42.
+  * Remote desktop: the refusal of a permission keeps its own copy of the
+    session's name.

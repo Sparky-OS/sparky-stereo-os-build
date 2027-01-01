@@ -1,0 +1,200 @@
+Description: Remote desktop: say why a session ended, with a code for each reason
+ A session that ended because its permission was revoked told the phone only
+ that it stopped. The stop now carries the reason and its code.
+ .
+ A server that ended by itself sent its whole log as the sentence for the
+ person, and the panel service's failure and a server that did not start had no
+ code. Each has one now. The log stays in the journal.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor
+Forwarded: no
+Last-Update: 2027-01-01
+
+diff --git a/plugins/virtualmonitor/README b/plugins/virtualmonitor/README
+--- a/plugins/virtualmonitor/README
++++ b/plugins/virtualmonitor/README
+@@ -84,6 +84,8 @@
+    `action: clientConnected`. The exporter replies with `status: connected`.
+ 6. Either peer can send `action: stop`; the exporter replies with
+    `status: stopped`. Errors use `status: failed` and an optional `message`.
++   When the exporter ends a running session because its permission was revoked,
++   `status: stopped` carries the reason too.
+ 
+ ### Diagnostics
+ 
+@@ -112,7 +114,7 @@
+ into an arbitrary RDP launcher.
+ 
+ A computer that gives no desktop says why twice: in a sentence in its own
+-language (`remoteDesktopUnavailableReason`, or `message` in a failed status)
++language (`remoteDesktopUnavailableReason`, or `message` in a failed or stopped status)
+ and as a stable code (`remoteDesktopUnavailableCode`, or `messageCode`), with
+ what the reason names in `remoteDesktopUnavailableDetail` or `messageDetail`.
+ A device that knows the code shows its own sentence for it, so the reason is
+@@ -120,7 +122,11 @@
+ code shows the computer's sentence. The codes are `krdpMissing`,
+ `noSessionBus`, `noWayland`, `noScreen`, `notLinux`, `krdpNotStarted`,
+ `krdpCheckTimedOut`, `krdpCrashed`, `krdpCheckFailed`, `krdpIncompatible`,
+-`krdpNoPlasma`, `noPortals`, `noPort` and `accessRevoked`.
++`krdpNoPlasma`, `noPortals`, `noPort`, `accessRevoked`, `krdpStopped` (the
++server ended by itself) and `panelNotStarted` (the service of the headset
++panels gave no session). What a program or the system says about its own
++failure goes to the log. This computer's own sentence can still quote it, a
++detail never does.
+ 
+ The preferred graphics profile is RDPGFX with AVC420/H.264 and progressive
+ graphics. Audio and clipboard redirection are intentionally disabled in the
+diff --git a/plugins/virtualmonitor/virtualmonitorplugin.cpp b/plugins/virtualmonitor/virtualmonitorplugin.cpp
+--- a/plugins/virtualmonitor/virtualmonitorplugin.cpp
++++ b/plugins/virtualmonitor/virtualmonitorplugin.cpp
+@@ -140,7 +140,7 @@
+         }
+         if (active() || m_serverReady) {
+             m_lastError = message;
+-            stopSession(true);
++            stopSession(true, {message, QStringLiteral("accessRevoked"), {}});
+         }
+     });
+ }
+@@ -204,7 +204,7 @@
+     helpProcess.setProcessChannelMode(QProcess::MergedChannels);
+     helpProcess.start();
+     if (!helpProcess.waitForStarted(RdpPreflightStartTimeoutMs)) {
+-        return refuse(QStringLiteral("krdpNotStarted"), i18n("The KRdp server could not be started: %1", helpProcess.errorString()), helpProcess.errorString());
++        return refuse(QStringLiteral("krdpNotStarted"), i18n("The KRdp server could not be started: %1", helpProcess.errorString()), executable);
+     }
+     if (!helpProcess.waitForFinished(RdpPreflightTimeoutSeconds * 1000)) {
+         helpProcess.kill();
+@@ -284,11 +284,11 @@
+     }
+     if (active() || m_serverReady) {
+         m_lastError = message;
+-        stopSession(true);
++        stopSession(true, {message, QStringLiteral("accessRevoked"), {}});
+     }
+ }
+ 
+-void VirtualMonitorPlugin::stopSession(bool notifyRemote)
++void VirtualMonitorPlugin::stopSession(bool notifyRemote, const Refusal &reason)
+ {
+     EmitActive emitter(this);
+ 
+@@ -336,6 +336,11 @@
+                              {QStringLiteral("status"), QStringLiteral("stopped")},
+                              {QStringLiteral("active"), false},
+                          });
++        if (!reason.code.isEmpty()) {
++            np.set(QStringLiteral("message"), reason.message);
++            np.set(QStringLiteral("messageCode"), reason.code);
++            np.set(QStringLiteral("messageDetail"), reason.detail);
++        }
+         sendPacket(np);
+     }
+ 
+@@ -591,9 +596,7 @@
+     }
+ 
+     if (!startRdpSession(request)) {
+-        // Without a capability the preflight gave the reason; any other
+-        // failure of the start has only its sentence.
+-        sendStatusForSession(request.sessionId, QStringLiteral("failed"), m_lastError, m_remoteDesktopRefusal);
++        sendStatusForSession(request.sessionId, QStringLiteral("failed"), m_lastError, m_startFailure);
+     }
+ }
+ 
+@@ -671,9 +674,7 @@
+ 
+     m_lastError.clear();
+     if (!startRdpSession(request)) {
+-        // Without a capability the preflight gave the reason; any other
+-        // failure of the start has only its sentence.
+-        sendStatusForSession(request.sessionId, QStringLiteral("failed"), m_lastError, m_remoteDesktopRefusal);
++        sendStatusForSession(request.sessionId, QStringLiteral("failed"), m_lastError, m_startFailure);
+     }
+ }
+ 
+@@ -791,8 +792,10 @@
+     stopSession(false);
+ 
+     m_currentRequest = request;
++    m_startFailure = {};
+     updateLocalRemoteDesktopCapabilities();
+     if (!m_capabilitiesLocal.remoteDesktop) {
++        m_startFailure = m_remoteDesktopRefusal;
+         m_lastError = m_remoteDesktopRefusal.message;
+         return false;
+     }
+@@ -818,8 +821,9 @@
+             }
+             m_panelPending = false;
+             if (reply.isError()) {
++                qCWarning(KDECONNECT_PLUGIN_VIRTUALMONITOR) << "The panel service gave no session:" << reply.error().name() << reply.error().message();
+                 m_lastError = i18n("Throw could not start: %1", reply.error().message());
+-                sendStatus(QStringLiteral("failed"), m_lastError);
++                sendStatusForSession(m_currentRequest.sessionId, QStringLiteral("failed"), m_lastError, {m_lastError, QStringLiteral("panelNotStarted"), {}});
+                 stopSession(false);
+                 return;
+             }
+@@ -847,6 +851,7 @@
+ 
+     if (m_port == 0) {
+         m_lastError = i18n("No local TCP port is available for the RDP server.");
++        m_startFailure = {m_lastError, QStringLiteral("noPort"), {}};
+         return false;
+     }
+     if (!prepareTlsCredentials()) {
+@@ -922,16 +927,18 @@
+             return;
+         }
+ 
+-        const QString message = errors.isEmpty() ? i18n("The RDP server stopped unexpectedly.") : QString::fromLocal8Bit(errors).trimmed();
+-        m_lastError = message;
+-        sendStatus(QStringLiteral("failed"), message);
++        // The server's output is its log, for the journal above and not for a person.
++        m_lastError = i18n("The RDP server stopped unexpectedly.");
++        sendStatusForSession(m_currentRequest.sessionId, QStringLiteral("failed"), m_lastError, {m_lastError, QStringLiteral("krdpStopped"), {}});
+         stopSession(false);
+     });
+ 
+     m_process = process;
+     process->start();
+     if (!process->waitForStarted(3000)) {
+-        m_lastError = process->errorString();
++        qCWarning(KDECONNECT_PLUGIN_VIRTUALMONITOR) << "KRdp did not start:" << process->errorString();
++        m_lastError = i18n("The KRdp server could not be started: %1", process->errorString());
++        m_startFailure = {m_lastError, QStringLiteral("krdpNotStarted"), QStandardPaths::findExecutable(QStringLiteral("krdpserver"))};
+         QObject::disconnect(process, nullptr, this, nullptr);
+         process->deleteLater();
+         m_process = nullptr;
+diff --git a/plugins/virtualmonitor/virtualmonitorplugin.h b/plugins/virtualmonitor/virtualmonitorplugin.h
+--- a/plugins/virtualmonitor/virtualmonitorplugin.h
++++ b/plugins/virtualmonitor/virtualmonitorplugin.h
+@@ -87,8 +87,9 @@
+         QJsonObject panel;
+     };
+ 
+-    /// Why this computer gives no desktop: its own sentence, the stable code of
+-    /// the reason and what the reason names (an option, a number), if anything.
++    /// Why this computer gives no desktop or ends one: its own sentence, the
++    /// stable code of the reason and what the reason names (an option, a
++    /// number, a program's path), if anything.
+     struct Refusal {
+         QString message;
+         QString code;
+@@ -110,7 +111,7 @@
+     void rejectRemoteDesktopPermission(const QString sessionId, const QString &message, const QString &code = {});
+     void clearRemoteDesktopPermissionPrompt();
+     bool startRdpSession(const SessionRequest &request);
+-    void stopSession(bool notifyRemote);
++    void stopSession(bool notifyRemote, const Refusal &reason = {});
+     void handleSessionRequest(const NetworkPacket &np);
+     void openRdpClient(const NetworkPacket &np);
+     void probeServerReady(quint64 generation, int attemptsRemaining);
+@@ -147,6 +148,7 @@
+     bool m_stopping = false;
+     bool m_deviceLifecycleConnected = false;
+     Refusal m_remoteDesktopRefusal;
++    Refusal m_startFailure;
+     QString m_lastError;
+     QByteArray m_serverErrors;
+ };

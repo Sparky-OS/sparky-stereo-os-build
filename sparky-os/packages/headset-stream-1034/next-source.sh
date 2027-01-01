@@ -667,6 +667,31 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
             'The six texts that +stereo3d35 had in English only are in German, Spanish, French, Japanese, Korean, Polish, Brazilian Portuguese and both Chinese: the settings page'"'"'s group "Headset", its switch "Work the headset'"'"'s menu from this computer'"'"'s controller" and the switch'"'"'s explanation, the journal line of a secure headset connection that ended before it was set up, and the two texts of a controller that could not work the headset'"'"'s menu (LOCAL17 and LOCAL18). No code changed (row 1323).'
         )
         ;;
+    krdp:37)
+        dsc="$base/krdp_6.7.4-1+stereo3d36.dsc"
+        sha=7c8a5071531014aa80af077f58e3a942c3549e39c67bb6383bbf4c3f137dc5ec
+        version=6.7.4-1+stereo3d37
+        series=(Describe-paired-panel-discovery.patch Test-late-clock-replies.patch Resume-after-late-clock-replies.patch)
+        ours=("${series[@]}")
+        control=()
+        items=(
+            'Pause head tracking on a late clock reply and measure the clock again in the same session before delivering fresh poses.'
+            'Describe how panel discovery checks the KDE Connect pairing.'
+        )
+        ;;
+    krdp:38 | krdp:39 | krdp:40 | krdp:41 | krdp:42)
+        dsc="$base/krdp_6.7.4-1+stereo3d36.dsc"
+        sha=7c8a5071531014aa80af077f58e3a942c3549e39c67bb6383bbf4c3f137dc5ec
+        version=6.7.4-1+stereo3d$NEXT
+        series=(Describe-paired-panel-discovery.patch Test-late-clock-replies.patch Resume-after-late-clock-replies.patch Describe-automatic-Direct-Wi-Fi-discovery.patch)
+        ours=("${series[@]}")
+        control=()
+        items=(
+            'Pause head tracking on a late clock reply and measure the clock again in the same session before delivering fresh poses.'
+            'Describe how panel discovery checks the KDE Connect pairing.'
+            'Explain that the computer finds the paired phone automatically after Direct Wi-Fi connects.'
+        )
+        ;;
     *) exit 2 ;;
 esac
 printf '%s  %s\n' "$sha" "$dsc" | sha256sum --strict --check
@@ -678,6 +703,36 @@ mkdir -p "$overlay/patches"
 cp "$work/base/debian/patches/series" "$overlay/patches/series"
 cp "$work/base/debian/sparky-provenance-files" "$overlay/"
 # the order of the tested trees' commits (KRdp branch order1034-krdp-successor, KPipeWire order1034-frame-pacing)
+if [[ $SOURCE == krdp && ( ${NEXT:-} == 39 || ${NEXT:-} == 40 || ${NEXT:-} == 41 || ${NEXT:-} == 42 ) ]]; then
+    # The published source embeds older copies of the stream patches.
+    # Preserve its series order when refreshing the comments from this recipe.
+    while IFS= read -r patch; do
+        if [[ -f "$here/krdp/$patch" ]]; then
+            cp "$here/krdp/$patch" "$overlay/patches/"
+        fi
+    done < "$work/base/debian/patches/series"
+    items+=('Refresh the headset stream patches with the current source comments.')
+fi
+if [[ $SOURCE == krdp && ( ${NEXT:-} == 40 || ${NEXT:-} == 41 || ${NEXT:-} == 42 ) ]]; then
+    series+=(Translate-Direct-Wi-Fi-entry.patch)
+    ours+=(Translate-Direct-Wi-Fi-entry.patch)
+    items+=('Translate the Direct Wi-Fi launcher and window in nine languages, including Spanish.')
+    for lang in de es fr ja ko pl pt_BR zh_CN zh_TW; do
+        catalogue="direct-wifi-translations/$lang/krdp-direct-wifi.po"
+        install -Dm644 "$here/krdp/$catalogue" "$overlay/$catalogue"
+        printf 'debian/%s\n' "$catalogue" >> "$overlay/sparky-provenance-files"
+    done
+fi
+if [[ $SOURCE == krdp && ( ${NEXT:-} == 41 || ${NEXT:-} == 42 ) ]]; then
+    series+=(Review-Direct-Wi-Fi-text.patch)
+    ours+=(Review-Direct-Wi-Fi-text.patch)
+    items+=('Match Direct Wi-Fi names to the phone controls and clarify how to reconnect.')
+fi
+if [[ $SOURCE == krdp && ${NEXT:-} == 42 ]]; then
+    series+=(Read-the-login-password-from-standard-input.patch)
+    ours+=(Read-the-login-password-from-standard-input.patch)
+    items+=('New option --password-stdin: a program that starts the server writes the password to its standard input, where no other user of the computer can read it. --password stays.')
+fi
 for patch in "${series[@]}"; do
     grep -qx "$patch" "$work/base/debian/patches/series" && { echo "the base already carries $patch" >&2; exit 1; }
     cp "$here/$SOURCE/$patch" "$overlay/patches/"

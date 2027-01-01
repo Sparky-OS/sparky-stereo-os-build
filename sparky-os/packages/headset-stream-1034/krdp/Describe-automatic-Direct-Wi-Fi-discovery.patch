@@ -1,0 +1,21 @@
+Description: Report the connected network before automatic paired phone discovery
+Author: Daniel Campos Ramos
+Forwarded: not-needed
+--- a/discovery/directwifi/DirectWifiController.cpp
++++ b/discovery/directwifi/DirectWifiController.cpp
+@@ -224,7 +224,7 @@
+                 connectionEnded();
+             } else if (state == 2) {
+                 m_connected = true;
+-                m_status = i18n("Direct Wi-Fi connected. Approve the phone in Throw, then choose what to share.");
++                m_status = i18n("Direct Wi-Fi connected. The computer looks for your paired phone automatically.");
+             }
+             Q_EMIT changed();
+         });
+--- a/discovery/directwifi/tests/DirectWifiUiProbe.cpp
++++ b/discovery/directwifi/tests/DirectWifiUiProbe.cpp
+@@ -28,3 +28,3 @@
+     QVariantList peers() const { return {QVariantMap{{QStringLiteral("name"), QStringLiteral("Test phone <plain text>")}, {QStringLiteral("mac"), QStringLiteral("02:00:00:00:00:01")}, {QStringLiteral("path"), QStringLiteral("/peer")}}}; }
+-    QString status() const { return i18n("Direct Wi-Fi connected. Approve the phone in Throw, then choose what to share."); }
++    QString status() const { return i18n("Direct Wi-Fi connected. The computer looks for your paired phone automatically."); }
+ };
