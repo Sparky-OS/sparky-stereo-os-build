@@ -1,0 +1,35 @@
+Description: Match the Direct Wi-Fi launcher to its translated window title
+Author: Daniel Campos Ramos
+Forwarded: not-needed
+--- a/discovery/directwifi/org.kde.krdp-direct-wifi.desktop
++++ b/discovery/directwifi/org.kde.krdp-direct-wifi.desktop
+@@ -6,19 +6,21 @@
+ Icon=network-wireless
+ Terminal=false
+ Categories=Network;RemoteAccess;
+-Name[pl]=Throw przez bezpośrednie Wi-Fi
++Name[pl]=Throw (przerzucić) przez bezpośrednie Wi-Fi
+ Comment[pl]=Połącz bezpośrednio z telefonem z uruchomionym Flat Headset
+-Name[pt_BR]=Throw via Wi-Fi direto
++Name[pt_BR]=Throw (jogar) via Wi-Fi direto
+ Comment[pt_BR]=Conecte-se diretamente a um telefone com Flat Headset
+-Name[fr]=Throw via Wi-Fi direct
++Name[fr]=Throw (envoyer) via Wi-Fi direct
+ Comment[fr]=Se connecter directement à un téléphone utilisant Flat Headset
+-Name[de]=Throw über direktes WLAN
++Name[de]=Throw (senden) über direktes WLAN
+ Comment[de]=Direkt mit einem Telefon mit Flat Headset verbinden
+-Name[ja]=直接 Wi-Fi で Throw
++Name[ja]=直接 Wi-Fi で Throw (送る)
+ Comment[ja]=Flat Headset を実行中の電話に直接接続
+-Name[ko]=직접 Wi-Fi로 Throw
++Name[ko]=직접 Wi-Fi로 Throw (보내다)
+ Comment[ko]=Flat Headset이 실행 중인 휴대전화에 직접 연결
+-Name[zh_CN]=通过 Wi-Fi 直连 Throw
++Name[zh_CN]=通过 Wi-Fi 直连 Throw (发送)
+ Comment[zh_CN]=直接连接运行 Flat Headset 的手机
+-Name[zh_TW]=透過 Wi-Fi 直連 Throw
++Name[zh_TW]=透過 Wi-Fi 直連 Throw (傳送)
+ Comment[zh_TW]=直接連線至執行 Flat Headset 的手機
++Name[es]=Throw (lanzar) por Wi-Fi directo
++Comment[es]=Conectar directamente a un teléfono que ejecute Flat Headset
