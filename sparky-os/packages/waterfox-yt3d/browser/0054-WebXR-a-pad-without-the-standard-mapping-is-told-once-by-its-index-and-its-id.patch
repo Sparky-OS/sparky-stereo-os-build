@@ -1,0 +1,46 @@
+Description: WebXR: a pad without the standard mapping is told once by its index and its id
+ The warning that a pad without the standard mapping does not move the
+ flat display's view was kept once per pad index, so another pad that later
+ took a freed index was never told. Now a pad is told once per session by its index and its id.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.5
+---
+--- a/dom/vr/XRSession.cpp
++++ b/dom/vr/XRSession.cpp
+@@ -1299,10 +1299,16 @@ void XRSession::StepFlatGamepad() {
+       // Only the standard layout says which axes are the sticks; a pad
+       // without it is told once a session in the web console, never silently
+       // ignored.
+-      if (!mFlatPadsWarned.Contains(pad->Index())) {
+-        mFlatPadsWarned.AppendElement(pad->Index());
+-        nsAutoString id;
+-        pad->GetId(id);
++      nsAutoString id;
++      pad->GetId(id);
++      // A pad is told once by its index and its id together: another pad
++      // that later takes a freed index is told too.
++      nsAutoString told;
++      told.AppendInt(pad->Index());
++      told.Append(u':');
++      told.Append(id);
++      if (!mFlatPadsWarned.Contains(told)) {
++        mFlatPadsWarned.AppendElement(told);
+         nsAutoString message(u"WebXR: the gamepad \""_ns);
+         message.Append(id);
+         message.AppendLiteral(
+--- a/dom/vr/XRSession.h
++++ b/dom/vr/XRSession.h
+@@ -177,8 +177,9 @@ class XRSession final : public DOMEventTargetHelper, public nsARefreshObserver {
+   void StepFlatGamepad();
+   bool mFlatGamepadReader = false;
+   mozilla::TimeStamp mFlatGamepadStep;
+-  // The pads without the standard mapping already told in the web console.
+-  nsTArray<int32_t> mFlatPadsWarned;
++  // The pads without the standard mapping already told in the web console,
++  // each as its index and its id ("0:Some pad").
++  nsTArray<nsString> mFlatPadsWarned;
+   // The floor of the flat display's local-floor spaces, below the seated
+   // eyes: one fuzz for the session.
+   Maybe<double> mFlatFloorFuzz;

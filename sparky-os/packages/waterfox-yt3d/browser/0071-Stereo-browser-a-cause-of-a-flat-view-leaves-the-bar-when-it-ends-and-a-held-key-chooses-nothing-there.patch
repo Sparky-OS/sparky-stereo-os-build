@@ -1,0 +1,268 @@
+Description: Stereo browser: a cause of a flat view leaves the bar when it ends, and a held key chooses nothing there
+ - The bar shows the newest cause in force or none: each cause of the session
+   has a second event ("Over") that takes its sentence away.
+ - A held key gives the page nothing after the keyup it was given early, and
+   chooses nothing in the bar's selector.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.6
+---
+--- a/browser/actors/StereoXRChild.sys.mjs
++++ b/browser/actors/StereoXRChild.sys.mjs
+@@ -6,11 +6,13 @@
+ // shows the flat stereo display: a hint on entry (Esc leaves, how the mouse and
+ // keyboard move the view), the mode the person chose, the view selector, and a
+ // visible Exit control, always on the screen, in the person's language. When
+-// the session is shown flat (both eyes get the same view), the bar says why for
+-// as long as the session lasts, one sentence for each cause XRSession sends
+-// (FLAT_EVENTS): the browser has no depth of the scene to read, the reading is
+-// switched off, or the screen does not say its size. An inline session shown
+-// flat gets the same bar without its controls.
++// the session is shown flat (both eyes get the same view), the bar says why, one
++// sentence for each cause XRSession sends (FLAT_CAUSES), for as long as that
++// cause lasts: XRSession sends the cause's event when it begins and the same
++// name with "Over" when it ends (the window came to a screen that says its
++// size, the reading was switched on again, the session ended). An inline
++// session shown flat gets the same bar without its controls; a page can hold
++// several, and the bar says the newest cause still in force.
+ //
+ // The browser itself tells the document when such a session begins and ends
+ // (XRSession, the chrome-only events MozStereoXRStart and MozStereoXREnd; a page
+@@ -43,6 +45,10 @@
+ // A key held while the focus moves between the page and the bar stays one
+ // key for the page: a key whose keydown the page got also gets its keyup,
+ // wherever the focus is when it is released (the page's own walk on W stops),
++// its repeats choose nothing in the bar meanwhile (a held W is not typed into
++// the selector, whose lists choose an entry by its first letter), a key the
++// page got its keyup for when the list opened gives it nothing more until it
++// is pressed again,
+ // and a key that went down in the bar gives the page neither its repeats
+ // nor its keyup (UI Events: a keyup follows the keydown of the same key).
+ // A view chosen with the mouse is finished: the focus leaves the selector,
+@@ -51,18 +57,17 @@
+ const HINT_SECONDS = 9;
+ const VIEW_PREF = "dom.vr.flat.view-angle";
+ const BAR_KEYS = ["keydown", "keypress", "keyup"];
+-// Why a session is shown flat: XRSession's chrome-only event for each cause
+-// (SayFlat), immersive and inline, and the bar's sentence for it.
+-const FLAT_EVENTS = new Map([
+-  ["MozStereoXRUnfitted", "stereo-xr-flat-no-depth"],
+-  ["MozStereoXRFlatSwitch", "stereo-xr-flat-switch"],
+-  ["MozStereoXRSizeUnknown", "stereo-xr-flat-size"],
+-]);
+-const INLINE_FLAT_EVENTS = new Map([
+-  ["MozStereoXRInlineUnfitted", "stereo-xr-flat-no-depth"],
+-  ["MozStereoXRInlineFlatSwitch", "stereo-xr-flat-switch"],
+-  ["MozStereoXRInlineSizeUnknown", "stereo-xr-flat-size"],
++// Why a session is shown flat: the bar's sentence for each cause of
++// XRSession::SetFlatReason, whose chrome-only events are MozStereoXR (an
++// immersive session) or MozStereoXRInline, the cause, and "Over" when it ends.
++const FLAT_CAUSES = new Map([
++  ["Unfitted", "stereo-xr-flat-no-depth"],
++  ["FlatSwitch", "stereo-xr-flat-switch"],
++  ["SizeUnknown", "stereo-xr-flat-size"],
++  ["KindUnknown", "stereo-xr-flat-kind"],
++  ["NoLayer", "stereo-xr-flat-layer"],
+ ]);
++const FLAT_EVENT = /^MozStereoXR(Inline)?(\w+?)(Over)?$/;
+ // What the actor listens to at the frame's chrome event handler: the keys,
+ // and the selector's list opening (HTMLSelectElement::FireDropDownEvent).
+ const BAR_EVENTS = [...BAR_KEYS, "mozshowdropdown"];
+@@ -81,10 +86,10 @@ export class StereoXRChild extends JSWindowActorChild {
+   #refocus = null;
+   #timer = 0;
+   #bar = null;
+-  // The sentence that says why the session is shown flat ("" when it is not).
+-  #flatWhy = "";
+-  #inlineFlatWhy = "";
+-  #inlineWarnings = 0;
++  // The sentences that say why a session is shown flat now, the newest last:
++  // the immersive session's, and one for each inline session shown flat.
++  #flatWhy = [];
++  #inlineFlatWhy = [];
+   #select = null;
+   #viewNames = [];
+   #viewObserver = null;
+@@ -95,6 +100,9 @@ export class StereoXRChild extends JSWindowActorChild {
+   // platform gives no code can share one.
+   #pageDown = new Map();
+   #barDown = new Map();
++  // The keys still down whose keyup the page was given early (the selector's
++  // list opened): nothing more of them goes to the page.
++  #released = new Set();
+ 
+   // A physical key's identity: KeyboardEvent.code; a key the platform gives
+   // no code ("", as Gecko gives evdev's KEY_PROG1 and KEY_PROG2) by its key
+@@ -133,42 +141,23 @@ export class StereoXRChild extends JSWindowActorChild {
+       if (event.originalTarget == this.#select) {
+         this.#releasePageKeys();
+       }
+-    } else if (INLINE_FLAT_EVENTS.has(event.type)) {
+-      this.#inlineWarnings++;
+-      if (!this.#inlineFlatWhy) {
+-        this.#inlineFlatWhy = INLINE_FLAT_EVENTS.get(event.type);
+-      }
+-      if (!this.#bar) {
+-        this.#show(true);
+-      }
+-    } else if (event.type == "MozStereoXRInlineEnd") {
+-      if (this.#inlineWarnings) {
+-        this.#inlineWarnings--;
+-      }
+-      if (!this.#inlineWarnings) {
+-        this.#inlineFlatWhy = "";
+-        if (this.#bar?.dataset.inline) {
+-          this.#hide();
+-        }
+-      }
+-    } else if (FLAT_EVENTS.has(event.type)) {
+-      this.#flatWhy = FLAT_EVENTS.get(event.type);
++    } else if (FLAT_CAUSES.has(event.type.match(FLAT_EVENT)?.[2])) {
+       try {
+-        this.#tellUnfitted();
++        this.#flatCause(event.type.match(FLAT_EVENT));
+       } catch (e) {
+         console.error("StereoXR: the flat session could not be said", e);
+       }
+     } else if (event.type == "MozStereoXRStart") {
+-      this.#flatWhy = "";
++      this.#flatWhy = [];
+       try {
+         this.#show();
+       } catch (e) {
+         console.error("StereoXR: the overlay could not be drawn", e);
+       }
+     } else if (event.type == "MozStereoXREnd") {
+-      this.#flatWhy = "";
++      this.#flatWhy = [];
+       this.#hide();
+-      if (this.#inlineWarnings) {
++      if (this.#inlineFlatWhy.length) {
+         this.#show(true);
+       }
+       this.#refocus = this.#focused;
+@@ -184,6 +173,27 @@ export class StereoXRChild extends JSWindowActorChild {
+     }
+   }
+ 
++  // A cause of a flat view began or ended: the bar says the newest one in
++  // force, or nothing.
++  #flatCause([, inline, cause, over]) {
++    const whys = inline ? this.#inlineFlatWhy : this.#flatWhy;
++    const why = FLAT_CAUSES.get(cause);
++    if (!over) {
++      whys.push(why);
++    } else if (whys.includes(why)) {
++      whys.splice(whys.lastIndexOf(why), 1);
++    }
++    if (inline && !this.#bar && whys.length) {
++      this.#show(true);
++    } else if (inline && !whys.length) {
++      if (this.#bar?.dataset.inline) {
++        this.#hide();
++      }
++    } else {
++      this.#tellUnfitted();
++    }
++  }
++
+   // Leaving full screen takes the keyboard focus off the page's element (the
+   // Enter button that began the session, for one): give it back once the
+   // document is out of full screen, so that the keyboard goes on from where it
+@@ -231,13 +241,29 @@ export class StereoXRChild extends JSWindowActorChild {
+     const id = StereoXRChild.#keyId(event);
+     const code = event.code;
+     let barKey = inBar;
+-    if (event.type == "keydown") {
++    if (event.type == "keydown" && !event.repeat) {
++      // Pressed afresh.
++      this.#released.delete(id);
++    }
++    if (this.#released.has(id)) {
++      // Still down since the page got its keyup: not the page's, the view's or
++      // the selector's until it is pressed again.
++      barKey = true;
++      event.preventDefault();
++      if (event.type == "keyup") {
++        this.#released.delete(id);
++      }
++    } else if (event.type == "keydown") {
+       if (event.repeat && this.#barDown.has(id)) {
+         // Repeats of a key that went down in the bar.
+         barKey = true;
+       } else if (event.repeat && this.#pageDown.has(id)) {
+-        // Repeats of a key the page holds: kept once (where they go is the
+-        // target's, as before).
++        // Repeats of a key the page holds: kept once. With the focus in the
++        // bar they are the page's no more, and they choose nothing there (Tab
++        // still goes on: it moves the focus and chooses nothing).
++        if (inBar && event.key != "Tab") {
++          event.preventDefault();
++        }
+       } else if (inBar) {
+         StereoXRChild.#add(this.#barDown, id, true);
+       } else {
+@@ -254,6 +280,9 @@ export class StereoXRChild extends JSWindowActorChild {
+       }
+     } else if (event.type == "keypress") {
+       barKey = inBar || this.#barDown.has(id);
++      if (inBar && this.#pageDown.has(id) && event.key != "Tab") {
++        event.preventDefault();
++      }
+     } else if (StereoXRChild.#take(this.#pageDown, id)) {
+       // The keyup of a key the page holds down: the page's.
+       barKey = false;
+@@ -301,12 +330,16 @@ export class StereoXRChild extends JSWindowActorChild {
+       this.#pageDown.clear();
+       return;
+     }
++    const held = [...this.#pageDown.keys()];
+     const noDefault = (event) => event.preventDefault();
+     const systemGroup = { mozSystemGroup: true, capture: true };
+     win.addEventListener("keyup", noDefault, systemGroup);
+     try {
+       this.#dispatchPageKeyups(win);
+     } finally {
++      for (const id of held) {
++        this.#released.add(id);
++      }
+       win.removeEventListener("keyup", noDefault, systemGroup);
+     }
+   }
+@@ -399,17 +432,23 @@ export class StereoXRChild extends JSWindowActorChild {
+   }
+ 
+   // The sentence in the bar, beside the mode and the Exit control: why the
+-  // session is shown flat (the newest cause said).
++  // session is shown flat (the newest cause in force), or no sentence.
+   #tellUnfitted() {
+     const bar = this.#bar;
+-    const why = bar?.dataset.inline ? this.#inlineFlatWhy : this.#flatWhy;
+-    if (!bar || !why) {
++    if (!bar) {
++      return;
++    }
++    const why = (
++      bar.dataset.inline ? this.#inlineFlatWhy : this.#flatWhy
++    ).at(-1);
++    let line = bar.querySelector("#stereo-xr-unfitted");
++    if (!why) {
++      line?.remove();
+       return;
+     }
+     const doc = this.document;
+     const l10n = new Localization(["browser/browserContext.ftl"], true);
+     const [text] = l10n.formatValuesSync([why]);
+-    let line = bar.querySelector("#stereo-xr-unfitted");
+     if (!line) {
+       line = doc.createElement("span");
+       line.id = "stereo-xr-unfitted";
+@@ -598,6 +637,7 @@ export class StereoXRChild extends JSWindowActorChild {
+     this.#popovers = [];
+     this.#pageDown.clear();
+     this.#barDown.clear();
++    this.#released.clear();
+     this.#selectorBy = "";
+   }
+ }

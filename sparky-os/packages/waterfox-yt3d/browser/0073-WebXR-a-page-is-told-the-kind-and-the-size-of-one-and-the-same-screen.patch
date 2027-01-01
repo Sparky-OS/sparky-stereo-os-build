@@ -1,0 +1,238 @@
+Description: WebXR: a page is told the kind and the size of one and the same screen
+ A window that comes to another screen learns two things about it, one after
+ the other: its entering of the output, which gives the screen's size, and some
+ frames later (about 30 ms as measured) the compositor's group with the kind of
+ display and the limits. The size went to the page as soon as anything asked
+ for it, so a window that came back from a worn display to a television had two
+ or three frames with a worn display's eye distance on the television's size.
+ .
+ A new screen's size now waits for the group that says its kind, and the page
+ keeps the size and the kind of the screen before until both are known. A size
+ whose group never comes is told after half a second, a group that came just
+ before its size is taken for it, and a compositor that does not say the kind
+ has nothing to wait for.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.6
+---
+--- a/widget/gtk/nsWindow.cpp
++++ b/widget/gtk/nsWindow.cpp
+@@ -5303,6 +5303,83 @@ void nsWindow::StereoDepthChanged() {
+   }
+ }
+ 
++namespace mozilla::widget {
++static bool StereoScreenSizeNow(nsIWidget* aWidget,
++                                std::array<int32_t, 4>& aSize);
++}
++
++// How long a new screen's size waits for the compositor's group about that
++// screen, and a group for the new size. The two are one move of the window,
++// some 30 ms apart as measured; a size whose group never comes is told after
++// this.
++static constexpr uint32_t kStereoScreenWaitMs = 500;
++
++// The compositor sends its events again when the window comes to another
++// output: the window's entering of that output, which gives the screen's size,
++// and, some frames later, the group with the kind of display and the limits.
++// The pages are told both together (StereoScreenSettle). The group is taken
++// after the events GTK is handling now, so an entering among them counts.
++void nsWindow::StereoDepthTell(bool aRepaintChrome, bool aGroupEnded) {
++  NS_DispatchToCurrentThread(NS_NewRunnableFunction(
++      "nsWindow::StereoDepthTell",
++      [self = RefPtr{this}, aRepaintChrome, aGroupEnded]() {
++        self->mStereoDepthState.mDisplayKind = self->mStereoDepthKindSaid;
++        if (aGroupEnded) {
++          std::array<int32_t, 4> now;
++          mozilla::widget::StereoScreenSizeNow(self, now);
++          self->mStereoGroupAlone =
++              self->mStereoScreenTold && *self->mStereoScreenTold == now
++                  ? TimeStamp::Now()
++                  : TimeStamp();
++          self->mStereoScreenTold = Some(now);
++          self->mStereoScreenWaits = TimeStamp();
++        }
++        if (aRepaintChrome) {
++          self->StereoDepthChanged();
++        } else {
++          mozilla::dom::BrowserParent::StereoDepthChanged(self);
++        }
++      }));
++}
++
++// The kind of the screen the window left and the size of the one it came to
++// would place a scene for neither, for a frame or two. A new size waits for
++// the group that says the new screen's kind; the pages keep the size and the
++// kind of the screen before until then. A compositor that does not say the
++// kind has nothing to wait for, and a group that came alone just before the
++// size is taken for this size's.
++void nsWindow::StereoScreenSettle(std::array<int32_t, 4>& aSize) {
++  const TimeStamp time = TimeStamp::Now();
++  const auto within = [&](const TimeStamp& aSince) {
++    return !aSince.IsNull() &&
++           (time - aSince).ToMilliseconds() < double(kStereoScreenWaitMs);
++  };
++  const bool saysKind = mStereoDepth && mStereoDepthState.mDisplayKind !=
++                                            mozilla::widget::StereoDepthState::
++                                                kKindNotSaid;
++  if (!mStereoScreenTold || !saysKind || *mStereoScreenTold == aSize ||
++      within(mStereoGroupAlone) ||
++      (!mStereoScreenWaits.IsNull() && !within(mStereoScreenWaits))) {
++    if (mStereoScreenTold && *mStereoScreenTold != aSize) {
++      mStereoGroupAlone = TimeStamp();
++    }
++    mStereoScreenTold = Some(aSize);
++    mStereoScreenWaits = TimeStamp();
++    return;
++  }
++  if (mStereoScreenWaits.IsNull()) {
++    mStereoScreenWaits = time;
++    NS_DelayedDispatchToCurrentThread(
++        NS_NewRunnableFunction("nsWindow::StereoScreenSettle",
++                               [self = RefPtr{this}]() {
++                                 mozilla::dom::BrowserParent::StereoDepthChanged(
++                                     self);
++                               }),
++        kStereoScreenWaitMs + 20);
++  }
++  aSize = *mStereoScreenTold;
++}
++
+ void nsWindow::StereoDepthStateEvent(bool aAwake, uint32_t aOutputEdges) {
+   static mozilla::LazyLogModule sLog("StereoDepth");
+   MOZ_LOG(sLog, mozilla::LogLevel::Debug,
+@@ -5314,7 +5391,7 @@ void nsWindow::StereoDepthStateEvent(bool aAwake, uint32_t aOutputEdges) {
+   }
+   mStereoDepthState.mAwake = aAwake;
+   mStereoDepthState.mOutputEdges = aOutputEdges;
+-  StereoDepthChanged();
++  StereoDepthTell(true);
+ }
+ 
+ void nsWindow::StereoDepthFollowed(bool aSaysKind) {
+@@ -5338,26 +5415,19 @@ void nsWindow::StereoDepthKindEvent(uint32_t aKind) {
+ void nsWindow::StereoDepthLimitsEvent(double aSunk, double aPopped) {
+   const int32_t sunk = int32_t(std::lround(aSunk * 100.0));
+   const int32_t popped = int32_t(std::lround(aPopped * 100.0));
+-  // KWin sends the limits again when the window comes to another output: the
+-  // pages are told that output's size (BrowserParent::UpdateStereoDepth tells
+-  // only what changed). After the events GTK is handling now, so that GTK has
+-  // taken the window's own entering of that output first. The kind of display
+-  // is told with that size, so a page never places a scene for the kind of one
+-  // screen and the size of another.
+-  NS_DispatchToCurrentThread(NS_NewRunnableFunction(
+-      "nsWindow::StereoDepthLimitsEvent",
+-      [self = RefPtr{this}, kind = mStereoDepthKindSaid]() {
+-        self->mStereoDepthState.mDisplayKind = kind;
+-        mozilla::dom::BrowserParent::StereoDepthChanged(self);
+-      }));
++  // The limits end the compositor's group. Said again for another output, they
++  // may be the same numbers: the pages are told all the same, for that
++  // output's size and kind (BrowserParent::UpdateStereoDepth tells only what
++  // changed).
+   if (mStereoDepthState.mFromCompositor && mStereoDepthState.mSunk100 == sunk &&
+       mStereoDepthState.mPopped100 == popped) {
++    StereoDepthTell(false, true);
+     return;
+   }
+   mStereoDepthState.mFromCompositor = true;
+   mStereoDepthState.mSunk100 = sunk;
+   mStereoDepthState.mPopped100 = popped;
+-  StereoDepthChanged();
++  StereoDepthTell(true, true);
+ }
+ 
+ already_AddRefed<mozilla::widget::Screen> nsWindow::GetWidgetScreen() {
+@@ -5380,11 +5450,10 @@ namespace mozilla::widget {
+ // window, from the compositor's wl_output on Wayland), its size in device
+ // pixels and its physical size in millimetres; the millimetres stay 0 when
+ // the monitor does not say (gdk_monitor_get_width_mm gives 0), never a size
+-// guessed from a stand-in resolution. Declared where it is used
+-// (dom/ipc/BrowserParent.cpp).
+-bool StereoScreenSizeOf(nsIWidget* aWidget, int32_t* aWidth, int32_t* aHeight,
+-                        int32_t* aWidthMm, int32_t* aHeightMm) {
+-  *aWidth = *aHeight = *aWidthMm = *aHeightMm = 0;
++// guessed from a stand-in resolution.
++static bool StereoScreenSizeNow(nsIWidget* aWidget,
++                                std::array<int32_t, 4>& aSize) {
++  aSize.fill(0);
+   // Only a native widget is an nsWindow: a headless browser's widgets are
+   // not, nor is the puppet widget a windowless browser has in this process
+   // (nsAppShellService::CreateWindowlessBrowser, which add-ons' background
+@@ -5397,8 +5466,8 @@ bool StereoScreenSizeOf(nsIWidget* aWidget, int32_t* aWidth, int32_t* aHeight,
+   if (!screen) {
+     return false;
+   }
+-  *aWidth = screen->GetRect().Width();
+-  *aHeight = screen->GetRect().Height();
++  aSize[0] = screen->GetRect().Width();
++  aSize[1] = screen->GetRect().Height();
+   static auto sGetMonitorAtWindow =
+       (GdkMonitor * (*)(GdkDisplay*, GdkWindow*))
+           dlsym(RTLD_DEFAULT, "gdk_display_get_monitor_at_window");
+@@ -5420,11 +5489,27 @@ bool StereoScreenSizeOf(nsIWidget* aWidget, int32_t* aWidth, int32_t* aHeight,
+   const int widthMm = sMonitorWidthMm(monitor);
+   const int heightMm = sMonitorHeightMm(monitor);
+   if (widthMm > 0 && heightMm > 0) {
+-    *aWidthMm = widthMm;
+-    *aHeightMm = heightMm;
++    aSize[2] = widthMm;
++    aSize[3] = heightMm;
+   }
+   return true;
+ }
++
++// The same as the pages are told it (nsWindow::StereoScreenSettle). Declared
++// where it is used (dom/ipc/BrowserParent.cpp).
++bool StereoScreenSizeOf(nsIWidget* aWidget, int32_t* aWidth, int32_t* aHeight,
++                        int32_t* aWidthMm, int32_t* aHeightMm) {
++  std::array<int32_t, 4> size;
++  const bool known = StereoScreenSizeNow(aWidget, size);
++  if (known) {
++    static_cast<nsWindow*>(aWidget)->StereoScreenSettle(size);
++  }
++  *aWidth = size[0];
++  *aHeight = size[1];
++  *aWidthMm = size[2];
++  *aHeightMm = size[3];
++  return known;
++}
+ }  // namespace mozilla::widget
+ 
+ bool nsWindow::SynchronouslyRepaintOnResize() {
+--- a/widget/gtk/nsWindow.h
++++ b/widget/gtk/nsWindow.h
+@@ -5,6 +5,8 @@
+ #ifndef _nsWindow_h_
+ #define _nsWindow_h_
+ 
++#include <array>
++
+ #include <gdk/gdk.h>
+ #include <gtk/gtk.h>
+ 
+@@ -279,6 +281,11 @@ class nsWindow : public nsIWidget {
+   // display it is on.
+   void StereoDepthFollowed(bool aSaysKind);
+   void StereoDepthChanged();
++  void StereoDepthTell(bool aRepaintChrome, bool aGroupEnded = false);
++  // The size of the screen the window is on (width and height in device
++  // pixels, then in millimetres), as the pages are told it: a new screen's
++  // size waits here for the compositor's group about that screen.
++  void StereoScreenSettle(std::array<int32_t, 4>& aSize);
+   nsresult MakeFullScreen(bool aFullScreen) override;
+   void HideWindowChrome(bool aShouldHide) override;
+ 
+@@ -632,6 +639,11 @@ class nsWindow : public nsIWidget {
+   // The kind of display as last said, part of mStereoDepthState with the limits
+   // that end its group.
+   int32_t mStereoDepthKindSaid = mozilla::widget::StereoDepthState::kKindNotSaid;
++  // StereoScreenSettle: the size told, since when a new one waits, and when a
++  // group came with no new size before it.
++  mozilla::Maybe<std::array<int32_t, 4>> mStereoScreenTold;
++  mozilla::TimeStamp mStereoScreenWaits;
++  mozilla::TimeStamp mStereoGroupAlone;
+ #endif
+   RefPtr<gfxImageSurface> mDragPopupSurface;
+   LayoutDeviceIntRegion mDragPopupSurfaceRegion;

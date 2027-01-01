@@ -1,0 +1,1846 @@
+Description: WebXR on a flat 3D screen: the eyes by the kind of display, the screen plane at the screen's distance, and each cause of a flat view said
+ The per-frame fit changed the distance between the eye cameras so that
+ each frame's nearest and farthest pixel filled the person's desktop depth
+ limits. It is replaced, for an immersive and an inline-stereo session on
+ the flat display (a headset's eyes are its device's and never come here),
+ by this placement:
+ .
+ - the cameras stay parallel and a fixed distance apart, every frame; the
+   frusta are off-axis, Paul Bourke's "Off-axis (Correct)" ("Calculating
+   Stereo Pairs", July 1999, https://paulbourke.net/stereoscopy/stereorender/).
+   The distance goes with the kind of display. kde_stereo_depth_v1 version 8
+   says that kind; the window keeps it with the limits that end its group and
+   passes it on when the new screen's size is known; the parent process asks
+   libstereo-policy 1.27 (stereo_policy_scene_eye_distance) and tells the page
+   with the screen's size. The browser holds no number and no rule of its own.
+   The protocol files are wayland-scanner 1.26's for version 8.
+ - the screen plane (Bourke's focal length, "the distance at which objects
+   in the scene will appear to be at zero parallax") stands at the distance
+   the screen is watched from, libstereo-policy's figure for its size
+   (stereo_policy_display_depth);
+ - Bourke's "closer than half the focal length should be avoided": when the
+   frame's nearest pixel is nearer than half that distance, the plane comes
+   forward to twice the nearest pixel.
+ .
+ Bourke's other clauses are not applied: the eye separation of a thirtieth
+ of the focal length, the separation of a twentieth of the distance to the
+ projection plane, negative parallax no larger than the eye separation, the
+ 1.5 degrees, the aperture between 45 and 60 degrees, and holding back
+ negative parallax where objects cut the boundary.
+ .
+ The nearest pixel is the one the host already reads every frame
+ (WebGLContext::ReadXRScene, every pixel of the session's depth, along the
+ view's axis); a frame with nothing nearer than the far plane, after frames
+ that showed depth, keeps the plane at the screen's distance, and the first
+ frame with depth places the plane at once. The plane is eased as its
+ inverse (which moves every pixel's parallax alike) with a time constant of
+ 0.75 s: on the nearest pixel's measured trace of an approach in the
+ session's own 0.1 m steps, the shortest time tried for which no frame moves
+ a pixel's parallax by a whole pixel at 60 Hz on a 46 inch screen. The
+ person's depth limits are read only as the sign that an output shows stereo.
+ FlatFit and the session's use of webgl::FitStereoToLimits go; the WebGL
+ camera route keeps its own fit.
+ .
+ The session took its screen from the browser's primary screen and its size
+ from that screen's dots per inch, 96 when the screen gives no height in
+ millimetres (ScreenHelperGTK), so a browser on a second screen, or on a
+ screen with no size, was placed for another screen. The browser's main
+ process now tells each page the screen its window is on (GTK's monitor for
+ the window, from the compositor's wl_output): its size in device pixels and
+ in millimetres, 0 when the monitor does not say. Only a native widget is
+ read: the puppet widget of a windowless browser in the main process
+ (nsAppShellService::CreateWindowlessBrowser, which add-ons' background pages
+ use) is on no screen, and read as a GTK window it killed the browser at
+ every start.
+ .
+ A flat session says its cause in its own sentence, in the console and in the
+ session's bar, and a second event ("Over") says when that cause ends: no
+ depth to read, the reading switched off (webgl.stereo-camera.scene-plane,
+ with where the switch is), the screen's size unknown, a desktop that does not
+ say the kind, a missing library. The older placement
+ (dom.vr.flat.scene-plane false) is described as it is, logs its own eyes and
+ plane, and says in the console that it is in use. The comments of
+ dom.vr.flat.enabled and dom.vr.flat.scene-plane are rewritten.
+ .
+ The distance is asked for a framed screen at a strength of 100 on every kind
+ of display.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.5
+---
+--- a/browser/actors/StereoXRChild.sys.mjs
++++ b/browser/actors/StereoXRChild.sys.mjs
+@@ -6,10 +6,11 @@
+ // shows the flat stereo display: a hint on entry (Esc leaves, how the mouse and
+ // keyboard move the view), the mode the person chose, the view selector, and a
+ // visible Exit control, always on the screen, in the person's language. When
+-// the session
+-// cannot be fitted to the person's depth limits (its frames have no depth, so
+-// both eyes get the same view; XRSession sends MozStereoXRUnfitted), the bar
+-// says so for as long as the session lasts.
++// the session is shown flat (both eyes get the same view), the bar says why for
++// as long as the session lasts, one sentence for each cause XRSession sends
++// (FLAT_EVENTS): the browser has no depth of the scene to read, the reading is
++// switched off, or the screen does not say its size. An inline session shown
++// flat gets the same bar without its controls.
+ //
+ // The browser itself tells the document when such a session begins and ends
+ // (XRSession, the chrome-only events MozStereoXRStart and MozStereoXREnd; a page
+@@ -50,6 +51,18 @@
+ const HINT_SECONDS = 9;
+ const VIEW_PREF = "dom.vr.flat.view-angle";
+ const BAR_KEYS = ["keydown", "keypress", "keyup"];
++// Why a session is shown flat: XRSession's chrome-only event for each cause
++// (SayFlat), immersive and inline, and the bar's sentence for it.
++const FLAT_EVENTS = new Map([
++  ["MozStereoXRUnfitted", "stereo-xr-flat-no-depth"],
++  ["MozStereoXRFlatSwitch", "stereo-xr-flat-switch"],
++  ["MozStereoXRSizeUnknown", "stereo-xr-flat-size"],
++]);
++const INLINE_FLAT_EVENTS = new Map([
++  ["MozStereoXRInlineUnfitted", "stereo-xr-flat-no-depth"],
++  ["MozStereoXRInlineFlatSwitch", "stereo-xr-flat-switch"],
++  ["MozStereoXRInlineSizeUnknown", "stereo-xr-flat-size"],
++]);
+ // What the actor listens to at the frame's chrome event handler: the keys,
+ // and the selector's list opening (HTMLSelectElement::FireDropDownEvent).
+ const BAR_EVENTS = [...BAR_KEYS, "mozshowdropdown"];
+@@ -68,7 +81,9 @@ export class StereoXRChild extends JSWindowActorChild {
+   #refocus = null;
+   #timer = 0;
+   #bar = null;
+-  #unfitted = false;
++  // The sentence that says why the session is shown flat ("" when it is not).
++  #flatWhy = "";
++  #inlineFlatWhy = "";
+   #inlineWarnings = 0;
+   #select = null;
+   #viewNames = [];
+@@ -89,8 +104,11 @@ export class StereoXRChild extends JSWindowActorChild {
+       if (event.originalTarget == this.#select) {
+         this.#releasePageKeys();
+       }
+-    } else if (event.type == "MozStereoXRInlineUnfitted") {
++    } else if (INLINE_FLAT_EVENTS.has(event.type)) {
+       this.#inlineWarnings++;
++      if (!this.#inlineFlatWhy) {
++        this.#inlineFlatWhy = INLINE_FLAT_EVENTS.get(event.type);
++      }
+       if (!this.#bar) {
+         this.#show(true);
+       }
+@@ -98,25 +116,28 @@ export class StereoXRChild extends JSWindowActorChild {
+       if (this.#inlineWarnings) {
+         this.#inlineWarnings--;
+       }
+-      if (!this.#inlineWarnings && this.#bar?.dataset.inline) {
+-        this.#hide();
++      if (!this.#inlineWarnings) {
++        this.#inlineFlatWhy = "";
++        if (this.#bar?.dataset.inline) {
++          this.#hide();
++        }
+       }
+-    } else if (event.type == "MozStereoXRUnfitted") {
+-      this.#unfitted = true;
++    } else if (FLAT_EVENTS.has(event.type)) {
++      this.#flatWhy = FLAT_EVENTS.get(event.type);
+       try {
+         this.#tellUnfitted();
+       } catch (e) {
+         console.error("StereoXR: the flat session could not be said", e);
+       }
+     } else if (event.type == "MozStereoXRStart") {
+-      this.#unfitted = false;
++      this.#flatWhy = "";
+       try {
+         this.#show();
+       } catch (e) {
+         console.error("StereoXR: the overlay could not be drawn", e);
+       }
+     } else if (event.type == "MozStereoXREnd") {
+-      this.#unfitted = false;
++      this.#flatWhy = "";
+       this.#hide();
+       if (this.#inlineWarnings) {
+         this.#show(true);
+@@ -315,19 +336,25 @@ export class StereoXRChild extends JSWindowActorChild {
+     line.textContent = text;
+   }
+ 
+-  // The sentence in the bar, beside the mode and the Exit control.
++  // The sentence in the bar, beside the mode and the Exit control: why the
++  // session is shown flat (the newest cause said).
+   #tellUnfitted() {
+     const bar = this.#bar;
+-    if (!bar || !this.#unfitted || bar.querySelector("#stereo-xr-unfitted")) {
++    const why = bar?.dataset.inline ? this.#inlineFlatWhy : this.#flatWhy;
++    if (!bar || !why) {
+       return;
+     }
+     const doc = this.document;
+     const l10n = new Localization(["browser/browserContext.ftl"], true);
+-    const [text] = l10n.formatValuesSync(["stereo-xr-unfitted"]);
+-    const line = doc.createElement("span");
+-    line.id = "stereo-xr-unfitted";
++    const [text] = l10n.formatValuesSync([why]);
++    let line = bar.querySelector("#stereo-xr-unfitted");
++    if (!line) {
++      line = doc.createElement("span");
++      line.id = "stereo-xr-unfitted";
++      bar.prepend(line);
++    }
++    line.dataset.why = why;
+     line.textContent = text;
+-    bar.prepend(line);
+   }
+ 
+   #show(inline = false) {
+@@ -386,7 +413,6 @@ export class StereoXRChild extends JSWindowActorChild {
+       bar.dataset.inline = "true";
+       bar.style.pointerEvents = "none";
+       this.#bar = bar;
+-      this.#unfitted = true;
+       this.#tellUnfitted();
+       root.append(style, bar);
+       this.#popovers = [bar];
+--- a/browser/components/DesktopActorRegistry.sys.mjs
++++ b/browser/components/DesktopActorRegistry.sys.mjs
+@@ -877,8 +877,25 @@ let JSWINDOWACTORS = {
+         MozStereoXRStart: {},
+         MozStereoXREnd: {},
+         MozStereoXRUnfitted: {},
++        MozStereoXRUnfittedOver: {},
++        MozStereoXRFlatSwitch: {},
++        MozStereoXRFlatSwitchOver: {},
++        MozStereoXRSizeUnknown: {},
++        MozStereoXRSizeUnknownOver: {},
++        MozStereoXRKindUnknown: {},
++        MozStereoXRKindUnknownOver: {},
++        MozStereoXRNoLayer: {},
++        MozStereoXRNoLayerOver: {},
+         MozStereoXRInlineUnfitted: {},
+-        MozStereoXRInlineEnd: {},
++        MozStereoXRInlineUnfittedOver: {},
++        MozStereoXRInlineFlatSwitch: {},
++        MozStereoXRInlineFlatSwitchOver: {},
++        MozStereoXRInlineSizeUnknown: {},
++        MozStereoXRInlineSizeUnknownOver: {},
++        MozStereoXRInlineKindUnknown: {},
++        MozStereoXRInlineKindUnknownOver: {},
++        MozStereoXRInlineNoLayer: {},
++        MozStereoXRInlineNoLayerOver: {},
+         fullscreenchange: {},
+       },
+     },
+--- a/browser/locales/en-US/browser/browserContext.ftl
++++ b/browser/locales/en-US/browser/browserContext.ftl
+@@ -316,7 +316,15 @@ stereo-display-settings-failed = KDE's Display Configuration could not be opened
+ stereo-xr-exit = Exit 3D
+ stereo-xr-hint-flat = Esc leaves 3D. Drag with the mouse to look; W, A, S, D or the arrow keys and the wheel move you.
+ stereo-xr-mode-tv = Flat TV or output
+-stereo-xr-unfitted = This scene is shown flat: the page draws it without depth, so its two views cannot be fitted to your depth limits.
++# Why a 3D scene of a web page is shown flat on a 3D screen: one sentence for
++# each cause, shown in the bar over the scene.
++stereo-xr-flat-no-depth = This scene is shown flat because the browser has no depth of it to read, so it cannot tell how near the scene comes to you.
++# "about:config" and "webgl.stereo-camera.scene-plane" are typed as they stand,
++# and "true" is the value's own word: keep the three as they are.
++stereo-xr-flat-switch = This scene is shown flat because reading the depth of scenes is switched off in this browser. To switch it on, open about:config and set webgl.stereo-camera.scene-plane to true.
++stereo-xr-flat-size = This scene is shown flat because the screen this window is on does not say how large it is, so the browser cannot place the scene for that screen.
++stereo-xr-flat-kind = This scene is shown flat because the desktop does not tell the browser what kind of 3D screen this window is on, so the browser cannot know how far apart to place the two eyes.
++stereo-xr-flat-layer = This scene is shown flat because the edition’s stereo library (libstereo-policy, version 1.27 or newer) is missing, so the browser cannot know how far apart to place the two eyes.
+ # The selector of the immersive view's angle, beside "Exit 3D" in the session's bar.
+ stereo-xr-view-label = View
+ stereo-xr-view-90 = Whole scene (90°)
+--- a/dom/canvas/WebGLContext.cpp
++++ b/dom/canvas/WebGLContext.cpp
+@@ -3768,10 +3768,10 @@ void WebGLContext::Present(WebGLFramebuffer* const xrFb,
+ void WebGLContext::ReadXRScene(const gl::MozFramebuffer& fb,
+                                const webgl::SwapChainOptions& options) {
+   // The scene the session drew, for the flat display's views
+-  // (XRSession::FitFlatViews fits them to it once a frame): every frame, every
+-  // pixel of its depth, decoded with the depth terms of the session's own
+-  // projection, read the way the camera route reads (IssueStereoDepthRead)
+-  // and taken when it has come back.
++  // (XRSession::PlaceFlatViews places their screen plane from it once a
++  // frame): every frame, every pixel of its depth, decoded with the depth
++  // terms of the session's own projection, read the way the camera route
++  // reads (IssueStereoDepthRead) and taken when it has come back.
+   if ((!options.flatXR || StaticPrefs::webgl_stereo_camera_scene_plane()) &&
+       options.stereoDepthNumerator != 0.0f) {
+     TakeStereoDepthReads(StereoTakeAt::Present);
+--- a/dom/ipc/BrowserChild.cpp
++++ b/dom/ipc/BrowserChild.cpp
+@@ -1257,7 +1257,15 @@ static void StereoDepthRepaintDocument(Document* aDocument) {
+ mozilla::ipc::IPCResult BrowserChild::RecvStereoDepth(
+     const bool& aAwake, const bool& aFromCompositor, const int32_t& aSunk100,
+     const int32_t& aPopped100, const uint32_t& aOutputEdges,
+-    const int32_t& aOutputWidth) {
++    const int32_t& aOutputWidth, const int32_t& aOutputHeight,
++    const int32_t& aOutputWidthMm, const int32_t& aOutputHeightMm,
++    const uint8_t& aSceneEyes, const double& aSceneEyesMm) {
++  mStereoScreen.mWidth = aOutputWidth;
++  mStereoScreen.mHeight = aOutputHeight;
++  mStereoScreen.mWidthMm = aOutputWidthMm;
++  mStereoScreen.mHeightMm = aOutputHeightMm;
++  mStereoScreen.mEyes = widget::StereoSceneEyes(aSceneEyes);
++  mStereoScreen.mEyesMm = aSceneEyesMm;
+   widget::StereoDepthState state;
+   state.mAwake = aAwake;
+   state.mFromCompositor = aFromCompositor;
+--- a/dom/ipc/BrowserChild.h
++++ b/dom/ipc/BrowserChild.h
+@@ -276,10 +276,28 @@ class BrowserChild final : public nsMessageManagerScriptExecutor,
+   mozilla::ipc::IPCResult RecvStereoDepth(
+       const bool& aAwake, const bool& aFromCompositor, const int32_t& aSunk100,
+       const int32_t& aPopped100, const uint32_t& aOutputEdges,
+-      const int32_t& aOutputWidth);
++      const int32_t& aOutputWidth, const int32_t& aOutputHeight,
++      const int32_t& aOutputWidthMm, const int32_t& aOutputHeightMm,
++      const uint8_t& aSceneEyes, const double& aSceneEyesMm);
+   const mozilla::widget::StereoDepthState& StereoDepth() const {
+     return mStereoDepth;
+   }
++  // The screen the window this page is shown in is on (the output it mainly
++  // sits on): its size in device pixels and in millimetres, the millimetres
++  // 0 when the screen does not say (wl_output's physical size). A WebXR
++  // session on the flat stereo display places its eye cameras for it, as far
++  // apart as mEyesMm says when mEyes is Known (libstereo-policy's distance for
++  // the kind of display).
++  struct StereoScreen {
++    int32_t mWidth = 0;
++    int32_t mHeight = 0;
++    int32_t mWidthMm = 0;
++    int32_t mHeightMm = 0;
++    mozilla::widget::StereoSceneEyes mEyes =
++        mozilla::widget::StereoSceneEyes::Waited;
++    double mEyesMm = 0.0;
++  };
++  const StereoScreen& StereoScreenSize() const { return mStereoScreen; }
+ 
+   mozilla::ipc::IPCResult RecvChildToParentMatrix(
+       const mozilla::Maybe<mozilla::gfx::Matrix4x4>& aMatrix,
+@@ -894,6 +912,7 @@ class BrowserChild final : public nsMessageManagerScriptExecutor,
+   // Position of client area relative to the outer window
+   uint32_t mStereoViewportEdges = 0;
+   mozilla::widget::StereoDepthState mStereoDepth;
++  StereoScreen mStereoScreen;
+   LayoutDeviceIntPoint mClientOffset;
+   // Position of tab, relative to parent widget (typically the window)
+   // NOTE: This value is valuable only for the top level browser.
+--- a/dom/ipc/BrowserParent.cpp
++++ b/dom/ipc/BrowserParent.cpp
+@@ -58,6 +58,9 @@
+ #include "mozilla/ipc/Endpoint.h"
+ #include "mozilla/layers/AsyncDragMetrics.h"
+ #include "mozilla/layers/InputAPZContext.h"
++#if defined(MOZ_WAYLAND)
++#  include "mozilla/layers/StereoPolicy.h"
++#endif
+ #include "mozilla/layout/RemoteLayerTreeOwner.h"
+ #include "mozilla/net/CookieJarSettings.h"
+ #include "mozilla/net/NeckoChild.h"
+@@ -156,6 +159,16 @@
+ #  include "mozilla/widget/nsWindow.h"
+ #endif  // defined(MOZ_WIDGET_ANDROID)
+ 
++#ifdef MOZ_WIDGET_GTK
++namespace mozilla::widget {
++// Sparky Stereo OS (widget/gtk/nsWindow.cpp): the screen a top-level window is
++// on, its size in device pixels and in millimetres (the millimetres 0 when the
++// screen does not say how large it is). False when no screen is found.
++bool StereoScreenSizeOf(nsIWidget* aWidget, int32_t* aWidth, int32_t* aHeight,
++                        int32_t* aWidthMm, int32_t* aHeightMm);
++}  // namespace mozilla::widget
++#endif
++
+ using namespace mozilla::dom;
+ using namespace mozilla::ipc;
+ using namespace mozilla::layers;
+@@ -1217,14 +1230,45 @@ void BrowserParent::UpdateStereoDepth() {
+   nsIWidget* top = widget->GetTopLevelWidget();
+   const widget::StereoDepthState state =
+       (top ? top : widget.get())->GetStereoDepthState();
+-  if (mStereoDepthSent && state == mStereoDepthState) {
++  // The screen the window is on, for a WebXR session on the flat stereo
++  // display (dom/vr/XRSession.cpp, GetWindowViews).
++  int32_t screen[4] = {};
++#ifdef MOZ_WIDGET_GTK
++  widget::StereoScreenSizeOf(top ? top : widget.get(), &screen[0], &screen[1],
++                             &screen[2], &screen[3]);
++#endif
++  const bool screenSame =
++      screen[0] == mStereoScreenSent[0] && screen[1] == mStereoScreenSent[1] &&
++      screen[2] == mStereoScreenSent[2] && screen[3] == mStereoScreenSent[3];
++  if (mStereoDepthSent && state == mStereoDepthState && screenSame) {
+     return;
+   }
+   mStereoDepthSent = true;
+   mStereoDepthState = state;
++  for (int i = 0; i < 4; i++) {
++    mStereoScreenSent[i] = screen[i];
++  }
++  // How far apart the eye cameras of a real 3D scene stand on this kind of
++  // display: the compositor says the kind and libstereo-policy has the number;
++  // the browser knows neither rule.
++  auto eyes = widget::StereoSceneEyes::KindNotSaid;
++  double eyesMm = 0.0;
++  if (state.mDisplayKind == widget::StereoDepthState::kKindWaited) {
++    eyes = widget::StereoSceneEyes::Waited;
++  } else if (state.mDisplayKind != widget::StereoDepthState::kKindNotSaid) {
++    eyes = widget::StereoSceneEyes::LayerMissing;
++#if defined(MOZ_WAYLAND)
++    const auto* policy = layers::GetStereoPolicy();
++    if (policy && policy->sceneEyeDistance &&
++        policy->sceneEyeDistance(state.mDisplayKind, &eyesMm) == 0) {
++      eyes = widget::StereoSceneEyes::Known;
++    }
++#endif
++  }
+   (void)SendStereoDepth(state.mAwake, state.mFromCompositor, state.mSunk100,
+                         state.mPopped100, state.mOutputEdges,
+-                        state.mOutputWidth);
++                        state.mOutputWidth, screen[1], screen[2], screen[3],
++                        uint8_t(eyes), eyesMm);
+ }
+ 
+ /* static */
+--- a/dom/ipc/BrowserParent.h
++++ b/dom/ipc/BrowserParent.h
+@@ -952,6 +952,9 @@ class BrowserParent final : public PBrowserParent,
+   uint32_t mStereoViewportEdges = 0;
+   bool mStereoViewportEdgesSent = false;
+   mozilla::widget::StereoDepthState mStereoDepthState;
++  // The window's screen as last told: width and height in device pixels and
++  // in millimetres (StereoScreenSizeOf).
++  int32_t mStereoScreenSent[4] = {};
+   bool mStereoDepthSent = false;
+   LayoutDeviceIntPoint mClientOffset;
+   LayoutDeviceIntPoint mChromeOffset;
+--- a/dom/ipc/PBrowser.ipdl
++++ b/dom/ipc/PBrowser.ipdl
+@@ -705,11 +705,17 @@ child:
+     // Sparky Stereo OS, CSS depth: what the desktop told the window this page
+     // is shown in (kde_stereo_depth_v1): may it show depth now, the limits of
+     // its output (pixels of a view 1920 wide, times 100; fromCompositor says
+-    // they are KWin's), the window's sides on the output's edge and the
+-    // output's width in device pixels.
++    // they are KWin's), the window's sides on the output's edge, the
++    // output's width and height in device pixels and its physical width and
++    // height in millimetres (wl_output's, 0 when the output does not say), and
++    // how far apart the two eye cameras of a real 3D scene stand on that kind
++    // of display, in millimetres, when it is known (sceneEyes is a
++    // widget::StereoSceneEyes).
+     async StereoDepth(bool awake, bool fromCompositor, int32_t sunk100,
+                       int32_t popped100, uint32_t outputEdges,
+-                      int32_t outputWidth);
++                      int32_t outputWidth, int32_t outputHeight,
++                      int32_t outputWidthMm, int32_t outputHeightMm,
++                      uint8_t sceneEyes, double sceneEyesMm);
+ 
+     async ChildToParentMatrix(Matrix4x4? aMatrix,
+                               ScreenRect aRemoteDocumentRect);
+--- a/dom/vr/XRFrame.cpp
++++ b/dom/vr/XRFrame.cpp
+@@ -122,8 +122,9 @@ already_AddRefed<XRViewerPose> XRFrame::GetViewerPose(
+       gfx::Matrix4x4 projection =
+           fov.ConstructProjectionMatrix(depthNear, depthFar, true);
+       if (flat) {
+-        // Each frame's views are fitted (XRSession::FlatFit): the page's
+-        // copy of a pooled view's projection is remade when it changes.
++        // Each frame's views follow the screen plane as it is eased
++        // (XRSession::PlaceFlatViews): the page's copy of a pooled view's
++        // projection is remade when it changes.
+         viewerPose->GetEye(viewIndex)->UpdateFlat(eyePosition, eyeRotation,
+                                                   projection);
+       } else {
+--- a/dom/vr/XRSession.cpp
++++ b/dom/vr/XRSession.cpp
+@@ -29,9 +29,11 @@
+ #include <algorithm>
+ #include <cmath>
+ #include <cstdlib>
++#include <limits>
+ #include <tuple>
+ 
+ #include "mozilla/StaticPrefs_dom.h"
++#include "mozilla/dom/BrowserChild.h"
+ #include "mozilla/dom/ContentChild.h"
+ #include "mozilla/dom/DOMRect.h"
+ #include "nsContentUtils.h"
+@@ -101,6 +103,14 @@ class FlatInputListener final : public nsIDOMEventListener {
+ 
+ NS_IMPL_ISUPPORTS(FlatInputListener, nsIDOMEventListener)
+ 
++// The time constant of the screen plane's ease (PlaceFlatViews): the shortest of
++// the times tried for which the session's own step of 0.1 m toward a near thing
++// never moves a pixel's parallax by a whole pixel of a 1920 pixel eye picture
++// between two frames at 60 Hz on a 46 inch screen with a headset's eye distance
++// (0.97 px; 0.6 s gives 1.15), on the nearest pixel's trace of such an approach.
++// The parallax goes with the eyes' distance, so a smaller one moves it less.
++constexpr double kFlatPlaneEaseSeconds = 0.75;
++
+ constexpr nsLiteralString kFlatInputEvents[] = {u"mousemove"_ns, u"wheel"_ns,
+                                                u"keydown"_ns};
+ 
+@@ -603,27 +613,20 @@ void XRSession::AskFlatDepth(int32_t aKind, int32_t aWidthMm, int32_t aHeightMm,
+           [self = RefPtr{const_cast<XRSession*>(this)}, aKey](
+               const std::tuple<int32_t, double, double, int32_t, int32_t>&
+                   aAnswer) {
++            // (Asked only with a size the screen said, so the layer's
++            // "size known" is always true here; GetWindowViews.)
+             const auto [ok, sunk, popped, distance, known] = aAnswer;
++            (void)known;
+             if (self->mFlatDepthAsked != aKey) {
+               return;
+             }
+             if (ok != 0) {
+-              // Said, never silent: the package depends on libstereo-policy1
+-              // 1.15, so this is a library that was removed or replaced.
+-              nsContentUtils::LogSimpleConsoleError(
+-                  u"Stereo: libstereo-policy 1.15 or newer is missing, so the "
+-                  u"display's depth cannot be read and the flat stereo "
+-                  u"display shows no views."_ns,
+-                  "media"_ns, false, true);
++              // The package depends on libstereo-policy1, so this is a library
++              // that was removed or replaced: said on the session's next frame
++              // (PlaceFlatViews, FlatReason::NoLayer).
++              self->mFlatDepthMissing = true;
+               return;
+             }
+-            if (!known && !self->mFlatSizeNoticed) {
+-              self->mFlatSizeNoticed = true;
+-              nsContentUtils::LogSimpleConsoleError(
+-                  u"Stereo: the display's size is not known, so the depth of "
+-                  u"a 24 inch monitor stands in for it."_ns,
+-                  "media"_ns, false, true);
+-            }
+             self->mFlatDepth.mReady = true;
+             self->mFlatDepth.mKey = aKey;
+             self->mFlatDepth.mSunkPx = sunk;
+@@ -668,20 +671,185 @@ double XRSession::FlatScenePlaneMm(const double aDefault) const {
+   return mFlatScenePlaneMm;
+ }
+ 
+-// A stereo session on the flat display: the page draws the views the
+-// browser gives it, so the browser adds the two cameras, and their
+-// separation and screen plane are fitted each frame so that every pixel stays
+-// inside the person's depth limits, with the screen plane free: the nearest
+-// pixel stands at the popped limit and the farthest at the sunk limit (the
+-// rule for a scene where the edition adds the cameras). This takes, once a
+-// frame, what the fit starts from: the nearest and the farthest pixel of the
+-// last frame the host read (WebGLContext::ReadXRScene, every pixel of its
+-// depth) and the person's limits for the window, from the compositor
+-// (nsDisplayStereoDepth::LimitsFor, the one source; libstereo-policy's
+-// default only where the compositor tells none). A page that draws with no
+-// depth buffer cannot be fitted: its views stay flat, and the person is told
+-// on the session.
+-void XRSession::FitFlatViews() {
++// Why a stereo session on the flat display is shown flat now, or that it is
++// not (Nothing). Said when a cause begins: in the engine's log and the browser
++// console once a session for each cause, and to the browser's own code each
++// time (a chrome-only event per cause, which the session's bar says in the
++// person's language, browser/actors/StereoXRChild.sys.mjs). When the cause ends
++// the same event with "Over" is sent, so the bar never says a scene is flat
++// after it is placed.
++void XRSession::SetFlatReason(const Maybe<FlatReason> aReason,
++                              HTMLCanvasElement* aCanvas) {
++  if (mFlatReason == aReason) {
++    return;
++  }
++  const auto tell = [this](Document* aDoc, const FlatReason aFor,
++                           const bool aOver) {
++    nsAutoString event(mInlineStereo ? u"MozStereoXRInline"_ns
++                                     : u"MozStereoXR"_ns);
++    switch (aFor) {
++      case FlatReason::NoDepthBuffer:
++      case FlatReason::Unreadable:
++        event.AppendLiteral("Unfitted");
++        break;
++      case FlatReason::Switch:
++        event.AppendLiteral("FlatSwitch");
++        break;
++      case FlatReason::SizeUnknown:
++        event.AppendLiteral("SizeUnknown");
++        break;
++      case FlatReason::KindUnknown:
++        event.AppendLiteral("KindUnknown");
++        break;
++      case FlatReason::NoLayer:
++        event.AppendLiteral("NoLayer");
++        break;
++    }
++    if (aOver) {
++      event.AppendLiteral("Over");
++    }
++    nsContentUtils::DispatchEventOnlyToChrome(aDoc, aDoc, event,
++                                              CanBubble::eYes, Cancelable::eNo);
++  };
++  const Maybe<FlatReason> before = mFlatReason;
++  mFlatReason = aReason;
++  if (before) {
++    MOZ_LOG(gWebXRFlatLog, LogLevel::Info,
++            ("placement: the cause of the flat view ended"));
++    // To the document that was told it began (the canvas may have changed).
++    if (nsCOMPtr<Document> doc = do_QueryReferent(mFlatReasonDoc)) {
++      tell(doc, *before, true);
++    }
++    mFlatReasonDoc = nullptr;
++  }
++  if (!aReason) {
++    return;
++  }
++  SayFlat(*aReason);
++  if (Document* doc = aCanvas ? aCanvas->OwnerDoc() : nullptr) {
++    mFlatReasonDoc = do_GetWeakReference(doc);
++    tell(doc, *aReason, false);
++  }
++}
++
++// The cause in the engine's log and the browser console, once a session.
++void XRSession::SayFlat(const FlatReason aReason) {
++  if (mFlatReasonsTold & uint8_t(aReason)) {
++    return;
++  }
++  mFlatReasonsTold |= uint8_t(aReason);
++  const char* log = "";
++  nsAutoString message(
++      mInlineStereo
++          ? u"Stereo: this inline session is shown flat: "_ns
++          : u"Stereo: this immersive session is shown flat on the 3D screen: "_ns);
++  switch (aReason) {
++    case FlatReason::NoDepthBuffer:
++      log = "the page's frames have no depth buffer";
++      message.AppendLiteral(
++          "its frames are drawn without a depth buffer, so the browser cannot "
++          "see how near the scene comes to the eyes.");
++      break;
++    case FlatReason::Unreadable:
++      log = "the page's frames have a depth buffer that cannot be read";
++      message.AppendLiteral(
++          "the depth buffer of its frames cannot be read, so the browser "
++          "cannot see how near the scene comes to the eyes.");
++      break;
++    case FlatReason::Switch:
++      log = "the read of the depth is switched off "
++            "(webgl.stereo-camera.scene-plane)";
++      message.AppendLiteral(
++          "the browser's reading of the scene's depth is switched off "
++          "(webgl.stereo-camera.scene-plane is false in about:config), so it "
++          "does not see how near the scene comes to the eyes.");
++      break;
++    case FlatReason::SizeUnknown:
++      log = "the screen the window is on does not say its size";
++      message.AppendLiteral(
++          "the screen its window is on does not say how large it is, so the "
++          "browser cannot place the scene for that screen.");
++      break;
++    case FlatReason::KindUnknown:
++      log = "the compositor does not say the kind of display";
++      message.AppendLiteral(
++          "the desktop does not say what kind of 3D screen its window is on "
++          "(kde_stereo_depth_v1 before version 8), so the browser cannot know "
++          "how far apart to place the two eye cameras.");
++      break;
++    case FlatReason::NoLayer:
++      log = "libstereo-policy does not answer";
++      message.AppendLiteral(
++          "libstereo-policy 1.27 or newer is missing, or does not know this "
++          "kind of 3D screen, so the browser cannot know how far apart to "
++          "place the two eye cameras.");
++      break;
++  }
++  MOZ_LOG(gWebXRFlatLog, LogLevel::Info, ("placement: none, %s", log));
++  nsContentUtils::LogSimpleConsoleError(message, "media"_ns, false, true);
++}
++
++XRSession::FlatScreen XRSession::GetFlatScreen() const {
++  FlatScreen screen;
++  nsPIDOMWindowInner* window = GetOwnerWindow();
++  Document* doc = window ? window->GetExtantDoc() : nullptr;
++  nsIDocShell* docShell = doc ? doc->GetDocShell() : nullptr;
++  if (BrowserChild* child =
++          docShell ? BrowserChild::GetFrom(docShell) : nullptr) {
++    const BrowserChild::StereoScreen& told = child->StereoScreenSize();
++    screen.mPixels = gfx::IntSize(told.mWidth, told.mHeight);
++    if (!screen.mPixels.IsEmpty()) {
++      screen.mWidthMm = told.mWidthMm;
++      screen.mHeightMm = told.mHeightMm;
++    }
++    screen.mEyes = told.mEyes;
++    screen.mEyesMm = told.mEyesMm;
++  }
++  return screen;
++}
++
++// The two eye cameras of a stereo session on the flat display (immersive, or
++// inline-stereo):
++//  - they stand a fixed distance apart, which never changes with the scene.
++//    The distance goes with the kind of display and stands in one place,
++//    libstereo-policy (stereo_policy_scene_eye_distance); the compositor says
++//    the kind of display (kde_stereo_depth_v1.display_kind); the browser only
++//    carries the one to the other (BrowserParent::UpdateStereoDepth) and has no
++//    number of its own;
++//  - the cameras are parallel and offset, never turned in: Paul Bourke's
++//    "Off-axis (Correct) ... It introduces no vertical parallax"
++//    ("Calculating Stereo Pairs", July 1999,
++//    https://paulbourke.net/stereoscopy/stereorender/);
++//  - the screen plane, Bourke's focal length ("the distance at which objects
++//    in the scene will appear to be at zero parallax"), stands at the distance
++//    the screen is watched from, which libstereo-policy gives for its size
++//    (stereo_policy_display_depth: 0.6 m up to a diagonal of 0.5 m, then 1.8
++//    m more for each metre of diagonal);
++//  - when the nearest pixel of the frame is nearer than half that distance, the
++//    plane comes forward to twice the nearest pixel (Bourke: "closer than half
++//    the focal length should be avoided");
++//  - the plane is eased (kFlatPlaneEaseSeconds), and taken at once at the first
++//    frame with depth and after a gap of more than a second.
++// Bourke's other clauses are not applied: the eye separation a thirtieth of
++// the focal length (or a twentieth), negative parallax no larger than the
++// eye separation, the parallax angle within 1.5 degrees, an aperture for the
++// viewing set-up's "sweet spot" of 45 to 60 degrees, and the care with
++// objects cut by the picture's boundary. NVIDIA's guide says "Separation can
++// be modified by the application, but this is generally considered a user
++// setting and should be left alone." (John McDonald, "NVIDIA 3D Vision
++// Automatic, Best Practices Guide", 2011); the edition has no such setting for
++// a real 3D scene yet, and the browser gets none of its own. Far parallax is
++// the eye distance times the view's focal length on the screen over the
++// plane's distance; with the plane brought forward far things can land wide
++// apart; nothing bounds it.
++// The size of the screen is the one the session's window is on (the
++// compositor's wl_output, through the browser's window). What is not known is
++// never guessed: with no size, no kind of display, no library, or no depth to
++// read, the views stay flat and the person is told, one sentence for each cause
++// (SetFlatReason), until the cause ends. The person's depth limits are read
++// only as the sign that an output shows stereo (nsDisplayStereoDepth::
++// LimitsFor); they do not place the cameras.
++void XRSession::PlaceFlatViews() {
+   XRWebGLLayer* layer =
+       mActiveRenderState ? mActiveRenderState->GetBaseLayer() : nullptr;
+   HTMLCanvasElement* canvas = mInlineStereo && mActiveRenderState
+@@ -690,50 +858,36 @@ void XRSession::FitFlatViews() {
+   if (!layer || !layer->mWebGL || !canvas) {
+     return;
+   }
++  const FlatScreen screen = GetFlatScreen();
++  const auto flat = [&](const FlatReason aReason) {
++    mFlatPlacement.mMeasured = false;
++    SetFlatReason(Some(aReason), canvas);
++  };
++  if (!mInlineStereo && !StaticPrefs::dom_vr_flat_scene_plane()) {
++    // The older way (GetWindowViews) places by the screen's size alone: it
++    // reads no depth and asks for no kind of display.
++    if (mFlatDepthMissing) {
++      flat(FlatReason::NoLayer);
++    } else if (!screen.SizeKnown()) {
++      flat(FlatReason::SizeUnknown);
++    } else {
++      SetFlatReason(Nothing(), canvas);
++    }
++    return;
++  }
++  if (!StaticPrefs::webgl_stereo_camera_scene_plane()) {
++    // The read of the depth is switched off: nothing to place by.
++    flat(FlatReason::Switch);
++    return;
++  }
+   float nearest = 0, farthest = 0;
+   webgl::StereoSceneState state = webgl::StereoSceneState::None;
+   const bool read = layer->mWebGL->GetStereoScene(&nearest, &farthest, &state);
+   if (state == webgl::StereoSceneState::NoDepthBuffer ||
+       state == webgl::StereoSceneState::Unreadable) {
+-    mFlatFit.mFitted = false;
+-    if (!mFlatUnfittedTold) {
+-      mFlatUnfittedTold = true;
+-      MOZ_LOG(gWebXRFlatLog, LogLevel::Info,
+-              ("fit: none, the page's frames have %s",
+-               state == webgl::StereoSceneState::NoDepthBuffer
+-                   ? "no depth buffer"
+-                   : "a depth buffer that cannot be read"));
+-      if (mInlineStereo) {
+-        nsContentUtils::LogSimpleConsoleError(
+-            u"Stereo: this inline session is shown flat because its depth "
+-            u"buffer is missing or unreadable."_ns,
+-            "media"_ns, false, true);
+-      } else {
+-        nsContentUtils::LogSimpleConsoleError(
+-            state == webgl::StereoSceneState::NoDepthBuffer
+-                ? u"Stereo: this immersive session is shown flat on the 3D "
+-                  u"screen: its frames are drawn without a depth buffer, so the "
+-                  u"browser cannot fit its two views to the person's depth "
+-                  u"limits."_ns
+-                : u"Stereo: this immersive session is shown flat on the 3D "
+-                  u"screen: the depth buffer of its frames cannot be read, so "
+-                  u"the browser cannot fit its two views to the person's depth "
+-                  u"limits."_ns,
+-            "media"_ns, false, true);
+-      }
+-      if (Document* doc = canvas->OwnerDoc()) {
+-        nsContentUtils::DispatchEventOnlyToChrome(
+-            doc, doc, mInlineStereo ? u"MozStereoXRInlineUnfitted"_ns
+-                                    : u"MozStereoXRUnfitted"_ns,
+-            CanBubble::eYes,
+-            Cancelable::eNo);
+-      }
+-    }
+-    return;
+-  }
+-  if (!read) {
+-    // Nothing looked at yet, or nothing nearer than the far plane: the last
+-    // fit stands (none at first: the views are flat).
++    flat(state == webgl::StereoSceneState::NoDepthBuffer
++             ? FlatReason::NoDepthBuffer
++             : FlatReason::Unreadable);
+     return;
+   }
+   nsIFrame* frame = canvas->GetPrimaryFrame();
+@@ -743,69 +897,127 @@ void XRSession::FitFlatViews() {
+     }
+   }
+   double sunk = 0, popped = 0;
+-  if (!frame || !nsDisplayStereoDepth::LimitsFor(frame, &sunk, &popped) ||
+-      !(sunk >= 0) || !(popped >= 0)) {
+-    // The limits are not known yet: the views stay as they are.
++  if (!frame || !nsDisplayStereoDepth::LimitsFor(frame, &sunk, &popped)) {
++    // No output shows stereo (or the compositor has not said yet): the views
++    // stay as they are, and there is no 3D screen to be flat on.
++    SetFlatReason(Nothing(), canvas);
+     return;
+   }
+-  const double farthestInverse =
+-      std::isfinite(farthest) ? 1.0 / (1000.0 * double(farthest)) : 0.0;
+-  const bool changed = !mFlatFit.mFitted ||
+-                       mFlatFit.mNearestMm != 1000.0 * double(nearest) ||
+-                       mFlatFit.mFarthestInverse != farthestInverse ||
+-                       mFlatFit.mSunkPx != sunk || mFlatFit.mPoppedPx != popped;
+-  mFlatFit.mFitted = true;
+-  mFlatFit.mNearestMm = 1000.0 * double(nearest);
+-  mFlatFit.mFarthestInverse = farthestInverse;
+-  mFlatFit.mSunkPx = sunk;
+-  mFlatFit.mPoppedPx = popped;
+-  MOZ_LOG(gWebXRFlatLog, changed ? LogLevel::Info : LogLevel::Verbose,
+-          ("fit from: nearest pixel %.4f m, farthest pixel %.4f m, limits "
+-           "sunk %.2f px popped %.2f px (of a view 1920 wide)",
+-           double(nearest), double(farthest), sunk, popped));
++  if (!screen.SizeKnown()) {
++    // The screen the window is on does not say how large it is: no distance
++    // to place by, and none is guessed.
++    flat(FlatReason::SizeUnknown);
++    return;
++  }
++  switch (screen.mEyes) {
++    case widget::StereoSceneEyes::Known:
++      break;
++    case widget::StereoSceneEyes::Waited:
++      // The compositor will say the kind of display: flat until then, a frame
++      // or two at the start.
++      mFlatPlacement.mMeasured = false;
++      return;
++    case widget::StereoSceneEyes::KindNotSaid:
++      flat(FlatReason::KindUnknown);
++      return;
++    case widget::StereoSceneEyes::LayerMissing:
++      flat(FlatReason::NoLayer);
++      return;
++  }
++  if (mFlatDepthMissing) {
++    flat(FlatReason::NoLayer);
++    return;
++  }
++  if (read) {
++    if (!mFlatPlacement.mSeenDepth) {
++      // The first frame with depth: the plane is placed at once.
++      mFlatPlacement.mSeenDepth = true;
++      mFlatPlacement.mPlaneInverse = 0.0;
++    }
++    const double nearestMm = 1000.0 * double(nearest);
++    const double farthestInverse =
++        std::isfinite(farthest) ? 1.0 / (1000.0 * double(farthest)) : 0.0;
++    const bool changed = !mFlatPlacement.mMeasured ||
++                         mFlatPlacement.mNearestMm != nearestMm ||
++                         mFlatPlacement.mFarthestInverse != farthestInverse;
++    mFlatPlacement.mMeasured = true;
++    mFlatPlacement.mNearestMm = nearestMm;
++    mFlatPlacement.mFarthestInverse = farthestInverse;
++    MOZ_LOG(gWebXRFlatLog, changed ? LogLevel::Info : LogLevel::Verbose,
++            ("placement from: nearest pixel %.4f m, farthest pixel %.4f m",
++             double(nearest), double(farthest)));
++  } else if (state == webgl::StereoSceneState::FarPlaneOnly &&
++             mFlatPlacement.mSeenDepth) {
++    // Nothing nearer than the far plane, after frames that showed depth:
++    // nothing to make room for. (Before the first frame with depth, as while
++    // the page has not drawn yet, the views stay flat: a near thing would
++    // otherwise stand far in front until the plane came to it.)
++    if (!mFlatPlacement.mMeasured ||
++        std::isfinite(mFlatPlacement.mNearestMm)) {
++      MOZ_LOG(gWebXRFlatLog, LogLevel::Info,
++              ("placement from: no pixel nearer than the far plane"));
++    }
++    mFlatPlacement.mMeasured = true;
++    mFlatPlacement.mNearestMm = std::numeric_limits<double>::infinity();
++    mFlatPlacement.mFarthestInverse = 0.0;
++  }
++  if (!mFlatPlacement.mMeasured || !mFlatDepth.mReady ||
++      mFlatDepth.mViewingDistanceMm <= 0) {
++    // Nothing looked at yet, or the screen's distance not known yet: the
++    // views stay flat.
++    return;
++  }
++  SetFlatReason(Nothing(), canvas);
++  const double viewer = double(mFlatDepth.mViewingDistanceMm);
++  const bool forward = 2.0 * mFlatPlacement.mNearestMm < viewer;
++  const double target = forward ? 2.0 * mFlatPlacement.mNearestMm : viewer;
++  if (target != mFlatPlacement.mTargetMm ||
++      screen.mEyesMm != mFlatPlacement.mEyesMm) {
++    MOZ_LOG(gWebXRFlatLog, LogLevel::Info,
++            ("placement: eyes %.1f mm, screen plane toward %.1f mm (%s; the "
++             "screen is watched from %.0f mm)",
++             screen.mEyesMm, target,
++             forward ? "twice the nearest pixel" : "the screen's distance",
++             viewer));
++    mFlatPlacement.mTargetMm = target;
++    mFlatPlacement.mEyesMm = screen.mEyesMm;
++  }
++  // The plane is eased as its inverse, which moves the parallax of every
++  // pixel by the same amount: a first-order ease with the time constant
++  // kFlatPlaneEaseSeconds, by the time since the last frame, so the speed is
++  // the same at any frame rate. The first placement, and the first after a
++  // pause of more than a second (a hidden page), takes the plane at once.
++  const TimeStamp now = TimeStamp::Now();
++  const double gap = mFlatPlacement.mEased.IsNull()
++                         ? -1.0
++                         : (now - mFlatPlacement.mEased).ToSeconds();
++  mFlatPlacement.mEased = now;
++  if (!(mFlatPlacement.mPlaneInverse > 0.0) || gap < 0.0 || gap > 1.0) {
++    mFlatPlacement.mPlaneInverse = 1.0 / target;
++  } else {
++    mFlatPlacement.mPlaneInverse +=
++        (1.0 / target - mFlatPlacement.mPlaneInverse) *
++        (1.0 - exp(-gap / kFlatPlaneEaseSeconds));
++  }
++  MOZ_LOG(gWebXRFlatLog, LogLevel::Debug,
++          ("placement: screen plane %.1f mm, toward %.1f mm, %.4f s since "
++           "the last frame",
++           1.0 / mFlatPlacement.mPlaneInverse, target, gap));
+ }
+ 
+-// The separation of the eyes and the distance of the screen plane, in
+-// millimetres, for this frame of an immersive session on the flat display.
+-// The window sits at the plane C and keeps the screen's angle (its width is
+-// aWidthMm * C / aViewerMm), so a point at distance z has the parallax
+-// F e (1/C - 1/z) of the view's width, F = aViewerMm / aWidthMm, for eyes e
+-// apart. The limits as shares of the view's width (pixels of a view 1920
+-// wide) are s (sunk) and q (popped); with the plane free, the nearest pixel n
+-// at -q and the farthest pixel f at s:
+-//   e = (s + q) / (F (1/n - 1/f)),   1/C = 1/f + s / (F e)
+-// (1/f = 0 for a pixel at the far plane, at infinity). A frame whose pixels
+-// all lie at one distance has no depth to show: it stands at the screen, the
+-// eyes together. False, with the eyes together, before the first fit.
+-bool XRSession::FlatFit(const double aWidthMm, const double aViewerMm,
+-                        double* const aSeparationMm,
+-                        double* const aPlaneMm) const {
++// This frame's eyes and screen plane (PlaceFlatViews), in millimetres of the
++// page's world. False, with the eyes together, before the first placement.
++bool XRSession::FlatPlacement(double* const aSeparationMm,
++                              double* const aPlaneMm) const {
+   *aSeparationMm = 0.0;
+-  *aPlaneMm = aViewerMm;
+-  if (!mFlatFit.mFitted || !(aWidthMm > 0.0) || !(aViewerMm > 0.0) ||
+-      !(mFlatFit.mNearestMm > 0.0)) {
++  *aPlaneMm = mFlatDepth.mViewingDistanceMm > 0
++                  ? double(mFlatDepth.mViewingDistanceMm)
++                  : 1000.0;
++  if (!mFlatPlacement.mMeasured || !(mFlatPlacement.mPlaneInverse > 0.0)) {
+     return false;
+   }
+-  const double focal = aViewerMm / aWidthMm;
+-  const double sunk = mFlatFit.mSunkPx / 1920.0;
+-  const double popped = mFlatFit.mPoppedPx / 1920.0;
+-  // The one fit of the flat display and the WebGL camera route
+-  // (webgl::FitStereoToLimits), in inverse millimetres.
+-  const auto fit = webgl::FitStereoToLimits(
+-      1.0 / mFlatFit.mNearestMm, mFlatFit.mFarthestInverse, sunk, popped,
+-      focal);
+-  if (!(fit.eyes > 0.0)) {
+-    *aPlaneMm = mFlatFit.mNearestMm;
+-    return true;
+-  }
+-  const double separation = fit.eyes;
+-  const double planeInverse = fit.plane;
+-  if (!std::isfinite(separation) || !(planeInverse > 0.0)) {
+-    *aPlaneMm = mFlatFit.mNearestMm;
+-    return true;
+-  }
+-  *aSeparationMm = separation;
+-  *aPlaneMm = 1.0 / planeInverse;
++  *aSeparationMm = mFlatPlacement.mEyesMm;
++  *aPlaneMm = 1.0 / mFlatPlacement.mPlaneInverse;
+   return true;
+ }
+ 
+@@ -847,14 +1059,20 @@ double XRSession::FlatImmersiveFocalMm(const double aHeightMm,
+ }
+ 
+ XRSession::WindowViews XRSession::GetWindowViews() const {
+-  // The window: its size in device pixels and in millimetres.
+-  RefPtr<widget::Screen> screen =
+-      widget::ScreenManager::GetSingleton().GetPrimaryScreen();
+-  double dpi = screen ? screen->GetDPI() : 0.0;
+-  const bool sizeKnown = dpi > 0.0;
+-  if (dpi <= 0.0) {
+-    dpi = 96.0;
++  // The screen the session's window is on, as the browser's main process told
++  // this page (GetFlatScreen): its size in device pixels, and in millimetres
++  // when the screen says. Before that is told (and in a headless browser,
++  // which never tells it) only the primary screen's pixels stand for the eye
++  // pictures' size; a size in millimetres is never guessed.
++  const FlatScreen flatScreen = GetFlatScreen();
++  gfx::IntSize screenPixels = flatScreen.mPixels;
++  if (screenPixels.IsEmpty()) {
++    if (RefPtr<widget::Screen> primary =
++            widget::ScreenManager::GetSingleton().GetPrimaryScreen()) {
++      screenPixels = primary->GetRect().Size().ToUnknownSize();
++    }
+   }
++  const bool sizeKnown = flatScreen.SizeKnown();
+   gfx::IntSize pixels;
+   HTMLCanvasElement* canvas =
+       mActiveRenderState ? mActiveRenderState->GetOutputCanvas() : nullptr;
+@@ -866,25 +1084,71 @@ XRSession::WindowViews XRSession::GetWindowViews() const {
+     RefPtr<DOMRect> rect = canvas->GetBoundingClientRect();
+     pixels = gfx::IntSize(NSToIntRound(float(rect->Width() * scale)),
+                           NSToIntRound(float(rect->Height() * scale)));
+-  } else if (screen) {
+-    pixels = screen->GetRect().Size().ToUnknownSize();
++  } else {
++    pixels = screenPixels;
+   }
+   if (pixels.IsEmpty()) {
+     pixels = gfx::IntSize(1920, 1080);
+   }
+-  const double width = pixels.width * 25.4 / dpi;
+-  const double height = pixels.height * 25.4 / dpi;
+ 
+   WindowViews views;
+   views.mEyeResolution = pixels;
++  if (!sizeKnown) {
++    // No size, so nothing to place by: both eyes see the same view, at the
++    // person's view angle ("window", which needs the size, at 90 degrees, as
++    // said in the browser console), and the session tells the person why
++    // (PlaceFlatViews, SayFlat).
++    double degrees = 90.0;
++    if (IsImmersive()) {
++      nsAutoCString value;
++      {
++        const auto pref = StaticPrefs::dom_vr_flat_view_angle();
++        value = *pref;
++      }
++      if (value.EqualsLiteral("64")) {
++        degrees = 64.0;
++      } else if (value.EqualsLiteral("45")) {
++        degrees = 45.0;
++      } else if (value.EqualsLiteral("window") && !mFlatWindowAngleTold) {
++        mFlatWindowAngleTold = true;
++        nsContentUtils::LogSimpleConsoleError(
++            u"Stereo: the view angle \"window\" needs the screen's size, which "
++            u"this screen does not say, so the view is shown at 90 degrees."_ns,
++            "media"_ns, false, true, nsIScriptError::warningFlag);
++      }
++    } else if (mInlineStereo && mActiveRenderState &&
++               !mActiveRenderState->GetInlineVerticalFieldOfView().IsNull()) {
++      const double inlineVertical =
++          mActiveRenderState->GetInlineVerticalFieldOfView().Value();
++      if (inlineVertical > 0.0) {
++        degrees = std::min(inlineVertical, M_PI * 0.999) / kRadPerDegree;
++      }
++    }
++    const double vertical = degrees / 2.0;
++    const double horizontal =
++        atan(tan(vertical * kRadPerDegree) * pixels.width / pixels.height) /
++        kRadPerDegree;
++    for (const auto eye :
++         {gfx::VRDisplayState::Eye_Left, gfx::VRDisplayState::Eye_Right}) {
++      views.mFieldOfView[eye] =
++          gfx::VRFieldOfView(vertical, horizontal, vertical, horizontal);
++      views.mOffset[eye] = gfx::Point3D(0, 0, 0);
++    }
++    return views;
++  }
++  // The size of what the views go through (the canvas inline, the screen
++  // immersive), in millimetres of that screen.
++  const double width =
++      pixels.width * double(flatScreen.mWidthMm) / screenPixels.width;
++  const double height =
++      pixels.height * double(flatScreen.mHeightMm) / screenPixels.height;
++  // What the distance the screen is watched from is asked for: the screen's
++  // own size, as a framed screen at a strength of 100, whatever the kind of
++  // display: only the eyes' distance goes with the kind (PlaceFlatViews).
+   const int32_t kind = 0;
+   const uint32_t strength = 100;
+-  const gfx::IntSize screenPixels =
+-      screen ? screen->GetRect().Size().ToUnknownSize() : pixels;
+-  const int32_t screenWidthMm =
+-      sizeKnown ? int32_t(lround(screenPixels.width * 25.4 / dpi)) : 0;
+-  const int32_t screenHeightMm =
+-      sizeKnown ? int32_t(lround(screenPixels.height * 25.4 / dpi)) : 0;
++  const int32_t screenWidthMm = flatScreen.mWidthMm;
++  const int32_t screenHeightMm = flatScreen.mHeightMm;
+   const uint64_t key = (uint64_t(kind) << 60) ^
+                        (uint64_t(screenWidthMm & 0xfffff) << 40) ^
+                        (uint64_t(screenHeightMm & 0xfffff) << 20) ^
+@@ -893,6 +1157,8 @@ XRSession::WindowViews XRSession::GetWindowViews() const {
+     AskFlatDepth(kind, screenWidthMm, screenHeightMm, strength, key);
+   }
+   if (!mFlatDepth.mReady) {
++    // (After a move to another screen the last answer stands until the new
++    // one comes, a frame or two later.)
+     views.mReady = false;
+     return views;
+   }
+@@ -919,13 +1185,10 @@ XRSession::WindowViews XRSession::GetWindowViews() const {
+     }
+     vertical = std::min(vertical, M_PI * 0.999);
+     const double halfTangent = tan(vertical / 2.0);
+-    // The fit on that view's focal length, in output pixels (the canvas's
+-    // device pixels are the output's), so narrowing the canvas never
+-    // changes the screen's limits.
++    // The view's focal length in the canvas's pixels (for the log); the
++    // eyes and the plane are in the page's world, whatever the canvas.
+     const double focalPx = pixels.height / (2.0 * halfTangent);
+-    const int32_t output = widget::StereoDepthProcessLimits::sOutputWidth;
+-    FlatFit(double(output > 0 ? output : screenPixels.width), focalPx,
+-            &separation, &plane);
++    FlatPlacement(&separation, &plane);
+     windowHeight = 2.0 * plane * halfTangent;
+     windowWidth = windowHeight * pixels.width / pixels.height;
+     MOZ_LOG(gWebXRFlatLog, LogLevel::Verbose,
+@@ -934,16 +1197,41 @@ XRSession::WindowViews XRSession::GetWindowViews() const {
+              vertical, pixels.width, pixels.height, focalPx, separation,
+              plane));
+   } else if (IsImmersive() && StaticPrefs::dom_vr_flat_scene_plane()) {
+-    // An immersive session: this frame's fit (FlatFit), the separation and
+-    // the plane both from the person's limits and the frame's depth.
+-    FlatFit(width, immersiveFocal, &separation, &plane);
++    // An immersive session: this frame's eyes and screen plane
++    // (PlaceFlatViews).
++    FlatPlacement(&separation, &plane);
+     MOZ_LOG(gWebXRFlatLog, LogLevel::Verbose,
+             ("views: separation %.3f mm, screen plane %.1f mm (screen %.1f "
+              "mm wide seen from %.1f mm, the view's focal length %.1f mm)",
+              separation, plane, width, viewer, immersiveFocal));
+   } else {
++    // The older way, kept as a switch (dom.vr.flat.scene-plane false): the
++    // plane 1000 mm away and the eyes as far apart as puts far things at the
++    // screen's own sunk limit (libstereo-policy's for its size) in the view
++    // "Screen as a window". The wider views have a shorter focal length and
++    // the same eyes, so far things stay nearer to the screen there, by the
++    // two focal lengths' ratio.
+     plane = FlatScenePlaneMm(1000.0);
+     separation = mFlatDepth.mSunkPx / 1920.0 * (width * plane / viewer);
++    if (IsImmersive() && !mFlatOldPlaneTold) {
++      mFlatOldPlaneTold = true;
++      const double farPx = mFlatDepth.mSunkPx * immersiveFocal / viewer;
++      MOZ_LOG(gWebXRFlatLog, LogLevel::Info,
++              ("placement, the older way: eyes %.1f mm, screen plane %.1f mm, "
++               "far things %.2f px of 1920 behind the screen in this view",
++               separation, plane, farPx));
++      nsAutoString message;
++      message.AppendLiteral(
++          "Stereo: dom.vr.flat.scene-plane is false, so this immersive session "
++          "is placed the older way: the screen plane 1 metre away and the eyes ");
++      message.AppendFloat(std::round(separation * 10.0) / 10.0);
++      message.AppendLiteral(
++          " mm apart, whatever the scene. That puts far things at the sunk "
++          "limit of this screen in the view \"Screen as a window\", and "
++          "nearer to the screen in the wider views.");
++      nsContentUtils::LogSimpleConsoleError(message, "media"_ns, false, true,
++                                            nsIScriptError::warningFlag);
++    }
+   }
+   if (!mInlineStereo) {
+     // The screen, at the person's view angle (FlatImmersiveFocalMm).
+@@ -1496,7 +1784,7 @@ void XRSession::StartFrame() {
+     const float a = projection._33 * projection._34;
+     baseLayer->mWebGL->SetXRDepthTerms(a, projection._43 - a * projection._44);
+     if (mInlineStereo || (mFlatCanvas && IsImmersive())) {
+-      FitFlatViews();
++      PlaceFlatViews();
+       baseLayer->mWebGL->AskStereoScene();
+     }
+   }
+@@ -1692,6 +1980,8 @@ void XRSession::Shutdown() {
+ }
+ 
+ void XRSession::ExitPresentInternal() {
++  // The session is over: nothing of it is shown flat any more.
++  SetFlatReason(Nothing(), nullptr);
+   StopFlatPresentation();
+   StopInlineFlatInput();
+   if (mInlineStereo && mActiveRenderState) {
+@@ -1699,13 +1989,6 @@ void XRSession::ExitPresentInternal() {
+       if (const auto& webgl = canvas->GetWebGLContext()) {
+         webgl->SetInlineStereo(false);
+       }
+-      if (mFlatUnfittedTold) {
+-        Document* doc = canvas->OwnerDoc();
+-        nsContentUtils::DispatchEventOnlyToChrome(
+-            doc, doc, u"MozStereoXRInlineEnd"_ns, CanBubble::eYes,
+-            Cancelable::eNo);
+-        mFlatUnfittedTold = false;
+-      }
+     }
+   }
+   if (mInputSources) {
+--- a/dom/vr/XRSession.h
++++ b/dom/vr/XRSession.h
+@@ -11,6 +11,8 @@
+ #include "mozilla/DOMEventTargetHelper.h"
+ #include "mozilla/Maybe.h"
+ #include "mozilla/dom/WebXRBinding.h"
++#include "mozilla/widget/StereoDepthState.h"
++#include "nsIWeakReferenceUtils.h"
+ #include "nsRefreshObservers.h"
+ 
+ class nsIDOMEventListener;
+@@ -133,11 +135,11 @@ class XRSession final : public DOMEventTargetHelper, public nsARefreshObserver {
+   // person's view angle (dom.vr.flat.view-angle).
+   double FlatImmersiveFocalMm(double aHeightMm, double aViewerMm) const;
+   double FlatScenePlaneMm(double aDefault) const;
+-  // An immersive session on the flat display: this frame's separation and
+-  // screen plane, in millimetres, fitted to the person's depth limits from
+-  // the depth of the frames the page drew (FitFlatViews).
+-  bool FlatFit(double aWidthMm, double aViewerMm, double* aSeparationMm,
+-               double* aPlaneMm) const;
++  // A stereo session on the flat display (immersive, or inline-stereo):
++  // this frame's distance between the two eye cameras and distance of the
++  // screen plane, in millimetres of the page's world (PlaceFlatViews). False,
++  // with the eyes together, until the session's depth has been read once.
++  bool FlatPlacement(double* aSeparationMm, double* aPlaneMm) const;
+   // With no controllers, the viewer turns with the mouse and moves with the
+   // keys and the wheel; this is the viewer's pose in the session's space.
+   gfx::QuaternionDouble FlatOrientation() const;
+@@ -255,26 +257,68 @@ class XRSession final : public DOMEventTargetHelper, public nsARefreshObserver {
+   };
+   mutable FlatDepth mFlatDepth;
+   mutable uint64_t mFlatDepthAsked = 0;
++  // libstereo-policy did not answer for the display's depth.
++  bool mFlatDepthMissing = false;
+   mutable double mFlatScenePlaneMm = 0;
+-  mutable bool mFlatSizeNoticed = false;
+   // The last view angle value nobody offers that was told in the console.
+   mutable nsCString mFlatViewAngleTold;
+-  // What the fit of an immersive session on the flat display starts from,
+-  // taken once a frame (FitFlatViews) and read by GetWindowViews: the nearest
+-  // and the farthest pixel of the last frame looked at, in millimetres along
+-  // the view (the farthest as its inverse, 0 for a pixel at the far plane, at
+-  // infinity), and the person's limits for the window. A frame that shows
+-  // nothing nearer than the far plane keeps the one before.
+-  struct FlatFitState {
+-    bool mFitted = false;
++  // The two eye cameras of a stereo session on the flat display, taken once
++  // a frame (PlaceFlatViews) and read by GetWindowViews: the nearest and the
++  // farthest pixel of the last frame looked at, in millimetres along the view
++  // (the nearest infinite when nothing is nearer than the far plane; the
++  // farthest as its inverse, 0 for a pixel at the far plane), the screen
++  // plane the rule asks for, and the plane as eased toward it, as its
++  // inverse (the parallax of every pixel moves with 1 / plane), with the
++  // time it was eased.
++  struct FlatPlacementState {
++    // The session's frames have shown depth at least once.
++    bool mSeenDepth = false;
++    bool mMeasured = false;
+     double mNearestMm = 0;
+     double mFarthestInverse = 0;
+-    double mSunkPx = 0;
+-    double mPoppedPx = 0;
++    double mTargetMm = 0;
++    // How far apart the eye cameras stand on the screen the window is on.
++    double mEyesMm = 0;
++    double mPlaneInverse = 0;
++    mozilla::TimeStamp mEased;
++  };
++  FlatPlacementState mFlatPlacement;
++  // Why a stereo session on the flat display is shown flat, each in its own
++  // sentence: the cause in force now (SetFlatReason tells the browser's bar when
++  // it begins and when it ends), the document that was told, and the causes
++  // already said in the browser console, once a session.
++  enum class FlatReason : uint8_t {
++    NoDepthBuffer = 1,
++    Unreadable = 2,
++    Switch = 4,
++    SizeUnknown = 8,
++    KindUnknown = 16,
++    NoLayer = 32,
++  };
++  Maybe<FlatReason> mFlatReason;
++  nsWeakPtr mFlatReasonDoc;
++  uint8_t mFlatReasonsTold = 0;
++  // Said once a session in the browser console: the older placement
++  // (dom.vr.flat.scene-plane false); the "window" view angle on a screen that
++  // does not say its size.
++  mutable bool mFlatOldPlaneTold = false;
++  mutable bool mFlatWindowAngleTold = false;
++  void SetFlatReason(Maybe<FlatReason> aReason, HTMLCanvasElement* aCanvas);
++  void SayFlat(FlatReason aReason);
++  // The screen the session's window is on, from the browser's main process
++  // (BrowserChild::StereoScreenSize): its size in device pixels and in
++  // millimetres, the millimetres 0 when the screen does not say, and how far
++  // apart the eye cameras stand on that kind of display, when it is known.
++  struct FlatScreen {
++    gfx::IntSize mPixels;
++    int32_t mWidthMm = 0;
++    int32_t mHeightMm = 0;
++    widget::StereoSceneEyes mEyes = widget::StereoSceneEyes::Waited;
++    double mEyesMm = 0.0;
++    bool SizeKnown() const { return mWidthMm > 0 && mHeightMm > 0; }
+   };
+-  FlatFitState mFlatFit;
+-  bool mFlatUnfittedTold = false;
+-  void FitFlatViews();
++  FlatScreen GetFlatScreen() const;
++  void PlaceFlatViews();
+   void AskFlatDepth(int32_t aKind, int32_t aWidthMm, int32_t aHeightMm,
+                     uint32_t aStrength, uint64_t aKey) const;
+   // Tells the page's document (the browser's own UI listens) that the flat
+--- a/gfx/layers/StereoPolicy.cpp
++++ b/gfx/layers/StereoPolicy.cpp
+@@ -32,6 +32,8 @@ const StereoPolicy* GetStereoPolicy() {
+         dlsym(handle, "stereo_policy_site_mark_list"));
+     lib.displayDepth = reinterpret_cast<decltype(lib.displayDepth)>(
+         dlsym(handle, "stereo_policy_display_depth"));
++    lib.sceneEyeDistance = reinterpret_cast<decltype(lib.sceneEyeDistance)>(
++        dlsym(handle, "stereo_policy_scene_eye_distance"));
+     if (!lib.videoLayout || !lib.videoFullViews) {
+       MOZ_LOG(sStereoPolicyLog, LogLevel::Debug,
+               ("libstereo-policy.so.1 lacks its video entries"));
+--- a/gfx/layers/StereoPolicy.h
++++ b/gfx/layers/StereoPolicy.h
+@@ -58,6 +58,10 @@ struct StereoPolicy {
+   int (*displayDepth)(int aKind, int aWidthMm, int aHeightMm,
+                       double aStrengthPercent, double aSunkOverridePx,
+                       double aPoppedOverridePx, Depth* aOut) = nullptr;
++  // How far apart the two eye cameras of a real 3D scene stand on a kind of
++  // display (kDisplay*), in millimetres: 0, or -1 with nothing written for a
++  // kind the library does not know. Null in libraries older than 1.27.
++  int (*sceneEyeDistance)(int aKind, double* aDistanceMm) = nullptr;
+ };
+ 
+ // Null without the library.
+--- a/modules/libpref/init/StaticPrefList.yaml
++++ b/modules/libpref/init/StaticPrefList.yaml
+@@ -5720,19 +5720,26 @@
+ # shows each eye its half (gfx/vr/service/FlatSession.cpp). It also offers
+ # inline-stereo.
+ #
+-# It is a flat display with a framed screen, gentle separation around the
+-# screen plane, a gentle pop: the separation is the person's depth limits for
+-# the window (the compositor's, built on the display), never a choice of the
+-# browser, and the screen plane is taken from the scene.
++# Its two eye cameras stand a fixed distance apart, never changed by the scene, as
++# libstereo-policy says for the kind of display the compositor tells. They are
++# parallel (Paul Bourke's off-axis cameras). The screen plane stands at the
++# distance the screen is watched from (libstereo-policy's figure for the screen's
++# size), brought forward to twice the nearest thing the frame shows when that is
++# nearer than half that distance (Bourke: "closer than half the focal length
++# should be avoided"), eased. The person's depth limits only say that an output
++# shows stereo (dom/vr/XRSession.cpp, PlaceFlatViews).
+ - name: dom.vr.flat.enabled
+   type: RelaxedAtomicBool
+   value: false
+   mirror: always
+ 
+-# Where the screen plane is: from the scene the page draws, the distance
+-# that puts the nearest and the farthest thing at equal and opposite
+-# parallax, no nearer than the person's popped limit lets the nearest thing
+-# come (the page's frames are looked at in the depth buffer). False: 1000.
++# True: an immersive session is placed as dom.vr.flat.enabled says (the eyes as
++# far apart as the kind of display asks, the screen plane from the screen's
++# distance and the nearest thing). False, an older way kept as a switch: the
++# screen plane 1000 mm away and the eye cameras as far apart as puts far things
++# at the screen's own sunk limit in the view "window" of dom.vr.flat.view-angle;
++# in its wider views far things stay nearer to the screen. The session says so
++# in the browser console.
+ - name: dom.vr.flat.scene-plane
+   type: RelaxedAtomicBool
+   value: true
+--- a/widget/StereoDepthState.h
++++ b/widget/StereoDepthState.h
+@@ -28,18 +28,36 @@ struct StereoDepthState {
+   uint32_t mOutputEdges = 0;
+   // The output's width in device pixels, 0 when not known.
+   int32_t mOutputWidth = 0;
++  // The kind of display the window is on, as the compositor decided it
++  // (kde_stereo_depth_v1.display_kind, since version 8 of the protocol):
++  // libstereo-policy's number for it, or one of the two values below.
++  static constexpr int32_t kKindNotSaid = -1;  // a compositor that never does
++  static constexpr int32_t kKindWaited = -2;   // one that will, or has not yet
++  int32_t mDisplayKind = kKindNotSaid;
+ 
+   bool operator==(const StereoDepthState& aOther) const {
+     return mAwake == aOther.mAwake && mFromCompositor == aOther.mFromCompositor &&
+            mSunk100 == aOther.mSunk100 && mPopped100 == aOther.mPopped100 &&
+            mOutputEdges == aOther.mOutputEdges &&
+-           mOutputWidth == aOther.mOutputWidth;
++           mOutputWidth == aOther.mOutputWidth &&
++           mDisplayKind == aOther.mDisplayKind;
+   }
+   bool operator!=(const StereoDepthState& aOther) const {
+     return !(*this == aOther);
+   }
+ };
+ 
++// How far apart the two eye cameras of a real 3D scene stand on the screen a
++// window is on: libstereo-policy's answer for the kind of display the
++// compositor said (StereoPolicy::sceneEyeDistance), read in the parent process
++// and told to the pages with the screen's size.
++enum class StereoSceneEyes : uint8_t {
++  Waited,        // the compositor has not said the kind yet
++  Known,         // the distance is known
++  KindNotSaid,   // the compositor does not say the kind of display
++  LayerMissing,  // no libstereo-policy that knows the distance for the kind
++};
++
+ // The limits the content process last had told (by the compositor for a
+ // window, or the display default the main thread read), for a canvas in a
+ // worker, which has no window to ask: the limits are the person's, the same
+--- a/widget/gtk/nsWaylandDisplay.cpp
++++ b/widget/gtk/nsWaylandDisplay.cpp
+@@ -1004,9 +1004,24 @@ static void StereoDepthLimitsEvent(void* aData, kde_stereo_depth_v1*,
+       wl_fixed_to_double(aSunk), wl_fixed_to_double(aPopped));
+ }
+ 
++// The output's width and the element limit are not used here: the width is
++// the screen's own (GetStereoDepthState), and pages have no element depth of
++// the desktop's.
++static void StereoDepthOutputWidthEvent(void*, kde_stereo_depth_v1*, uint32_t) {
++}
++
++static void StereoDepthElementLimitEvent(void*, kde_stereo_depth_v1*,
++                                         wl_fixed_t, wl_fixed_t) {}
++
++static void StereoDepthDisplayKindEvent(void* aData, kde_stereo_depth_v1*,
++                                        uint32_t aKind) {
++  static_cast<nsWindow*>(aData)->StereoDepthKindEvent(aKind);
++}
++
+ static const kde_stereo_depth_v1_listener kStereoDepthListener = {
+-    StereoDepthStateEvent,
+-    StereoDepthLimitsEvent,
++    StereoDepthStateEvent,        StereoDepthLimitsEvent,
++    StereoDepthOutputWidthEvent,  StereoDepthElementLimitEvent,
++    StereoDepthDisplayKindEvent,
+ };
+ 
+ kde_stereo_depth_v1* nsWaylandDisplay::FollowStereoDepth(wl_surface* aSurface,
+@@ -1021,6 +1036,9 @@ kde_stereo_depth_v1* nsWaylandDisplay::FollowStereoDepth(wl_surface* aSurface,
+       kde_stereo_content_manager_v1_get_depth(mStereoContentManager, aSurface);
+   if (depth) {
+     kde_stereo_depth_v1_add_listener(depth, &kStereoDepthListener, aWindow);
++    aWindow->StereoDepthFollowed(
++        mStereoContentManagerVersion >=
++        KDE_STEREO_DEPTH_V1_DISPLAY_KIND_SINCE_VERSION);
+   }
+   return depth;
+ }
+@@ -1089,8 +1107,8 @@ static void global_registry_handler(void* data, wl_registry* registry,
+     display->SetStereoContentManager(
+         WaylandRegistryBind<kde_stereo_content_manager_v1>(
+             registry, id, &kde_stereo_content_manager_v1_interface,
+-            std::min(version, 5u)),
+-        std::min(version, 5u));
++            std::min(version, 8u)),
++        std::min(version, 8u));
+   } else if (iface.EqualsLiteral("kde_output_device_registry_v2")) {
+     // KWin's outputs and their modes, for whether one shows stereo 3D.
+     auto* outputs = WaylandRegistryBind<kde_output_device_registry_v2>(
+--- a/widget/gtk/nsWaylandDisplay.h
++++ b/widget/gtk/nsWaylandDisplay.h
+@@ -96,7 +96,7 @@ class nsWaylandDisplay {
+   // on its own.
+   bool HasStereoContent() const { return mHasStereoContent; }
+   void SetHasStereoContent() { mHasStereoContent = true; }
+-  // The desktop's depth for a surface (kde_stereo_depth_v1, version 5): whether
++  // The desktop's depth for a surface (kde_stereo_depth_v1, version 8): whether
+   // elements drawn inside it may be shown in depth, and the limits of the
+   // output it mainly sits on, the person's own (KWin's SunkLimit and
+   // PoppedLimit) built on that display. They are kept in the preferences
+--- a/widget/gtk/nsWindow.cpp
++++ b/widget/gtk/nsWindow.cpp
+@@ -5317,9 +5317,39 @@ void nsWindow::StereoDepthStateEvent(bool aAwake, uint32_t aOutputEdges) {
+   StereoDepthChanged();
+ }
+ 
++void nsWindow::StereoDepthFollowed(bool aSaysKind) {
++  using State = mozilla::widget::StereoDepthState;
++  mStereoDepthKindSaid = aSaysKind ? State::kKindWaited : State::kKindNotSaid;
++  mStereoDepthState.mDisplayKind = mStereoDepthKindSaid;
++}
++
++void nsWindow::StereoDepthKindEvent(uint32_t aKind) {
++  static mozilla::LazyLogModule sLog("StereoDepth");
++  MOZ_LOG(sLog, mozilla::LogLevel::Debug,
++          ("nsWindow::StereoDepthKindEvent %p kind %u", this, aKind));
++  // "Unknown" is a window with no output or an output with no mode, so with no
++  // screen to place anything for: the kind is waited for.
++  mStereoDepthKindSaid =
++      aKind == KDE_STEREO_DEPTH_V1_DISPLAY_KIND_UNKNOWN || aKind > INT32_MAX
++          ? mozilla::widget::StereoDepthState::kKindWaited
++          : int32_t(aKind);
++}
++
+ void nsWindow::StereoDepthLimitsEvent(double aSunk, double aPopped) {
+   const int32_t sunk = int32_t(std::lround(aSunk * 100.0));
+   const int32_t popped = int32_t(std::lround(aPopped * 100.0));
++  // KWin sends the limits again when the window comes to another output: the
++  // pages are told that output's size (BrowserParent::UpdateStereoDepth tells
++  // only what changed). After the events GTK is handling now, so that GTK has
++  // taken the window's own entering of that output first. The kind of display
++  // is told with that size, so a page never places a scene for the kind of one
++  // screen and the size of another.
++  NS_DispatchToCurrentThread(NS_NewRunnableFunction(
++      "nsWindow::StereoDepthLimitsEvent",
++      [self = RefPtr{this}, kind = mStereoDepthKindSaid]() {
++        self->mStereoDepthState.mDisplayKind = kind;
++        mozilla::dom::BrowserParent::StereoDepthChanged(self);
++      }));
+   if (mStereoDepthState.mFromCompositor && mStereoDepthState.mSunk100 == sunk &&
+       mStereoDepthState.mPopped100 == popped) {
+     return;
+@@ -5345,6 +5375,58 @@ already_AddRefed<mozilla::widget::Screen> nsWindow::GetWidgetScreen() {
+   return screenManager.ScreenForRect(deskBounds);
+ }
+ 
++namespace mozilla::widget {
++// Sparky Stereo OS: the screen a top-level window is on (GTK's monitor for the
++// window, from the compositor's wl_output on Wayland), its size in device
++// pixels and its physical size in millimetres; the millimetres stay 0 when
++// the monitor does not say (gdk_monitor_get_width_mm gives 0), never a size
++// guessed from a stand-in resolution. Declared where it is used
++// (dom/ipc/BrowserParent.cpp).
++bool StereoScreenSizeOf(nsIWidget* aWidget, int32_t* aWidth, int32_t* aHeight,
++                        int32_t* aWidthMm, int32_t* aHeightMm) {
++  *aWidth = *aHeight = *aWidthMm = *aHeightMm = 0;
++  // Only a native widget is an nsWindow: a headless browser's widgets are
++  // not, nor is the puppet widget a windowless browser has in this process
++  // (nsAppShellService::CreateWindowlessBrowser, which add-ons' background
++  // pages use); such a browser is on no screen.
++  if (!aWidget || !aWidget->IsNativeWidget() || gfxPlatform::IsHeadless() ||
++      aWidget->GetWindowType() == WindowType::Invisible) {
++    return false;
++  }
++  RefPtr<Screen> screen = aWidget->GetWidgetScreen();
++  if (!screen) {
++    return false;
++  }
++  *aWidth = screen->GetRect().Width();
++  *aHeight = screen->GetRect().Height();
++  static auto sGetMonitorAtWindow =
++      (GdkMonitor * (*)(GdkDisplay*, GdkWindow*))
++          dlsym(RTLD_DEFAULT, "gdk_display_get_monitor_at_window");
++  static auto sMonitorWidthMm =
++      (int (*)(GdkMonitor*))dlsym(RTLD_DEFAULT, "gdk_monitor_get_width_mm");
++  static auto sMonitorHeightMm =
++      (int (*)(GdkMonitor*))dlsym(RTLD_DEFAULT, "gdk_monitor_get_height_mm");
++  GdkWindow* gdkWindow =
++      static_cast<nsWindow*>(aWidget)->GetToplevelGdkWindow();
++  if (!sGetMonitorAtWindow || !sMonitorWidthMm || !sMonitorHeightMm ||
++      !gdkWindow) {
++    return true;
++  }
++  GdkMonitor* monitor =
++      sGetMonitorAtWindow(gdk_display_get_default(), gdkWindow);
++  if (!monitor) {
++    return true;
++  }
++  const int widthMm = sMonitorWidthMm(monitor);
++  const int heightMm = sMonitorHeightMm(monitor);
++  if (widthMm > 0 && heightMm > 0) {
++    *aWidthMm = widthMm;
++    *aHeightMm = heightMm;
++  }
++  return true;
++}
++}  // namespace mozilla::widget
++
+ bool nsWindow::SynchronouslyRepaintOnResize() {
+   if (GdkIsWaylandDisplay()) {
+     // See Bug 1734368
+--- a/widget/gtk/nsWindow.h
++++ b/widget/gtk/nsWindow.h
+@@ -273,6 +273,11 @@ class nsWindow : public nsIWidget {
+   mozilla::widget::StereoDepthState GetStereoDepthState() override;
+   void StereoDepthStateEvent(bool aAwake, uint32_t aOutputEdges);
+   void StereoDepthLimitsEvent(double aSunk, double aPopped);
++  // The kind of display of the group the next limits end.
++  void StereoDepthKindEvent(uint32_t aKind);
++  // The window's depth is followed; aSaysKind: the compositor says the kind of
++  // display it is on.
++  void StereoDepthFollowed(bool aSaysKind);
+   void StereoDepthChanged();
+   nsresult MakeFullScreen(bool aFullScreen) override;
+   void HideWindowChrome(bool aShouldHide) override;
+@@ -624,6 +629,9 @@ class nsWindow : public nsIWidget {
+   struct kde_stereo_depth_v1* mStereoDepth = nullptr;
+   // What KWin said about this window (limits come with their own event).
+   mozilla::widget::StereoDepthState mStereoDepthState;
++  // The kind of display as last said, part of mStereoDepthState with the limits
++  // that end its group.
++  int32_t mStereoDepthKindSaid = mozilla::widget::StereoDepthState::kKindNotSaid;
+ #endif
+   RefPtr<gfxImageSurface> mDragPopupSurface;
+   LayoutDeviceIntRegion mDragPopupSurfaceRegion;
+--- a/widget/gtk/wayland/kde-stereo-content-v1-client-protocol.h
++++ b/widget/gtk/wayland/kde-stereo-content-v1-client-protocol.h
+@@ -43,7 +43,9 @@ struct wl_surface;
+  *
+  * Since version 3, a program may also follow a surface's desktop depth
+  * with get_depth, to draw the elements inside the surface at their own
+- * depths.
++ * depths; since version 7 it is also told the user's element limit, the
++ * step of depth inside a window, and since version 8 the kind of display
++ * the surface is on.
+  *
+  * Clients may use this protocol to declare stereo content. The version 1
+  * wire values are stable; future requests must use a new interface version.
+@@ -61,7 +63,9 @@ struct wl_surface;
+  *
+  * Since version 3, a program may also follow a surface's desktop depth
+  * with get_depth, to draw the elements inside the surface at their own
+- * depths.
++ * depths; since version 7 it is also told the user's element limit, the
++ * step of depth inside a window, and since version 8 the kind of display
++ * the surface is on.
+  *
+  * Clients may use this protocol to declare stereo content. The version 1
+  * wire values are stable; future requests must use a new interface version.
+@@ -89,6 +93,7 @@ extern const struct wl_interface kde_stereo_content_manager_v1_interface;
+  *
+  * Version 3 changes nothing in this interface.
+  * Version 4 adds a double-buffered native source rectangle for each view.
++ * Versions 5 to 8 change nothing in this interface.
+  * @section page_iface_kde_stereo_content_v1_api API
+  * See @ref iface_kde_stereo_content_v1.
+  */
+@@ -109,6 +114,7 @@ extern const struct wl_interface kde_stereo_content_manager_v1_interface;
+  *
+  * Version 3 changes nothing in this interface.
+  * Version 4 adds a double-buffered native source rectangle for each view.
++ * Versions 5 to 8 change nothing in this interface.
+  */
+ extern const struct wl_interface kde_stereo_content_v1_interface;
+ #endif
+@@ -140,6 +146,16 @@ extern const struct wl_interface kde_stereo_content_v1_interface;
+  * depth on the same screen. Before version 5 the client reads the user's
+  * settings itself.
+  *
++ * Since version 7 the compositor also sends the element steps for the
++ * surface's selected output (element_limit). A toolkit uses these for
++ * elements inside its surface. The desktop depth limits above apply to
++ * the desktop's own surfaces.
++ *
++ * Since version 8 the compositor also says what kind of display the
++ * selected output is (display_kind), the kind it built the limits on. A
++ * client that draws a real 3D scene with two cameras needs it: how far
++ * apart the cameras stand follows the kind of display, not the limits.
++ *
+  * A surface may have any number of these objects. The depth state is sent
+  * to each of them. The surface is marked as desktop depth while any of
+  * its objects marks it, and its place is the one set most recently by any
+@@ -175,6 +191,16 @@ extern const struct wl_interface kde_stereo_content_v1_interface;
+  * depth on the same screen. Before version 5 the client reads the user's
+  * settings itself.
+  *
++ * Since version 7 the compositor also sends the element steps for the
++ * surface's selected output (element_limit). A toolkit uses these for
++ * elements inside its surface. The desktop depth limits above apply to
++ * the desktop's own surfaces.
++ *
++ * Since version 8 the compositor also says what kind of display the
++ * selected output is (display_kind), the kind it built the limits on. A
++ * client that draws a real 3D scene with two cameras needs it: how far
++ * apart the cameras stand follows the kind of display, not the limits.
++ *
+  * A surface may have any number of these objects. The depth state is sent
+  * to each of them. The surface is marked as desktop depth while any of
+  * its objects marks it, and its place is the one set most recently by any
+@@ -438,6 +464,36 @@ enum kde_stereo_depth_v1_edge {
+ };
+ #endif /* KDE_STEREO_DEPTH_V1_EDGE_ENUM */
+ 
++#ifndef KDE_STEREO_DEPTH_V1_DISPLAY_KIND_ENUM
++#define KDE_STEREO_DEPTH_V1_DISPLAY_KIND_ENUM
++/**
++ * @ingroup iface_kde_stereo_depth_v1
++ * kinds of display
++ *
++ * The values of the kinds are those of libstereo-policy's enum
++ * stereo_policy_display_kind, so a client hands them to that library as
++ * they are. A client treats a value it does not know as unknown.
++ */
++enum kde_stereo_depth_v1_display_kind {
++	/**
++	 * a framed screen seen through 3D glasses
++	 */
++	KDE_STEREO_DEPTH_V1_DISPLAY_KIND_FRAMED = 0,
++	/**
++	 * a screen shown in colours
++	 */
++	KDE_STEREO_DEPTH_V1_DISPLAY_KIND_ANAGLYPH = 1,
++	/**
++	 * a headset, or a phone in one
++	 */
++	KDE_STEREO_DEPTH_V1_DISPLAY_KIND_HEADSET = 2,
++	/**
++	 * the surface has no output, or its output has no mode
++	 */
++	KDE_STEREO_DEPTH_V1_DISPLAY_KIND_UNKNOWN = 0x7fffffff,
++};
++#endif /* KDE_STEREO_DEPTH_V1_DISPLAY_KIND_ENUM */
++
+ /**
+  * @ingroup iface_kde_stereo_depth_v1
+  * @struct kde_stereo_depth_v1_listener
+@@ -479,8 +535,13 @@ struct kde_stereo_depth_v1_listener {
+ 	 * sits on, in pixels of a view 1920 wide. They are the user's
+ 	 * limits built on the output's display: a headset gets more
+ 	 * separation, a framed 3D screen less (the display's kind and
+-	 * physical size, libstereo-policy). A surface scales them to its
+-	 * own view's width, and nothing it draws reaches beyond them.
++	 * physical size, libstereo-policy). A surface uses the limits for
++	 * that screen through the shared stereo_depth_limits_for_buffer
++	 * conversion, never by its own width. Since version 6,
++	 * output_width is sent immediately before every depth_limits
++	 * event. Together they describe the same selected output. The
++	 * compositor sends both again when that output or its pixel width
++	 * changes, even when sunk and popped stay the same.
+ 	 * @param sunk the sunk limit, pixels of a view 1920 wide
+ 	 * @param popped the popped limit, pixels of a view 1920 wide
+ 	 * @since 5
+@@ -489,6 +550,70 @@ struct kde_stereo_depth_v1_listener {
+ 			     struct kde_stereo_depth_v1 *kde_stereo_depth_v1,
+ 			     wl_fixed_t sunk,
+ 			     wl_fixed_t popped);
++	/**
++	 * Pixel width of the output the limits are for
++	 *
++	 * Sent immediately before each depth_limits event to resources
++	 * of version 6 or newer. The width is the pixel width of one view
++	 * of the output the surface mainly sits on, the same output as the
++	 * following limits. It is independent of the surface, window and
++	 * buffer sizes. Zero means the surface has no selected output with
++	 * a known pixel width.
++	 *
++	 * One separation setting, centralized, tailored to the screen, not
++	 * to the element size: the person's choice, built on the display.
++	 * Clients pass this width and the following limits to the shared
++	 * buffer-pixel conversion; they never rescale depth by their own
++	 * window's width.
++	 * @param width selected output width in pixels per view, or zero
++	 * @since 6
++	 */
++	void (*output_width)(void *data,
++			     struct kde_stereo_depth_v1 *kde_stereo_depth_v1,
++			     uint32_t width);
++	/**
++	 * The element limit on the surface's output
++	 *
++	 * Sent to resources of version 7 or newer immediately before
++	 * output_width, so before every depth_limits event, and whenever
++	 * the value changes; depth_limits ends the group, and all three
++	 * describe the same selected output. Since version 8 display_kind
++	 * comes before it.
++	 *
++	 * behind and in_front are the non-negative distances an element
++	 * may lie behind or in front of what it lies on. They are the
++	 * user's element limit multiplied by the selected output's sunk
++	 * and popped factors, respectively, in pixels of a view 1920 wide.
++	 * Zero disables movement in that direction. Clients convert the
++	 * steps to buffer pixels the same way as depth_limits, using the
++	 * selected output width.
++	 * @param behind distance behind, pixels of a view 1920 wide
++	 * @param in_front distance in front, pixels of a view 1920 wide
++	 * @since 7
++	 */
++	void (*element_limit)(void *data,
++			      struct kde_stereo_depth_v1 *kde_stereo_depth_v1,
++			      wl_fixed_t behind,
++			      wl_fixed_t in_front);
++	/**
++	 * The kind of display the surface is on
++	 *
++	 * Sent to resources of version 8 or newer before element_limit,
++	 * so it opens the group that depth_limits ends, and all four
++	 * events describe the same selected output. The group is sent
++	 * again when the kind changes, also when no other value of it
++	 * does.
++	 *
++	 * kind is the kind of display the compositor decided for the
++	 * output the surface mainly sits on, the one its depth limits are
++	 * built on. A client never works the kind out itself, for example
++	 * from the output's mode.
++	 * @param kind the kind of the selected output
++	 * @since 8
++	 */
++	void (*display_kind)(void *data,
++			     struct kde_stereo_depth_v1 *kde_stereo_depth_v1,
++			     uint32_t kind);
+ };
+ 
+ /**
+@@ -515,6 +640,18 @@ kde_stereo_depth_v1_add_listener(struct kde_stereo_depth_v1 *kde_stereo_depth_v1
+  * @ingroup iface_kde_stereo_depth_v1
+  */
+ #define KDE_STEREO_DEPTH_V1_DEPTH_LIMITS_SINCE_VERSION 5
++/**
++ * @ingroup iface_kde_stereo_depth_v1
++ */
++#define KDE_STEREO_DEPTH_V1_OUTPUT_WIDTH_SINCE_VERSION 6
++/**
++ * @ingroup iface_kde_stereo_depth_v1
++ */
++#define KDE_STEREO_DEPTH_V1_ELEMENT_LIMIT_SINCE_VERSION 7
++/**
++ * @ingroup iface_kde_stereo_depth_v1
++ */
++#define KDE_STEREO_DEPTH_V1_DISPLAY_KIND_SINCE_VERSION 8
+ 
+ /**
+  * @ingroup iface_kde_stereo_depth_v1
+--- a/widget/gtk/wayland/kde-stereo-content-v1-protocol.c
++++ b/widget/gtk/wayland/kde-stereo-content-v1-protocol.c
+@@ -45,7 +45,7 @@ static const struct wl_message kde_stereo_content_manager_v1_requests[] = {
+ };
+ 
+ WL_PRIVATE const struct wl_interface kde_stereo_content_manager_v1_interface = {
+-	"kde_stereo_content_manager_v1", 5,
++	"kde_stereo_content_manager_v1", 8,
+ 	3, kde_stereo_content_manager_v1_requests,
+ 	0, NULL,
+ };
+@@ -57,7 +57,7 @@ static const struct wl_message kde_stereo_content_v1_requests[] = {
+ };
+ 
+ WL_PRIVATE const struct wl_interface kde_stereo_content_v1_interface = {
+-	"kde_stereo_content_v1", 5,
++	"kde_stereo_content_v1", 8,
+ 	3, kde_stereo_content_v1_requests,
+ 	0, NULL,
+ };
+@@ -72,11 +72,14 @@ static const struct wl_message kde_stereo_depth_v1_requests[] = {
+ static const struct wl_message kde_stereo_depth_v1_events[] = {
+ 	{ "depth_state", "uu", kde_stereo_content_v1_types + 0 },
+ 	{ "depth_limits", "5ff", kde_stereo_content_v1_types + 0 },
++	{ "output_width", "6u", kde_stereo_content_v1_types + 0 },
++	{ "element_limit", "7ff", kde_stereo_content_v1_types + 0 },
++	{ "display_kind", "8u", kde_stereo_content_v1_types + 0 },
+ };
+ 
+ WL_PRIVATE const struct wl_interface kde_stereo_depth_v1_interface = {
+-	"kde_stereo_depth_v1", 5,
++	"kde_stereo_depth_v1", 8,
+ 	4, kde_stereo_depth_v1_requests,
+-	2, kde_stereo_depth_v1_events,
++	5, kde_stereo_depth_v1_events,
+ };
+ 

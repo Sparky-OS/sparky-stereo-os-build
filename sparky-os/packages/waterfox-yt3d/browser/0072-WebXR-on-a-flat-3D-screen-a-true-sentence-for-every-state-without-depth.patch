@@ -1,0 +1,429 @@
+Description: WebXR on a flat 3D screen: a true sentence for every state without depth
+ With no stereo library, or when the main process does not answer, the page
+ gets no views and draws nothing: that is said as "no picture", with its cause,
+ instead of "shown flat". A refused answer was swallowed; it is a cause now,
+ and the next session asks again. Two waits that had no sentence get one when
+ they last more than two seconds: the desktop has not said the kind of display,
+ and nothing the page drew has shown a depth. The sentence for a library that
+ does not know the kind says "too old", and no sentence names the library's
+ package. The sentence for a screen without a size says what still works.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.6
+---
+--- a/browser/actors/StereoXRChild.sys.mjs
++++ b/browser/actors/StereoXRChild.sys.mjs
+@@ -6,9 +6,10 @@
+ // shows the flat stereo display: a hint on entry (Esc leaves, how the mouse and
+ // keyboard move the view), the mode the person chose, the view selector, and a
+ // visible Exit control, always on the screen, in the person's language. When
+-// the session is shown flat (both eyes get the same view), the bar says why, one
+-// sentence for each cause XRSession sends (FLAT_CAUSES), for as long as that
+-// cause lasts: XRSession sends the cause's event when it begins and the same
++// the session is shown flat (both eyes get the same view), or shows no picture
++// at all, the bar says why, one sentence for each cause XRSession sends
++// (FLAT_CAUSES), for as long as that cause lasts: XRSession sends the cause's
++// event when it begins and the same
+ // name with "Over" when it ends (the window came to a screen that says its
+ // size, the reading was switched on again, the session ended). An inline
+ // session shown flat gets the same bar without its controls; a page can hold
+@@ -57,8 +58,8 @@
+ const HINT_SECONDS = 9;
+ const VIEW_PREF = "dom.vr.flat.view-angle";
+ const BAR_KEYS = ["keydown", "keypress", "keyup"];
+-// Why a session is shown flat: the bar's sentence for each cause of
+-// XRSession::SetFlatReason, whose chrome-only events are MozStereoXR (an
++// Why a session is shown flat, or shows no picture: the bar's sentence for each
++// cause of XRSession::SetFlatReason, whose chrome-only events are MozStereoXR (an
+ // immersive session) or MozStereoXRInline, the cause, and "Over" when it ends.
+ const FLAT_CAUSES = new Map([
+   ["Unfitted", "stereo-xr-flat-no-depth"],
+@@ -66,6 +67,10 @@ const FLAT_CAUSES = new Map([
+   ["SizeUnknown", "stereo-xr-flat-size"],
+   ["KindUnknown", "stereo-xr-flat-kind"],
+   ["NoLayer", "stereo-xr-flat-layer"],
++  ["NoPictureLibrary", "stereo-xr-no-picture-library"],
++  ["NoPictureAnswer", "stereo-xr-no-picture-answer"],
++  ["KindWaited", "stereo-xr-flat-kind-wait"],
++  ["DepthWaited", "stereo-xr-flat-depth-wait"],
+ ]);
+ const FLAT_EVENT = /^MozStereoXR(Inline)?(\w+?)(Over)?$/;
+ // What the actor listens to at the frame's chrome event handler: the keys,
+--- a/browser/components/DesktopActorRegistry.sys.mjs
++++ b/browser/components/DesktopActorRegistry.sys.mjs
+@@ -896,6 +896,22 @@ let JSWINDOWACTORS = {
+         MozStereoXRInlineKindUnknownOver: {},
+         MozStereoXRInlineNoLayer: {},
+         MozStereoXRInlineNoLayerOver: {},
++        MozStereoXRNoPictureLibrary: {},
++        MozStereoXRNoPictureLibraryOver: {},
++        MozStereoXRNoPictureAnswer: {},
++        MozStereoXRNoPictureAnswerOver: {},
++        MozStereoXRKindWaited: {},
++        MozStereoXRKindWaitedOver: {},
++        MozStereoXRDepthWaited: {},
++        MozStereoXRDepthWaitedOver: {},
++        MozStereoXRInlineNoPictureLibrary: {},
++        MozStereoXRInlineNoPictureLibraryOver: {},
++        MozStereoXRInlineNoPictureAnswer: {},
++        MozStereoXRInlineNoPictureAnswerOver: {},
++        MozStereoXRInlineKindWaited: {},
++        MozStereoXRInlineKindWaitedOver: {},
++        MozStereoXRInlineDepthWaited: {},
++        MozStereoXRInlineDepthWaitedOver: {},
+         fullscreenchange: {},
+       },
+     },
+--- a/browser/locales/en-US/browser/browserContext.ftl
++++ b/browser/locales/en-US/browser/browserContext.ftl
+@@ -316,15 +316,25 @@ stereo-display-settings-failed = KDE's Display Configuration could not be opened
+ stereo-xr-exit = Exit 3D
+ stereo-xr-hint-flat = Esc leaves 3D. Drag with the mouse to look; W, A, S, D or the arrow keys and the wheel move you.
+ stereo-xr-mode-tv = Flat TV or output
+-# Why a 3D scene of a web page is shown flat on a 3D screen: one sentence for
+-# each cause, shown in the bar over the scene.
++# Why a 3D scene of a web page is shown flat on a 3D screen, or not at all: one
++# sentence for each cause, shown in the bar over the scene.
+ stereo-xr-flat-no-depth = This scene is shown flat because the browser has no depth of it to read, so it cannot tell how near the scene comes to you.
+ # "about:config" and "webgl.stereo-camera.scene-plane" are typed as they stand,
+ # and "true" is the value's own word: keep the three as they are.
+ stereo-xr-flat-switch = This scene is shown flat because reading the depth of scenes is switched off in this browser. To switch it on, open about:config and set webgl.stereo-camera.scene-plane to true.
+-stereo-xr-flat-size = This scene is shown flat because the screen this window is on does not say how large it is, so the browser cannot place the scene for that screen.
++# A screen that does not say its size: a phone used as a headset, a television
++# reached over the network, some projectors. The person cannot set the size.
++stereo-xr-flat-size = This scene is shown flat because the screen this window is on does not say how large it is, so the browser cannot place the scene for that screen. In a window on a 3D screen that says its size, the scene is shown in 3D.
+ stereo-xr-flat-kind = This scene is shown flat because the desktop does not tell the browser what kind of 3D screen this window is on, so the browser cannot know how far apart to place the two eyes.
+-stereo-xr-flat-layer = This scene is shown flat because the edition’s stereo library (libstereo-policy, version 1.27 or newer) is missing, so the browser cannot know how far apart to place the two eyes.
++# The library is there, but older than this kind of 3D screen.
++stereo-xr-flat-layer = This scene is shown flat because the edition’s stereo library is too old to know this kind of 3D screen, so the browser cannot know how far apart to place the two eyes.
++# Two waits, said only when they last more than two seconds; the sentence goes
++# away by itself when the wait ends.
++stereo-xr-flat-kind-wait = This scene is shown flat until the desktop tells the browser what kind of 3D screen this window is on.
++stereo-xr-flat-depth-wait = This scene is shown flat until the browser finds depth in what the page draws.
++# Here the page draws nothing at all: the place of the scene stays empty.
++stereo-xr-no-picture-library = No picture of this scene is shown because the edition’s stereo library is missing or does not work, so the browser cannot know from how far away this screen is watched.
++stereo-xr-no-picture-answer = No picture of this scene is shown because the browser could not find out from how far away this screen is watched. It asks again the next time a scene is started in 3D.
+ # The selector of the immersive view's angle, beside "Exit 3D" in the session's bar.
+ stereo-xr-view-label = View
+ stereo-xr-view-90 = Whole scene (90°)
+--- a/dom/vr/XRSession.cpp
++++ b/dom/vr/XRSession.cpp
+@@ -111,6 +111,11 @@ NS_IMPL_ISUPPORTS(FlatInputListener, nsIDOMEventListener)
+ // The parallax goes with the eyes' distance, so a smaller one moves it less.
+ constexpr double kFlatPlaneEaseSeconds = 0.75;
+ 
++// How long a wait lasts before the person is told of it (FlatWaitLasts).
++// Measured scenes showed their first depth 0.04 to 0.69 seconds after the
++// session's first frame, so a scene that starts as it should says nothing.
++constexpr double kFlatWaitSeconds = 2.0;
++
+ constexpr nsLiteralString kFlatInputEvents[] = {u"mousemove"_ns, u"wheel"_ns,
+                                                u"keydown"_ns};
+ 
+@@ -599,11 +604,12 @@ void XRSession::StopFlatPresentation() {
+ void XRSession::AskFlatDepth(int32_t aKind, int32_t aWidthMm, int32_t aHeightMm,
+                              uint32_t aStrength, uint64_t aKey) const {
+   mFlatDepthAsked = aKey;
+-  if (!XRE_IsContentProcess()) {
+-    return;
+-  }
+-  ContentChild* child = ContentChild::GetSingleton();
++  mFlatDepthAnswer = FlatDepthAnswer::Fine;
++  ContentChild* child =
++      XRE_IsContentProcess() ? ContentChild::GetSingleton() : nullptr;
+   if (!child) {
++    mFlatDepthAnswer = FlatDepthAnswer::NoAnswer;
++    mFlatDepth.mReady = false;
+     return;
+   }
+   child->SendGetStereoDisplayDepth(aKind, aWidthMm, aHeightMm,
+@@ -622,9 +628,10 @@ void XRSession::AskFlatDepth(int32_t aKind, int32_t aWidthMm, int32_t aHeightMm,
+             }
+             if (ok != 0) {
+               // The package depends on libstereo-policy1, so this is a library
+-              // that was removed or replaced: said on the session's next frame
+-              // (PlaceFlatViews, FlatReason::NoLayer).
+-              self->mFlatDepthMissing = true;
++              // that was removed or replaced: no views from now on, said on
++              // the session's next frame (PlaceFlatViews).
++              self->mFlatDepthAnswer = FlatDepthAnswer::NoLibrary;
++              self->mFlatDepth.mReady = false;
+               return;
+             }
+             self->mFlatDepth.mReady = true;
+@@ -633,7 +640,15 @@ void XRSession::AskFlatDepth(int32_t aKind, int32_t aWidthMm, int32_t aHeightMm,
+             self->mFlatDepth.mPoppedPx = popped;
+             self->mFlatDepth.mViewingDistanceMm = distance;
+           },
+-          [](mozilla::ipc::ResponseRejectReason) {});
++          [self = RefPtr{const_cast<XRSession*>(this)},
++           aKey](mozilla::ipc::ResponseRejectReason) {
++            // The main process did not answer. Said on the session's next
++            // frame; the next session asks again.
++            if (self->mFlatDepthAsked == aKey) {
++              self->mFlatDepthAnswer = FlatDepthAnswer::NoAnswer;
++              self->mFlatDepth.mReady = false;
++            }
++          });
+ }
+ 
+ // The screen plane from the scene the page draws (dom.vr.flat.scene-plane),
+@@ -704,6 +719,18 @@ void XRSession::SetFlatReason(const Maybe<FlatReason> aReason,
+       case FlatReason::NoLayer:
+         event.AppendLiteral("NoLayer");
+         break;
++      case FlatReason::NoPictureLibrary:
++        event.AppendLiteral("NoPictureLibrary");
++        break;
++      case FlatReason::NoPictureAnswer:
++        event.AppendLiteral("NoPictureAnswer");
++        break;
++      case FlatReason::KindWaited:
++        event.AppendLiteral("KindWaited");
++        break;
++      case FlatReason::DepthWaited:
++        event.AppendLiteral("DepthWaited");
++        break;
+     }
+     if (aOver) {
+       event.AppendLiteral("Over");
+@@ -734,15 +761,22 @@ void XRSession::SetFlatReason(const Maybe<FlatReason> aReason,
+ 
+ // The cause in the engine's log and the browser console, once a session.
+ void XRSession::SayFlat(const FlatReason aReason) {
+-  if (mFlatReasonsTold & uint8_t(aReason)) {
++  if (mFlatReasonsTold & uint16_t(aReason)) {
+     return;
+   }
+-  mFlatReasonsTold |= uint8_t(aReason);
++  mFlatReasonsTold |= uint16_t(aReason);
+   const char* log = "";
+-  nsAutoString message(
+-      mInlineStereo
+-          ? u"Stereo: this inline session is shown flat: "_ns
+-          : u"Stereo: this immersive session is shown flat on the 3D screen: "_ns);
++  const bool noPicture = aReason == FlatReason::NoPictureLibrary ||
++                         aReason == FlatReason::NoPictureAnswer;
++  nsAutoString message(mInlineStereo ? u"Stereo: this inline session "_ns
++                                     : u"Stereo: this immersive session "_ns);
++  if (noPicture) {
++    message.AppendLiteral("gets no views, so the page draws no picture: ");
++  } else if (mInlineStereo) {
++    message.AppendLiteral("is shown flat: ");
++  } else {
++    message.AppendLiteral("is shown flat on the 3D screen: ");
++  }
+   switch (aReason) {
+     case FlatReason::NoDepthBuffer:
+       log = "the page's frames have no depth buffer";
+@@ -778,17 +812,55 @@ void XRSession::SayFlat(const FlatReason aReason) {
+           "how far apart to place the two eye cameras.");
+       break;
+     case FlatReason::NoLayer:
+-      log = "libstereo-policy does not answer";
++      log = "libstereo-policy does not know the kind of display";
++      message.AppendLiteral(
++          "the edition's stereo library is too old to know this kind of 3D "
++          "screen, so the browser cannot know how far apart to place the two "
++          "eye cameras.");
++      break;
++    case FlatReason::NoPictureLibrary:
++      log = "libstereo-policy does not answer, no views";
++      message.AppendLiteral(
++          "the edition's stereo library is missing or does not work, so the "
++          "browser cannot know from how far away this screen is watched.");
++      break;
++    case FlatReason::NoPictureAnswer:
++      log = "the main process did not answer, no views";
++      message.AppendLiteral(
++          "the browser's main process did not say from how far away this "
++          "screen is watched. The next session asks again.");
++      break;
++    case FlatReason::KindWaited:
++      log = "the compositor has not said the kind of display yet";
++      message.AppendLiteral(
++          "the desktop has not said yet what kind of 3D screen its window is "
++          "on. The scene is placed when it does.");
++      break;
++    case FlatReason::DepthWaited:
++      log = "no frame has shown a depth yet";
+       message.AppendLiteral(
+-          "libstereo-policy 1.27 or newer is missing, or does not know this "
+-          "kind of 3D screen, so the browser cannot know how far apart to "
+-          "place the two eye cameras.");
++          "nothing the page drew has shown a depth yet (nothing drawn, or "
++          "nothing nearer than the far plane). The scene is placed at the "
++          "first frame that does.");
+       break;
+   }
+   MOZ_LOG(gWebXRFlatLog, LogLevel::Info, ("placement: none, %s", log));
+   nsContentUtils::LogSimpleConsoleError(message, "media"_ns, false, true);
+ }
+ 
++// Whether this wait has lasted long enough to be said. A gap of more than a
++// second between two frames (a hidden page) starts it again.
++bool XRSession::FlatWaitLasts(const FlatReason aWait) {
++  const TimeStamp now = TimeStamp::Now();
++  if (mFlatWaitSeen.IsNull() || mFlatWait != aWait ||
++      (now - mFlatWaitSeen).ToSeconds() > 1.0) {
++    mFlatWait = aWait;
++    mFlatWaitSince = now;
++  }
++  mFlatWaitSeen = now;
++  return (now - mFlatWaitSince).ToSeconds() >= kFlatWaitSeconds;
++}
++
+ XRSession::FlatScreen XRSession::GetFlatScreen() const {
+   FlatScreen screen;
+   nsPIDOMWindowInner* window = GetOwnerWindow();
+@@ -844,9 +916,11 @@ XRSession::FlatScreen XRSession::GetFlatScreen() const {
+ // apart; nothing bounds it.
+ // The size of the screen is the one the session's window is on (the
+ // compositor's wl_output, through the browser's window). What is not known is
+-// never guessed: with no size, no kind of display, no library, or no depth to
+-// read, the views stay flat and the person is told, one sentence for each cause
+-// (SetFlatReason), until the cause ends. The person's depth limits are read
++// never guessed: with no size, no kind of display, a library that does not know
++// the kind, or no depth to read, the views stay flat; with no library, or no
++// answer from the main process, the page gets no views and draws no picture.
++// The person is told, one sentence for each cause (SetFlatReason), until the
++// cause ends. The person's depth limits are read
+ // only as the sign that an output shows stereo (nsDisplayStereoDepth::
+ // LimitsFor); they do not place the cameras.
+ void XRSession::PlaceFlatViews() {
+@@ -863,12 +937,35 @@ void XRSession::PlaceFlatViews() {
+     mFlatPlacement.mMeasured = false;
+     SetFlatReason(Some(aReason), canvas);
+   };
++  const auto wait = [&](const FlatReason aReason) {
++    if (FlatWaitLasts(aReason)) {
++      flat(aReason);
++      return;
++    }
++    mFlatPlacement.mMeasured = false;
++    if (mFlatReason && *mFlatReason != aReason) {
++      // What was said before has ended.
++      SetFlatReason(Nothing(), canvas);
++    }
++  };
++  // One cause is said at a time, the first that holds in this order: no
++  // picture at all, for nothing else can be seen; the browser's own switch;
++  // the page's frames; the screen's size; its kind; and the waits last.
++  if (screen.SizeKnown() && mFlatDepthAnswer != FlatDepthAnswer::Fine) {
++    flat(mFlatDepthAnswer == FlatDepthAnswer::NoLibrary
++             ? FlatReason::NoPictureLibrary
++             : FlatReason::NoPictureAnswer);
++    return;
++  }
++  if (screen.SizeKnown() && mFlatDepthAsked && !mFlatDepth.mReady) {
++    // Asked and not answered yet: no picture, for a frame or two.
++    wait(FlatReason::NoPictureAnswer);
++    return;
++  }
+   if (!mInlineStereo && !StaticPrefs::dom_vr_flat_scene_plane()) {
+     // The older way (GetWindowViews) places by the screen's size alone: it
+     // reads no depth and asks for no kind of display.
+-    if (mFlatDepthMissing) {
+-      flat(FlatReason::NoLayer);
+-    } else if (!screen.SizeKnown()) {
++    if (!screen.SizeKnown()) {
+       flat(FlatReason::SizeUnknown);
+     } else {
+       SetFlatReason(Nothing(), canvas);
+@@ -914,8 +1011,8 @@ void XRSession::PlaceFlatViews() {
+       break;
+     case widget::StereoSceneEyes::Waited:
+       // The compositor will say the kind of display: flat until then, a frame
+-      // or two at the start.
+-      mFlatPlacement.mMeasured = false;
++      // or two at the start, and said when it lasts.
++      wait(FlatReason::KindWaited);
+       return;
+     case widget::StereoSceneEyes::KindNotSaid:
+       flat(FlatReason::KindUnknown);
+@@ -924,10 +1021,6 @@ void XRSession::PlaceFlatViews() {
+       flat(FlatReason::NoLayer);
+       return;
+   }
+-  if (mFlatDepthMissing) {
+-    flat(FlatReason::NoLayer);
+-    return;
+-  }
+   if (read) {
+     if (!mFlatPlacement.mSeenDepth) {
+       // The first frame with depth: the plane is placed at once.
+@@ -964,7 +1057,10 @@ void XRSession::PlaceFlatViews() {
+   if (!mFlatPlacement.mMeasured || !mFlatDepth.mReady ||
+       mFlatDepth.mViewingDistanceMm <= 0) {
+     // Nothing looked at yet, or the screen's distance not known yet: the
+-    // views stay flat.
++    // views stay flat, and that is said when it lasts.
++    if (!mFlatPlacement.mMeasured) {
++      wait(FlatReason::DepthWaited);
++    }
+     return;
+   }
+   SetFlatReason(Nothing(), canvas);
+@@ -1157,8 +1253,10 @@ XRSession::WindowViews XRSession::GetWindowViews() const {
+     AskFlatDepth(kind, screenWidthMm, screenHeightMm, strength, key);
+   }
+   if (!mFlatDepth.mReady) {
+-    // (After a move to another screen the last answer stands until the new
+-    // one comes, a frame or two later.)
++    // No views, so the page draws no picture (XRFrame::GetViewerPose), for a
++    // frame or two until the answer comes, or with the cause said
++    // (PlaceFlatViews). After a move to another screen the last answer stands
++    // until the new one comes.
+     views.mReady = false;
+     return views;
+   }
+--- a/dom/vr/XRSession.h
++++ b/dom/vr/XRSession.h
+@@ -257,8 +257,10 @@ class XRSession final : public DOMEventTargetHelper, public nsARefreshObserver {
+   };
+   mutable FlatDepth mFlatDepth;
+   mutable uint64_t mFlatDepthAsked = 0;
+-  // libstereo-policy did not answer for the display's depth.
+-  bool mFlatDepthMissing = false;
++  // What became of the question asked last (AskFlatDepth): waited for or
++  // answered, no stereo library that answers it, or no answer at all.
++  enum class FlatDepthAnswer : uint8_t { Fine, NoLibrary, NoAnswer };
++  mutable FlatDepthAnswer mFlatDepthAnswer = FlatDepthAnswer::Fine;
+   mutable double mFlatScenePlaneMm = 0;
+   // The last view angle value nobody offers that was told in the console.
+   mutable nsCString mFlatViewAngleTold;
+@@ -287,17 +289,31 @@ class XRSession final : public DOMEventTargetHelper, public nsARefreshObserver {
+   // sentence: the cause in force now (SetFlatReason tells the browser's bar when
+   // it begins and when it ends), the document that was told, and the causes
+   // already said in the browser console, once a session.
+-  enum class FlatReason : uint8_t {
++  enum class FlatReason : uint16_t {
+     NoDepthBuffer = 1,
+     Unreadable = 2,
+     Switch = 4,
+     SizeUnknown = 8,
+     KindUnknown = 16,
++    // A stereo library that does not know the kind of display.
+     NoLayer = 32,
++    // The page gets no views, so it draws no picture (GetWindowViews): no
++    // stereo library, or the main process did not answer.
++    NoPictureLibrary = 64,
++    NoPictureAnswer = 128,
++    // Waits, said once they last (kFlatWaitSeconds): the desktop has not said
++    // the kind of display, or nothing the page drew has shown a depth.
++    KindWaited = 256,
++    DepthWaited = 512,
+   };
+   Maybe<FlatReason> mFlatReason;
+   nsWeakPtr mFlatReasonDoc;
+-  uint8_t mFlatReasonsTold = 0;
++  uint16_t mFlatReasonsTold = 0;
++  // Since when the wait of now lasts, and the frame that saw it last.
++  FlatReason mFlatWait = FlatReason::KindWaited;
++  mozilla::TimeStamp mFlatWaitSince;
++  mozilla::TimeStamp mFlatWaitSeen;
++  bool FlatWaitLasts(FlatReason aWait);
+   // Said once a session in the browser console: the older placement
+   // (dom.vr.flat.scene-plane false); the "window" view angle on a screen that
+   // does not say its size.

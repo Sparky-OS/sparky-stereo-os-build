@@ -1,0 +1,26 @@
+Description: WebXR on a flat 3D screen: the first depth of a scene reaches the page with the present that read it
+ A session asked for the scene's depth once a frame, as the frame started, so
+ the first answer placed the views one or more frames later than it could. Until
+ a depth has come, the question goes out with each present as well.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.6
+---
+--- a/dom/canvas/ClientWebGLContext.cpp
++++ b/dom/canvas/ClientWebGLContext.cpp
+@@ -596,6 +596,14 @@ void ClientWebGLContext::Present(WebGLFramebufferJS* const xrFb,
+     // Whether the canvas still waits for the page's next picture after this
+     // present (the 3D Canvas menu says why it is flat while it does).
+     AskStereoScene();
++  } else if (!xrFb && mXRDepthNumerator != 0.0f &&
++             !(mSceneOfSession &&
++               mSceneState == webgl::StereoSceneState::Read)) {
++    // A session whose scene has shown no depth yet is flat until it does. The
++    // question the session asks as a frame starts is answered with what the
++    // host knew before that frame; asked with each present as well, the first
++    // depth places the next frame and not the one after it.
++    AskStereoScene();
+   }
+ }
+ 

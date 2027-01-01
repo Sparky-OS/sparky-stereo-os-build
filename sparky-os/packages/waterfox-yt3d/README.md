@@ -124,3 +124,13 @@ The published series is the recipe's 0001 to 0039 byte for byte, so the recipe a
 Measured in a session with a window (Stereo KWin in a container) on the published +stereo3d22: that one preference gives an adapter and a device on radv (AMD) and on NVIDIA 615 (its own EGL and Mesa's zink), and a fallback adapter on lavapipe; `gfx.webgpu.ignore-blocklist` changes nothing there, because Gecko's blocklist has no entry for these drivers.
 Only a headless browser needs it: without a window the graphics probe does not run, the WebGPU feature is blocklisted with `FEATURE_FAILURE_GLXTEST_FAILED` and `requestAdapter()` resolves `null`.
 `changelog23.top` is the entry.
+
+## Browser +stereo3d29
+
+`browser/0041` to `0090` are the engine's commits, one patch each (WebXR on the flat stereo display), `0091` and `0092` the strings of the session's bar in the nine languages, `0093` the engine commit and the version; `changelog24m1.top` to `changelog29.top` are the entries since the published +stereo3d23.
+How far apart the two eye cameras of a real 3D scene stand is libstereo-policy's own number, by the kind of display: a program asks `stereo_policy_scene_eye_distance()` and holds no value.
+`check-eye-distance.py LAYER PATCH...` reads the values from the layer's library or source and fails when an added, a context or a removed line of a patch, or its description, holds one, in millimetres, centimetres, metres or inches, halved, signed, hexadecimal or without the zero before the point, or says one kind of display's distance as a part or a multiple of another's; the build runs it first, on every patch and changelog entry of the series.
+A search for the number with its unit misses `constexpr double kName = N;`, and a net diff misses a number that one patch adds and a later one removes, so it looks at every line of every patch. `test-check-eye-distance.py LAYER` plants each form in each place, a line per value, and twelve look-alikes.
+It passes over the two files that own the values (`src/policy/stereo-policy-display.c` and `autotests/policytest.c` of the stereo layer); everything else a merge publishes goes through it: files, patches and commit messages.
+For a branch: `git log -p --format=%B BASE..TIP | python3 -I check-eye-distance.py LAYER -`.
+`Breaks: kwin-wayland (<< 4:6.7.4-3+stereo3d3~)`: a scene is placed by the kind of 3D screen, which Stereo KWin says from that version on. `apt install sparky-stereo-browser` alone then brings KWin along, and a machine without KWin keeps none.

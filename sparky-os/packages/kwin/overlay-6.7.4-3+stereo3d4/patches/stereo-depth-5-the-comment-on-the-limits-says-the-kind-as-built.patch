@@ -1,0 +1,23 @@
+Description: scene: The comment on the depth limits says how the kind of display is decided
+ Comment only: stereodepth.h still named VirtualStereo, which displayKind()
+ no longer reads.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: other, Sparky-OS
+Forwarded: not-needed
+Last-Update: 2026-12-26
+
+diff --git a/src/scene/stereodepth.h b/src/scene/stereodepth.h
+index d4b3930..68558c2 100644
+--- a/src/scene/stereodepth.h
++++ b/src/scene/stereodepth.h
+@@ -150,8 +150,8 @@ public:
+ 
+     /**
+      * The factor that turns the person's limits (SunkLimit and PoppedLimit, pixels of a view 1920 wide) into the limits that
+-     * suit @a output: libstereo-policy's stereo_policy_display_depth() reads the output's kind (a framed screen, an
+-     * anaglyph output, a headset: VirtualStereo) and physical size, and returns the depth of that display against the
++     * suit @a output: libstereo-policy's stereo_policy_display_depth() reads the output's kind (displayKind() below: a
++     * framed screen, an anaglyph output or a worn one) and physical size, and returns the depth of that display against the
+      * reference monitor's. The browser asks the same function for its WebXR flat modes, so a page and the desktop agree
+      * on the same screen. The person's choice stays on top: the limits are theirs, the factor builds on the display.
+      * 1 when the output reports no physical size or is not an output of KWin's.

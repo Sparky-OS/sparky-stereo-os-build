@@ -1,0 +1,133 @@
+Description: Stereo browser: keys aimed at the flat session's bar are the bar's, not the page's or the viewer's
+ The session's bar (the view selector and Exit) is anonymous content in the
+ page's document, so a key pressed while it had the focus went on to the
+ page and to the immersive session, which stepped the viewer on the arrows:
+ Down in the selector narrowed the view and also moved the viewer 0.1 m
+ back. The bar's actor now stops keydown, keypress and keyup whose target is
+ in the bar at the tab's chrome event handler, in the capture phase, before
+ the page's own listeners and the session's (the way the screenshots
+ overlay keeps its events from the page); the select still takes them in
+ the system group. Escape there still ends the session. The session also
+ ignores a key whose original target is chrome-only content, for the case
+ the actor could not listen.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.5
+---
+--- a/browser/actors/StereoXRChild.sys.mjs
++++ b/browser/actors/StereoXRChild.sys.mjs
+@@ -29,8 +29,17 @@
+ // the session shows it at its next frame without ending. A choice that could
+ // not be kept puts the selector back on the view in use and says why in the
+ // browser console.
++//
++// Keys pressed while the focus is in the bar (Tab to the selector, the arrows
++// that change it, Enter on Exit) are the bar's: the bar is anonymous content
++// in the page's document, so its key events would otherwise go on to the
++// page and to the session, which moves the viewer on the arrows. They are
++// stopped before the page's own listeners, at the tab's chrome event handler
++// (the way the screenshots overlay keeps its events from the page); the
++// select still takes them, in the system group. Escape there still leaves 3D.
+ 
+ const HINT_SECONDS = 9;
++const BAR_KEYS = ["keydown", "keypress", "keyup"];
+ // The selector's entries, in its order, with their texts' ids.
+ const VIEWS = [
+   ["90", "stereo-xr-view-90"],
+@@ -48,9 +57,12 @@ export class StereoXRChild extends JSWindowActorChild {
+   #bar = null;
+   #unfitted = false;
+   #inlineWarnings = 0;
++  #keysOn = null;
+ 
+   handleEvent(event) {
+-    if (event.type == "MozStereoXRInlineUnfitted") {
++    if (BAR_KEYS.includes(event.type)) {
++      this.#barKey(event);
++    } else if (event.type == "MozStereoXRInlineUnfitted") {
+       this.#inlineWarnings++;
+       if (!this.#bar) {
+         this.#show(true);
+@@ -130,6 +142,41 @@ export class StereoXRChild extends JSWindowActorChild {
+     this.#hide();
+   }
+ 
++  // A key whose target is in the bar is not the page's and moves nothing.
++  #barKey(event) {
++    const target = event.originalTarget;
++    const bar = this.#bar;
++    if (!event.isTrusted || !bar || bar.dataset.inline || !target ||
++        !bar.contains(target)) {
++      return;
++    }
++    event.stopImmediatePropagation();
++    if (event.type == "keydown" && event.key == "Escape") {
++      try {
++        this.contentWindow.navigator.xr.exitFlatSession();
++      } catch (e) {
++        console.error("StereoXR: Escape in the bar could not end the session", e);
++      }
++    }
++  }
++
++  #listenKeys() {
++    let handler = null;
++    try {
++      handler = this.docShell.chromeEventHandler;
++    } catch (e) {
++      // no docShell
++    }
++    if (!handler) {
++      console.error("StereoXR: the bar cannot keep its keys from the page");
++      return;
++    }
++    for (const type of BAR_KEYS) {
++      handler.addEventListener(type, this, true);
++    }
++    this.#keysOn = handler;
++  }
++
+   // The sentence in the bar, beside the mode and the Exit control.
+   #tellUnfitted() {
+     const bar = this.#bar;
+@@ -250,6 +297,7 @@ export class StereoXRChild extends JSWindowActorChild {
+     view.append(viewLabel, select);
+     bar.append(label, view, button);
+     this.#bar = bar;
++    this.#listenKeys();
+     const hintBox = doc.createElement("div");
+     hintBox.id = "stereo-xr-hint";
+     hintBox.className = "stereo-xr";
+@@ -289,6 +337,12 @@ export class StereoXRChild extends JSWindowActorChild {
+       }
+       this.#content = null;
+     }
++    if (this.#keysOn) {
++      for (const type of BAR_KEYS) {
++        this.#keysOn.removeEventListener(type, this, true);
++      }
++      this.#keysOn = null;
++    }
+     this.#bar = null;
+     this.#popovers = [];
+   }
+--- a/dom/vr/XRSession.cpp
++++ b/dom/vr/XRSession.cpp
+@@ -1015,6 +1015,16 @@ void XRSession::HandleFlatInput(Event& aEvent) {
+       ExitPresentInternal();
+       return;
+     }
++    // A key pressed while the focus is in the browser's own bar over the
++    // session (its view selector, Exit) is the bar's and moves nothing. The
++    // bar is native anonymous content in the page's document; its actor also
++    // keeps these keys from the page (StereoXRChild), so this is reached only
++    // if that actor could not listen.
++    nsIContent* target = nsIContent::FromEventTargetOrNull(
++        aEvent.WidgetEventPtr()->mOriginalTarget);
++    if (target && target->ChromeOnlyAccessForEvents()) {
++      return;
++    }
+     double forward = 0.0, right = 0.0;
+     if (FlatKeyStep(name, &forward, &right)) {
+       move(forward, right);

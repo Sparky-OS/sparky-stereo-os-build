@@ -1,0 +1,70 @@
+Description: WebXR: the viewing distance is taken up with the screen it was asked for
+ An answer could come for the screen a window had just left again: one frame
+ then had one screen's size and kind with the other's distance.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.6
+---
+--- a/dom/vr/XRSession.cpp
++++ b/dom/vr/XRSession.cpp
+@@ -635,6 +635,7 @@ void XRSession::AskFlatDepth(int32_t aKind, int32_t aWidthMm, int32_t aHeightMm,
+   if (!child) {
+     mFlatDepthAnswer = FlatDepthAnswer::NoAnswer;
+     mFlatDepth.mReady = false;
++    mFlatDepthCame.mReady = false;
+     return;
+   }
+   child->SendGetStereoDisplayDepth(aKind, aWidthMm, aHeightMm,
+@@ -657,13 +658,14 @@ void XRSession::AskFlatDepth(int32_t aKind, int32_t aWidthMm, int32_t aHeightMm,
+               // the session's next frame (PlaceFlatViews).
+               self->mFlatDepthAnswer = FlatDepthAnswer::NoLibrary;
+               self->mFlatDepth.mReady = false;
++              self->mFlatDepthCame.mReady = false;
+               return;
+             }
+-            self->mFlatDepth.mReady = true;
+-            self->mFlatDepth.mKey = aKey;
+-            self->mFlatDepth.mSunkPx = sunk;
+-            self->mFlatDepth.mPoppedPx = popped;
+-            self->mFlatDepth.mViewingDistanceMm = distance;
++            self->mFlatDepthCame.mReady = true;
++            self->mFlatDepthCame.mKey = aKey;
++            self->mFlatDepthCame.mSunkPx = sunk;
++            self->mFlatDepthCame.mPoppedPx = popped;
++            self->mFlatDepthCame.mViewingDistanceMm = distance;
+           },
+           [self = RefPtr{const_cast<XRSession*>(this)},
+            aKey](mozilla::ipc::ResponseRejectReason) {
+@@ -672,6 +674,7 @@ void XRSession::AskFlatDepth(int32_t aKind, int32_t aWidthMm, int32_t aHeightMm,
+             if (self->mFlatDepthAsked == aKey) {
+               self->mFlatDepthAnswer = FlatDepthAnswer::NoAnswer;
+               self->mFlatDepth.mReady = false;
++              self->mFlatDepthCame.mReady = false;
+             }
+           });
+ }
+@@ -962,6 +965,9 @@ const XRSession::FlatScreen& XRSession::TakeFlatScreen() const {
+     if (key != mFlatDepthAsked) {
+       AskFlatDepth(kind, told.mWidthMm, told.mHeightMm, strength, key);
+     }
++    if (mFlatDepthCame.mReady && mFlatDepthCame.mKey == key) {
++      mFlatDepth = mFlatDepthCame;
++    }
+     if (mFlatScreenTaken && mFlatDepth.mReady && mFlatDepth.mKey != key) {
+       // The answer in hand is the screen before's, and so is all the rest.
+       return *mFlatScreenTaken;
+--- a/dom/vr/XRSession.h
++++ b/dom/vr/XRSession.h
+@@ -255,7 +255,11 @@ class XRSession final : public DOMEventTargetHelper, public nsARefreshObserver {
+     double mPoppedPx = 0;
+     int32_t mViewingDistanceMm = 0;
+   };
++  // The depth of the screen the views are for (mFlatScreenTaken), and the last
++  // answer that came. The answer is taken up with its own screen only
++  // (TakeFlatScreen): by then the window may be back on the screen before.
+   mutable FlatDepth mFlatDepth;
++  mutable FlatDepth mFlatDepthCame;
+   mutable uint64_t mFlatDepthAsked = 0;
+   // What became of the question asked last (AskFlatDepth): waited for or
+   // answered, no stereo library that answers it, or no answer at all.

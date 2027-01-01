@@ -1,0 +1,241 @@
+Description: WebXR: a gamepad moves the viewer on the flat display, inline and immersive
+ On the flat stereo display the viewer had the mouse, the keys and the
+ wheel, and no gamepad. Now a gamepad in the Gamepad specification's
+ standard layout moves it too: the left stick along the ground, the right
+ stick turns it, each past a dead zone of 0.2 of its travel, by the time
+ since the last frame, so the speed is the same at any frame rate and
+ through a frame that comes late: 2 m/s, and 1.5 rad/s (1 rad/s up and
+ down), at full travel. A pause of more than a second (a page that was
+ hidden, a dialog) starts the clock again instead of moving the viewer all
+ at once.
+ It moves an immersive session on the flat display, and an inline-stereo
+ session that takes input while it is active.
+ .
+ A page that reads gamepads itself (navigator.getGamepads(), a gamepad
+ event listener) has them alone. To tell the two apart, the window keeps
+ its gamepads up to date for a WebXR session without counting as the page
+ reading them (AddXRGamepadReader), and it shows a session only the
+ gamepads it would show the page: those moved past Gecko's first-intent
+ threshold.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.5
+---
+--- a/dom/base/nsGlobalWindowInner.cpp
++++ b/dom/base/nsGlobalWindowInner.cpp
+@@ -1248,6 +1248,7 @@ void nsGlobalWindowInner::FreeInnerObjects() {
+ 
+   DisableGamepadUpdates();
+   mHasGamepad = false;
++  mXRGamepadReaders = 0;
+   mGamepads.Clear();
+   DisableVRUpdates();
+   mHasXRSession = false;
+@@ -4522,7 +4523,7 @@ void nsGlobalWindowInner::MaybeUpdateTouchState() {
+ }
+ 
+ void nsGlobalWindowInner::EnableGamepadUpdates() {
+-  if (mHasGamepad) {
++  if (mHasGamepad || mXRGamepadReaders) {
+     RefPtr<GamepadManager> gamepadManager(GamepadManager::GetService());
+     if (gamepadManager) {
+       gamepadManager->AddListener(this);
+@@ -4531,7 +4532,25 @@ void nsGlobalWindowInner::EnableGamepadUpdates() {
+ }
+ 
+ void nsGlobalWindowInner::DisableGamepadUpdates() {
+-  if (mHasGamepad) {
++  if (mHasGamepad || mXRGamepadReaders) {
++    RefPtr<GamepadManager> gamepadManager(GamepadManager::GetService());
++    if (gamepadManager) {
++      gamepadManager->RemoveListener(this);
++    }
++  }
++}
++
++void nsGlobalWindowInner::AddXRGamepadReader() {
++  if (mXRGamepadReaders++ == 0) {
++    EnableGamepadUpdates();
++  }
++}
++
++void nsGlobalWindowInner::RemoveXRGamepadReader() {
++  if (mXRGamepadReaders == 0) {
++    return;
++  }
++  if (--mXRGamepadReaders == 0 && !mHasGamepad) {
+     RefPtr<GamepadManager> gamepadManager(GamepadManager::GetService());
+     if (gamepadManager) {
+       gamepadManager->RemoveListener(this);
+--- a/dom/base/nsGlobalWindowInner.h
++++ b/dom/base/nsGlobalWindowInner.h
+@@ -529,6 +529,15 @@ class nsGlobalWindowInner final : public mozilla::dom::EventTarget,
+   // Enable/disable updates for gamepad input.
+   void EnableGamepadUpdates();
+   void DisableGamepadUpdates();
++  // Whether the page itself reads gamepads (navigator.getGamepads(), a
++  // gamepad event listener): then a gamepad is the page's alone.
++  bool PageReadsGamepads() const { return mHasGamepad; }
++  // A WebXR session on the flat stereo display moves its viewer with a
++  // gamepad the page does not read (dom/vr/XRSession.cpp): the window keeps
++  // its gamepads up to date, with the same exposure rules, without counting
++  // as the page reading them.
++  void AddXRGamepadReader();
++  void RemoveXRGamepadReader();
+ 
+   // Inner windows only.
+   // Enable/disable updates for VR
+@@ -1352,6 +1361,8 @@ class nsGlobalWindowInner final : public mozilla::dom::EventTarget,
+ 
+   // Indicates whether this window wants gamepad input events
+   bool mHasGamepad : 1;
++  // How many WebXR sessions read this window's gamepads (AddXRGamepadReader).
++  uint32_t mXRGamepadReaders = 0;
+ 
+   // Indicates whether this window has content that has an XR session
+   // An XR session results in enumeration and activation of XR devices.
+--- a/dom/vr/XRSession.cpp
++++ b/dom/vr/XRSession.cpp
+@@ -37,6 +37,7 @@
+ #include "mozilla/StaticPrefs_dom.h"
+ #include "mozilla/dom/Element.h"
+ #include "mozilla/dom/ElementBinding.h"
++#include "mozilla/dom/Gamepad.h"
+ #include "mozilla/dom/HTMLCanvasElement.h"
+ #include "mozilla/dom/KeyboardEvent.h"
+ #include "mozilla/dom/MouseEvent.h"
+@@ -448,6 +449,10 @@ void XRSession::StartFlatPresentation(HTMLCanvasElement* aCanvas) {
+     for (const auto& type : kFlatInputEvents) {
+       win->AddEventListener(type, mFlatInput, true);
+     }
++    if (!mFlatGamepadReader) {
++      win->AddXRGamepadReader();
++      mFlatGamepadReader = true;
++    }
+   }
+ }
+ 
+@@ -465,6 +470,12 @@ void XRSession::StopFlatPresentation() {
+   if (mFlatCanvas) {
+     NotifyFlatSession(false);
+   }
++  if (mFlatGamepadReader && !mInlineFlatInput) {
++    if (nsGlobalWindowInner* win = GetOwnerWindow()) {
++      win->RemoveXRGamepadReader();
++    }
++    mFlatGamepadReader = false;
++  }
+   if (mFlatInput) {
+     if (nsGlobalWindowInner* win = GetOwnerWindow()) {
+       for (const auto& type : kFlatInputEvents) {
+@@ -922,6 +933,10 @@ void XRSession::StartInlineFlatInput() {
+     elm->AddEventListenerByType(mInlineFlatInput, type,
+                                 TrustedEventsAtSystemGroupBubble());
+   }
++  if (!mFlatGamepadReader) {
++    win->AddXRGamepadReader();
++    mFlatGamepadReader = true;
++  }
+   // The session the person just started takes the keys.
+   mInlineFlatActive = true;
+ }
+@@ -937,6 +952,10 @@ void XRSession::StopInlineFlatInput() {
+                                        TrustedEventsAtSystemGroupBubble());
+       }
+     }
++    if (mFlatGamepadReader) {
++      win->RemoveXRGamepadReader();
++      mFlatGamepadReader = false;
++    }
+   }
+   static_cast<InlineFlatInputListener*>(mInlineFlatInput.get())->Disconnect();
+   mInlineFlatInput = nullptr;
+@@ -1044,6 +1063,63 @@ void XRSession::HandleInlineFlatInput(Event& aEvent) {
+   }
+ }
+ 
++// The gamepad (the Gamepad specification's standard layout, a gamepad the
++// window already shows: one moved past Gecko's first-intent threshold): the
++// left stick moves the viewer along the ground, the right stick turns it,
++// each past a dead zone of 0.2 of its travel, by the time since the last
++// frame, so the speed is the same at any frame rate: 2 m/s and 1.5 rad/s
++// (1 rad/s up and down) at full travel. A page that reads gamepads itself
++// has them alone.
++void XRSession::StepFlatGamepad() {
++  // Steps follow the clock, not the frames: a frame that comes late takes
++  // the whole time since the last one. A pause of more than a second (a page
++  // that was hidden, a dialog) starts the clock again instead of moving the
++  // viewer all at once.
++  const TimeStamp now = TimeStamp::Now();
++  const double gap =
++      mFlatGamepadStep.IsNull() ? 0.0 : (now - mFlatGamepadStep).ToSeconds();
++  const double seconds = gap <= 1.0 ? gap : 0.0;
++  mFlatGamepadStep = now;
++  const bool takes = IsImmersive() ? bool(mFlatCanvas)
++                                   : mInlineFlatInput && mInlineFlatActive;
++  nsGlobalWindowInner* win = GetOwnerWindow();
++  if (!takes || !mFlatGamepadReader || !win || win->PageReadsGamepads() ||
++      !(seconds > 0.0)) {
++    return;
++  }
++  constexpr double kDeadZone = 0.2;
++  const auto stick = [](double aX, double aY, double* aOutX, double* aOutY) {
++    const double length = std::hypot(aX, aY);
++    if (length <= kDeadZone) {
++      *aOutX = *aOutY = 0.0;
++      return;
++    }
++    const double scale = std::min(1.0, (length - kDeadZone) /
++                                           (1.0 - kDeadZone)) /
++                         length;
++    *aOutX = aX * scale;
++    *aOutY = aY * scale;
++  };
++  nsTArray<RefPtr<Gamepad>> pads;
++  win->GetGamepads(pads);
++  for (const RefPtr<Gamepad>& pad : pads) {
++    if (!pad || !pad->Connected() ||
++        pad->Mapping() != GamepadMappingType::Standard) {
++      continue;
++    }
++    nsTArray<double> axes;
++    pad->GetAxes(axes);
++    if (axes.Length() < 4) {
++      continue;
++    }
++    double moveX, moveY, turnX, turnY;
++    stick(axes[0], axes[1], &moveX, &moveY);
++    stick(axes[2], axes[3], &turnX, &turnY);
++    MoveFlatViewer(-moveY * 2.0 * seconds, moveX * 2.0 * seconds);
++    TurnFlatViewer(-turnX * 1.5 * seconds, -turnY * 1.0 * seconds);
++  }
++}
++
+ void XRSession::WillRefresh(mozilla::TimeStamp aTime) {
+   // Inline sessions are driven by nsRefreshDriver directly,
+   // unlike immersive sessions, which are driven VRDisplayClient.
+@@ -1115,6 +1191,8 @@ void XRSession::StartFrame() {
+     }
+   }
+ 
++  StepFlatGamepad();
++
+   // Determine timestamp for the callbacks
+   TimeStamp nowTime = TimeStamp::Now();
+   mozilla::TimeDuration duration = nowTime - mStartTimeStamp;
+--- a/dom/vr/XRSession.h
++++ b/dom/vr/XRSession.h
+@@ -161,6 +161,12 @@ class XRSession final : public DOMEventTargetHelper, public nsARefreshObserver {
+   // in metres and radians.
+   void MoveFlatViewer(double aForward, double aRight);
+   void TurnFlatViewer(double aYaw, double aPitch);
++  // Once a frame: a gamepad the page does not read moves the viewer of an
++  // immersive session on the flat display, and of an active inline session
++  // that takes input, by the time since the last frame.
++  void StepFlatGamepad();
++  bool mFlatGamepadReader = false;
++  mozilla::TimeStamp mFlatGamepadStep;
+   RefPtr<XRFrame> PooledFrame();
+   RefPtr<XRSystem> mXRSystem;
+   bool mShutdown;

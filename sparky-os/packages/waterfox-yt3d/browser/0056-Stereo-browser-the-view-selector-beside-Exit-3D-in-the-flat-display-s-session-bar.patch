@@ -1,0 +1,326 @@
+Description: Stereo browser: the view selector beside "Exit 3D" in the flat display's session bar
+ The person chooses the immersive view on the flat stereo display in the
+ session's own bar, beside "Exit 3D": one native selector, labelled "View",
+ with "Whole scene (90°)" (the default), "Zoomed in (64°)", "Zoomed in
+ more (45°)" and "Screen as a window". The choice is the person's for every
+ page, kept across restarts in the one preference dom.vr.flat.view-angle,
+ and the session shows it at its next frame without ending.
+ .
+ The bar is drawn by the StereoXR actor in the page's process, which cannot
+ write preferences, and the actor has no parent side. The selector calls
+ the chrome-only XRSystem.setFlatViewAngle(), which sends the value over
+ the VR manager's own channel (PVRManager.SetFlatViewAngle) to the
+ browser's main process; VRManagerParent writes the preference there on
+ the main thread and answers whether it was kept. Only the four views the
+ selector offers are accepted at either end. With a GPU process the VR
+ manager lives there and cannot write it (not the default on Linux): the
+ selector goes back to the view in use and the browser console says why.
+ XRSystem.flatViewAngle gives the selector the view in use (90 for a value
+ nobody offers, as the session shows it).
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.5
+---
+--- a/browser/actors/StereoXRChild.sys.mjs
++++ b/browser/actors/StereoXRChild.sys.mjs
+@@ -4,8 +4,9 @@
+ 
+ // Sparky Stereo OS: what the person sees while an immersive WebXR session
+ // shows the flat stereo display: a hint on entry (Esc leaves, how the mouse and
+-// keyboard move the view), the mode the person chose, and a visible Exit
+-// control, always on the screen, in the person's language. When the session
++// keyboard move the view), the mode the person chose, the view selector, and a
++// visible Exit control, always on the screen, in the person's language. When
++// the session
+ // cannot be fitted to the person's depth limits (its frames have no depth, so
+ // both eyes get the same view; XRSession sends MozStereoXRUnfitted), the bar
+ // says so for as long as the session lasts.
+@@ -18,8 +19,25 @@
+ // the browser's own code can call. Escape needs no overlay: XRSession ends the
+ // session on it, with or without full screen (WebXR Device API, "shut down the
+ // session").
++//
++// The view selector beside Exit is the person's view angle for every page's
++// immersive session on the flat display: the whole scene at 90 degrees
++// vertical (the default), zoomed in at 64 or 45, or the screen as a window
++// seen from the viewing distance. The choice is kept in one preference,
++// dom.vr.flat.view-angle, written through XRSystem.setFlatViewAngle() (this
++// process cannot write preferences; the browser's main process keeps it), and
++// the session shows it at its next frame without ending. A choice that could
++// not be kept puts the selector back on the view in use and says why in the
++// browser console.
+ 
+ const HINT_SECONDS = 9;
++// The selector's entries, in its order, with their texts' ids.
++const VIEWS = [
++  ["90", "stereo-xr-view-90"],
++  ["64", "stereo-xr-view-64"],
++  ["45", "stereo-xr-view-45"],
++  ["window", "stereo-xr-view-window"],
++];
+ 
+ export class StereoXRChild extends JSWindowActorChild {
+   #content = null;
+@@ -138,11 +156,14 @@ export class StereoXRChild extends JSWindowActorChild {
+       return;
+     }
+     const l10n = new Localization(["browser/browserContext.ftl"], true);
+-    const [exit, hint, modeName] = l10n.formatValuesSync([
+-      "stereo-xr-exit",
+-      "stereo-xr-hint-flat",
+-      "stereo-xr-mode-tv",
+-    ]);
++    const [exit, hint, modeName, viewLabel, ...viewNames] =
++      l10n.formatValuesSync([
++        "stereo-xr-exit",
++        "stereo-xr-hint-flat",
++        "stereo-xr-mode-tv",
++        "stereo-xr-view-label",
++        ...VIEWS.map(([, id]) => id),
++      ]);
+ 
+     const content = doc.insertAnonymousContent();
+     this.#content = content;
+@@ -164,6 +185,10 @@ export class StereoXRChild extends JSWindowActorChild {
+                border-radius: 6px; padding: 6px 14px; cursor: pointer; }
+       button:hover { background: #d0382e; }
+       button:focus-visible { outline: 3px solid #fff; }
++      #stereo-xr-view { display: flex; align-items: center; gap: 8px; }
++      select { font: inherit; color: #fff; background: #333; border: 1px solid #aaa;
++               border-radius: 6px; padding: 4px 8px; }
++      select:focus-visible { outline: 3px solid #fff; }
+     `;
+     const bar = doc.createElement("div");
+     bar.id = "stereo-xr-bar";
+@@ -192,7 +217,38 @@ export class StereoXRChild extends JSWindowActorChild {
+         console.error("StereoXR: the Exit control could not end the session", e);
+       }
+     });
+-    bar.append(label, button);
++    const view = doc.createElement("label");
++    view.id = "stereo-xr-view";
++    const select = doc.createElement("select");
++    select.id = "stereo-xr-view-angle";
++    for (const [i, [value]] of VIEWS.entries()) {
++      const option = doc.createElement("option");
++      option.value = value;
++      option.textContent = viewNames[i];
++      select.append(option);
++    }
++    const shown = () => {
++      try {
++        return win.navigator.xr.flatViewAngle;
++      } catch (e) {
++        return "90";
++      }
++    };
++    select.value = shown();
++    select.addEventListener("change", () => {
++      let kept;
++      try {
++        kept = win.navigator.xr.setFlatViewAngle(select.value);
++      } catch (e) {
++        kept = Promise.reject(e);
++      }
++      kept.catch(e => {
++        select.value = shown();
++        console.error("StereoXR: the view could not be kept", e);
++      });
++    });
++    view.append(viewLabel, select);
++    bar.append(label, view, button);
+     this.#bar = bar;
+     const hintBox = doc.createElement("div");
+     hintBox.id = "stereo-xr-hint";
+--- a/dom/vr/XRSystem.cpp
++++ b/dom/vr/XRSystem.cpp
+@@ -7,6 +7,7 @@
+ #include "VRDisplayClient.h"
+ #include "VRManagerChild.h"
+ #include "gfxVR.h"
++#include "mozilla/Preferences.h"
+ #include "mozilla/StaticPrefs_dom.h"
+ #include "mozilla/gfx/gfxVars.h"
+ #include "mozilla/dom/BindingCallContext.h"
+@@ -95,6 +96,75 @@ void XRSystem::ExitFlatSession() {
+   }
+ }
+ 
++// The four views the selector offers (XRSession::FlatImmersiveFocalMm reads
++// the same preference at each frame).
++static bool IsFlatViewAngle(const nsACString& aValue) {
++  return aValue.EqualsLiteral("90") || aValue.EqualsLiteral("64") ||
++         aValue.EqualsLiteral("45") || aValue.EqualsLiteral("window");
++}
++
++void XRSystem::GetFlatViewAngle(nsACString& aValue) const {
++  {
++    const auto pref = StaticPrefs::dom_vr_flat_view_angle();
++    aValue = *pref;
++  }
++  if (!IsFlatViewAngle(aValue)) {
++    // What the session shows for a value nobody offers.
++    aValue.AssignLiteral("90");
++  }
++}
++
++already_AddRefed<Promise> XRSystem::SetFlatViewAngle(const nsACString& aValue,
++                                                     ErrorResult& aRv) {
++  nsCOMPtr<nsIGlobalObject> global = GetParentObject();
++  NS_ENSURE_TRUE(global, nullptr);
++  RefPtr<Promise> promise = Promise::Create(global, aRv);
++  if (aRv.Failed()) {
++    return nullptr;
++  }
++  if (!IsFlatViewAngle(aValue)) {
++    promise->MaybeRejectWithTypeError("Not a view the selector offers.");
++    return promise.forget();
++  }
++  if (XRE_IsParentProcess()) {
++    if (NS_SUCCEEDED(Preferences::SetCString("dom.vr.flat.view-angle",
++                                             aValue))) {
++      promise->MaybeResolveWithUndefined();
++    } else {
++      promise->MaybeRejectWithNotAllowedError(
++          "The view angle could not be kept.");
++    }
++    return promise.forget();
++  }
++  // A content process cannot write a preference: the parent process keeps
++  // it (VRManagerParent::RecvSetFlatViewAngle), and every process sees the
++  // new value at its next frame.
++  if (!VRManagerChild::IsCreated()) {
++    promise->MaybeRejectWithNotAllowedError(
++        "The view angle could not be kept: no VR manager.");
++    return promise.forget();
++  }
++  VRManagerChild::Get()
++      ->SendSetFlatViewAngle(nsCString(aValue))
++      ->Then(
++          GetMainThreadSerialEventTarget(), __func__,
++          [promise](bool aKept) {
++            if (aKept) {
++              promise->MaybeResolveWithUndefined();
++            } else {
++              promise->MaybeRejectWithNotAllowedError(
++                  "The view angle could not be kept: the VR manager does "
++                  "not run in the browser's main process.");
++            }
++          },
++          [promise](mozilla::ipc::ResponseRejectReason) {
++            promise->MaybeRejectWithNotAllowedError(
++                "The view angle could not be kept: the VR manager did not "
++                "answer.");
++          });
++  return promise.forget();
++}
++
+ void XRSystem::SessionEnded(XRSession* aSession) {
+   if (mActiveImmersiveSession == aSession) {
+     mActiveImmersiveSession = nullptr;
+--- a/dom/vr/XRSystem.h
++++ b/dom/vr/XRSystem.h
+@@ -124,6 +124,11 @@ class XRSystem final : public DOMEventTargetHelper,
+   // The browser's Exit control on the flat stereo display (WebXR 4.1
+   // "shut down the session"): ends the active immersive session.
+   void ExitFlatSession();
++  // The view selector of the browser's bar on the flat stereo display: the
++  // view angle in use, and the person's choice kept in the parent process.
++  void GetFlatViewAngle(nsACString& aValue) const;
++  already_AddRefed<Promise> SetFlatViewAngle(const nsACString& aValue,
++                                             ErrorResult& aRv);
+ 
+   // WebIDL Boilerplate
+   static already_AddRefed<XRSystem> Create(nsPIDOMWindowInner* aWindow);
+--- a/dom/webidl/WebXR.webidl
++++ b/dom/webidl/WebXR.webidl
+@@ -20,6 +20,15 @@ interface XRSystem : EventTarget {
+   [ChromeOnly]
+   undefined exitFlatSession();
+ 
++  // Sparky Stereo OS: the view selector of the browser's own bar reads and
++  // keeps the person's view angle for the immersive session on the flat
++  // stereo display (dom.vr.flat.view-angle: "90", "64", "45" or "window").
++  // Pages do not see either.
++  [ChromeOnly]
++  readonly attribute UTF8String flatViewAngle;
++  [ChromeOnly, NewObject]
++  Promise<undefined> setFlatViewAngle(UTF8String value);
++
+   // Events
+   attribute EventHandler ondevicechange;
+ };
+--- a/gfx/vr/ipc/PVRManager.ipdl
++++ b/gfx/vr/ipc/PVRManager.ipdl
+@@ -61,6 +61,12 @@ parent:
+   async StopActivity();
+ 
+   async RunPuppet(uint64_t[] buffer);
++
++  // Sparky Stereo OS: the person's view angle for the immersive session on
++  // the flat stereo display, chosen in the browser's own bar
++  // (XRSystem.setFlatViewAngle); kept in the parent process's preference
++  // dom.vr.flat.view-angle. Answers whether it was kept.
++  async SetFlatViewAngle(nsCString value) returns (bool kept);
+   async ResetPuppet();
+ 
+ child:
+--- a/gfx/vr/ipc/VRManagerParent.cpp
++++ b/gfx/vr/ipc/VRManagerParent.cpp
+@@ -8,7 +8,9 @@
+ #include "mozilla/gfx/PVRManagerParent.h"
+ #include "mozilla/ipc/Endpoint.h"
+ #include "mozilla/ipc/ProtocolTypes.h"
++#include "mozilla/Preferences.h"
+ #include "mozilla/StaticPrefs_dom.h"
++#include "nsThreadUtils.h"
+ #include "mozilla/ipc/ProtocolUtils.h"  // for IToplevelProtocol
+ #include "mozilla/TimeStamp.h"          // for TimeStamp
+ #include "VRManager.h"
+@@ -226,6 +228,34 @@ mozilla::ipc::IPCResult VRManagerParent::RecvRunPuppet(
+   return IPC_OK();
+ }
+ 
++// The person's view angle for the flat stereo display, chosen in the
++// browser's own bar (XRSystem::SetFlatViewAngle). Only the four views the
++// selector offers are kept. The preference belongs to the parent process and
++// is written on its main thread; with a GPU process this actor lives there
++// and cannot write it, so the choice is not kept and the bar is told.
++mozilla::ipc::IPCResult VRManagerParent::RecvSetFlatViewAngle(
++    const nsCString& aValue, SetFlatViewAngleResolver&& aResolve) {
++  if (!aValue.EqualsLiteral("90") && !aValue.EqualsLiteral("64") &&
++      !aValue.EqualsLiteral("45") && !aValue.EqualsLiteral("window")) {
++    return IPC_FAIL(this, "not a view the selector offers");
++  }
++  if (!XRE_IsParentProcess()) {
++    aResolve(false);
++    return IPC_OK();
++  }
++  nsCOMPtr<nsISerialEventTarget> here = GetCurrentSerialEventTarget();
++  NS_DispatchToMainThread(NS_NewRunnableFunction(
++      "VRManagerParent::RecvSetFlatViewAngle",
++      [value = aValue, here, resolve = std::move(aResolve)]() {
++        const bool kept = NS_SUCCEEDED(
++            Preferences::SetCString("dom.vr.flat.view-angle", value));
++        here->Dispatch(NS_NewRunnableFunction(
++            "VRManagerParent::RecvSetFlatViewAngle answer",
++            [resolve, kept]() { resolve(kept); }));
++      }));
++  return IPC_OK();
++}
++
+ mozilla::ipc::IPCResult VRManagerParent::RecvResetPuppet() {
+ #if defined(MOZ_WIDGET_ANDROID)
+   // Not yet implemented for Android / GeckoView
+--- a/gfx/vr/ipc/VRManagerParent.h
++++ b/gfx/vr/ipc/VRManagerParent.h
+@@ -75,6 +75,8 @@ class VRManagerParent final : public PVRManagerParent {
+ 
+   mozilla::ipc::IPCResult RecvRunPuppet(const nsTArray<uint64_t>& aBuffer);
+   mozilla::ipc::IPCResult RecvResetPuppet();
++  mozilla::ipc::IPCResult RecvSetFlatViewAngle(
++      const nsCString& aValue, SetFlatViewAngleResolver&& aResolve);
+ 
+  private:
+   void RegisterWithManager();

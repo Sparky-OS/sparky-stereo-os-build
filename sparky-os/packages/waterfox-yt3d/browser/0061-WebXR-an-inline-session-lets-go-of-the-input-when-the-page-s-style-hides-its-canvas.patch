@@ -1,0 +1,68 @@
+Description: WebXR: an inline session lets go of the input when the page's style hides its canvas
+ The inline session kept the keys and the wheel while its canvas was in the
+ document but not shown: display: none on it or an ancestor, visibility:
+ hidden or collapse, or placed or scrolled wholly outside the viewport, so
+ the arrows stayed prevented on a page whose 3D view nobody could see. The
+ input is now taken only while the canvas has a box, is visible and some of
+ it lies inside the viewport, from the last layout (a canvas not laid out
+ yet counts as shown).
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.5
+---
+--- a/dom/vr/XRSession.cpp
++++ b/dom/vr/XRSession.cpp
+@@ -63,6 +63,8 @@
+ #include "mozilla/Logging.h"
+ #include "nsDisplayList.h"
+ #include "mozilla/PresShell.h"
++#include "nsLayoutUtils.h"
++#include "nsStyleStruct.h"
+ 
+ /**
+  * Maximum instances of XRFrame and XRViewerPose objects
+@@ -1160,7 +1162,11 @@ void XRSession::UpdateInlineFlatWheel() {
+ // Whether the person can see what the inline session's input moves: its
+ // output canvas is in the session's own document (not out of every document,
+ // and not moved into another one, such as a frame's, whose events never
+-// reach this window), and that document is not hidden.
++// reach this window), that document is not hidden, and the page's style shows
++// the canvas: it has a box (not display: none, itself or an ancestor), it is
++// visible (not visibility: hidden or collapse) and some of it lies inside
++// the viewport (not placed or scrolled out of it). The layout read is the
++// last one made; a canvas not laid out yet counts as shown.
+ bool XRSession::InlineFlatInputShown() const {
+   HTMLCanvasElement* canvas =
+       mActiveRenderState ? mActiveRenderState->GetOutputCanvas() : nullptr;
+@@ -1170,7 +1176,29 @@ bool XRSession::InlineFlatInputShown() const {
+                  (doc && canvas->GetComposedDoc() != doc))) {
+     return false;
+   }
+-  return !doc || !doc->Hidden();
++  if (doc && doc->Hidden()) {
++    return false;
++  }
++  if (!canvas) {
++    return true;
++  }
++  nsIFrame* frame = canvas->GetPrimaryFrame(FlushType::Frames);
++  if (!frame) {
++    return false;
++  }
++  if (!frame->StyleVisibility()->IsVisible()) {
++    return false;
++  }
++  if (frame->HasAnyStateBits(NS_FRAME_FIRST_REFLOW)) {
++    return true;
++  }
++  const nsIFrame* root = frame->PresShell()->GetRootFrame();
++  if (!root) {
++    return true;
++  }
++  const nsRect box = nsLayoutUtils::TransformFrameRectToAncestor(
++      frame, frame->GetRectRelativeToSelf(), root);
++  return box.Intersects(root->GetRect());
+ }
+ 
+ // An inline session's viewer (TakesInlineFlatInput), on a page that comes

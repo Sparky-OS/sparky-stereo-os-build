@@ -1,0 +1,344 @@
+Description: autotests: A depth group says which output it is about
+ Three outputs, two of them alike, a window moved between them and laid
+ across two while the limits and the mode change; an output bound after the
+ group; and what an object of each older version hears.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: other, Sparky-OS
+Forwarded: not-needed
+Last-Update: 2026-12-26
+
+diff --git a/autotests/integration/kwin_wayland_test.h b/autotests/integration/kwin_wayland_test.h
+index a92a95e..54ca80a 100644
+--- a/autotests/integration/kwin_wayland_test.h
++++ b/autotests/integration/kwin_wayland_test.h
+@@ -1095,7 +1095,9 @@ public:
+     // the last display_kind, and how many arrived
+     uint32_t kind = display_kind_unknown;
+     int kinds = 0;
+-    // the events of the last group, in the order they arrived: 'k' display_kind, 'e' element_limit, 'w' output_width,
++    // the wl_output objects the last group named
++    QList<::wl_output *> selectedOutputs;
++    // the events of the last group, in the order they arrived: 'o' selected_output, 'k' display_kind, 'e' element_limit, 'w' output_width,
+     // 'l' depth_limits
+     QByteArray order;
+ 
+@@ -1109,6 +1111,11 @@ protected:
+     void kde_stereo_depth_v1_output_width(uint32_t width) override;
+     void kde_stereo_depth_v1_element_limit(wl_fixed_t behind, wl_fixed_t in_front) override;
+     void kde_stereo_depth_v1_display_kind(uint32_t kind) override;
++    void kde_stereo_depth_v1_selected_output(::wl_output *output) override;
++
++private:
++    // depth_limits ended the last group: what arrives now opens the next
++    void groupEvent(char event);
+ };
+ 
+ class WlKeyboard;
+diff --git a/autotests/integration/stereo_depth_exchange_test.cpp b/autotests/integration/stereo_depth_exchange_test.cpp
+index 1186162..2a3b469 100644
+--- a/autotests/integration/stereo_depth_exchange_test.cpp
++++ b/autotests/integration/stereo_depth_exchange_test.cpp
+@@ -25,6 +25,7 @@
+ #include <KConfigGroup>
+ #include <KWayland/Client/connection_thread.h>
+ #include <KWayland/Client/event_queue.h>
++#include <KWayland/Client/output.h>
+ #include <KWayland/Client/registry.h>
+ #include <KWayland/Client/surface.h>
+ 
+@@ -74,6 +75,8 @@ private Q_SLOTS:
+     void testDisplayKindOfAStereoPair();
+     void testGlassesSwitchedWhileFollowed();
+     void testDisplayKindChangesAlone();
++    void testSelectedOutput();
++    void testSelectedOutputBoundLater();
+     void testResourceVersion_data();
+     void testResourceVersion();
+     void testInertWithoutSurface();
+@@ -170,7 +173,7 @@ void StereoDepthExchangeTest::init()
+         .modes = {plainMode(), stereoMode()},
+     }});
+     QVERIFY(Test::setupWaylandConnection(Test::AdditionalWaylandInterface::StereoContentV1));
+-    QCOMPARE(Test::stereoContentManager()->version(), 8u);
++    QCOMPARE(Test::stereoContentManager()->version(), 9u);
+     QVERIFY(stereoOutput(true));
+     options->setStereoSunkLimit(10);
+     options->setStereoPoppedLimit(4);
+@@ -541,7 +544,7 @@ void StereoDepthExchangeTest::testElementLimit()
+     QCOMPARE(depth->elementLimits, 1);
+     QCOMPARE(depth->elementBehind, 1.0);
+     QCOMPARE(depth->elementInFront, 1.0);
+-    QCOMPARE(depth->order, QByteArrayLiteral("kewl"));
++    QCOMPARE(depth->order, QByteArrayLiteral("okewl"));
+ 
+     const auto waitForSteps = [&depth](qreal behind, qreal inFront) {
+         return waitFor(depth.get(), [&] { return depth->elementBehind == behind && depth->elementInFront == inFront; });
+@@ -556,7 +559,7 @@ void StereoDepthExchangeTest::testElementLimit()
+     settings.writeEntry("ElementLimit", 3.0);
+     options->updateSettings();
+     QVERIFY(waitForSteps(3.0, 3.0));
+-    QCOMPARE(depth->order, QByteArrayLiteral("kewl"));
++    QCOMPARE(depth->order, QByteArrayLiteral("okewl"));
+ 
+     const double televisionFactor = StereoDepth::sunkFactor(television);
+     QVERIFY(televisionFactor > 1);
+@@ -566,18 +569,18 @@ void StereoDepthExchangeTest::testElementLimit()
+     window->window->move(QPointF(s_outputSize.width() + 100, 100));
+     QTRY_COMPARE(window->window->output(), television);
+     QVERIFY(waitForSteps(wire(3 * televisionFactor), wire(3 * televisionFactor)));
+-    QCOMPARE(depth->order, QByteArrayLiteral("kewl"));
++    QCOMPARE(depth->order, QByteArrayLiteral("okewl"));
+ 
+     // Change one display direction without moving the surface or changing the global ElementLimit.
+     display.writeEntry("PoppedLimit", 8.0);
+     options->updateSettings();
+     QVERIFY(waitForSteps(wire(3 * televisionFactor), 6.0));
+-    QCOMPARE(depth->order, QByteArrayLiteral("kewl"));
++    QCOMPARE(depth->order, QByteArrayLiteral("okewl"));
+ 
+     settings.writeEntry("ElementLimit", 0.0);
+     options->updateSettings();
+     QVERIFY(waitForSteps(0.0, 0.0));
+-    QCOMPARE(depth->order, QByteArrayLiteral("kewl"));
++    QCOMPARE(depth->order, QByteArrayLiteral("okewl"));
+ }
+ 
+ // The kind of display is what the output is, never how its picture is packed: a screen that is looked at is framed in every
+@@ -655,7 +658,7 @@ void StereoDepthExchangeTest::testDisplayKind()
+     auto window = createWindow(QPointF(100, 100));
+     QVERIFY(window->window);
+     auto depth = follow(window->surface.get());
+-    QVERIFY(waitFor(depth.get(), [&] { return depth->kind == kind && depth->order == "kewl"; }));
++    QVERIFY(waitFor(depth.get(), [&] { return depth->kind == kind && depth->order == "okewl"; }));
+     // (libstereo-policy's values for a 24 inch 16:9 display, 100 %)
+     const double sunk = kind == Test::StereoDepthV1::display_kind_headset ? 21.957 : kind == Test::StereoDepthV1::display_kind_anaglyph ? 7.0 : 10.0;
+     const double popped = kind == Test::StereoDepthV1::display_kind_headset ? 8.781 : kind == Test::StereoDepthV1::display_kind_anaglyph ? 2.8 : 4.0;
+@@ -699,7 +702,7 @@ void StereoDepthExchangeTest::testDisplayKindFollowsTheWindow()
+     for (const int i : {0, 1, 2, 0}) {
+         window->window->move(QPointF(i * s_outputSize.width() + 100, 100));
+         QTRY_COMPARE(window->window->output(), workspace()->outputs().at(i));
+-        QVERIFY(waitFor(depth.get(), [&] { return depth->kind == kinds[i] && depth->order == "kewl"; }));
++        QVERIFY(waitFor(depth.get(), [&] { return depth->kind == kinds[i] && depth->order == "okewl"; }));
+         QCOMPARE(StereoDepth::displayKind(window->window->output()), std::optional<int>(int(kinds[i])));
+     }
+     QCOMPARE(StereoDepth::displayKind(nullptr), std::nullopt);
+@@ -886,7 +889,7 @@ void StereoDepthExchangeTest::testGlassesSwitchedWhileFollowed()
+         QVERIFY(Test::waylandSync());
+         QCOMPARE(depth->limits, groups + 1);
+         QCOMPARE(depth->kinds, kinds + 1);
+-        QCOMPARE(depth->order, QByteArrayLiteral("kewl"));
++        QCOMPARE(depth->order, QByteArrayLiteral("okewl"));
+         QVERIFY(depth->sunk != other);
+         other = depth->sunk;
+     }
+@@ -911,7 +914,121 @@ void StereoDepthExchangeTest::testDisplayKindChangesAlone()
+     QVERIFY(waitFor(depth.get(), [&depth] { return depth->kind == Test::StereoDepthV1::display_kind_headset; }));
+     QVERIFY(depth->limits > groups);
+     QCOMPARE(depth->sunk, sunk);
+-    QCOMPARE(depth->order, QByteArrayLiteral("kewl"));
++    QCOMPARE(depth->order, QByteArrayLiteral("okewl"));
++}
++
++// The group names the output it is about. A window can lie across two outputs, and any value of the group can change while it
++// does; outputs of one width and more than two of them leave a client nothing else to tell them apart by.
++void StereoDepthExchangeTest::testSelectedOutput()
++{
++    const OutputModeline stereo = stereoMode();
++    QList<Test::OutputInfo> infos;
++    for (int i = 0; i < 3; ++i) {
++        infos << Test::OutputInfo{
++            .geometry = Rect(QPoint(i * s_outputSize.width(), 0), s_outputSize),
++            .physicalSizeInMM = i == 1 ? QSize(1018, 573) : QSize(531, 299),
++            .modes = {plainMode(), stereo},
++        };
++    }
++    Test::setOutputConfig(infos);
++    OutputConfiguration configuration;
++    for (int i = 0; i < 3; ++i) {
++        configuration.changeSet(workspace()->outputs().at(i)->backendOutput())->currentMode = stereo;
++    }
++    QCOMPARE(workspace()->applyOutputConfiguration(configuration), OutputConfigurationError::None);
++    QVERIFY(Test::waylandSync());
++
++    workspace()->setActiveOutput(QPoint(640, 512));
++    auto window = createWindow(QPointF(100, 100), QSize(400, 50));
++    QVERIFY(window->window);
++    auto depth = follow(window->surface.get());
++    const auto names = [&depth](int i) {
++        auto *output = Test::waylandOutput(workspace()->outputs().at(i)->name());
++        return output && depth->order == "okewl" && depth->selectedOutputs == QList<::wl_output *>{static_cast<::wl_output *>(*output)};
++    };
++    QVERIFY(waitFor(depth.get(), [&] { return depth->limits > 0; }));
++    QVERIFY(names(0));
++
++    // from output to output, between the two that differ in nothing the group carries as well
++    for (const int i : {1, 2, 0, 2, 0}) {
++        const int groups = depth->limits;
++        window->window->move(QPointF(i * s_outputSize.width() + 100, 100));
++        QTRY_COMPARE(window->window->output(), workspace()->outputs().at(i));
++        QVERIFY(waitFor(depth.get(), [&] { return depth->limits > groups; }));
++        QVERIFY(names(i));
++    }
++
++    // laid across the first two with its middle on the first, then on the second, the limits changed each time
++    for (const int i : {0, 1}) {
++        window->window->move(QPointF(s_outputSize.width() - (i ? 100 : 300), 100));
++        QTRY_COMPARE(window->window->output(), workspace()->outputs().at(i));
++        QTRY_COMPARE(window->window->surface()->outputs().size(), 2);
++        QVERIFY(waitFor(depth.get(), [&] { return names(i); }));
++        const int groups = depth->limits;
++        options->setStereoSunkLimit(12 + i);
++        QVERIFY(waitFor(depth.get(), [&] { return depth->limits > groups; }));
++        QVERIFY(names(i));
++    }
++
++    // still across, the output's mode goes to 2D and back
++    for (const auto &mode : {plainMode(), stereo}) {
++        const int states = depth->states;
++        OutputConfiguration change;
++        change.changeSet(workspace()->outputs().at(1)->backendOutput())->currentMode = mode;
++        QCOMPARE(workspace()->applyOutputConfiguration(change), OutputConfigurationError::None);
++        QVERIFY(waitFor(depth.get(), [&] { return depth->states > states; }));
++        QVERIFY(names(1));
++    }
++}
++
++// A client may bind the output after the group was sent, or bind it twice, as two libraries in one program do. The group comes
++// again, whole, and names every object the client has for the output; an object that knows no selected_output hears nothing.
++void StereoDepthExchangeTest::testSelectedOutputBoundLater()
++{
++    KWayland::Client::EventQueue queue;
++    queue.setup(Test::waylandConnection());
++    KWayland::Client::Registry registry;
++    registry.setEventQueue(&queue);
++    std::unique_ptr<Test::StereoContentManagerV1> olderManager;
++    connect(&registry, &KWayland::Client::Registry::interfaceAnnounced, &registry, [&](const QByteArray &interface, uint32_t name) {
++        if (interface == kde_stereo_content_manager_v1_interface.name) {
++            olderManager = std::make_unique<Test::StereoContentManagerV1>(registry, name, 8);
++        }
++    });
++    uint32_t outputName = 0;
++    uint32_t outputVersion = 0;
++    connect(&registry, &KWayland::Client::Registry::outputAnnounced, &registry, [&](quint32 name, quint32 version) {
++        outputName = name;
++        outputVersion = version;
++    });
++    QSignalSpy announced(&registry, &KWayland::Client::Registry::interfacesAnnounced);
++    registry.create(Test::waylandConnection());
++    registry.setup();
++    QVERIFY(announced.wait());
++    QVERIFY(olderManager && outputName);
++
++    auto window = createWindow(QPointF(100, 100));
++    QVERIFY(window->window);
++    auto depth = follow(window->surface.get());
++    auto older = std::make_unique<Test::StereoDepthV1>(olderManager->get_depth(*window->surface));
++    QCOMPARE(older->version(), 8u);
++    QVERIFY(waitFor(depth.get(), [&] { return depth->limits > 0; }));
++    QVERIFY(Test::waylandSync());
++    queue.dispatch();
++    QCOMPARE(depth->selectedOutputs.size(), 1);
++    QCOMPARE(older->order, QByteArrayLiteral("kewl"));
++    const int groups = depth->limits;
++    const int olderGroups = older->limits;
++
++    const std::unique_ptr<KWayland::Client::Output> second(registry.createOutput(outputName, outputVersion));
++    QVERIFY(waitFor(depth.get(), [&] { return depth->limits > groups; }));
++    QCOMPARE(depth->limits, groups + 1);
++    QCOMPARE(depth->order, QByteArrayLiteral("ookewl"));
++    QCOMPARE(depth->selectedOutputs.size(), 2);
++    QVERIFY(depth->selectedOutputs.contains(static_cast<::wl_output *>(*second)));
++    queue.dispatch();
++    QCOMPARE(older->limits, olderGroups);
++    QCOMPARE(older->order, QByteArrayLiteral("kewl"));
+ }
+ 
+ void StereoDepthExchangeTest::testResourceVersion_data()
+@@ -923,6 +1040,7 @@ void StereoDepthExchangeTest::testResourceVersion_data()
+     QTest::newRow("version-6") << uint32_t(6);
+     QTest::newRow("version-7") << uint32_t(7);
+     QTest::newRow("version-8") << uint32_t(8);
++    QTest::newRow("version-9") << uint32_t(9);
+ }
+ 
+ void StereoDepthExchangeTest::testResourceVersion()
+@@ -961,9 +1079,9 @@ void StereoDepthExchangeTest::testResourceVersion()
+     // binding the current generated interface at that version can still decode the others.
+     wl_interface depthInterface = kde_stereo_depth_v1_interface;
+     depthInterface.version = version;
+-    // depth_state, then depth_limits (5), output_width (6), element_limit (7) and display_kind (8)
+-    QCOMPARE(depthInterface.event_count, 5);
+-    depthInterface.event_count = std::clamp(int(version) - 3, 1, 5);
++    // depth_state, then depth_limits (5), output_width (6), element_limit (7), display_kind (8) and selected_output (9)
++    QCOMPARE(depthInterface.event_count, 6);
++    depthInterface.event_count = std::clamp(int(version) - 3, 1, 6);
+     auto proxy = reinterpret_cast<kde_stereo_depth_v1 *>(wl_proxy_marshal_flags(
+         reinterpret_cast<wl_proxy *>(manager->object()), KDE_STEREO_CONTENT_MANAGER_V1_GET_DEPTH,
+         &depthInterface, version, 0, nullptr, static_cast<wl_surface *>(*window->surface)));
+@@ -977,6 +1095,8 @@ void StereoDepthExchangeTest::testResourceVersion()
+     QCOMPARE(depth->outputEdges, 0u);
+     const bool hasLimits = version >= KDE_STEREO_DEPTH_V1_DEPTH_LIMITS_SINCE_VERSION;
+     QCOMPARE(depth->limits, hasLimits ? 1 : 0);
++    // each version hears its own group and nothing of a newer one
++    QCOMPARE(depth->order, QByteArrayLiteral("okewl").right(std::clamp(int(version) - 4, 0, 5)));
+     if (hasLimits) {
+         QCOMPARE(depth->sunk, 10.0);
+         QCOMPARE(depth->popped, 4.0);
+diff --git a/autotests/integration/test_helpers.cpp b/autotests/integration/test_helpers.cpp
+index 31ba52c..cb609a6 100644
+--- a/autotests/integration/test_helpers.cpp
++++ b/autotests/integration/test_helpers.cpp
+@@ -2093,14 +2093,14 @@ void StereoDepthV1::kde_stereo_depth_v1_depth_limits(wl_fixed_t sunk, wl_fixed_t
+     this->sunk = wl_fixed_to_double(sunk);
+     this->popped = wl_fixed_to_double(popped);
+     limits++;
+-    order += 'l';
++    groupEvent('l');
+     Q_EMIT limitsReceived();
+ }
+ 
+ void StereoDepthV1::kde_stereo_depth_v1_output_width(uint32_t width)
+ {
+     Q_UNUSED(width);
+-    order += 'w';
++    groupEvent('w');
+ }
+ 
+ void StereoDepthV1::kde_stereo_depth_v1_element_limit(wl_fixed_t behind, wl_fixed_t in_front)
+@@ -2108,19 +2108,29 @@ void StereoDepthV1::kde_stereo_depth_v1_element_limit(wl_fixed_t behind, wl_fixe
+     elementBehind = wl_fixed_to_double(behind);
+     elementInFront = wl_fixed_to_double(in_front);
+     elementLimits++;
+-    if (order != "k") {
+-        // a new group starts (before version 8 no display_kind opens it)
+-        order.clear();
+-    }
+-    order += 'e';
++    groupEvent('e');
+ }
+ 
+ void StereoDepthV1::kde_stereo_depth_v1_display_kind(uint32_t kind)
+ {
+     this->kind = kind;
+     kinds++;
+-    // a new group starts
+-    order = QByteArrayLiteral("k");
++    groupEvent('k');
++}
++
++void StereoDepthV1::kde_stereo_depth_v1_selected_output(::wl_output *output)
++{
++    groupEvent('o');
++    selectedOutputs << output;
++}
++
++void StereoDepthV1::groupEvent(char event)
++{
++    if (order.endsWith('l')) {
++        order.clear();
++        selectedOutputs.clear();
++    }
++    order += event;
+ }
+ 
+ FifoManagerV1::FifoManagerV1(::wl_registry *registry, uint32_t id, int version)

@@ -1,0 +1,25 @@
+Description: Stereo browser: the session's hint leaves at its time, since a closed popover of the bar has no box
+ The bar's stylesheet gives its popovers `display: flex`, an author rule,
+ which overrides the user agent's `display: none` for a closed popover
+ (layout/style/res/html.css, `[popover]:not(:popover-open)`). So after the
+ hint's nine seconds `hidePopover()` took it out of the top layer but left it
+ laid out and drawn: the actor read it closed with one layout box, and every
+ capture after its time still showed it. The rule is said again for the
+ bar's own class.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.5
+---
+--- a/browser/actors/StereoXRChild.sys.mjs
++++ b/browser/actors/StereoXRChild.sys.mjs
+@@ -275,6 +275,9 @@ export class StereoXRChild extends JSWindowActorChild {
+         font: 16px/1.4 sans-serif; border-radius: 8px;
+         display: flex; align-items: center; gap: 14px; overflow: visible;
+       }
++      /* A closed popover has no box: the user agent's display: none for it
++         (html.css) gives way to the display above, so it is said again. */
++      .stereo-xr:not(:popover-open) { display: none; }
+       #stereo-xr-bar { top: 12px; right: 12px; pointer-events: auto; }
+       #stereo-xr-hint { bottom: 24px; left: 50%; transform: translateX(-50%);
+                         max-width: 80vw; text-align: center; }
