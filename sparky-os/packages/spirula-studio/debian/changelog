@@ -1,3 +1,145 @@
+spirula-studio (2026.11.12-1+stereo3d16) UNRELEASED; urgency=medium
+
+  * Purging the program or a model package no longer fails when
+    sparky-stereo-apt or Python is already gone, as when all are purged in one
+    command. No model file is deleted then: the script says in the session's
+    language, one of ten, where the files stay and how to remove them later.
+  * No runtime dependency changes.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Thu, 31 Dec 2026 21:59:52 +0000
+
+spirula-studio (2026.11.12-1+stereo3d15) UNRELEASED; urgency=medium
+
+  * Say "copied to the clipboard" only when the clipboard was read back and
+    holds the path or the address: for the guide's page, a model's licence
+    page and the page of a graphics card's known fault. Where the copy was
+    refused, because another program copied last, the same sentence comes
+    without those words, in every language, in the window and in the log; the
+    other program's text stays in the clipboard.
+  * Write to the log that the guide's path "is copied when this window is next
+    in front" only while the window is not in front.
+  * Ask for sparky-stereo-apt 20261229.2 in the program and the model packages:
+    it does not ask for a licence with a part missing, shows no part of an
+    earlier licence, and asks once where no record says what a stored yes was
+    given to.
+  * No other runtime dependency changes.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Tue, 29 Dec 2026 20:09:42 +0000
+
+spirula-studio (2026.11.12-1+stereo3d14) UNRELEASED; urgency=medium
+
+  * Copy the guide's path also when the window got the keyboard focus without a
+    key or a click of its own since another program copied: the window library
+    keeps the newest serial of the compositor (glfw-keep-newest-serial.patch).
+    The copy was refused before, while the window said "copied to the
+    clipboard".
+  * Write one line to the log when the guide's opener ends with an error, or
+    its result is lost, more than ten seconds after it was started. Nothing is
+    shown and nothing is copied then.
+  * Ask a model's licence in parts when its text is longer than the installer's
+    window takes in one piece: a long licence could be cut short there, or its
+    window could stand empty above the question. The words of the licences are
+    unchanged.
+  * Ask for sparky-stereo-apt 20261229.1 in the model packages: it asks the
+    parts together, and asks for a licence once.
+  * Correct lines of the guide in the nine languages beside English.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Tue, 29 Dec 2026 07:48:29 +0000
+
+spirula-studio (2026.11.12-1+stereo3d13) UNRELEASED; urgency=medium
+
+  * Start in 3D once for an account whose settings file holds the "off" that
+    earlier versions wrote by themselves at every exit; from then on the file
+    marks the value as the person's choice, and it is kept.
+  * Write a failure to open the guide to the log when it is known, saying that
+    the page's path will be copied when the window is next in front. Log an
+    opener whose result was lost. Tell two failures one after the other, each
+    with its own page.
+  * Say in the English guide what was only implied: getting a model and coming
+    back is a step of its own, masking objects needs two models and two clicks
+    of the same button, and people are masked out of any 360 capture, not only
+    of a GoPro's. The nine other pages say the same, with corrections to their
+    wording.
+  * Take the guide's six pictures of the program again on an installed package
+    of this version's program, each after its page's own steps. Picture 03's
+    caption and alternative text say that the view was moved back with the
+    mouse wheel to show the whole ring of cameras.
+  * No runtime dependency changes.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Fri, 25 Dec 2026 10:57:04 +0000
+
+spirula-studio (2026.11.12-1+stereo3d12) UNRELEASED; urgency=medium
+
+  * Start in 3D: "Enable 3D" is on for a new account, and a saved choice is
+    kept.
+  * Tell an opener that ends with 3, 4, 126 or 127 as "no program to show it";
+    the sentence with a number is for every other status and for a signal.
+  * Copy the guide's path while the program's window has the keyboard focus,
+    so that "(copied to the clipboard)" is true after KDE's "Choose
+    Application" was cancelled.
+  * Show the guide's stereo picture as one clean view, cut from the left half
+    of the marked pair at build time, and link it to the pair; the build stops
+    on a pair without its sTER mark, of an odd width or of another layout.
+  * Say in every language what this build does: the preview plays no video,
+    only a .360 file has the choice under "Unwrap into (360 video)", and the
+    three model buttons open the app center's entry for the model, which shows
+    the size, then the licence, before anything is downloaded.
+  * Take the guide's six pictures of the program again on the installed
+    package, the finished dataset with its whole ring of cameras in view.
+  * Check the control names in captions and alternative texts as in the text.
+  * No runtime dependency changes.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Thu, 24 Dec 2026 02:09:58 +0000
+
+spirula-studio (2026.11.12-1+stereo3d11) UNRELEASED; urgency=medium
+
+  * Show the guide's ten drawings and seven pictures in every page, each with
+    its caption and alternative text in the page's language; the figure files
+    are installed once. The guide's text gains ten clearer sentences.
+  * Take the six pictures of the program again on this build, in a person's own
+    home folder and after the default training of 30,000 steps. The English page
+    no longer names Play and Pause, which this build cannot offer, and says that
+    only a .360 file has the choice under "Unwrap into (360 video)".
+  * Check every bolded name of every page against the program's whole catalog
+    in the session language the page is for; the Polish page names the examples
+    menu's two entries as a Polish session shows them.
+  * An opener the system refuses to run is told as "no program to show it", not
+    as an error 127; an interrupted wait is asked again; a shortage of
+    descriptors or memory is not blamed on the page; two openers that end
+    together are both told. The guide's sources build on Windows again.
+  * Link the guide's folder from /usr/share/doc/spirula-studio (Policy 12.3).
+  * No runtime dependency changes.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Wed, 23 Dec 2026 16:12:34 +0000
+
+spirula-studio (2026.11.12-1+stereo3d10) UNRELEASED; urgency=medium
+
+  * Say every way the guide can fail to open, each with the cause the program
+    proved: the page missing, empty or not a file, not readable, no program to
+    show it, or that program ending with an error. The page's path goes to the
+    clipboard where the page is good and cannot be shown.
+  * Watch the guide's opener as a child the program reaps; a non-zero exit
+    within ten seconds is told. The other links of the program are unchanged.
+  * Run the guide's unit test in the build (it is a registered test), and
+    check each page against its Markdown source, its four credit links, its
+    language and its Content-Security-Policy before packing.
+  * Name the three controls the program shows in Polish as a Polish session
+    shows them in the Polish guide, and check every page's control names
+    against the labels of the session language it is for.
+  * No runtime dependency changes.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sat, 19 Dec 2026 14:55:58 +0000
+
+spirula-studio (2026.11.12-1+stereo3d9) UNRELEASED; urgency=medium
+
+  * Install the scanning guide as ten self-contained pages, one per language,
+    made at build time from the ten Markdown files and checked before packing.
+  * Open the guide from Home and the Help menu in the program's own language;
+    a missing page or an opener that cannot start is said in the program.
+  * Build-Depends on python3-markdown-it; no runtime dependency changes.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sat, 19 Dec 2026 08:07:03 +0000
+
 spirula-studio (2026.11.12-1+stereo3d8) UNRELEASED; urgency=medium
 
   * Open the example chooser from Home and the File menu.

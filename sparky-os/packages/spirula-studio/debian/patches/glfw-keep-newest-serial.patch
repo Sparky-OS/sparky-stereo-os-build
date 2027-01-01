@@ -1,0 +1,26 @@
+Description: Wayland: keep the newest serial when a modifiers event repeats an older one
+ KWin sends wl_keyboard.modifiers after wl_keyboard.enter with the serial of
+ the last modifier change. GLFW stored that serial over the newer one of the
+ enter event and passed it to wl_data_device.set_selection, and the compositor
+ cancelled the selection as older than the one another program had set since.
+ A copy made in a window that got the focus without a key was lost.
+Author: Daniel Campos Ramos
+Origin: vendor
+Forwarded: no
+Last-Update: 2026-12-29
+---
+--- a/glfw/src/wl_window.c
++++ b/glfw/src/wl_window.c
+@@ -1815,7 +1815,11 @@
+                                     uint32_t modsLocked,
+                                     uint32_t group)
+ {
+-    _glfw.wl.serial = serial;
++    // A compositor may repeat the serial of an earlier modifier change after the
++    // enter event, and refuses a selection set with an older serial than its
++    // current one. The difference is signed because serials wrap around.
++    if ((int32_t) (serial - _glfw.wl.serial) > 0)
++        _glfw.wl.serial = serial;
+ 
+     if (!_glfw.wl.xkb.keymap)
+         return;

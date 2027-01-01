@@ -3,6 +3,7 @@
 """Generate package records and the native lookup from the same pinned profiles."""
 import json
 import profile_templates
+import removal
 from pathlib import Path
 import sys
 
@@ -11,6 +12,8 @@ debian = root / 'debian'
 profiles = json.loads((debian / 'profiles.json').read_text())
 messages = json.loads((debian / 'model-missing.json').read_text())
 common = json.loads((debian / 'model-installer-messages.json').read_text())
+# The helper's own sentences, copied by compose-source.py: a removal script needs one when the helper is gone.
+helper_words = json.loads((debian / 'install-helper-messages.json').read_text())
 def cpp(text):
     return json.dumps(text, ensure_ascii=False)
 
@@ -39,8 +42,10 @@ write(edition / 'edition_model_messages.h', text)
 folder = debian / 'model-profiles'
 folder.mkdir(exist_ok=True)
 for p in profiles:
-    p['version'] = '2026.11.12-1+stereo3d8+lc1'
+    p['version'] = '2026.11.12-1+stereo3d16+lc1'
     (folder / (p['package']+'.json')).write_text(json.dumps(p,ensure_ascii=False,indent=2)+'\n')
     (debian / (p['package']+'.postinst')).write_text('#!/bin/sh\n. /usr/lib/sparky-stereo-apt/model-postinst\n')
-    (debian / (p['package']+'.postrm')).write_text('#!/bin/sh\n. /usr/lib/sparky-stereo-apt/model-postrm\n')
+    (debian / (p['package']+'.postrm')).write_text(removal.script(p['package'], p['root'], helper_words))
     (debian / (p['package']+'.templates')).write_text(profile_templates.render(p,debian/'licences',common))
+(root_folder,) = {p['root'] for p in profiles}
+(debian / 'spirula-studio.postrm').write_text(removal.script('spirula-studio', root_folder, helper_words, application=True))

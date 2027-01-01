@@ -1,27 +1,122 @@
 #!/bin/sh
+# Sourced by a model package's postinst: it asks for the licence, then installs the files.
+# A yes given to the same licence and files (the digest says which) is not asked for again, as Debian Policy 3.9.1 wants of an upgrade.
+# A prepared yes names the digest of the terms and files. A yes alone never grants new consent.
 set -eu
 profile=${DPKG_MAINTSCRIPT_PACKAGE:?}
 helper=/usr/lib/sparky-stereo-apt/model-profilectl
 [ "${1:-}" = configure ] || exit 0
-required=$(python3 -c 'import json,sys; p=json.load(open("/usr/share/sparky-install-models/profiles/"+sys.argv[1]+".json")); print(int(p["consent_required"]))' "$profile")
+required=$(python3 -I -c 'import json,sys; p=json.load(open("/usr/share/sparky-install-models/profiles/"+sys.argv[1]+".json")); print(int(p["consent_required"]))' "$profile")
 if [ "$required" = 1 ]; then
+    # Check before debconf loads the file so a malformed stanza can be named.
+    parts=$("$helper" parts "$profile")
     . /usr/share/debconf/confmodule
 fi
 "$helper" plan "$profile" >&2
 if [ "$required" = 1 ]; then
     "$helper" terms "$profile" >/dev/null
-    db_set "$profile/consent" false
-    db_fset "$profile/licence" seen false
-    db_fset "$profile/consent" seen false
-    db_input critical "$profile/licence" || true
-    db_input critical "$profile/consent" || true
-    db_go || exit 1
+    state=$("$helper" consent "$profile" --previous "${2:-}")
     db_get "$profile/consent"
-    if [ "$RET" != true ]; then
+    answer=$RET
+    ask=yes
+    prepared= used= unused= keep= reconfigure=
+    if [ "${DEBCONF_RECONFIGURE:-}" = 1 ]; then
+        reconfigure=--reconfigure
+    else
+        case $state in
+            receipt) db_set "$profile/consent" true; ask=no ;;
+            same) [ "$answer" != true ] || ask=no ;;
+        esac
+    fi
+    if [ "$ask" = yes ]; then
+        # A person can change a prepared answer at reconfiguration.
+        if db_get "$profile/consent-terms"; then
+            prepared=$RET
+        else
+            [ "$?" = 10 ] || exit 1
+        fi
+        if [ "$answer" = true ] && [ -n "$prepared" ]; then
+            current=$("$helper" digest "$profile")
+            if [ "$prepared" = "$current" ]; then
+                used=--prepared
+                [ -n "$reconfigure" ] || ask=no
+            fi
+        fi
+    fi
+    if [ "$ask" = yes ]; then
+        db_fget "$profile/consent" seen
+        seen=$RET
+        db_fset "$profile/consent" seen false
+        number=1
+        while [ "$number" -le "$parts" ]; do
+            part=$profile/licence; [ "$number" = 1 ] || part=$part-$number
+            db_fset "$part" seen false
+            db_input critical "$part" || [ "$?" = 30 ]
+            number=$((number + 1))
+        done
+        if db_input critical "$profile/consent"; then
+            used=
+            db_set "$profile/consent" false
+            db_go || db_set "$profile/consent" false
+            db_get "$profile/consent"
+            answer=$RET
+            # A later answer in person supersedes the prepared one.
+            if db_get "$profile/consent-terms"; then
+                db_set "$profile/consent-terms" ""
+            else
+                [ "$?" = 10 ] || exit 1
+            fi
+        else
+            [ "$?" = 30 ] || exit 1
+            db_go || exit 1
+            db_fset "$profile/consent" seen "$seen"
+            # Only a skipped question can use the pair at reconfiguration.
+            # A stored yes can also be an earlier answer or come from a receipt.
+            if [ -n "$used" ]; then
+                answer=true
+            elif [ "$state" = receipt ] || { [ "$state" = same ] && [ "$answer" = true ]; }; then
+                # The yes on record covers these terms. Files that are missing or damaged are fetched below.
+                db_set "$profile/consent" true
+                answer=true
+                [ -z "$prepared" ] || unused=--unused=different
+            elif [ "$state" = same ] && [ -n "$reconfigure" ] && [ -z "$prepared" ] && "$helper" refuse "$profile" --previous "${2:-}" --keep >/dev/null; then
+                exit 0
+            else
+                [ "$state" != same ] || [ -z "$reconfigure" ] || keep=--keep
+                if [ -n "$prepared" ]; then
+                    if [ "$answer" = true ]; then unused=--unused=different
+                    else unused=--unused=terms_only
+                    fi
+                elif [ "$answer" = true ] && [ "$state" = none ]; then
+                    unused=--unused=unnamed
+                elif [ "$state" = changed ]; then
+                    unused=--unused=changed
+                else
+                    unused=--unused=unanswered
+                fi
+                answer=false
+            fi
+        fi
+    else
+        answer=true
+    fi
+    if [ "$answer" != true ]; then
+        again=
+        case $state in same|receipt) again=--again ;; esac
+        if kept=$("$helper" refuse "$profile" --previous "${2:-}" $again $keep $reconfigure $unused); then
+            [ -z "$unused" ] || exit 0
+            db_x_loadtemplatefile /var/lib/dpkg/info/sparky-stereo-apt.templates sparky-stereo-apt
+            db_register sparky-install-models/kept "$profile/kept"
+            db_subst "$profile/kept" MESSAGE "$kept"
+            db_fset "$profile/kept" seen false
+            # told once: in the person's front end, or in this output when nobody can be shown a note
+            { db_input critical "$profile/kept" && db_go; } || echo "$kept" >&2
+            exit 0
+        fi
         "$helper" install "$profile"
         exit 1
     fi
-    "$helper" install "$profile" --consented
+    "$helper" install "$profile" --consented $used $unused
 else
     "$helper" install "$profile"
 fi

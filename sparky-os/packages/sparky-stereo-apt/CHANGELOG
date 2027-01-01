@@ -1,4 +1,87 @@
 -------------------------------------------------------------------------------
+  Version 20261231.1~sparky9~0 (2026-12-31)
+-------------------------------------------------------------------------------
+  * When nobody can be asked about an update, apt says that the licence
+    terms or the files differ from what was accepted. It named the terms
+    alone before, also where only a file or a translation had changed.
+  * With nobody there and a recorded yes for the same terms, a
+    reconfiguration fetches missing or damaged files again. A prepared
+    digest that names other terms is told, and the recorded choice stays.
+  * A refusal during a reconfiguration names dpkg-reconfigure as the command
+    to run after setting both entries. The package is still configured then,
+    so dpkg --configure had nothing to do.
+  * Read a model package's questions as debconf reads them: field names in
+    any case, with or without a space after the colon, and in any order.
+    A file that debconf would refuse stops the installation before the
+    question, with the part or the file named.
+  * Carry the sentence that the program and the model packages say when they
+    are purged after this package is gone.
+  * Correct sentences in nine languages.
+
+-------------------------------------------------------------------------------
+  Version 20261230.2~sparky9~0 (2026-12-30)
+-------------------------------------------------------------------------------
+  * An unattended reconfiguration now accepts a yes for the current
+    licence digest. At a terminal you can still change your answer.
+  * When an installation or an update needs an answer and nobody can be
+    asked, the installer explains why and how to retry. A yes left by an
+    earlier acceptance is no longer described as a prepared answer.
+  * The digest now includes every translation of the licence note and
+    each licence's name and address. Digests from earlier unpublished
+    versions no longer match. Review the terms before preparing a new yes.
+  * Validate the licence pages before debconf reads them, including extra
+    blank lines, repeated pages and carriage returns.
+
+-------------------------------------------------------------------------------
+  Version 20261230.1~sparky9~0 (2026-12-30)
+-------------------------------------------------------------------------------
+  * An administrator can prepare a yes for specific licence texts and files.
+    The digest command works before installation with the unpacked application.
+    Apt reports which terms were accepted. If the digest is missing or differs,
+    an unattended installation keeps the answer and explains how to continue.
+  * The installer reads the licence notes from the installed package. It stops
+    before the question if the numbers or count disagree, even when debconf
+    remembers an older note with the same number.
+  * The model installer starts Python with -I, including the profile check
+    in postinst, to isolate it from the caller's Python environment.
+
+-------------------------------------------------------------------------------
+  Version 20261229.2~sparky9~0 (2026-12-29)
+-------------------------------------------------------------------------------
+  * A licence with a part missing in its package is not asked: the installation
+    stops before the question and names the part. The question stood there
+    alone before, with nothing to read above it.
+  * The parts of an earlier, longer licence, which debconf keeps, are no longer
+    shown after a shorter new one.
+  * With a person present, a yes without a record
+    prompts once. With nobody to answer, a yes alone grants no consent.
+
+-------------------------------------------------------------------------------
+  Version 20261229.1~sparky9~0 (2026-12-29)
+-------------------------------------------------------------------------------
+  * A model package's licence is asked for once. A yes is recorded with a
+    digest of the licence texts and of the files it was given to (name,
+    address, bytes, SHA-256); an update that changes neither asks nothing,
+    fetches nothing and no longer ends with the package half configured when
+    nobody is there to answer.
+  * A change of terms or files requires fresh consent. With no yes,
+    or on an explicit reconfiguration, the installer requests an answer.
+    A model installed before consent was recorded counts as accepted when its
+    receipt matches the version it came from and its files are whole.
+  * New terms refused, or not answered, at an update: the model installed
+    earlier stays, the package is configured, and the person is told so once and
+    how to be asked again, in debconf's front end, or in apt's output when
+    nobody is there, in ten languages. A first install refused is as before.
+  * The size and the metered-connection notice are those of the files still
+    missing; with every file in place the plan says there is nothing to
+    download.
+  * A licence that comes in several parts (licence, licence-2, ...) is asked
+    whole, in one window with the question. A longer text than debconf writes
+    in one piece could stand cut short in KDE's window, or not at all.
+  * The sentence on how to be asked again says that the command is run in a
+    terminal, in ten languages, with corrections to the nine beside English.
+
+-------------------------------------------------------------------------------
   Version 20261224.1395.1~sparky9~0 (2026-12-24)
 -------------------------------------------------------------------------------
   * Two packages leave the list, so Debian's builds of them are candidates

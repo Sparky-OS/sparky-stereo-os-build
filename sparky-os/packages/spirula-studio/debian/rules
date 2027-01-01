@@ -17,6 +17,7 @@ else
 	dh $@ --buildsystem=cmake --builddirectory=build_vulkan
 
 override_dh_auto_configure:
+	python3 tools/copied_plain.py --check
 	python3 debian/generate.py $(CURDIR)
 	python3 debian/fetch-slang.py $(CURDIR)/slang
 	mkdir -p build_vulkan/fonts build_cuda/fonts
@@ -30,10 +31,13 @@ override_dh_auto_build:
 	cmake --build build_cuda --target spirula --parallel 4
 
 override_dh_auto_test:
-	true
+	cmake --build build_vulkan --target guide_link_test
+	cd build_vulkan && ctest -R '^guide_link_test$$' --output-on-failure
 
 override_dh_auto_install:
 	install -d debian/spirula-studio/usr/share/spirula-studio/examples
+	python3 debian/guide.py render debian/guide debian/spirula-studio/usr/share/spirula-studio/guide
+	python3 debian/guide.py check debian/guide debian/spirula-studio/usr/share/spirula-studio/guide --catalog src/i18n/catalog/Guide.h --labels src/i18n/catalog
 	tar -xJf debian/duck.tar.xz --no-same-owner -C debian/spirula-studio/usr/share/spirula-studio/examples
 	install -Dm755 build_vulkan/spirula debian/spirula-studio/usr/lib/spirula-studio/vulkan/spirula
 	install -Dm755 build_cuda/spirula debian/spirula-studio-cuda/usr/lib/spirula-studio/cuda/spirula
@@ -49,6 +53,7 @@ override_dh_auto_install:
 	cp debian/licences/*.txt debian/spirula-studio/usr/share/sparky-install-models/licences/
 	mkdir -p debian/spirula-studio/usr/share/doc/spirula-studio/licenses
 	cp LICENSE debian/spirula-studio/usr/share/doc/spirula-studio/
+	ln -s ../../spirula-studio/guide debian/spirula-studio/usr/share/doc/spirula-studio/guide
 	cp LICENSES/*.txt assets/fonts/OFL*.txt debian/notices/*.txt debian/spirula-studio/usr/share/doc/spirula-studio/licenses/
 	cp glfw/LICENSE.md debian/spirula-studio/usr/share/doc/spirula-studio/licenses/GLFW.txt
 	cp imgui/LICENSE.txt debian/spirula-studio/usr/share/doc/spirula-studio/licenses/ImGui.txt
