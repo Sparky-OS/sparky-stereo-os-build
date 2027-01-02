@@ -1,4 +1,14 @@
 -------------------------------------------------------------------------------
+  Version 20270101.1~sparky9~0 (2027-01-01)
+-------------------------------------------------------------------------------
+  * The list of the edition's own builds is generated again. It gains
+    libabsl20260817 with its debug symbols, blender-data-lc-hr, the evdi
+    packages (evdi-dkms, libevdi1 and its development packages) and the
+    kernel packages of Linux 7.4.0; the kernel packages of 7.3.7, which the
+    repository does not carry, leave. Everything of 20261231.1~sparky9~0 is
+    carried unchanged.
+
+-------------------------------------------------------------------------------
   Version 20261231.1~sparky9~0 (2026-12-31)
 -------------------------------------------------------------------------------
   * When nobody can be asked about an update, apt says that the licence
