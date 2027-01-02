@@ -1,4 +1,24 @@
 -------------------------------------------------------------------------------
+  Version 0.1.49 (2027-01-02)
+-------------------------------------------------------------------------------
+  * --verify reads a package whose record of retired stereo imports names an import as the linker writes it, a symbol
+    bound to a versioned library: Mesa's packages record "driSwapBuffersWithDamage@libgallium-26.1.6-1+stereo3d29+lc1.so",
+    the private libgallium being named after the package version. 0.1.48 carried a toolkit whose rule for such a name
+    knew no '+' and no '-': it answered each package of Mesa 26.3 with "LCMARKER NAME (retired stereo imports: '...' is
+    not the name of a stereo symbol)", counted one problem a package and checked none of that package's files. The rule
+    is the build tree's now: a symbol, alone or followed by '@' or '@@' and its version, that mentions stereo in its
+    name or in its version. A name that mentions stereo nowhere and a name no linker writes are refused as before.
+  * Carries the build tree's Lean Code toolkit as it stands today. It is still 0.1.33 and no renderer file changed, so
+    the renderer's identity is 0.1.48's and the upgrade examines no installed file again. Beside the rule above, the
+    toolkit brings what the build gates gained since 0.1.48 (archive, buildrecord, debhelper, debian_prepare, historical,
+    linkcheck, release, standalone: modules the installed program does not load), the relations a generated HR companion
+    may declare (package.py) and a bound on side-by-side work (parallel.py).
+  * The program's code is 0.1.48's. Its comments and docstrings, the comments of its maintainer scripts and of its apt
+    and systemd files, and this package's changelogs describe the code only.
+  * New test/retired-imports-test.sh: a package with such a record beside one with none, --verify before and after an
+    installed file of each is changed, and the rule itself with three names it refuses.
+
+-------------------------------------------------------------------------------
   Version 0.1.48 (2026-11-30)
 -------------------------------------------------------------------------------
   * A byte-compiled file of an interpreter that is not installed is no longer a failed refresh. 0.1.25

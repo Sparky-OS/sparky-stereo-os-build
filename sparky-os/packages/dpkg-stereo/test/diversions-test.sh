@@ -78,7 +78,7 @@ dpkg -i "$DEB" </dev/null >"$W/install.log" 2>&1 || bad "installing $DEB: $(tail
 echo "== dpkg-stereo under test: $(dpkg-query -W -f='${Version}' dpkg-stereo); dpkg $(dpkg-query -W -f='${Version}' dpkg)"
 owner 1.0 10; owner 2.0 10; owner 3.0 30; owner 4.0 40; replacement
 
-echo "== 1. the owner first, then the diversion (row 802: bash's .bashrc and sparky-stereo-console)"
+echo "== 1. the owner first, then the diversion (bash's .bashrc and sparky-stereo-console)"
 dpki -i "$W/dv-owner_1.0_all.deb" || bad "dv-owner 1.0: $(tail -2 "$W/dpkg.log")"
 check "the owner's conffile is projected" lean $C
 dpki -i "$W/dv-replace_1.0_all.deb" || bad "dv-replace: $(tail -2 "$W/dpkg.log")"

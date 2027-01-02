@@ -106,7 +106,7 @@ check "u20-own-records-saved" grep -q "^$PY" "$S/records/lean-demo.tsv"
 python3 "$BIN" --verify lean-demo > "$W/verify" 2>&1
 check "u20-own-verify-finds-it" grep -q "3 projected files checked, 0 problems" "$W/verify"
 
-echo "== U20 (row 1024): a cache of an interpreter that is not installed (python3.99) waits; it is not a failure"
+echo "== U20: a cache of an interpreter that is not installed (python3.99) waits; it is not a failure"
 fresh
 echo stale > "$CACHE/leandemo.cpython-399.pyc"
 ds --project lean-demo > "$W/out" 2> "$W/err"; rc=$?
@@ -126,7 +126,7 @@ check "u20-missing-verify-package" grep -q "^WAITING   cpython-399: " "$W/verify
 ds --repair > "$W/out" 2> "$W/err"; rc=$?
 check "u20-missing-repair-exit-0" [ $rc = 0 ]
 check "u20-missing-repair-says-it" grep -q "^WAITING   cpython-399: 1 Python bytecode files are for python3.99" "$W/out"
-echo "== U20 (row 1024): python3.99 is installed later: the next dpkg run refreshes the waiting cache"
+echo "== U20: python3.99 is installed later: the next dpkg run refreshes the waiting cache"
 printf '#!/bin/sh\nexec python3 "$@"\n' > /usr/local/bin/python3.99; chmod 755 /usr/local/bin/python3.99
 python3 "$BIN" --verify > "$W/verify" 2>&1
 check "u20-arrived-verify-says-next-run" grep -q "^WAITING   cpython-399: 1 Python bytecode files are for python3.99, which is installed now" "$W/verify"
