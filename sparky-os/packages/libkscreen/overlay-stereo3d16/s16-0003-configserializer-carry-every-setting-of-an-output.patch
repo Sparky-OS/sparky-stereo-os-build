@@ -1,0 +1,537 @@
+Description: configserializer: carry every setting of an output
+ The Wayland backend compares every setting of an output with the screen's own
+ and sends the difference. The screen service gave it a configuration without
+ the custom modes, the colour profile source, the HDR profile, the brightness
+ overrides, the SDR gamut, the colour power preference, dimming, sharpness,
+ automatic brightness and the backlight modulation, so a change of the scale
+ through the service set all of them back to their defaults; and without the
+ capabilities, so that a change of HDR, VRR or the RGB range did nothing.
+ .
+ They travel in a new top-level map, outputSettings, keyed by the output's id. A
+ reader without it skips a top-level key it does not know, and refuses an
+ unknown key inside an output: older clients read the service as before.
+ .
+ The service answers a configuration without these settings, or one it cannot
+ read, with an error instead of applying defaults; a client does not send a
+ change to a service that runs since before the update. kscreen-doctor exits 1
+ when a change was not applied.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: other, Sparky Stereo OS
+Forwarded: no
+Last-Update: 2027-01-01
+---
+
+diff --git a/autotests/testconfigserializer.cpp b/autotests/testconfigserializer.cpp
+index 59e4a66..9d52769 100644
+--- a/autotests/testconfigserializer.cpp
++++ b/autotests/testconfigserializer.cpp
+@@ -9,10 +9,13 @@
+ #include <QDBusMessage>
+ #include <QDBusPendingCallWatcher>
+ #include <QDBusPendingReply>
++#include <QMetaEnum>
++#include <QMetaProperty>
+ #include <QObject>
+ #include <QSignalSpy>
+ #include <QTest>
+ #include <cstdint>
++#include <optional>
+ #include <utility>
+ 
+ #include "../src/config.h"
+@@ -411,6 +414,207 @@ private Q_SLOTS:
+         QCOMPARE(refused, QStringList());
+     }
+ 
++    void testEverySettingSurvives()
++    {
++        using Output = KScreen::Output;
++        // every value differs from a new output's
++        KScreen::ModePtr mode(new KScreen::Mode);
++        mode->setId(QStringLiteral("7"));
++        mode->setName(QStringLiteral("1920x1080@60"));
++        mode->setSize(QSize(1920, 1080));
++        mode->setRefreshRate(59.94);
++        const KScreen::OutputPtr output = outputWithEveryCapability();
++        output->setName(QStringLiteral("HDMI-A-1"));
++        output->setVendor(QStringLiteral("Vendor"));
++        output->setModel(QStringLiteral("Model"));
++        output->setUuid(QStringLiteral("0a1b"));
++        output->setType(Output::HDMI);
++        output->setIcon(QStringLiteral("video-display"));
++        output->setModes({{mode->id(), mode}});
++        output->setCurrentModeId(mode->id());
++        output->setPreferredModes({mode->id()});
++        output->setPos(QPoint(10, 20));
++        output->setSize(QSize(1920, 1080));
++        output->setSizeMm(QSize(520, 290));
++        output->setScale(1.25);
++        output->setRotation(Output::Left);
++        output->setConnected(true);
++        output->setEnabled(true);
++        output->setPriority(3);
++        output->setClones({2});
++        output->setReplicationSource(2);
++        output->setFollowPreferredMode(true);
++        output->setOverscan(5);
++        output->setVrrPolicy(Output::VrrPolicy::Always);
++        output->setRgbRange(Output::RgbRange::Limited);
++        output->setHdrEnabled(true);
++        output->setSdrBrightness(310);
++        output->setWcgEnabled(true);
++        output->setAutoRotatePolicy(Output::AutoRotatePolicy::Always);
++        output->setIccProfilePath(QStringLiteral("/a/screen.icc"));
++        output->setHdrIccProfilePath(QStringLiteral("/a/hdr.icc"));
++        output->setColorProfileSource(Output::ColorProfileSource::ICC);
++        output->setHdrColorProfileSource(Output::ColorProfileSource::EDID);
++        output->setSdrGamutWideness(0.35);
++        output->setMaxPeakBrightness(1000);
++        output->setMaxAverageBrightness(400);
++        output->setMinBrightness(0.0123);
++        output->setMaxPeakBrightnessOverride(900);
++        output->setMaxAverageBrightnessOverride(300);
++        output->setMinBrightnessOverride(0.005);
++        output->setBrightness(0.37);
++        output->setDimming(0.61);
++        output->setColorPowerPreference(Output::ColorPowerTradeoff::PreferAccuracy);
++        output->setDdcCiAllowed(false);
++        output->setMaxBitsPerColor(10);
++        output->setBitsPerColorRange({.min = 6, .max = 12});
++        output->setAutomaticMaxBitsPerColorLimit(12);
++        output->setEdrPolicy(Output::EdrPolicy::Never);
++        output->setSharpness(0.44);
++        output->setAutomaticBrightness(true);
++        output->setAbmLevel(3);
++        output->setCustomModes({{.size = QSize(1000, 700), .refreshRate = 59.94f, .flags = KScreen::ModeInfo::Flag::Custom},
++                                {.size = QSize(1280, 720),
++                                 .refreshRate = 75.0f,
++                                 .flags = KScreen::ModeInfo::Flags(KScreen::ModeInfo::Flag::Custom) | KScreen::ModeInfo::Flag::ReducedBlanking}});
++        output->setAnaglyph(true);
++        output->setOtherStereoFormats(true);
++        output->setSideBySideFullTiming(Output::SideBySideFullTiming::BlankingKept);
++        output->setStereoDepthSource(Output::StereoDepthSource::Flat);
++        output->setStereoViewingDistance(250);
++        output->setStereoGlasses(true);
++        output->setStereoSwapEyes(true);
++        output->setStereoPairPartner(QStringLiteral("0c2d"));
++        output->setStereoPairMode(Output::StereoPairMode::MirrorRig);
++        output->setStereoPairRole(Output::StereoPairRole::Right);
++        output->setStereoPairReflection(Output::StereoPairReflection::Horizontal);
++        output->setTransmissionSize(QSize(1280, 720));
++        output->setTransmissionBound(QSize(1920, 1080));
++        output->setTransmissionSent(QSize(960, 540));
++        output->setAutomaticMode(true);
++        output->setColorIntensity(1.35);
++
++        // the capabilities a screen can lack, whose settings a backend compares all the same
++        const KScreen::OutputPtr plain = output->clone();
++        plain->setId(2);
++        plain->setCapabilities({});
++
++        for (const KScreen::OutputPtr &sent : {output, plain}) {
++            KScreen::ConfigPtr config(new KScreen::Config);
++            config->addOutput(sent);
++            // two outputs before it, so that its priority of 3 is one a configuration keeps
++            for (const int priority : {1, 2}) {
++                KScreen::OutputPtr other(new Output);
++                other->setId(10 + priority);
++                other->setConnected(true);
++                other->setEnabled(true);
++                other->setPriority(priority);
++                config->addOutput(other);
++            }
++            const QJsonObject written = KScreen::ConfigSerializer::serializeConfig(config);
++            const KScreen::ConfigPtr received = overTheBus(written.toVariantMap());
++            QVERIFY(received);
++            QCOMPARE(KScreen::ConfigSerializer::serializeConfig(received), written);
++
++            // each written key has a value of its own above, or losing it would not show
++            const KScreen::OutputPtr unset(new Output);
++            unset->setId(sent->id());
++            unset->setCapabilities(sent->capabilities());
++            KScreen::ConfigPtr unsetConfig(new KScreen::Config);
++            unsetConfig->addOutput(unset);
++            const QJsonObject bare = KScreen::ConfigSerializer::serializeConfig(unsetConfig);
++            const QString id = QString::number(sent->id());
++            QStringList same;
++            const auto keysOf = [&id](const QJsonObject &config) {
++                QJsonObject keys = config[QStringLiteral("outputSettings")].toObject()[id].toObject();
++                const QJsonObject output = config[QStringLiteral("outputs")].toArray().at(0).toObject();
++                for (auto it = output.constBegin(); it != output.constEnd(); ++it) {
++                    keys.insert(it.key(), it.value());
++                }
++                return keys;
++            };
++            const QJsonObject with = keysOf(written);
++            const QJsonObject without = keysOf(bare);
++            for (auto it = with.constBegin(); it != with.constEnd(); ++it) {
++                if (without.value(it.key()) == it.value() && it.key() != QLatin1String("id") && it.key() != QLatin1String("capabilities")) {
++                    same << it.key();
++                }
++            }
++            QCOMPARE(same, QStringList());
++        }
++
++        // a property of Output that the writer leaves out arrives as a new output's; the EDID has a call of its own, and
++        // the modes are compared above
++        KScreen::ConfigPtr config(new KScreen::Config);
++        output->setPriority(1);
++        config->addOutput(output);
++        const KScreen::ConfigPtr received = overTheBus(KScreen::ConfigSerializer::serializeConfig(config).toVariantMap());
++        QVERIFY(received);
++        const QMetaObject *meta = output->metaObject();
++        QStringList lost;
++        for (int i = meta->propertyOffset(); i < meta->propertyCount(); ++i) {
++            const QMetaProperty property = meta->property(i);
++            if (property.name() != QByteArrayView("edid") && property.name() != QByteArrayView("modes")
++                && property.read(received->output(1).data()) != property.read(output.data())) {
++                lost << QString::fromLatin1(property.name());
++            }
++        }
++        QCOMPARE(lost, QStringList());
++
++        // the settings that are no property of Output
++        const KScreen::OutputPtr got = received->output(1);
++        QCOMPARE(got->capabilities(), output->capabilities());
++        QCOMPARE(got->sdrGamutWideness(), 0.35);
++        QCOMPARE(got->maxPeakBrightnessOverride(), std::optional<double>(900));
++        QCOMPARE(got->maxAverageBrightnessOverride(), std::optional<double>(300));
++        QCOMPARE(got->minBrightnessOverride(), std::optional<double>(0.005));
++        QCOMPARE(got->colorProfileSource(), Output::ColorProfileSource::ICC);
++        QCOMPARE(got->hdrColorProfileSource(), Output::ColorProfileSource::EDID);
++        QCOMPARE(got->hdrIccProfilePath(), QStringLiteral("/a/hdr.icc"));
++        QCOMPARE(got->colorPowerPreference(), Output::ColorPowerTradeoff::PreferAccuracy);
++        QCOMPARE(got->dimming(), 0.61);
++        QCOMPARE(got->sharpness(), 0.44);
++        QCOMPARE(got->automaticBrightness(), true);
++        QCOMPARE(got->abmLevel(), 3u);
++        QVERIFY(got->customModes() == output->customModes());
++
++        // overrides that are not set stay unset
++        output->setMaxPeakBrightnessOverride(std::nullopt);
++        output->setMinBrightnessOverride(std::nullopt);
++        const KScreen::ConfigPtr without = overTheBus(KScreen::ConfigSerializer::serializeConfig(config).toVariantMap());
++        QVERIFY(without);
++        QVERIFY(!without->output(1)->maxPeakBrightnessOverride().has_value());
++        QVERIFY(!without->output(1)->minBrightnessOverride().has_value());
++        QCOMPARE(without->output(1)->maxAverageBrightnessOverride(), std::optional<double>(300));
++    }
++
++    void testEveryWrittenSettingIsRead()
++    {
++        for (const bool capable : {true, false}) {
++            const KScreen::OutputPtr output = outputWithEveryCapability();
++            if (!capable) {
++                output->setCapabilities({});
++            }
++            output->setMaxPeakBrightnessOverride(900);
++            output->setMaxAverageBrightnessOverride(300);
++            output->setMinBrightnessOverride(0.005);
++            KScreen::ConfigPtr config(new KScreen::Config);
++            config->addOutput(output);
++            const QVariantMap written = KScreen::ConfigSerializer::serializeConfig(config).toVariantMap();
++            const QVariantMap settings = written[QStringLiteral("outputSettings")].toMap()[QStringLiteral("1")].toMap();
++            QVERIFY(settings.contains(QStringLiteral("customModes")));
++            QStringList refused;
++            for (auto it = settings.cbegin(); it != settings.cend(); ++it) {
++                QVariantMap one = written;
++                one[QStringLiteral("outputSettings")] = QVariantMap{{QStringLiteral("1"), QVariantMap{{it.key(), it.value()}}}};
++                if (!overTheBus(one)) {
++                    refused << it.key();
++                }
++            }
++            QCOMPARE(refused, QStringList());
++        }
++    }
++
+     void testSerializeViewport()
+     {
+         KScreen::ModePtr mode(new KScreen::Mode);
+diff --git a/src/backendlauncher/backenddbuswrapper.cpp b/src/backendlauncher/backenddbuswrapper.cpp
+index 9fd6771..838aab4 100644
+--- a/src/backendlauncher/backenddbuswrapper.cpp
++++ b/src/backendlauncher/backenddbuswrapper.cpp
+@@ -66,7 +66,18 @@ QVariantMap BackendDBusWrapper::setConfig(const QVariantMap &configMap)
+         return QVariantMap();
+     }
+ 
++    // A client that runs since before the library was updated leaves settings out, and each would be set to its default
++    if (!configMap.contains(QLatin1String("outputSettings"))) {
++        sendErrorReply(QDBusError::InvalidArgs,
++                       QStringLiteral("The configuration leaves out settings of the screens, nothing was changed: start the program that sent it again"));
++        return QVariantMap();
++    }
++
+     const KScreen::ConfigPtr config = KScreen::ConfigSerializer::deserializeConfig(configMap);
++    if (!config) {
++        sendErrorReply(QDBusError::InvalidArgs, QStringLiteral("The configuration could not be read, nothing was changed"));
++        return QVariantMap();
++    }
+     auto result = mBackend->setConfig(config);
+     Q_ASSERT(result.isFinished());
+ 
+diff --git a/src/backendlauncher/backenddbuswrapper.h b/src/backendlauncher/backenddbuswrapper.h
+index 3f08509..21c9440 100644
+--- a/src/backendlauncher/backenddbuswrapper.h
++++ b/src/backendlauncher/backenddbuswrapper.h
+@@ -7,6 +7,7 @@
+ 
+ #pragma once
+ 
++#include <QDBusContext>
+ #include <QObject>
+ #include <QTimer>
+ #include <QVariant>
+@@ -18,7 +19,7 @@ namespace KScreen
+ class AbstractBackend;
+ }
+ 
+-class BackendDBusWrapper : public QObject
++class BackendDBusWrapper : public QObject, protected QDBusContext
+ {
+     Q_OBJECT
+     Q_CLASSINFO("D-Bus Interface", "org.kde.KScreen.Backend")
+diff --git a/src/configserializer.cpp b/src/configserializer.cpp
+index 5684a13..a89afbc 100644
+--- a/src/configserializer.cpp
++++ b/src/configserializer.cpp
+@@ -20,10 +20,155 @@
+ 
+ #include <cstdint>
+ #include <optional>
++#include <utility>
+ 
+ using namespace Qt::StringLiterals;
+ using namespace KScreen;
+ 
++// What an output carries beside the keys of serializeOutput(): its capabilities, and the settings a backend applies and a
++// client shows that those keys leave out. A backend compares every setting with the screen's own, so one that is left out
++// would reach it as its default and be set.
++static QJsonObject serializeOutputSettings(const OutputPtr &output)
++{
++    QJsonObject obj;
++    const auto capabilities = output->capabilities();
++
++    obj["capabilities"_L1] = static_cast<qint64>(capabilities.toInt());
++    obj["uuid"_L1] = output->uuid();
++    obj["vendor"_L1] = output->vendor();
++    obj["model"_L1] = output->model();
++    obj["sdrGamutWideness"_L1] = output->sdrGamutWideness();
++    obj["maxPeakBrightness"_L1] = output->maxPeakBrightness();
++    obj["maxAverageBrightness"_L1] = output->maxAverageBrightness();
++    obj["minBrightness"_L1] = output->minBrightness();
++    // an override that is not there is none
++    if (const auto value = output->maxPeakBrightnessOverride()) {
++        obj["maxPeakBrightnessOverride"_L1] = *value;
++    }
++    if (const auto value = output->maxAverageBrightnessOverride()) {
++        obj["maxAverageBrightnessOverride"_L1] = *value;
++    }
++    if (const auto value = output->minBrightnessOverride()) {
++        obj["minBrightnessOverride"_L1] = *value;
++    }
++    obj["colorProfileSource"_L1] = static_cast<int>(output->colorProfileSource());
++    obj["hdrColorProfileSource"_L1] = static_cast<int>(output->hdrColorProfileSource());
++    obj["hdrIccProfilePath"_L1] = output->hdrIccProfilePath();
++    obj["colorPowerPreference"_L1] = static_cast<int>(output->colorPowerPreference());
++    obj["dimming"_L1] = output->dimming();
++    obj["bpcRangeMin"_L1] = static_cast<int>(output->bitsPerColorRange().min);
++    obj["bpcRangeMax"_L1] = static_cast<int>(output->bitsPerColorRange().max);
++    obj["automaticMaxBpcLimit"_L1] = static_cast<int>(output->automaticMaxBitsPerColorLimit());
++    obj["sharpness"_L1] = output->sharpness();
++    obj["automaticBrightness"_L1] = output->automaticBrightness();
++    obj["abmLevel"_L1] = static_cast<int>(output->abmLevel());
++
++    QJsonArray customModes;
++    const auto modes = output->customModes();
++    for (const ModeInfo &mode : modes) {
++        customModes.append(QJsonObject{
++            {"width"_L1, mode.size.width()},
++            {"height"_L1, mode.size.height()},
++            {"refreshRate"_L1, mode.refreshRate},
++            {"flags"_L1, mode.flags.toInt()},
++        });
++    }
++    obj["customModes"_L1] = customModes;
++
++    // serializeOutput() writes these four under their capability, and a backend compares them without one
++    if (!(capabilities & Output::Capability::BrightnessControl)) {
++        obj["brightness"_L1] = output->brightness();
++    }
++    if (!(capabilities & Output::Capability::DdcCi)) {
++        obj["ddcCiAllowed"_L1] = output->ddcCiAllowed();
++    }
++    if (!(capabilities & Output::Capability::MaxBitsPerColor)) {
++        obj["maxBpc"_L1] = static_cast<int>(output->maxBitsPerColor());
++    }
++    if (!(capabilities & Output::Capability::ExtendedDynamicRange)) {
++        obj["edrPolicy"_L1] = static_cast<int>(output->edrPolicy());
++    }
++
++    return obj;
++}
++
++static bool deserializeOutputSettings(const QVariantMap &map, const OutputPtr &output)
++{
++    Output::BpcRange range;
++    for (const auto &[key, value] : map.asKeyValueRange()) {
++        if (key == "capabilities"_L1) {
++            output->setCapabilities(Output::Capabilities::fromInt(value.toUInt()));
++        } else if (key == "uuid"_L1) {
++            output->setUuid(value.toString());
++        } else if (key == "vendor"_L1) {
++            output->setVendor(value.toString());
++        } else if (key == "model"_L1) {
++            output->setModel(value.toString());
++        } else if (key == "sdrGamutWideness"_L1) {
++            output->setSdrGamutWideness(value.toDouble());
++        } else if (key == "maxPeakBrightness"_L1) {
++            output->setMaxPeakBrightness(value.toDouble());
++        } else if (key == "maxAverageBrightness"_L1) {
++            output->setMaxAverageBrightness(value.toDouble());
++        } else if (key == "minBrightness"_L1) {
++            output->setMinBrightness(value.toDouble());
++        } else if (key == "maxPeakBrightnessOverride"_L1) {
++            output->setMaxPeakBrightnessOverride(value.toDouble());
++        } else if (key == "maxAverageBrightnessOverride"_L1) {
++            output->setMaxAverageBrightnessOverride(value.toDouble());
++        } else if (key == "minBrightnessOverride"_L1) {
++            output->setMinBrightnessOverride(value.toDouble());
++        } else if (key == "colorProfileSource"_L1) {
++            output->setColorProfileSource(static_cast<Output::ColorProfileSource>(value.toInt()));
++        } else if (key == "hdrColorProfileSource"_L1) {
++            output->setHdrColorProfileSource(static_cast<Output::ColorProfileSource>(value.toInt()));
++        } else if (key == "hdrIccProfilePath"_L1) {
++            output->setHdrIccProfilePath(value.toString());
++        } else if (key == "colorPowerPreference"_L1) {
++            output->setColorPowerPreference(static_cast<Output::ColorPowerTradeoff>(value.toInt()));
++        } else if (key == "dimming"_L1) {
++            output->setDimming(value.toDouble());
++        } else if (key == "bpcRangeMin"_L1) {
++            range.min = value.toUInt();
++        } else if (key == "bpcRangeMax"_L1) {
++            range.max = value.toUInt();
++        } else if (key == "automaticMaxBpcLimit"_L1) {
++            output->setAutomaticMaxBitsPerColorLimit(value.toUInt());
++        } else if (key == "sharpness"_L1) {
++            output->setSharpness(value.toDouble());
++        } else if (key == "automaticBrightness"_L1) {
++            output->setAutomaticBrightness(value.toBool());
++        } else if (key == "abmLevel"_L1) {
++            output->setAbmLevel(value.toUInt());
++        } else if (key == "customModes"_L1) {
++            QList<ModeInfo> modes;
++            const auto list = qdbus_cast<QVariantList>(value);
++            for (const QVariant &entry : list) {
++                const auto mode = qdbus_cast<QVariantMap>(entry);
++                modes.append(ModeInfo{
++                    .size = QSize(mode["width"_L1].toInt(), mode["height"_L1].toInt()),
++                    .refreshRate = mode["refreshRate"_L1].toFloat(),
++                    .flags = ModeInfo::Flags::fromInt(mode["flags"_L1].toInt()),
++                });
++            }
++            output->setCustomModes(modes);
++        } else if (key == "brightness"_L1) {
++            output->setBrightness(value.toDouble());
++        } else if (key == "ddcCiAllowed"_L1) {
++            output->setDdcCiAllowed(value.toBool());
++        } else if (key == "maxBpc"_L1) {
++            output->setMaxBitsPerColor(value.toUInt());
++        } else if (key == "edrPolicy"_L1) {
++            output->setEdrPolicy(static_cast<Output::EdrPolicy>(value.toInt()));
++        } else {
++            qCWarning(KSCREEN) << "Invalid key in Output settings map: " << key;
++            return false;
++        }
++    }
++    output->setBitsPerColorRange(range);
++    return true;
++}
++
+ QJsonObject ConfigSerializer::serializePoint(const QPoint &point)
+ {
+     QJsonObject obj;
+@@ -55,6 +200,15 @@ QJsonObject ConfigSerializer::serializeConfig(const ConfigPtr &config)
+         outputs.append(serializeOutput(output));
+     }
+     obj[QLatin1String("outputs")] = outputs;
++
++    // beside "outputs" and not inside it: a reader without these skips a key it does not know here, and refuses the whole
++    // configuration for one inside an output
++    QJsonObject settings;
++    for (const OutputPtr &output : config->outputs()) {
++        settings[QString::number(output->id())] = serializeOutputSettings(output);
++    }
++    obj["outputSettings"_L1] = settings;
++
+     if (config->screen()) {
+         obj[QLatin1String("screen")] = serializeScreen(config->screen());
+     }
+@@ -255,6 +409,20 @@ ConfigPtr ConfigSerializer::deserializeConfig(const QVariantMap &map)
+             outputs.insert(output->id(), output);
+         }
+         outputsArg.endArray();
++
++        if (map.contains("outputSettings"_L1)) {
++            const auto settings = qdbus_cast<QVariantMap>(map["outputSettings"_L1]);
++            for (const OutputPtr &output : std::as_const(outputs)) {
++                const auto found = settings.constFind(QString::number(output->id()));
++                if (found == settings.cend()) {
++                    qCWarning(KSCREEN) << "No settings for output" << output->id();
++                    return ConfigPtr();
++                }
++                if (!deserializeOutputSettings(qdbus_cast<QVariantMap>(*found), output)) {
++                    return ConfigPtr();
++                }
++            }
++        }
+         config->setOutputs(outputs);
+     }
+ 
+diff --git a/src/doctor/doctor.cpp b/src/doctor/doctor.cpp
+index dbe9504..85799d5 100644
+--- a/src/doctor/doctor.cpp
++++ b/src/doctor/doctor.cpp
+@@ -793,6 +793,8 @@ void Doctor::configReceived(KScreen::ConfigOperation *op)
+     const auto ret = applyConfig();
+     if (!ret.has_value()) {
+         cout << "applying config failed! " << ret.error() << "\n";
++        qApp->exit(1);
++        return;
+     }
+     qApp->exit(0);
+ }
+diff --git a/src/getconfigoperation.cpp b/src/getconfigoperation.cpp
+index 8a83c90..1aaebaf 100644
+--- a/src/getconfigoperation.cpp
++++ b/src/getconfigoperation.cpp
+@@ -89,6 +89,10 @@ void GetConfigOperationPrivate::onConfigReceived(QDBusPendingCallWatcher *watche
+         return;
+     }
+ 
++    if (mBackend) {
++        mBackend->setProperty("carriesOutputSettings", reply.value().contains(QLatin1String("outputSettings")));
++    }
++
+     if (options & GetConfigOperation::NoEDID || config->outputs().isEmpty()) {
+         q->emitResult();
+         return;
+diff --git a/src/setconfigoperation.cpp b/src/setconfigoperation.cpp
+index a27d785..460cd11 100644
+--- a/src/setconfigoperation.cpp
++++ b/src/setconfigoperation.cpp
+@@ -61,6 +61,14 @@ void SetConfigOperationPrivate::backendReady(org::kde::kscreen::Backend *backend
+         return;
+     }
+ 
++    // A service that runs since before the library was updated sets what it does not read back to its default.
++    // GetConfigOperation asked it for its configuration when the backend was requested.
++    if (!backend->property("carriesOutputSettings").toBool()) {
++        q->setError(tr("The running screen service is older than the screen library and would lose settings, nothing was changed: log out and in again"));
++        q->emitResult();
++        return;
++    }
++
+     const QVariantMap map = ConfigSerializer::serializeConfig(config).toVariantMap();
+     if (map.isEmpty()) {
+         q->setError(tr("Failed to serialize request"));

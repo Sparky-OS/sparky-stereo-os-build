@@ -83,8 +83,16 @@ def events(id_, name):
     return [e for e in device_log(id_) if e.get("event") == name]
 
 
+def doctor(*args):
+    """kscreen-doctor's output; when it fails or does not answer within 20 seconds, its own sentence is printed"""
+    rc, out, err = run("kscreen-doctor", *args, timeout=20)
+    if rc:
+        print(f"kscreen-doctor {' '.join(args)} ended with status {rc}: {err.strip()}", file=sys.stderr, flush=True)
+    return out
+
+
 def screens():
-    rc, out, _ = run("kscreen-doctor", "-j")
+    out = doctor("-j")
     try:
         return {o["name"]: o for o in json.loads(out).get("outputs", [])}
     except json.JSONDecodeError:
@@ -439,10 +447,10 @@ def main():
     time.sleep(2)
     place_fixture(name)
     time.sleep(1)
-    run("kscreen-doctor", f"output.{name}.otherStereoFormats.enable")
+    doctor(f"output.{name}.otherStereoFormats.enable")
     time.sleep(1)
     twins = {m.get("stereo3D"): m["id"] for m in screens().get(name, {}).get("modes", [])}
-    run("kscreen-doctor", f"output.{name}.mode.{twins.get(1)}")
+    doctor(f"output.{name}.mode.{twins.get(1)}")
     time.sleep(8)
     stop(LIVING)
     wait_for(lambda: probe(LIVING, 2), 40)
@@ -456,7 +464,7 @@ def main():
     place_fixture(name)
     time.sleep(2)
     flat = twins.get(0)
-    run("kscreen-doctor", f"output.{name}.mode.{flat}")
+    doctor(f"output.{name}.mode.{flat}")
     time.sleep(8)
     stop(LIVING)
     wait_for(lambda: probe(LIVING, 3), 40)

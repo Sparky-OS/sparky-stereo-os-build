@@ -1,0 +1,418 @@
+Description: tests: a screen service that refuses, stops or is replaced
+ The operations against a service of the test's own on a bus that starts none: a
+ change asked while the program's object changes, a refusal, a service replaced by
+ a newer one, one that stops with each call in its hands, and the launcher's
+ service with a backend whose results the test gives.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: other, Sparky Stereo OS
+Forwarded: not-needed
+Last-Update: 2027-01-02
+---
+
+diff --git a/autotests/CMakeLists.txt b/autotests/CMakeLists.txt
+index 6adae4c..ed10504 100644
+--- a/autotests/CMakeLists.txt
++++ b/autotests/CMakeLists.txt
+@@ -34,6 +34,22 @@ kscreen_add_test(testlog)
+ kscreen_add_test(testmodelistchange)
+ kscreen_add_test(testedid)
+ 
++# its bus starts no service: the test has its own, and there is none when that one leaves
++set(launcher_SRCS ${CMAKE_SOURCE_DIR}/src/backendlauncher/backenddbuswrapper.cpp)
++qt_add_dbus_adaptor(launcher_SRCS ${CMAKE_SOURCE_DIR}/interfaces/org.kde.KScreen.Backend.xml
++                    ${CMAKE_SOURCE_DIR}/src/backendlauncher/backenddbuswrapper.h BackendDBusWrapper backendadaptor BackendAdaptor)
++ecm_qt_declare_logging_category(launcher_SRCS
++                                HEADER kscreen_backendLauncher_debug.h
++                                IDENTIFIER KSCREEN_BACKEND_LAUNCHER
++                                CATEGORY_NAME org.kde.kscreen.backendLauncher)
++add_executable(testscreenservice testscreenservice.cpp ${launcher_SRCS})
++target_include_directories(testscreenservice PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_BINARY_DIR}/src)
++target_link_libraries(testscreenservice Qt::Core Qt::Gui Qt::Test Qt::DBus KF6::Screen)
++add_test(NAME kscreen-testscreenservice
++         COMMAND dbus-run-session --config-file=${CMAKE_CURRENT_SOURCE_DIR}/configs/bus-without-services.conf -- $<TARGET_FILE:testscreenservice>
++)
++ecm_mark_as_test(testscreenservice)
++
+ if(${HAVE_WAYLAND})
+     # FIXME KWaylandServer is not a thing in KF6
+     if (NOT TARGET KF6::WaylandServer)
+diff --git a/autotests/configs/bus-without-services.conf b/autotests/configs/bus-without-services.conf
+new file mode 100644
+index 0000000..0dcf95d
+--- /dev/null
++++ b/autotests/configs/bus-without-services.conf
+@@ -0,0 +1,11 @@
++<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN" "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
++<busconfig>
++  <type>session</type>
++  <listen>unix:tmpdir=/tmp</listen>
++  <auth>EXTERNAL</auth>
++  <policy context="default">
++    <allow send_destination="*" eavesdrop="true"/>
++    <allow eavesdrop="true"/>
++    <allow own="*"/>
++  </policy>
++</busconfig>
+diff --git a/autotests/testscreenservice.cpp b/autotests/testscreenservice.cpp
+new file mode 100644
+index 0000000..b5c79fe
+--- /dev/null
++++ b/autotests/testscreenservice.cpp
+@@ -0,0 +1,357 @@
++/*
++ *  SPDX-FileCopyrightText: 2027 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
++ *
++ *  SPDX-License-Identifier: LGPL-2.1-or-later
++ */
++
++#include <QDBusConnection>
++#include <QDBusMessage>
++#include <QDBusVirtualObject>
++#include <QPromise>
++#include <QSignalSpy>
++#include <QTest>
++
++#include "../src/abstractbackend.h"
++#include "../src/backendlauncher/backenddbuswrapper.h"
++#include "../src/config.h"
++#include "../src/configserializer_p.h"
++#include "../src/getconfigoperation.h"
++#include "../src/mode.h"
++#include "../src/output.h"
++#include "../src/screen.h"
++#include "../src/setconfigoperation.h"
++#include "backendadaptor.h"
++
++using namespace KScreen;
++using namespace Qt::StringLiterals;
++
++static const QString s_name = u"org.kde.KScreen"_s;
++
++static ConfigPtr oneScreen()
++{
++    ModePtr mode(new Mode);
++    mode->setId(u"1"_s);
++    mode->setName(u"1280x800@60"_s);
++    mode->setSize({1280, 800});
++    mode->setRefreshRate(60);
++
++    OutputPtr output(new Output);
++    output->setId(1);
++    output->setName(u"HDMI-A-1"_s);
++    output->setConnected(true);
++    output->setEnabled(true);
++    output->setPriority(1);
++    output->setModes({{mode->id(), mode}});
++    output->setCurrentModeId(mode->id());
++
++    ConfigPtr config(new Config);
++    ScreenPtr screen(new Screen);
++    screen->setMaxActiveOutputsCount(1);
++    config->setScreen(screen);
++    config->setOutputs({{1, output}});
++    config->setSupportedFeatures(Config::Feature::PerOutputScaling);
++    return config;
++}
++
++// A screen service with its own connection to the bus, which answers, holds or refuses what it is asked
++class Service : public QDBusVirtualObject
++{
++    Q_OBJECT
++
++public:
++    explicit Service(const QVariantMap &configuration)
++        : configuration(configuration)
++        , bus(QDBusConnection::connectToBus(QDBusConnection::SessionBus, u"service%1"_s.arg(++s_count)))
++    {
++        QVERIFY(bus.registerVirtualObject(u"/"_s, this, QDBusConnection::SubPath));
++        QVERIFY(bus.registerService(s_name));
++    }
++
++    ~Service() override
++    {
++        leave();
++    }
++
++    void leave()
++    {
++        const QString name = bus.name();
++        bus = QDBusConnection(QString());
++        QDBusConnection::disconnectFromBus(name);
++    }
++
++    QString introspect(const QString &) const override
++    {
++        return QString();
++    }
++
++    bool handleMessage(const QDBusMessage &message, const QDBusConnection &connection) override
++    {
++        calls << message.member();
++        if (message.member() == "setConfig"_L1) {
++            const auto config = ConfigSerializer::deserializeConfig(qdbus_cast<QVariantMap>(message.arguments().constFirst()));
++            received << config;
++        }
++        if (message.member() == hold) {
++            held << message;
++            return true;
++        }
++        if (message.member() == "requestBackend"_L1) {
++            return connection.send(message.createReply(true));
++        } else if (message.member() == "getEdid"_L1) {
++            return connection.send(message.createReply(QByteArray()));
++        } else if (message.member() == "setConfig"_L1 && !refusal.isEmpty()) {
++            return connection.send(message.createErrorReply(QDBusError::Failed, refusal));
++        } else if (message.member() == "getConfig"_L1 || message.member() == "setConfig"_L1) {
++            return connection.send(message.createReply(configuration));
++        }
++        return false;
++    }
++
++    void answerHeld()
++    {
++        for (const auto &message : std::exchange(held, {})) {
++            bus.send(message.createReply(configuration));
++        }
++    }
++
++    QVariantMap configuration;
++    QString hold;
++    QString refusal;
++    QStringList calls;
++    QList<ConfigPtr> received;
++    QList<QDBusMessage> held;
++
++private:
++    QDBusConnection bus;
++    static int s_count;
++};
++
++int Service::s_count = 0;
++
++// What the launcher has behind its service: the test says when a change has its result
++class HeldBackend : public AbstractBackend
++{
++    Q_OBJECT
++
++public:
++    QString name() const override
++    {
++        return u"Held"_s;
++    }
++    QString serviceName() const override
++    {
++        return QString();
++    }
++    ConfigPtr config() const override
++    {
++        return current;
++    }
++    QFuture<SetConfigResult> setConfig(const ConfigPtr &) override
++    {
++        auto &promise = changes.emplace_back();
++        promise.start();
++        return promise.future();
++    }
++    bool isValid() const override
++    {
++        return true;
++    }
++
++    ConfigPtr current = oneScreen();
++    std::vector<QPromise<SetConfigResult>> changes;
++};
++
++class TestScreenService : public QObject
++{
++    Q_OBJECT
++
++private Q_SLOTS:
++    void initTestCase()
++    {
++        qputenv("KSCREEN_BACKEND_INPROCESS", "0");
++        qputenv("KSCREEN_LOGGING", "false");
++    }
++
++    void cleanup()
++    {
++        // the library hears that the service left
++        QTest::qWait(50);
++    }
++
++    // The program's object follows the screens: a change is what was asked when it started
++    void testChangeIsTakenWhenItStarts()
++    {
++        Service service(serialized(oneScreen()));
++        const ConfigPtr config = read();
++        QVERIFY(config);
++        config->output(1)->setScale(1.5);
++
++        service.hold = u"getConfig"_s;
++        auto change = new SetConfigOperation(config);
++        QSignalSpy finished(change, &ConfigOperation::finished);
++        QTRY_VERIFY(!service.held.isEmpty());
++        config->output(1)->setScale(1);
++        service.hold.clear();
++        service.answerHeld();
++
++        QVERIFY(finished.wait());
++        QCOMPARE(service.received.size(), 1);
++        QCOMPARE(service.received.constFirst()->output(1)->scale(), 1.5);
++    }
++
++    void testRefusalIsTold()
++    {
++        Service service(serialized(oneScreen()));
++        const ConfigPtr config = read();
++        QVERIFY(config);
++        service.refusal = u"The compositor's own words"_s;
++        QCOMPARE(changed(config), service.refusal);
++    }
++
++    // What an older service did not tell is no change of the program's
++    void testOnlyChangesAreSentAfterAnOlderService()
++    {
++        QVariantMap told = serialized(oneScreen());
++        told.remove(u"outputSettings"_s);
++        auto older = std::make_unique<Service>(told);
++        const ConfigPtr config = read();
++        QVERIFY(config);
++        older.reset();
++
++        const ConfigPtr now = oneScreen();
++        now->output(1)->setSharpness(0.7);
++        now->output(1)->setDimming(0.6);
++        now->output(1)->setPos({5, 5});
++        Service service(serialized(now));
++        config->output(1)->setScale(1.5);
++        config->output(1)->setDimming(0.9);
++
++        QCOMPARE(changed(config), QString());
++        QCOMPARE(service.received.size(), 1);
++        const OutputPtr sent = service.received.constFirst()->output(1);
++        QCOMPARE(sent->scale(), 1.5);
++        QCOMPARE(sent->dimming(), 0.9);
++        QCOMPARE(sent->sharpness(), 0.7);
++        QCOMPARE(sent->pos(), QPoint(5, 5));
++    }
++
++    void testServiceStops_data()
++    {
++        QTest::addColumn<QString>("during");
++        QTest::addColumn<bool>("another");
++        QTest::addColumn<bool>("isChange");
++        QTest::addColumn<QString>("error");
++        QTest::addColumn<int>("changes");
++
++        const auto stopped = u"The screen service stopped before it answered"_s;
++        const auto perhaps = u"The screen service stopped before it answered: the change may or may not have been made"_s;
++        QTest::newRow("a change waits, another service comes") << u"getConfig"_s << true << true << QString() << 1;
++        QTest::newRow("a change waits, no other") << u"getConfig"_s << false << true << stopped << 0;
++        QTest::newRow("it has the change, another service comes") << u"setConfig"_s << true << true << perhaps << 0;
++        QTest::newRow("a reading, another service comes") << u"getConfig"_s << true << false << QString() << 0;
++        QTest::newRow("a reading, no other") << u"getConfig"_s << false << false << stopped << 0;
++        QTest::newRow("it is asked for a backend, another service comes") << u"requestBackend"_s << true << false << QString() << 0;
++    }
++
++    void testServiceStops()
++    {
++        QFETCH(QString, during);
++        QFETCH(bool, another);
++        QFETCH(bool, isChange);
++
++        auto service = std::make_unique<Service>(serialized(oneScreen()));
++        ConfigPtr config;
++        if (isChange) {
++            config = read();
++            QVERIFY(config);
++            config->output(1)->setScale(1.5);
++        }
++        service->hold = during;
++        ConfigOperation *operation = isChange ? static_cast<ConfigOperation *>(new SetConfigOperation(config)) : new GetConfigOperation;
++        QString error;
++        QSignalSpy finished(operation, &ConfigOperation::finished);
++        connect(operation, &ConfigOperation::finished, this, [&error](ConfigOperation *operation) {
++            error = operation->errorString();
++        });
++        QTRY_VERIFY(!service->held.isEmpty());
++
++        service.reset();
++        std::unique_ptr<Service> next;
++        if (another) {
++            next = std::make_unique<Service>(serialized(oneScreen()));
++        }
++        QVERIFY(finished.count() || finished.wait());
++        QTEST(error, "error");
++        QTest::qWait(50);
++        QTEST(int(next ? next->received.size() : 0), "changes");
++    }
++
++    // The launcher answers a change with the result of the backend, and others meanwhile
++    void testLauncherAnswersWithTheResult()
++    {
++        HeldBackend backend;
++        BackendDBusWrapper wrapper(&backend);
++        new BackendAdaptor(&wrapper);
++        QDBusConnection bus = QDBusConnection::connectToBus(QDBusConnection::SessionBus, u"launcher"_s);
++        QVERIFY(bus.registerObject(u"/backend"_s, &wrapper, QDBusConnection::ExportAdaptors));
++        const auto call = [&bus](const QString &method) {
++            auto message = QDBusMessage::createMethodCall(bus.baseService(), u"/backend"_s, u"org.kde.kscreen.Backend"_s, method);
++            if (method == "setConfig"_L1) {
++                message << serialized(oneScreen());
++            }
++            return QDBusConnection::sessionBus().asyncCall(message);
++        };
++
++        auto applied = call(u"setConfig"_s);
++        auto refused = call(u"setConfig"_s);
++        auto given_up = call(u"setConfig"_s);
++        QTRY_COMPARE(backend.changes.size(), 3);
++        auto reading = call(u"getConfig"_s);
++        QTRY_VERIFY(reading.isFinished());
++        QVERIFY(!reading.isError());
++        QVERIFY(!applied.isFinished());
++
++        backend.changes[1].addResult(std::unexpected(u"The compositor's own words"_s));
++        backend.changes[1].finish();
++        QTRY_VERIFY(refused.isFinished());
++        QCOMPARE(refused.error().type(), QDBusError::Failed);
++        QCOMPARE(refused.error().message(), u"The compositor's own words"_s);
++        QVERIFY(!applied.isFinished());
++
++        backend.current->output(1)->setScale(2);
++        backend.changes[0].addResult(SetConfigResult());
++        backend.changes[0].finish();
++        QTRY_VERIFY(applied.isFinished());
++        QVERIFY(!applied.isError());
++        const auto config = ConfigSerializer::deserializeConfig(QDBusPendingReply<QVariantMap>(applied).value());
++        QCOMPARE(config->output(1)->scale(), 2);
++
++        backend.changes[2].finish();
++        QTRY_VERIFY(given_up.isFinished());
++        QCOMPARE(given_up.error().message(), u"The screen service did not answer"_s);
++        QDBusConnection::disconnectFromBus(u"launcher"_s);
++    }
++
++private:
++    static QVariantMap serialized(const ConfigPtr &config)
++    {
++        return ConfigSerializer::serializeConfig(config).toVariantMap();
++    }
++
++    static ConfigPtr read()
++    {
++        auto operation = new GetConfigOperation;
++        return operation->exec() ? operation->config() : ConfigPtr();
++    }
++
++    static QString changed(const ConfigPtr &config)
++    {
++        auto operation = new SetConfigOperation(config);
++        operation->exec();
++        return operation->errorString();
++    }
++};
++
++QTEST_GUILESS_MAIN(TestScreenService)
++
++#include "testscreenservice.moc"

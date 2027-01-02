@@ -72,13 +72,25 @@ refuse() { say error "$1"; exit 1; }
 
 if [[ $(id -u) == 0 ]]; then refuse "$LOCAL242"; fi
 
+# doctor ARGUMENT...: kscreen-doctor with a time limit; one that does not answer is said as its answer
+doctor() {
+	local status=0
+	timeout -k 2 20 kscreen-doctor "$@" || status=$?
+	if ((status == 124 || status == 137)); then echo 'kscreen-doctor did not answer within 20 seconds' >&2; fi
+	return "$status"
+}
 # read_doctor: Display Configuration's outputs into DOCTOR; when it cannot be read (no desktop session: kscreen-doctor
 # aborts), a refusal with its answer, never "no built-in screen"
 read_doctor() {
-	if ! DOCTOR=$(kscreen-doctor -o 2>&1); then
-		refuse "$(printf "$LOCAL247" "$(printf '%s' "$DOCTOR" | sed 's/\x1b\[[0-9;]*m//g' | grep -v '^$' | tail -2 | tr '\n' ' ')")"
-	fi
+	read_screens || refuse "$(printf "$LOCAL247" "$DOCTOR")"
+}
+# read_screens: the outputs into DOCTOR, without colours; when that fails, the end of the tool's answer
+read_screens() {
+	local status=0
+	DOCTOR=$(doctor -o 2>&1) || status=$?
 	DOCTOR=$(printf '%s\n' "$DOCTOR" | sed 's/\x1b\[[0-9;]*m//g')
+	if ((status)); then DOCTOR=$(printf '%s\n' "$DOCTOR" | grep -v '^$' | tail -2 | tr '\n' ' '); fi
+	return "$status"
 }
 # the built-in panel's output name in DOCTOR (eDP or LVDS), or nothing
 panel_output() {
@@ -147,12 +159,13 @@ install_file() {
 	got=$(sha256sum "$src" | cut -d' ' -f1)
 	[[ $got == "$SHA256" ]] || refuse "$(printf "$LOCAL231" "$src" "$got" "$SHA256")"
 	mkdir -p "$DIR" && cp "$src" "$FILE" || refuse "$(printf "$LOCAL246" "$FILE")"
-	if ! answer=$(kscreen-doctor "output.$OUT.iccprofile.$FILE" "output.$OUT.colorProfileSource.ICC" 2>&1); then
+	if ! answer=$(doctor "output.$OUT.iccprofile.$FILE" "output.$OUT.colorProfileSource.ICC" 2>&1); then
 		refuse "$(printf "$LOCAL238" "$FILE" "$(printf '%s' "$answer" | sed 's/\x1b\[[0-9;]*m//g' | tail -3 | tr '\n' ' ')")"
 	fi
 	# said only once it is true: Display Configuration shows that file and the source ICC on that output ("HDR ICC
 	# profile:" is another line)
-	if ! kscreen-doctor -o 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | awk -v o="$OUT" -v f="$FILE" '
+	read_screens || refuse "$(printf "$LOCAL239" "$OUT" "$FILE")"$'\n\n'"$DOCTOR"
+	if ! printf '%s\n' "$DOCTOR" | awk -v o="$OUT" -v f="$FILE" '
 		/^Output:/ {on = ($3 == o)}
 		on && /^[ \t]+ICC profile: / {sub(/^[ \t]+ICC profile: /, ""); file = ($0 == f)}
 		on && /^[ \t]+Color profile source: / {sub(/^[ \t]+Color profile source: /, ""); icc = ($0 == "ICC")}
@@ -167,7 +180,7 @@ remove_profile() {
 	read_doctor
 	out=$(panel_output)
 	if [[ -n $out ]]; then
-		answer=$(kscreen-doctor "output.$out.colorProfileSource.sRGB" 2>&1) ||
+		answer=$(doctor "output.$out.colorProfileSource.sRGB" 2>&1) ||
 			refuse "$(printf "$LOCAL244" "$(printf '%s' "$answer" | sed 's/\x1b\[[0-9;]*m//g' | tail -3 | tr '\n' ' ')")"
 		rm -f "$FILE"
 		say info "$(printf "$LOCAL240" "$out" "$FILE")"

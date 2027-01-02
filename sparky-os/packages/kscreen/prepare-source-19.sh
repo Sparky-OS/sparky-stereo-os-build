@@ -45,7 +45,7 @@ assert rules.count(old) == 1, 'debian/rules: the feature checks changed'
 PY
 python3 "$toolkit/repo/lc-successor.py" --in-place --reapply-patches --next 4:6.7.4-1+stereo3d19 --source-date-epoch "$SOURCE_DATE_EPOCH" \
     --overlay "$overlay" \
-    --item 'Every screen whose compositor applies it gets a Color intensity row below Brightness (0 to 200 %, 100 % the picture as it is; the tooltip names digital vibrance), and KWin'"'"'s own sRGB setting stays beside the color profile as Stretch sRGB colors; translated in the ten languages (row 687).' \
+    --item 'Every screen whose compositor applies it gets a Color intensity row below Brightness (0 to 200 %, 100 % the picture as it is; the tooltip names digital vibrance), and KWin'"'"'s own sRGB setting stays beside the color profile as Stretch sRGB colors; translated in the ten languages.' \
     "$dsc" "$out"
 for name in kscreen_6.7.4.orig.tar.xz kscreen_6.7.4.orig.tar.xz.asc; do
     [ -e "$out/$name" ] || cp "$input/$name" "$out/"

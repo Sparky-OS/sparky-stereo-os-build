@@ -1,0 +1,118 @@
+Description: po: the title of the notification of a change that was not applied
+ "Couldn't apply display configuration", KDE's own sentence of the Display
+ Configuration page in each catalogue without the reason after it, in pl, pt_BR,
+ fr, de, es, ja, ko, zh_CN and zh_TW (carried as the recipe's .po.patch).
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: other, Sparky Stereo OS
+Forwarded: not-needed
+Last-Update: 2027-01-01
+---
+
+diff --git a/po/de/kscreen_common.po b/po/de/kscreen_common.po
+index a399b31..12165f4 100644
+--- a/po/de/kscreen_common.po
++++ b/po/de/kscreen_common.po
+@@ -85,3 +85,7 @@ msgstr "Integrierter Bildschirm"
+ #~ msgctxt "osd when displaybutton is pressed"
+ #~ msgid "External Only"
+ #~ msgstr "Keine externe Anzeige"
++
++msgctxt "@title of a notification, the reason is its text"
++msgid "Couldn’t apply display configuration"
++msgstr "Anzeigeeinstellungen können nicht angewendet werden"
+diff --git a/po/es/kscreen_common.po b/po/es/kscreen_common.po
+index a2ec99c..37dea3c 100644
+--- a/po/es/kscreen_common.po
++++ b/po/es/kscreen_common.po
+@@ -53,3 +53,7 @@ msgstr "Dejar sin cambios"
+ #, kde-format
+ msgid "Built-in Screen"
+ msgstr "Pantalla integrada"
++
++msgctxt "@title of a notification, the reason is its text"
++msgid "Couldn’t apply display configuration"
++msgstr "No se ha podido aplicar la configuración de la pantalla"
+diff --git a/po/fr/kscreen_common.po b/po/fr/kscreen_common.po
+index 7b33669..72cde0c 100644
+--- a/po/fr/kscreen_common.po
++++ b/po/fr/kscreen_common.po
+@@ -66,3 +66,7 @@ msgstr "Écran intégré"
+ 
+ #~ msgid "Extend to left"
+ #~ msgstr "Étendre vers la gauche"
++
++msgctxt "@title of a notification, the reason is its text"
++msgid "Couldn’t apply display configuration"
++msgstr "Impossible d'appliquer la configuration d'affichage"
+diff --git a/po/ja/kscreen_common.po b/po/ja/kscreen_common.po
+index ea64af9..aa892b8 100644
+--- a/po/ja/kscreen_common.po
++++ b/po/ja/kscreen_common.po
+@@ -51,3 +51,7 @@ msgstr "変更しない"
+ #, kde-format
+ msgid "Built-in Screen"
+ msgstr "内蔵スクリーン"
++
++msgctxt "@title of a notification, the reason is its text"
++msgid "Couldn’t apply display configuration"
++msgstr "ディスプレイの設定を適用できませんでした"
+diff --git a/po/ko/kscreen_common.po b/po/ko/kscreen_common.po
+index 907c6dc..0e31ce8 100644
+--- a/po/ko/kscreen_common.po
++++ b/po/ko/kscreen_common.po
+@@ -85,3 +85,7 @@ msgstr "내장 화면"
+ #~ msgctxt "osd when displaybutton is pressed"
+ #~ msgid "External Only"
+ #~ msgstr "외부 디스플레이 없음"
++
++msgctxt "@title of a notification, the reason is its text"
++msgid "Couldn’t apply display configuration"
++msgstr "디스플레이 설정을 적용할 수 없음"
+diff --git a/po/pl/kscreen_common.po b/po/pl/kscreen_common.po
+index d53878b..68f7f8f 100644
+--- a/po/pl/kscreen_common.po
++++ b/po/pl/kscreen_common.po
+@@ -88,3 +88,7 @@ msgstr "Wbudowany ekran"
+ #~ msgctxt "osd when displaybutton is pressed"
+ #~ msgid "Internal Only"
+ #~ msgstr "Tylko wewnętrzny"
++
++msgctxt "@title of a notification, the reason is its text"
++msgid "Couldn’t apply display configuration"
++msgstr "Nie można zastosować ustawień wyświetlania"
+diff --git a/po/pt_BR/kscreen_common.po b/po/pt_BR/kscreen_common.po
+index a8f3cd9..1719f23 100644
+--- a/po/pt_BR/kscreen_common.po
++++ b/po/pt_BR/kscreen_common.po
+@@ -88,3 +88,7 @@ msgstr "Tela embutida"
+ #~ msgctxt "osd when displaybutton is pressed"
+ #~ msgid "External Only"
+ #~ msgstr "Sem tela externa"
++
++msgctxt "@title of a notification, the reason is its text"
++msgid "Couldn’t apply display configuration"
++msgstr "Não foi possível aplicar a configuração da tela"
+diff --git a/po/zh_CN/kscreen_common.po b/po/zh_CN/kscreen_common.po
+index 0708bc2..bbd2082 100644
+--- a/po/zh_CN/kscreen_common.po
++++ b/po/zh_CN/kscreen_common.po
+@@ -51,3 +51,7 @@ msgstr "保持不变"
+ #, kde-format
+ msgid "Built-in Screen"
+ msgstr "内置屏幕"
++
++msgctxt "@title of a notification, the reason is its text"
++msgid "Couldn’t apply display configuration"
++msgstr "无法应用显示器配置"
+diff --git a/po/zh_TW/kscreen_common.po b/po/zh_TW/kscreen_common.po
+index 4de560d..86b470b 100644
+--- a/po/zh_TW/kscreen_common.po
++++ b/po/zh_TW/kscreen_common.po
+@@ -66,3 +66,7 @@ msgstr "內建螢幕"
+ 
+ #~ msgid "Switch Display"
+ #~ msgstr "切換顯示"
++
++msgctxt "@title of a notification, the reason is its text"
++msgid "Couldn’t apply display configuration"
++msgstr "無法套用顯示器設定"

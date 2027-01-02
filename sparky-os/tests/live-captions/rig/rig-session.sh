@@ -28,7 +28,14 @@ for n in {1..120}; do [ -S "$XDG_RUNTIME_DIR/lc73" ] && break; sleep 0.25; done
 export WAYLAND_DISPLAY=lc73 QT_QPA_PLATFORM=wayland
 dbus-update-activation-environment WAYLAND_DISPLAY QT_QPA_PLATFORM XDG_RUNTIME_DIR XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME HOME XDG_CURRENT_DESKTOP KDE_FULL_SESSION KDE_SESSION_VERSION XDG_SESSION_TYPE
 
-kscreen-doctor -j > "$out/outputs-before.json"
+# the tool with a time limit; a failure is printed with its own sentence and ends the run
+doctor() {
+    local status=0
+    timeout -k 2 20 kscreen-doctor "$@" 2> "$out/doctor.err" || status=$?
+    [ "$status" = 0 ] || echo "kscreen-doctor $* ended with status $status (124: no answer within 20 seconds): $(tail -1 "$out/doctor.err")" >&2
+    return "$status"
+}
+doctor -j > "$out/outputs-before.json"
 mapfile -t display < <(python3 - "$out/outputs-before.json" <<'PY'
 import json,sys
 out=json.load(open(sys.argv[1]))['outputs'][0]
@@ -38,8 +45,8 @@ print(out['name']); print(mode['id'])
 PY
 )
 [ "${#display[@]}" = 2 ]
-kscreen-doctor "output.${display[0]}.mode.${display[1]}" "output.${display[0]}.scale.$scale" > "$out/set-output.txt" 2>&1
-kscreen-doctor -j > "$out/outputs.json"
+doctor "output.${display[0]}.mode.${display[1]}" "output.${display[0]}.scale.$scale" > "$out/set-output.txt"
+doctor -j > "$out/outputs.json"
 python3 - <<'PYSUPPORT' > "$out/kwin-support.txt"
 from gi.repository import Gio,GLib
 bus=Gio.bus_get_sync(Gio.BusType.SESSION,None)

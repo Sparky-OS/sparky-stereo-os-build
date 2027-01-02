@@ -25,7 +25,7 @@
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=${OUT:-${SPARKY_REPO_DIR:?}}
-VERSION=20261125~sparky9~0+lc1
+VERSION=20270101~sparky9~0+lc1
 PKG=sparky-stereo-info
 W=$(mktemp -d "${TMPDIR:-${SPARKY_SCRATCH:?}/sparky-os}/info-build.XXXXXX")
 trap 'rm -rf "$W"' EXIT

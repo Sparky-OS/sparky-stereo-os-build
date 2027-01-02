@@ -52,7 +52,7 @@ entries = sorted(entries + added, key=lambda line: line.split()[0])
 PY
 python3 "$toolkit/repo/lc-successor.py" --in-place --reapply-patches --next 4:6.7.4-1+stereo3d13 --source-date-epoch "$SOURCE_DATE_EPOCH" \
     --overlay "$overlay" \
-    --item 'A phone'"'"'s or headset'"'"'s screen carries the size its picture is sent at over its link (automatic, or the person'"'"'s, never above its panel; the panel; the size sent now) and automatic mode, from plasma-wayland-protocols +stereo3d15; kscreen-doctor has the transmissionSize and automaticMode verbs (row 1034).' \
+    --item 'A phone'"'"'s or headset'"'"'s screen carries the size its picture is sent at over its link (automatic, or the person'"'"'s, never above its panel; the panel; the size sent now) and automatic mode, from plasma-wayland-protocols +stereo3d15; kscreen-doctor has the transmissionSize and automaticMode verbs.' \
     "$dsc" "$out"
 for name in libkscreen_6.7.4.orig.tar.xz libkscreen_6.7.4.orig.tar.xz.asc; do
     [ -e "$out/$name" ] || cp "$input/$name" "$out/"

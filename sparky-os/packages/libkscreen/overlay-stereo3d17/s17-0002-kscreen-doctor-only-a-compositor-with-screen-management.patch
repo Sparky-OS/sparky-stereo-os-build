@@ -1,0 +1,154 @@
+Description: kscreen-doctor: take the wayland road only with screen management
+ The tool ran on the wayland platform with any compositor that accepted its
+ connection. One without KWin's screen management has nothing to offer there:
+ the tool now goes on with the platform it was asked for, as without a
+ compositor. One that accepts the connection and does not answer is waited for
+ eight seconds, and the tool then ends with the reason.
+ .
+ The reason why a change was not applied goes to stderr, where the tool's other
+ errors go.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: other, Sparky Stereo OS
+Forwarded: no
+Last-Update: 2027-01-01
+---
+
+diff --git a/src/doctor/doctor.cpp b/src/doctor/doctor.cpp
+index 85799d5..eaa4e4c 100644
+--- a/src/doctor/doctor.cpp
++++ b/src/doctor/doctor.cpp
+@@ -792,7 +792,7 @@ void Doctor::configReceived(KScreen::ConfigOperation *op)
+ 
+     const auto ret = applyConfig();
+     if (!ret.has_value()) {
+-        cout << "applying config failed! " << ret.error() << "\n";
++        cerr << "applying config failed! " << ret.error() << Qt::endl;
+         qApp->exit(1);
+         return;
+     }
+diff --git a/src/doctor/main.cpp b/src/doctor/main.cpp
+index c8407be..ad50ed3 100644
+--- a/src/doctor/main.cpp
++++ b/src/doctor/main.cpp
+@@ -12,22 +12,97 @@
+ #include <QDebug>
+ 
+ #ifdef HAVE_WAYLAND
+-#include <wayland-client-core.h>
++#include <QDeadlineTimer>
++
++#include <cstdio>
++#include <poll.h>
++#include <wayland-client.h>
++
++using namespace std::chrono_literals;
++
++struct ScreenManagement {
++    bool management = false;
++    bool outputs = false;
++    bool listed = false;
++};
++
++static void foundGlobal(void *data, wl_registry *, uint32_t, const char *interface, uint32_t)
++{
++    auto found = static_cast<ScreenManagement *>(data);
++    found->management |= qstrcmp(interface, "kde_output_management_v2") == 0;
++    found->outputs |= qstrcmp(interface, "kde_output_device_registry_v2") == 0;
++}
++
++static void listed(void *data, wl_callback *, uint32_t)
++{
++    static_cast<ScreenManagement *>(data)->listed = true;
++}
++
++static const wl_registry_listener registryListener = {.global = foundGlobal, .global_remove = [](void *, wl_registry *, uint32_t) { }};
++static const wl_callback_listener listedListener = {.done = listed};
++
++// wl_display_roundtrip() waits for ever for a compositor that accepts the connection and does nothing more.
++// Returns false when the time is over; a connection that breaks ends the list as it is.
++static bool listGlobals(wl_display *display, ScreenManagement &found, std::chrono::seconds time)
++{
++    const QDeadlineTimer deadline(time);
++    wl_registry *registry = wl_display_get_registry(display);
++    wl_registry_add_listener(registry, &registryListener, &found);
++    wl_callback *callback = wl_display_sync(display);
++    wl_callback_add_listener(callback, &listedListener, &found);
++    bool answered = true;
++    while (!found.listed && answered) {
++        if (wl_display_prepare_read(display) != 0) {
++            if (wl_display_dispatch_pending(display) < 0) {
++                break;
++            }
++            continue;
++        }
++        wl_display_flush(display);
++        pollfd fd = {.fd = wl_display_get_fd(display), .events = POLLIN, .revents = 0};
++        if (poll(&fd, 1, deadline.remainingTime()) > 0) {
++            if (wl_display_read_events(display) < 0 || wl_display_dispatch_pending(display) < 0) {
++                break;
++            }
++        } else {
++            wl_display_cancel_read(display);
++            answered = !deadline.hasExpired();
++        }
++    }
++    wl_callback_destroy(callback);
++    wl_registry_destroy(registry);
++    return answered;
++}
+ 
+ // On a Wayland session the screens are read and set in this process, over the compositor's own protocol, whatever
+ // platform QT_QPA_PLATFORM names: this program draws no window, and on any other platform it would reach the same
+-// screens through the screen service. A backend named in KSCREEN_BACKEND keeps the platform it was asked for with.
+-static void useWaylandSession()
++// screens through the screen service. A backend named in KSCREEN_BACKEND keeps the platform it was asked for with, and so
++// does a compositor without KWin's screen management. Returns false when the compositor does not answer.
++static bool useWaylandSession()
+ {
+     const QByteArray backend = qgetenv("KSCREEN_BACKEND").toLower();
+     if (qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY") || qEnvironmentVariableIsSet("WAYLAND_SOCKET") || (!backend.isEmpty() && backend != "kwayland")) {
+-        return;
++        return true;
+     }
+     wl_display *display = wl_display_connect(nullptr);
+     if (!display) {
+-        return;
++        return true;
+     }
++    // shorter than the ten seconds the programs of the system that start this one give it
++    constexpr auto time = 8s;
++    ScreenManagement found;
++    const bool answered = listGlobals(display, found, time);
+     wl_display_disconnect(display);
++    if (!answered) {
++        std::fprintf(stderr,
++                     "Could not reach the screens: the compositor of the Wayland display %s did not answer within %d seconds\n",
++                     qgetenv("WAYLAND_DISPLAY").constData(),
++                     int(time.count()));
++        return false;
++    }
++    if (!found.management || !found.outputs) {
++        return true;
++    }
+     // where Qt has the platform and not its shell integration, the one it would have taken is next
+     const QByteArray platform = qgetenv("QT_QPA_PLATFORM");
+     qputenv("QT_QPA_PLATFORM", "wayland;" + (platform.isEmpty() ? QByteArrayLiteral("xcb") : platform));
+@@ -35,6 +110,7 @@ static void useWaylandSession()
+         // the backend's own name: another spelling makes BackendManager load it anew, with new output ids, for each operation
+         qputenv("KSCREEN_BACKEND", backend);
+     }
++    return true;
+ }
+ #endif
+ 
+@@ -140,7 +216,9 @@ int main(int argc, char **argv)
+         "Multiple settings are passed in order to have kscreen-doctor apply these settings in one go.\n");
+ 
+ #ifdef HAVE_WAYLAND
+-    useWaylandSession();
++    if (!useWaylandSession()) {
++        return 1;
++    }
+ #endif
+     QGuiApplication::setDesktopSettingsAware(false);
+     QGuiApplication app(argc, argv);

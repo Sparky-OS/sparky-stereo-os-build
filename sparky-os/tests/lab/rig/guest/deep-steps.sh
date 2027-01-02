@@ -8,6 +8,15 @@ export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 export HOME=/root XDG_RUNTIME_DIR=/run/user/0 LANG=C.UTF-8 LC_ALL=C.UTF-8 KWIN_DRM_DEVICES=/dev/dri/card0
 mkdir -p $XDG_RUNTIME_DIR /tmp/bin && chmod 700 $XDG_RUNTIME_DIR
 log() { echo "STEREO|deep|$*"; }
+# every kscreen-doctor here has a time limit, and its failure is logged with the tool's own sentence
+screen_tool() { # a hyphen in a function name stops a POSIX shell such as dash
+    local status=0
+    timeout -k 2 20 kscreen-doctor "$@" 2> /tmp/out/doctor.err || status=$?
+    cat /tmp/out/doctor.err >&2
+    [ $status = 0 ] || log "kscreen-doctor $* ended with status $status (124: no answer within 20 seconds): $(tail -1 /tmp/out/doctor.err)" >&3
+    return $status
+}
+exec 3>&1
 if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
     exec dbus-run-session -- sh /tmp/kwin-steps.sh
 fi
@@ -26,7 +35,7 @@ while [ $i -lt 120 ] && [ ! -S $XDG_RUNTIME_DIR/wl-stereo ]; do sleep 0.5; i=$((
 log "socket after $i half seconds"
 export WAYLAND_DISPLAY=wl-stereo
 sleep 4
-QT_QPA_PLATFORM=wayland kscreen-doctor -o 2>&1 | sed 's/\x1b\[[0-9;]*m//g' > /tmp/out/kscreen-outputs.txt
+QT_QPA_PLATFORM=wayland screen_tool -o 2>&1 | sed 's/\x1b\[[0-9;]*m//g' > /tmp/out/kscreen-outputs.txt
 output=$(grep -m1 '^Output:' /tmp/out/kscreen-outputs.txt | awk '{print $3}')
 log "output ${output:-none}, $(grep -o '(3D-[A-Za-z-]*)' /tmp/out/kscreen-outputs.txt | wc -l) 3D modes listed"
 mode_id() { tr ' ' '\n' < /tmp/out/kscreen-outputs.txt | grep -F ":$1" | grep -v -F "$1(" | head -1 | cut -d: -f1; }
@@ -48,7 +57,7 @@ for lay in $layouts; do
     esac
     id=$(mode_id "$mode")
     if [ -z "$id" ]; then log "$lay: no mode $mode"; echo "STEREO|skip|deep/$lay|no mode $mode"; continue; fi
-    QT_QPA_PLATFORM=wayland kscreen-doctor output.$output.mode.$id > /tmp/out/kscreen-$lay.txt 2>&1
+    QT_QPA_PLATFORM=wayland screen_tool output.$output.mode.$id > /tmp/out/kscreen-$lay.txt 2>&1
     log "$lay: mode $mode (id $id), kscreen-doctor exit $?"
     sleep 4
     for fmt in auto xr30 xr24; do

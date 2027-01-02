@@ -1,0 +1,27 @@
+Description: backendlauncher: ask for the settings map on KWin only
+ A configuration without the map of the settings is refused, since each setting
+ it leaves out would be set to its default. Only the Wayland backend sets them.
+ On X11 the refusal took a change away from a program that still runs with the
+ library of before an update, and saved nothing.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: other, Sparky Stereo OS
+Forwarded: no
+Last-Update: 2027-01-02
+---
+
+diff --git a/src/backendlauncher/backenddbuswrapper.cpp b/src/backendlauncher/backenddbuswrapper.cpp
+index 9bb3d45..8f92df7 100644
+--- a/src/backendlauncher/backenddbuswrapper.cpp
++++ b/src/backendlauncher/backenddbuswrapper.cpp
+@@ -76,8 +76,9 @@ QVariantMap BackendDBusWrapper::setConfig(const QVariantMap &configMap)
+         return QVariantMap();
+     }
+ 
+-    // A client that runs since before the library was updated leaves settings out, and each would be set to its default
+-    if (!configMap.contains(QLatin1String("outputSettings"))) {
++    // A client that runs since before the library was updated leaves settings out, and each would be set to its default.
++    // The other backends apply none of these settings.
++    if (mBackend->name() == QLatin1String("kwayland") && !configMap.contains(QLatin1String("outputSettings"))) {
+         sendErrorReply(QDBusError::InvalidArgs,
+                        tr("Settings of the screens are missing from the configuration, nothing was changed: restart the program that sent it"));
+         return QVariantMap();

@@ -11,6 +11,15 @@ export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 export HOME=/root XDG_RUNTIME_DIR=/run/user/0 LANG=C.UTF-8 LC_ALL=C.UTF-8 KWIN_DRM_DEVICES=/dev/dri/card0
 mkdir -p $XDG_RUNTIME_DIR /tmp/bin && chmod 700 $XDG_RUNTIME_DIR
 log() { echo "STEREO|eyeorder|$*"; }
+# every kscreen-doctor here has a time limit, and its failure is logged with the tool's own sentence
+screen_tool() { # a hyphen in a function name stops a POSIX shell such as dash
+    local status=0
+    timeout -k 2 20 kscreen-doctor "$@" 2> /tmp/out/doctor.err || status=$?
+    cat /tmp/out/doctor.err >&2
+    [ $status = 0 ] || log "kscreen-doctor $* ended with status $status (124: no answer within 20 seconds): $(tail -1 /tmp/out/doctor.err)" >&3
+    return $status
+}
+exec 3>&1
 if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
     exec dbus-run-session -- sh /tmp/kwin-steps.sh
 fi
@@ -29,14 +38,14 @@ while [ $i -lt 120 ] && [ ! -S $XDG_RUNTIME_DIR/wl-stereo ]; do sleep 0.5; i=$((
 log "kwin: socket after $i half seconds"
 export WAYLAND_DISPLAY=wl-stereo QT_QPA_PLATFORM=wayland
 sleep 4
-doctor() { kscreen-doctor -o 2>&1 | sed 's/\x1b\[[0-9;]*m//g' > /tmp/out/doctor-$1.txt; }
+doctor() { screen_tool -o 2>&1 | sed 's/\x1b\[[0-9;]*m//g' > /tmp/out/doctor-$1.txt; }
 doctor first
 output=$(grep -m1 '^Output:' /tmp/out/doctor-first.txt | awk '{print $3}')
 log "output ${output:-none}"
 need_virtual=0
 for t in $tags; do case $t in anaglyph-*|twin-*|rows-*|columns-*|checkerboard-*|fs-*) need_virtual=1 ;; esac; done
 if [ $need_virtual = 1 ]; then
-    kscreen-doctor output.$output.anaglyph.enable output.$output.otherStereoFormats.enable > /tmp/out/toggles.txt 2>&1
+    screen_tool output.$output.anaglyph.enable output.$output.otherStereoFormats.enable > /tmp/out/toggles.txt 2>&1
     log "toggles: kscreen-doctor exit $?, said: $(tr '\n' ' ' < /tmp/out/toggles.txt | head -c 160)"
     sleep 3
 fi
@@ -103,7 +112,7 @@ grab() { # grab TAG: the output's frame once two grabs a second apart are the sa
 setmode() { # setmode TAG SWAP(enable|disable)
     id=$(sed -n "s/^$1 //p" /tmp/out/modes.txt)
     if [ -z "$id" ]; then log "$1: no such mode"; return 1; fi
-    kscreen-doctor output.$output.mode.$id output.$output.swapEyes.$2 > /tmp/out/set-$1-$2.txt 2>&1
+    screen_tool output.$output.mode.$id output.$output.swapEyes.$2 > /tmp/out/set-$1-$2.txt 2>&1
     log "$1 swap $2: mode id $id, kscreen-doctor exit $?"
     sleep 3
 }

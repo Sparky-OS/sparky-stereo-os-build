@@ -64,6 +64,9 @@ has "Live display state, not read: kscreen-doctor is not installed"; ok $? "kscr
 fake kscreen-doctor 'echo "cannot connect to the compositor" >&2; exit 1'
 info $WL
 has "Live display state, not read: kscreen-doctor -o exited with status 1 (cannot connect to the compositor)"; ok $? "kscreen-doctor fails: said"
+fake kscreen-doctor 'printf "kscreen: Invalid key in Output map: \"someKey\"\nCould not read the screen configuration: no answer\n" >&2; exit 1'
+info $WL
+has "Live display state, not read: kscreen-doctor -o exited with status 1 (Could not read the screen configuration: no answer)"; ok $? "kscreen-doctor cannot read the screens: its own sentence said, not the library's message before it"
 fake kscreen-doctor 'sleep 30'
 info $WL
 has "Live display state, not read: kscreen-doctor -o did not answer within 10 seconds"; ok $? "kscreen-doctor times out: said"

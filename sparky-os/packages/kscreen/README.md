@@ -31,3 +31,38 @@ KWin's own setting that stretches sRGB content towards the screen's gamut (`sdrG
 The value is saved with the configuration and, like the sRGB setting, needs no revert countdown. `HAVE_KSCREEN_COLOR_INTENSITY` is checked at configure time and grepped by `debian/rules`; the source Build-Depends on libkscreen-dev +stereo3d14 and kscreen Depends on libkf6screen8 +stereo3d14.
 The five new strings are translated in nine languages by `kscreen-colour-intensity.po.patch`; the row's label is KDE's own word for "sRGB color intensity" in each catalogue without "sRGB".
 `build-19.sh` takes the published +18 binaries as PREVIOUS and libkscreen +14 and the protocol +16 as EXTRA, libkscreen +14 also in the siblings list.
+
+## A change that was not applied is said (+stereo3d20)
+
+`prepare-source-20.sh PUBLISHED_19_DIR OUT TOOLKIT` takes the published +19 closure and adds `overlay-stereo3d20/`: four programs of this source dropped the result of `KScreen::SetConfigOperation`, and a change the screen service refused looked made.
+
+- The daemon logs `Config not applied: REASON` and raises the desktop's notification; the display widget raises the same one (`Utils::notifyNotApplied()` in `common/`, over `org.freedesktop.Notifications`, each replacing the one before).
+- The display switch overlay (Meta+P) comes back with the reason over its buttons; the HDR calibrator shows it and, when it was closing, closes once it was seen.
+
+The reason is libkscreen's own sentence. With libkscreen +stereo3d17 that is what the library or the service refuses; a refusal of the compositor itself comes through the service since libkscreen +stereo3d18. The notification's title is new: `kscreen-not-applied.po.patch` has it in nine languages, each from that catalogue's words for Display Settings' "Couldn't apply display configuration: %1", and the overlay uses that sentence itself.
+Display Settings showed the reason already and is unchanged.
+It Build-Depends on and depends on libkscreen +stereo3d17; `build-20.sh` takes the published +19 binaries as PREVIOUS and libkscreen +17 as EXTRA, also in the siblings list.
+
+## The overlay waits for the answer (+stereo3d21)
+
+`prepare-source-21.sh DIR_OF_20 OUT TOOLKIT` takes the +20 closure and adds `overlay-stereo3d21/`.
+
+- The display switch overlay ends a minute after it was shown. That minute stops at a choice and starts again after a refusal, so a choice whose answer comes late is still told.
+- When the overlay cannot read the screens, the desktop's notification says why, to the person who pressed the key. The daemon's failed first reading is a warning in the journal, since nobody acted.
+- `clean-texts-21.py` takes request numbers and quoted requests out of thirteen patches and the older changelog entries; it stops when one is left or when the number of files is another.
+
+It Build-Depends on and depends on libkscreen +stereo3d18, whose service reports what the compositor refuses and whose sentences are in nine catalogues.
+`build-21.sh` takes the published +19 binaries as PREVIOUS and libkscreen +18 as EXTRA, also in the siblings list.
+
+## A restarted compositor is said (+stereo3d22)
+
+`prepare-source-22.sh DIR_OF_21 OUT TOOLKIT` takes the +21 closure. No code changes: with libkscreen +stereo3d19, which it Build-Depends on and depends on, a choice the compositor did not answer before it restarted ends with a reason, and the overlay shows it as it shows every refusal. One patch header names its author without an address.
+
+Limits:
+
+- The overlay keeps the reading it started with. After a screen is unplugged, or after the compositor restarted, each choice is refused with `There is no screen with the id ...` until the overlay is closed.
+- The HDR calibrator ends with a fault of its own when the compositor restarts, with a change out or without: `hdrcalibrator/hdrhelper.cpp` destroys the colour manager that Qt's extension template destroys too. The published build does the same.
+- Display Settings waits for its change in a loop of its own, inside the click. When the compositor restarts Qt has removed the mouse that the click came from, and the window mostly ends with a fault in Qt when the loop returns; opened in System Settings, System Settings ends with it. Of the two runs seen where the window lived on, one read the screens again and worked, and one stayed greyed without a word. Before, the window stayed and took no click, its own close button included.
+- The display widget's page disables its buttons without a reason when its first reading fails.
+
+`build-22.sh` takes the published +19 binaries as PREVIOUS and libkscreen +19 as EXTRA, also in the siblings list.

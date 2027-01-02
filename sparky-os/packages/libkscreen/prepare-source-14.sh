@@ -50,7 +50,7 @@ entries = sorted(entries + added, key=lambda line: line.split()[0])
 PY
 python3 "$toolkit/repo/lc-successor.py" --in-place --reapply-patches --next 4:6.7.4-1+stereo3d14 --source-date-epoch "$SOURCE_DATE_EPOCH" \
     --overlay "$overlay" \
-    --item 'An output carries how intense its colours are (the colour intensity, 1 as they are, 0 grey, up to 2), from plasma-wayland-protocols +stereo3d16; kscreen-doctor has the colorIntensity verb (in percent) and prints the value (row 687).' \
+    --item 'An output carries how intense its colours are (the colour intensity, 1 as they are, 0 grey, up to 2), from plasma-wayland-protocols +stereo3d16; kscreen-doctor has the colorIntensity verb (in percent) and prints the value.' \
     "$dsc" "$out"
 for name in libkscreen_6.7.4.orig.tar.xz libkscreen_6.7.4.orig.tar.xz.asc; do
     [ -e "$out/$name" ] || cp "$input/$name" "$out/"

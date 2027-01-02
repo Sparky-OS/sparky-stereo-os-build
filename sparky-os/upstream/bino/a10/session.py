@@ -13,7 +13,10 @@ ROTATIONS = {1: 'none', 2: 'left', 4: 'inverted', 8: 'right', 16: 'flipped',
 
 
 def command(*args):
-    return subprocess.check_output(args, text=True, stderr=subprocess.PIPE, timeout=20)
+    done = subprocess.run(args, text=True, capture_output=True, timeout=20)
+    if done.returncode:
+        raise RuntimeError(f'{args[0]} ended with status {done.returncode}: {(done.stderr or done.stdout).strip()}')
+    return done.stdout
 
 
 def outputs():

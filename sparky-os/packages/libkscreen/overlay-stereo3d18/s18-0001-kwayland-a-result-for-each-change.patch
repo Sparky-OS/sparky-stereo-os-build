@@ -1,0 +1,390 @@
+Description: backends/kwayland: a result for each change
+ WaylandConfig::applyConfig() returns the future of the change it is given, so
+ each caller hears the compositor's answer to its own change. This is the change
+ of the merge request https://invent.kde.org/plasma/libkscreen/-/merge_requests/279,
+ adapted to the release.
+ .
+ Added to it: a change that takes the place of one still waiting answers for that
+ one too; a change the compositor never answers can be given up, and the next one
+ is made then; a configuration that names a screen that is not there is refused
+ with its id, and so is a change the compositor gives no configuration object for.
+ Both were reported as made.
+Author: Vlad Zahorodnii <vlad.zahorodnii@kde.org>, Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: backport, https://invent.kde.org/plasma/libkscreen/-/commit/a6b65d1a1f229924da79d52cf5753a108f08e594
+Forwarded: no
+Last-Update: 2027-01-02
+---
+
+diff --git a/backends/kwayland/waylandbackend.cpp b/backends/kwayland/waylandbackend.cpp
+index cd0b8bf..80c0d42 100644
+--- a/backends/kwayland/waylandbackend.cpp
++++ b/backends/kwayland/waylandbackend.cpp
+@@ -23,38 +23,6 @@
+ 
+ using namespace KScreen;
+ 
+-// This class scopes the connections to the internal config changes signals to the matching request
+-// TODO it would be better if WaylandConfig::applyConfig handled the QFuture itself.
+-class SetConfigJob : public QObject
+-{
+-    Q_OBJECT
+-public:
+-    explicit SetConfigJob(QObject *parent = nullptr)
+-        : QObject(parent)
+-    {
+-        m_pendingResult.start();
+-    }
+-    void fail(const QString &error)
+-    {
+-        deleteLater();
+-        m_pendingResult.addResult(std::unexpected(error));
+-        m_pendingResult.finish();
+-    }
+-    void finish()
+-    {
+-        deleteLater();
+-        m_pendingResult.addResult(SetConfigResult());
+-        m_pendingResult.finish();
+-    }
+-    QFuture<SetConfigResult> future()
+-    {
+-        return m_pendingResult.future();
+-    }
+-
+-private:
+-    QPromise<SetConfigResult> m_pendingResult;
+-};
+-
+ WaylandBackend::WaylandBackend()
+     : KScreen::AbstractBackend()
+     , m_internalConfig(new WaylandConfig(this))
+@@ -87,14 +55,7 @@ QFuture<SetConfigResult> WaylandBackend::setConfig(const KScreen::ConfigPtr &new
+         return QtFuture::makeReadyFuture<SetConfigResult>(std::unexpected(QStringLiteral("config is nullptr!")));
+     }
+ 
+-    SetConfigJob *job = new SetConfigJob(this);
+-    connect(m_internalConfig, &WaylandConfig::configChanged, job, &SetConfigJob::finish);
+-    connect(m_internalConfig, &WaylandConfig::configFailed, job, &SetConfigJob::fail);
+-    if (!m_internalConfig->applyConfig(newconfig)) {
+-        // nothing changed
+-        job->finish();
+-    }
+-    return job->future();
++    return m_internalConfig->applyConfig(newconfig);
+ }
+ 
+ QByteArray WaylandBackend::edid(int outputId) const
+@@ -112,4 +73,3 @@ bool WaylandBackend::isValid() const
+ }
+ 
+ #include "moc_waylandbackend.cpp"
+-#include "waylandbackend.moc"
+diff --git a/backends/kwayland/waylandconfig.cpp b/backends/kwayland/waylandconfig.cpp
+index 19cf1f6..5411827 100644
+--- a/backends/kwayland/waylandconfig.cpp
++++ b/backends/kwayland/waylandconfig.cpp
+@@ -25,15 +25,16 @@
+ 
+ #include <wayland-client-protocol.h>
+ 
++#include <algorithm>
++#include <iterator>
++
+ using namespace KScreen;
+ 
+ WaylandConfig::WaylandConfig(QObject *parent)
+     : QObject(parent)
+     , m_outputManagement(std::make_unique<WaylandOutputManagement>(QtWayland::kde_output_management_v2::interface()->version))
+     , m_outputRegistry(std::make_unique<WaylandOutputDeviceRegistry>())
+-    , m_blockSignals(false)
+     , m_kscreenConfig(new Config)
+-    , m_kscreenPendingConfig(nullptr)
+     , m_screen(new WaylandScreen(this))
+     , m_tabletModeAvailable(false)
+     , m_tabletModeEngaged(false)
+@@ -73,7 +74,7 @@ void WaylandConfig::initKWinTabletMode()
+             return;
+         }
+         m_tabletModeEngaged = tabletMode;
+-        if (!m_blockSignals) {
++        if (!m_currentOperation) {
+             Q_EMIT configChanged();
+         }
+     });
+@@ -82,24 +83,12 @@ void WaylandConfig::initKWinTabletMode()
+             return;
+         }
+         m_tabletModeAvailable = available;
+-        if (!m_blockSignals) {
++        if (!m_currentOperation) {
+             Q_EMIT configChanged();
+         }
+     });
+ }
+ 
+-void WaylandConfig::blockSignals()
+-{
+-    Q_ASSERT(m_blockSignals == false);
+-    m_blockSignals = true;
+-}
+-
+-void WaylandConfig::unblockSignals()
+-{
+-    Q_ASSERT(m_blockSignals == true);
+-    m_blockSignals = false;
+-}
+-
+ void WaylandConfig::handleActiveChanged()
+ {
+     if (m_outputManagement->isActive()) {
+@@ -110,7 +99,7 @@ void WaylandConfig::handleActiveChanged()
+     m_initializingOutputs.clear();
+     m_screen->setOutputs({});
+ 
+-    if (!m_blockSignals) {
++    if (!m_currentOperation) {
+         Q_EMIT configChanged();
+     }
+ }
+@@ -126,7 +115,7 @@ void WaylandConfig::addOutput(WaylandOutputDevice *output)
+             m_screen->setOutputs(m_outputMap.values());
+         }
+ 
+-        if (!m_blockSignals) {
++        if (!m_currentOperation) {
+             Q_EMIT configChanged();
+         }
+     });
+@@ -145,7 +134,7 @@ void WaylandConfig::removeOutput(WaylandOutputDevice *output)
+     Q_UNUSED(removedOutput);
+     m_screen->setOutputs(m_outputMap.values());
+ 
+-    if (!m_blockSignals) {
++    if (!m_currentOperation) {
+         Q_EMIT configChanged();
+     }
+ }
+@@ -195,68 +184,105 @@ QMap<int, WaylandOutputDevice *> WaylandConfig::outputMap() const
+     return m_outputMap;
+ }
+ 
++void WaylandConfigApplyOperation::finish(const SetConfigResult &result)
++{
++    for (auto &promise : promises) {
++        promise.addResult(result);
++        promise.finish();
++    }
++    promises.clear();
++}
++
++bool WaylandConfigApplyOperation::isAbandoned() const
++{
++    return std::ranges::all_of(promises, [](const auto &promise) {
++        return promise.isCanceled();
++    });
++}
++
+ void WaylandConfig::tryPendingConfig()
+ {
+-    if (!m_kscreenPendingConfig) {
+-        return;
++    if (m_pendingOperation) {
++        apply(std::move(m_pendingOperation));
+     }
+-    applyConfig(m_kscreenPendingConfig);
+-    m_kscreenPendingConfig = nullptr;
+ }
+ 
+-bool WaylandConfig::applyConfig(const KScreen::ConfigPtr &newConfig)
++QFuture<SetConfigResult> WaylandConfig::applyConfig(const KScreen::ConfigPtr &newConfig)
+ {
+-    for (const auto &output : newConfig->outputs()) {
++    auto operation = std::make_unique<WaylandConfigApplyOperation>();
++    operation->config = newConfig;
++    auto &promise = operation->promises.emplace_back();
++    promise.start();
++    const QFuture<SetConfigResult> result = promise.future();
++
++    apply(std::move(operation));
++    return result;
++}
++
++void WaylandConfig::apply(std::unique_ptr<WaylandConfigApplyOperation> operation)
++{
++    for (const auto &output : operation->config->outputs()) {
+         if (!m_outputMap.contains(output->id())) {
+             qCWarning(KSCREEN_WAYLAND) << "Cannot find output with id" << output->id();
+-            return false;
++            operation->finish(std::unexpected(tr("There is no screen with the id %1, nothing was changed").arg(output->id())));
++            return;
+         }
+     }
+ 
+-    newConfig->adjustPriorities(); // never trust input
+-    if (m_blockSignals) {
++    operation->config->adjustPriorities(); // never trust input
++
++    if (m_currentOperation && m_currentOperation->isAbandoned()) {
++        // The compositor never answered it, and nobody waits for that any more
++        m_currentOperation.reset();
++    }
++    if (m_currentOperation) {
+         // Last apply still pending, remember new changes and apply afterwards
+-        m_kscreenPendingConfig = newConfig;
+-        return true;
++        if (m_pendingOperation) {
++            std::ranges::move(m_pendingOperation->promises, std::back_inserter(operation->promises));
++        }
++        m_pendingOperation = std::move(operation);
++        return;
+     }
+ 
+     // Create a new configuration object
+-    auto wlConfig = m_outputManagement->createConfiguration();
+-    if (!wlConfig) {
+-        return false;
++    operation->request.reset(m_outputManagement->createConfiguration());
++    if (!operation->request) {
++        operation->finish(std::unexpected(QCoreApplication::translate("KScreen::SetConfigOperationPrivate", "Failed to prepare backend")));
++        return;
+     }
+-    bool changed = false;
+ 
+-    for (const auto &output : newConfig->outputs()) {
+-        changed |= m_outputMap[output->id()]->setWlConfig(m_outputManagement.get(), wlConfig, output, m_outputMap);
++    bool changed = false;
++    for (const auto &output : operation->config->outputs()) {
++        changed |= m_outputMap[output->id()]->setWlConfig(m_outputManagement.get(), operation->request.get(), output, m_outputMap);
+     }
+ 
+     if (!changed) {
+-        delete wlConfig;
+-        return false;
++        operation->finish(SetConfigResult());
++        return;
+     }
+ 
+     // We now block changes in order to compress events while the compositor is doing its thing
+     // once it's done or failed, we'll trigger configChanged() only once, and not per individual
+     // property change.
+-    connect(wlConfig, &WaylandOutputConfiguration::applied, this, [this, wlConfig] {
+-        wlConfig->deleteLater();
+-        unblockSignals();
+-        Q_EMIT configChanged();
+-        tryPendingConfig();
++    connect(operation->request.get(), &WaylandOutputConfiguration::applied, this, [this] {
++        operationAnswered(SetConfigResult());
+     });
+-    connect(wlConfig, &WaylandOutputConfiguration::failed, this, [this, wlConfig](const QString &errorMessage) {
+-        wlConfig->deleteLater();
+-        unblockSignals();
+-        Q_EMIT configFailed(errorMessage);
+-        Q_EMIT configChanged();
+-        tryPendingConfig();
++    connect(operation->request.get(), &WaylandOutputConfiguration::failed, this, [this](const QString &errorMessage) {
++        operationAnswered(std::unexpected(errorMessage));
+     });
+ 
+-    // Now block signals and ask the compositor to apply the changes.
+-    blockSignals();
+-    wlConfig->apply();
+-    return true;
++    m_currentOperation = std::move(operation);
++    m_currentOperation->request->apply();
++}
++
++void WaylandConfig::operationAnswered(const SetConfigResult &result)
++{
++    const auto operation = std::move(m_currentOperation);
++    // this is called from a signal of the request
++    operation->request.release()->deleteLater();
++    Q_EMIT configChanged();
++    operation->finish(result);
++    tryPendingConfig();
+ }
+ 
+ #include "moc_waylandconfig.cpp"
+diff --git a/backends/kwayland/waylandconfig.h b/backends/kwayland/waylandconfig.h
+index c5c992f..a1de436 100644
+--- a/backends/kwayland/waylandconfig.h
++++ b/backends/kwayland/waylandconfig.h
+@@ -9,19 +9,35 @@
+ #include "config.h"
+ 
+ #include <QDir>
++#include <QFuture>
+ #include <QLoggingCategory>
++#include <QPromise>
+ #include <QScreen>
+ #include <QSize>
+ #include <QSocketNotifier>
+ 
++#include <memory>
++#include <vector>
++
+ namespace KScreen
+ {
+ class Output;
+ class WaylandOutputDevice;
+ class WaylandScreen;
+ class WaylandOutputDeviceRegistry;
++class WaylandOutputConfiguration;
+ class WaylandOutputManagement;
+ 
++struct WaylandConfigApplyOperation {
++    KScreen::ConfigPtr config;
++    std::unique_ptr<WaylandOutputConfiguration> request;
++    // one for each change that this one answers for: a change takes the place of one that is still waiting
++    std::vector<QPromise<SetConfigResult>> promises;
++
++    void finish(const SetConfigResult &result);
++    bool isAbandoned() const;
++};
++
+ class WaylandConfig : public QObject
+ {
+     Q_OBJECT
+@@ -33,14 +49,18 @@ public:
+     KScreen::ConfigPtr currentConfig();
+     QMap<int, WaylandOutputDevice *> outputMap() const;
+ 
+-    bool applyConfig(const KScreen::ConfigPtr &newConfig);
++    /**
++     * Applies @p newConfig, after the change the compositor has not answered yet.
++     *
++     * @returns the compositor's answer to this change. Canceling the future gives the change up.
++     */
++    QFuture<SetConfigResult> applyConfig(const KScreen::ConfigPtr &newConfig);
+ 
+     bool isValid() const;
+ 
+ Q_SIGNALS:
+     void configChanged();
+     void globalRemoved(uint32_t name);
+-    void configFailed(const QString &reason);
+ 
+ private:
+     void handleActiveChanged();
+@@ -50,8 +70,8 @@ private:
+     void addOutput(WaylandOutputDevice *output);
+     void removeOutput(WaylandOutputDevice *output);
+ 
+-    void blockSignals();
+-    void unblockSignals();
++    void apply(std::unique_ptr<WaylandConfigApplyOperation> operation);
++    void operationAnswered(const SetConfigResult &result);
+     void tryPendingConfig();
+ 
+     std::unique_ptr<WaylandOutputManagement> m_outputManagement;
+@@ -64,9 +84,9 @@ private:
+     QList<WaylandOutputDevice *> m_initializingOutputs;
+     int m_lastOutputId = -1;
+ 
+-    bool m_blockSignals;
+     KScreen::ConfigPtr m_kscreenConfig;
+-    KScreen::ConfigPtr m_kscreenPendingConfig;
++    std::unique_ptr<WaylandConfigApplyOperation> m_currentOperation;
++    std::unique_ptr<WaylandConfigApplyOperation> m_pendingOperation;
+     WaylandScreen *m_screen;
+ 
+     bool m_tabletModeAvailable;

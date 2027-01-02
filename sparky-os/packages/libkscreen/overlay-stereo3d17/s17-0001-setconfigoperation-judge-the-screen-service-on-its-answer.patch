@@ -1,0 +1,308 @@
+Description: SetConfigOperation: judge the screen service on its own answer
+ A service older than the library sets what it does not read back to its
+ default, and a change is not sent to it. Whether it is old was noted when a
+ program read the configuration, so a program whose first operation is a change,
+ or whose service was started again since, was told to log out and in again by a
+ service that is as new as the library; and one whose new service had been
+ replaced by an old one lost the settings.
+ .
+ Each change now asks the service for its configuration first and sends the
+ change to the address that answered. A service that has left, or that nobody has
+ asked for a backend yet, is asked for one once more. A service that does not
+ answer within the time of a D-Bus call is called that, and not old.
+ .
+ A configuration read from an old service that a new one has replaced since has
+ defaults where the old one told nothing: those stay as the screens have them.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: other, Sparky Stereo OS
+Forwarded: no
+Last-Update: 2027-01-01
+---
+
+diff --git a/src/backendmanager.cpp b/src/backendmanager.cpp
+index c674f4a..e694392 100644
+--- a/src/backendmanager.cpp
++++ b/src/backendmanager.cpp
+@@ -44,7 +44,8 @@ BackendManager *BackendManager::instance()
+ }
+ 
+ BackendManager::BackendManager()
+-    : mInterface(nullptr)
++    : mRequestUnanswered(false)
++    , mInterface(nullptr)
+     , mCrashCount(0)
+     , mShuttingDown(false)
+     , mRequestsCounter(0)
+@@ -283,6 +284,7 @@ void BackendManager::onBackendRequestDone(QDBusPendingCallWatcher *watcher)
+     QDBusPendingReply<bool> reply = *watcher;
+     // Most probably we requested an explicit backend that is different than the
+     // one already loaded in the launcher
++    mRequestUnanswered = reply.isError() && reply.error().type() == QDBusError::NoReply;
+     if (reply.isError()) {
+         qCWarning(KSCREEN) << "Failed to request backend:" << reply.error().name() << ":" << reply.error().message();
+         invalidateInterface();
+diff --git a/src/backendmanager_p.h b/src/backendmanager_p.h
+index a82b8c4..6a5017d 100644
+--- a/src/backendmanager_p.h
++++ b/src/backendmanager_p.h
+@@ -134,6 +134,8 @@ private:
+     // For out-of-process operation
+     void invalidateInterface();
+     void backendServiceReady();
++    // Whether the last request for a backend ended without an answer of the screen service
++    bool mRequestUnanswered;
+ 
+     static const int sMaxCrashCount;
+     OrgKdeKscreenBackendInterface *mInterface;
+diff --git a/src/config.cpp b/src/config.cpp
+index 71cf266..2d4f965 100644
+--- a/src/config.cpp
++++ b/src/config.cpp
+@@ -195,6 +195,7 @@ ConfigPtr Config::clone() const
+     newConfig->setSupportedFeatures(supportedFeatures());
+     newConfig->setTabletModeAvailable(tabletModeAvailable());
+     newConfig->setTabletModeEngaged(tabletModeEngaged());
++    newConfig->setProperty("lacksOutputSettings", property("lacksOutputSettings"));
+     for (const OutputPtr &ourOutput : std::as_const(d->outputs)) {
+         newConfig->addOutput(ourOutput->clone());
+     }
+@@ -411,6 +412,7 @@ void Config::apply(const ConfigPtr &other)
+ 
+     setTabletModeAvailable(other->tabletModeAvailable());
+     setTabletModeEngaged(other->tabletModeEngaged());
++    setProperty("lacksOutputSettings", other->property("lacksOutputSettings"));
+ 
+     // Remove removed outputs
+     for (auto it = d->outputs.begin(); it != d->outputs.end();) {
+diff --git a/src/configserializer.cpp b/src/configserializer.cpp
+index a89afbc..a763449 100644
+--- a/src/configserializer.cpp
++++ b/src/configserializer.cpp
+@@ -422,6 +422,9 @@ ConfigPtr ConfigSerializer::deserializeConfig(const QVariantMap &map)
+                     return ConfigPtr();
+                 }
+             }
++        } else {
++            // from a service older than this library: SetConfigOperation does not take the defaults for the screen's own
++            config->setProperty("lacksOutputSettings", true);
+         }
+         config->setOutputs(outputs);
+     }
+diff --git a/src/getconfigoperation.cpp b/src/getconfigoperation.cpp
+index 1aaebaf..8a83c90 100644
+--- a/src/getconfigoperation.cpp
++++ b/src/getconfigoperation.cpp
+@@ -89,10 +89,6 @@ void GetConfigOperationPrivate::onConfigReceived(QDBusPendingCallWatcher *watche
+         return;
+     }
+ 
+-    if (mBackend) {
+-        mBackend->setProperty("carriesOutputSettings", reply.value().contains(QLatin1String("outputSettings")));
+-    }
+-
+     if (options & GetConfigOperation::NoEDID || config->outputs().isEmpty()) {
+         q->emitResult();
+         return;
+diff --git a/src/setconfigoperation.cpp b/src/setconfigoperation.cpp
+index 460cd11..26a7c78 100644
+--- a/src/setconfigoperation.cpp
++++ b/src/setconfigoperation.cpp
+@@ -8,6 +8,7 @@
+ #include "setconfigoperation.h"
+ 
+ #include "abstractbackend.h"
++#include "backendinterface.h"
+ #include "backendmanager_p.h"
+ #include "config.h"
+ #include "configoperation_p.h"
+@@ -15,10 +16,18 @@
+ #include "kscreen_debug.h"
+ #include "output.h"
+ 
++#include <QDBusConnection>
++#include <QDBusConnectionInterface>
+ #include <QDBusPendingCall>
+ #include <QDBusPendingCallWatcher>
++#include <QDBusPendingReply>
++#include <QDBusReply>
++#include <QJsonArray>
++#include <QJsonObject>
++#include <algorithm>
+ #include <ranges>
+ 
++using namespace Qt::StringLiterals;
+ using namespace KScreen;
+ 
+ namespace KScreen
+@@ -31,13 +40,18 @@ public:
+     explicit SetConfigOperationPrivate(const KScreen::ConfigPtr &config, ConfigOperation *qq);
+ 
+     void backendReady(org::kde::kscreen::Backend *backend) override;
++    void onServiceAnswered(QDBusPendingCallWatcher *watcher);
+     void onConfigSet(QDBusPendingCallWatcher *watcher);
++    void fail(const QDBusError &error);
+     void normalizeOutputPositions();
+     void fixPriorities();
+ 
+     KScreen::ConfigPtr config;
+ 
+ private:
++    org::kde::kscreen::Backend *service = nullptr;
++    bool requestedAgain = false;
++
+     Q_DECLARE_PUBLIC(SetConfigOperation)
+ };
+ 
+@@ -56,28 +70,135 @@ void SetConfigOperationPrivate::backendReady(org::kde::kscreen::Backend *backend
+     Q_Q(SetConfigOperation);
+ 
+     if (!backend) {
+-        q->setError(tr("Failed to prepare backend"));
++        q->setError(BackendManager::instance()->mRequestUnanswered ? tr("The screen service did not answer") : tr("Failed to prepare backend"));
+         q->emitResult();
+         return;
+     }
+ 
+-    // A service that runs since before the library was updated sets what it does not read back to its default.
+-    // GetConfigOperation asked it for its configuration when the backend was requested.
+-    if (!backend->property("carriesOutputSettings").toBool()) {
++    // A service that runs since before the library was updated sets what it does not read back to its default. Its own
++    // configuration shows which it is. It is asked for every change: another one may have the name since the last answer,
++    // and a service that has not answered yet is not an old one. Both calls go to the address of the one that is asked,
++    // or the name could pass to another between them.
++    const QDBusReply<QString> owner = backend->connection().interface()->serviceOwner(backend->service());
++    if (!owner.isValid()) {
++        // later: the interface goes, and this call may come from the signal that hands it to everyone
++        const QDBusError error(QDBusError::ServiceUnknown, owner.error().message());
++        QMetaObject::invokeMethod(
++            this,
++            [this, error] {
++                fail(error);
++            },
++            Qt::QueuedConnection);
++        return;
++    }
++    service = new org::kde::kscreen::Backend(owner.value(), backend->path(), backend->connection(), this);
++    auto watcher = new QDBusPendingCallWatcher(service->getConfig(), this);
++    connect(watcher, &QDBusPendingCallWatcher::finished, this, &SetConfigOperationPrivate::onServiceAnswered);
++}
++
++// The configuration was read from an older service, which has been replaced since. What that one did not tell has the
++// default value in it, and is set to what the screens have now.
++static void keepUnreadSettings(QJsonObject &wanted, const QJsonObject &current)
++{
++    QJsonObject settings = wanted["outputSettings"_L1].toObject();
++    const QJsonObject currentSettings = current["outputSettings"_L1].toObject();
++    for (auto it = currentSettings.begin(); it != currentSettings.end(); ++it) {
++        if (settings.contains(it.key())) {
++            settings[it.key()] = it.value();
++        }
++    }
++    wanted["outputSettings"_L1] = settings;
++
++    QJsonArray outputs = wanted["outputs"_L1].toArray();
++    const QJsonArray currentOutputs = current["outputs"_L1].toArray();
++    for (QJsonValueRef output : outputs) {
++        QJsonObject keys = output.toObject();
++        const auto same = std::ranges::find_if(currentOutputs, [&keys](const QJsonValue &other) {
++            return other["id"_L1] == keys["id"_L1];
++        });
++        if (same == currentOutputs.end()) {
++            continue;
++        }
++        const QJsonObject currentKeys = same->toObject();
++        for (auto it = currentKeys.begin(); it != currentKeys.end(); ++it) {
++            if (!keys.contains(it.key())) {
++                keys[it.key()] = it.value();
++            }
++        }
++        output = keys;
++    }
++    wanted["outputs"_L1] = outputs;
++}
++
++void SetConfigOperationPrivate::onServiceAnswered(QDBusPendingCallWatcher *watcher)
++{
++    Q_Q(SetConfigOperation);
++
++    const QDBusPendingReply<QVariantMap> reply = *watcher;
++    watcher->deleteLater();
++
++    if (reply.isError()) {
++        fail(reply.error());
++        return;
++    }
++
++    if (reply.value().isEmpty()) {
++        q->setError(tr("Failed to deserialize backend response"));
++        q->emitResult();
++        return;
++    }
++
++    if (!reply.value().contains("outputSettings"_L1)) {
+         q->setError(tr("The running screen service is older than the screen library and would lose settings, nothing was changed: log out and in again"));
+         q->emitResult();
+         return;
+     }
+ 
+-    const QVariantMap map = ConfigSerializer::serializeConfig(config).toVariantMap();
++    QJsonObject wanted = ConfigSerializer::serializeConfig(config);
++    if (config->property("lacksOutputSettings").toBool()) {
++        const ConfigPtr current = ConfigSerializer::deserializeConfig(reply.value());
++        if (!current) {
++            q->setError(tr("Failed to deserialize backend response"));
++            q->emitResult();
++            return;
++        }
++        keepUnreadSettings(wanted, ConfigSerializer::serializeConfig(current));
++    }
++    const QVariantMap map = wanted.toVariantMap();
+     if (map.isEmpty()) {
+         q->setError(tr("Failed to serialize request"));
+         q->emitResult();
+         return;
+     }
+ 
+-    QDBusPendingCallWatcher *watcher = new QDBusPendingCallWatcher(backend->setConfig(map), this);
+-    connect(watcher, &QDBusPendingCallWatcher::finished, this, &SetConfigOperationPrivate::onConfigSet);
++    auto setWatcher = new QDBusPendingCallWatcher(service->setConfig(map), this);
++    connect(setWatcher, &QDBusPendingCallWatcher::finished, this, &SetConfigOperationPrivate::onConfigSet);
++}
++
++void SetConfigOperationPrivate::fail(const QDBusError &error)
++{
++    Q_Q(SetConfigOperation);
++
++    switch (error.type()) {
++    case QDBusError::ServiceUnknown:
++    case QDBusError::UnknownObject:
++        // The service left, or another one has the name and nobody has asked it for a backend: nothing was set yet
++        if (!requestedAgain) {
++            requestedAgain = true;
++            BackendManager::instance()->invalidateInterface();
++            requestBackend();
++            return;
++        }
++        q->setError(error.message());
++        break;
++    case QDBusError::NoReply:
++        q->setError(tr("The screen service did not answer"));
++        break;
++    default:
++        q->setError(error.message());
++        break;
++    }
++    q->emitResult();
+ }
+ 
+ void SetConfigOperationPrivate::onConfigSet(QDBusPendingCallWatcher *watcher)
+@@ -88,8 +209,7 @@ void SetConfigOperationPrivate::onConfigSet(QDBusPendingCallWatcher *watcher)
+     watcher->deleteLater();
+ 
+     if (reply.isError()) {
+-        q->setError(reply.error().message());
+-        q->emitResult();
++        fail(reply.error());
+         return;
+     }
+ 

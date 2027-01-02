@@ -21,7 +21,7 @@ s mem; free -h
 s disks; lsblk -o NAME,SIZE,MODEL,MOUNTPOINT
 s connectors; for c in /sys/class/drm/card*-*; do echo "$(basename $c) $(cat $c/status 2>/dev/null) $(cat $c/enabled 2>/dev/null) modes: $(tr '\n' ' ' < $c/modes 2>/dev/null)"; done
 s edid-decode; for c in /sys/class/drm/card*-HDMI-*; do [ -s $c/edid ] && { echo "--- $(basename $c)"; edid-decode < $c/edid 2>/dev/null | grep -i -E '3D|Deep Color|DC_|Vendor-Specific|VIC|stereo' | head -40 || echo "edid-decode not installed"; }; done
-s kscreen-doctor; kscreen-doctor -o 2>&1 | sed 's/\x1b\[[0-9;]*m//g'
+s kscreen-doctor; { timeout -k 2 20 kscreen-doctor -o 2>&1 || echo "kscreen-doctor ended with status $? (124: no answer within 20 seconds)"; } | sed 's/\x1b\[[0-9;]*m//g'
 s eglinfo; eglinfo -B 2>&1 | head -60
 s glxinfo; glxinfo -B 2>&1 | head -40
 s vulkaninfo; vulkaninfo --summary 2>&1 | head -60

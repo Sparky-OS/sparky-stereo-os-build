@@ -1,0 +1,116 @@
+Description: backendlauncher: answer a change with its result
+ The service answered setConfig() at once and dropped what the backend said, so a
+ change the compositor refused was reported as made. It answers by a delayed reply
+ when the result is there, as in the merge request
+ https://invent.kde.org/plasma/libkscreen/-/merge_requests/229, and serves other callers
+ meanwhile: the configuration, or an error reply with the compositor's reason.
+ .
+ A change without a result is answered with an error after 20 seconds, before the
+ caller's own 25 seconds end, and given up. The method, its arguments and its
+ return type are as they were. The service's own two sentences can be translated.
+Author: Vlad Zahorodnii <vlad.zahorodnii@kde.org>, Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: backport, https://invent.kde.org/plasma/libkscreen/-/commit/84669c7a49fd2de4298a22e25c272dea42d11f0d
+Forwarded: no
+Last-Update: 2027-01-02
+---
+
+diff --git a/src/abstractbackend.h b/src/abstractbackend.h
+index 37d1149..89b1a03 100644
+--- a/src/abstractbackend.h
++++ b/src/abstractbackend.h
+@@ -70,7 +70,7 @@ public:
+      *
+      * @param config Configuration to apply
+      * @returns a future leading to a SetConfigResult
+-     * Out-of process backends must return a completed future.
++     * which is finished when the result is known. Canceling it gives the change up.
+      */
+     virtual QFuture<SetConfigResult> setConfig(const KScreen::ConfigPtr &config) = 0;
+ 
+diff --git a/src/backendlauncher/backenddbuswrapper.cpp b/src/backendlauncher/backenddbuswrapper.cpp
+index 838aab4..9bb3d45 100644
+--- a/src/backendlauncher/backenddbuswrapper.cpp
++++ b/src/backendlauncher/backenddbuswrapper.cpp
+@@ -13,8 +13,18 @@
+ #include "config.h"
+ #include "configserializer_p.h"
+ 
++#include <QCoreApplication>
+ #include <QDBusConnection>
+ #include <QDBusError>
++#include <QDBusMessage>
++#include <QFutureWatcher>
++
++#include <chrono>
++
++using namespace std::chrono_literals;
++
++// A caller waits 25 seconds, the time of a D-Bus call
++static constexpr auto s_answerWithin = 20s;
+ 
+ BackendDBusWrapper::BackendDBusWrapper(KScreen::AbstractBackend *backend)
+     : QObject()
+@@ -69,25 +79,52 @@ QVariantMap BackendDBusWrapper::setConfig(const QVariantMap &configMap)
+     // A client that runs since before the library was updated leaves settings out, and each would be set to its default
+     if (!configMap.contains(QLatin1String("outputSettings"))) {
+         sendErrorReply(QDBusError::InvalidArgs,
+-                       QStringLiteral("The configuration leaves out settings of the screens, nothing was changed: start the program that sent it again"));
++                       tr("Settings of the screens are missing from the configuration, nothing was changed: restart the program that sent it"));
+         return QVariantMap();
+     }
+ 
+     const KScreen::ConfigPtr config = KScreen::ConfigSerializer::deserializeConfig(configMap);
+     if (!config) {
+-        sendErrorReply(QDBusError::InvalidArgs, QStringLiteral("The configuration could not be read, nothing was changed"));
++        sendErrorReply(QDBusError::InvalidArgs, tr("The configuration could not be read, nothing was changed"));
+         return QVariantMap();
+     }
+-    auto result = mBackend->setConfig(config);
+-    Q_ASSERT(result.isFinished());
+-
+-    mCurrentConfig = mBackend->config();
+-    QMetaObject::invokeMethod(this, "doEmitConfigChanged", Qt::QueuedConnection);
+ 
+-    // TODO: setConfig should return adjusted config that was actually applied
+-    const QJsonObject obj = KScreen::ConfigSerializer::serializeConfig(mCurrentConfig);
+-    Q_ASSERT(!obj.isEmpty());
+-    return obj.toVariantMap();
++    // The caller is answered when the backend knows whether the change was made
++    setDelayedReply(true);
++    auto change = new QFutureWatcher<KScreen::SetConfigResult>(this);
++    const auto refuse = [change, bus = connection(), request = message()](const QString &reason) {
++        change->disconnect();
++        change->deleteLater();
++        bus.send(request.createErrorReply(QDBusError::Failed, reason));
++    };
++    const auto refuseUnanswered = [change, refuse] {
++        refuse(QCoreApplication::translate("KScreen::ConfigOperationPrivate", "The screen service did not answer"));
++        // or the next change would wait for this one
++        change->cancel();
++    };
++    connect(change, &QFutureWatcher<KScreen::SetConfigResult>::finished, this, [this, change, refuse, refuseUnanswered, bus = connection(), request = message()] {
++        if (change->future().resultCount() == 0) {
++            refuseUnanswered();
++            return;
++        }
++        const KScreen::SetConfigResult result = change->result();
++        if (!result.has_value()) {
++            refuse(result.error());
++            return;
++        }
++        change->deleteLater();
++
++        mCurrentConfig = mBackend->config();
++        QMetaObject::invokeMethod(this, "doEmitConfigChanged", Qt::QueuedConnection);
++
++        // TODO: setConfig should return adjusted config that was actually applied
++        const QJsonObject obj = KScreen::ConfigSerializer::serializeConfig(mCurrentConfig);
++        Q_ASSERT(!obj.isEmpty());
++        bus.send(request.createReply(obj.toVariantMap()));
++    });
++    QTimer::singleShot(s_answerWithin, change, refuseUnanswered);
++    change->setFuture(mBackend->setConfig(config));
++    return QVariantMap();
+ }
+ 
+ QByteArray BackendDBusWrapper::getEdid(int output) const

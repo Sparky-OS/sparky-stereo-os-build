@@ -1,0 +1,794 @@
+Description: SetConfigOperation: send what was asked, and say how the service ended
+ A change is taken when the operation starts. It was taken after the service's
+ first answer, and a watched configuration had the screens' old values again by
+ then: they were sent, and the change was reported as made.
+ .
+ A configuration read from an older service that a newer one has replaced since
+ has defaults where the old one told nothing. What differs from that reading is
+ what the program changed, and is sent; the rest stays as the screens have it.
+ .
+ A service that stops is not one that does not answer. Stopped while it is asked
+ for a backend or for the configuration, it is started once more and asked again;
+ stopped with a change in its hands, the change is not sent a second time, and the
+ error says that it may have been made. "Did not answer" is said when the time of
+ a D-Bus call went by, for a reading too. GetConfigOperation had the bus's own
+ text, or "Failed to prepare backend".
+ .
+ The check for a backend that cannot be loaded is upstream's, by zhang
+ shoucheng:
+ https://invent.kde.org/plasma/libkscreen/-/commit/8a7b2988839ed86d778d0d4fe37b1376ef1ba13a
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: other, Sparky Stereo OS
+Forwarded: no
+Last-Update: 2027-01-02
+---
+
+diff --git a/src/backendmanager.cpp b/src/backendmanager.cpp
+index e694392..d5d936a 100644
+--- a/src/backendmanager.cpp
++++ b/src/backendmanager.cpp
+@@ -12,12 +12,12 @@
+ #include "backendinterface.h"
+ #include "configmonitor.h"
+ #include "configserializer_p.h"
+-#include "getconfigoperation.h"
+ #include "kscreen_debug.h"
+ #include "log.h"
+ 
+ #include <QDBusConnection>
+ #include <QDBusConnectionInterface>
++#include <QDBusMessage>
+ #include <QDBusPendingCall>
+ #include <QDBusPendingCallWatcher>
+ #include <QDBusPendingReply>
+@@ -26,12 +26,16 @@
+ #include <QThread>
+ #include <QtGui/private/qtx11extras_p.h>
+ 
++#include <chrono>
+ #include <memory>
+ 
+ using namespace KScreen;
+ 
+ const int BackendManager::sMaxCrashCount = 4;
+ 
++// A D-Bus call ends without a reply after 25 seconds, by a timer that may be five percent early
++static constexpr auto s_callTime = std::chrono::seconds(23);
++
+ BackendManager *BackendManager::sInstance = nullptr;
+ 
+ BackendManager *BackendManager::instance()
+@@ -44,7 +48,9 @@ BackendManager *BackendManager::instance()
+ }
+ 
+ BackendManager::BackendManager()
+-    : mRequestUnanswered(false)
++    : mRequestFailure(Failure::Other)
++    , mRequestInFlight(false)
++    , mRequestAgain(false)
+     , mInterface(nullptr)
+     , mCrashCount(0)
+     , mShuttingDown(false)
+@@ -241,18 +247,63 @@ void BackendManager::requestBackend()
+     }
+ 
+     // Another request already pending
+-    if (mRequestsCounter > 0) {
++    if (mRequestInFlight) {
+         return;
+     }
++    mRequestInFlight = true;
+     ++mRequestsCounter;
+ 
+     startBackend(QString::fromLatin1(qgetenv("KSCREEN_BACKEND")), mBackendArguments);
+ }
+ 
++BackendManager::Failure BackendManager::failureOf(const QDBusError &error, const QElapsedTimer &sent)
++{
++    switch (error.type()) {
++    case QDBusError::ServiceUnknown:
++    case QDBusError::UnknownObject:
++        return Failure::NotReached;
++    case QDBusError::NoReply:
++        // The bus says it at once of a service that left, and it is what a call gets when its time went by
++        return sent.durationElapsed() < s_callTime ? Failure::Stopped : Failure::Silent;
++    case QDBusError::Timeout:
++    case QDBusError::TimedOut:
++        return Failure::Silent;
++    default:
++        return Failure::Other;
++    }
++}
++
++BackendManager::Failure BackendManager::requestFailure() const
++{
++    return mRequestFailure;
++}
++
++void BackendManager::requestBackendAgain()
++{
++    Q_ASSERT(mMethod == OutOfProcess);
++    if (mRequestInFlight) {
++        // It started the service that has stopped since, or is about to start one
++        mRequestAgain = true;
++        return;
++    }
++    invalidateInterface();
++    requestBackend();
++}
++
++void BackendManager::finishRequest()
++{
++    mRequestInFlight = false;
++    mRequestAgain = false;
++    emitBackendReady();
++}
++
+ void BackendManager::emitBackendReady()
+ {
+     Q_ASSERT(mMethod == OutOfProcess);
+-    Q_EMIT backendReady(mInterface);
++    // without an interface, the request on its way tells everyone
++    if (mInterface || !mRequestInFlight) {
++        Q_EMIT backendReady(mInterface);
++    }
+     --mRequestsCounter;
+     if (mShutdownLoop.isRunning()) {
+         mShutdownLoop.quit();
+@@ -272,6 +323,7 @@ void BackendManager::startBackend(const QString &backend, const QVariantMap &arg
+                                                        QStringLiteral("org.kde.KScreen"),
+                                                        QStringLiteral("requestBackend"));
+     call.setArguments({backend, arguments});
++    mRequestSent.start();
+     QDBusPendingCall pending = conn.asyncCall(call);
+     QDBusPendingCallWatcher *watcher = new QDBusPendingCallWatcher(pending);
+     connect(watcher, &QDBusPendingCallWatcher::finished, this, &BackendManager::onBackendRequestDone);
+@@ -284,11 +336,11 @@ void BackendManager::onBackendRequestDone(QDBusPendingCallWatcher *watcher)
+     QDBusPendingReply<bool> reply = *watcher;
+     // Most probably we requested an explicit backend that is different than the
+     // one already loaded in the launcher
+-    mRequestUnanswered = reply.isError() && reply.error().type() == QDBusError::NoReply;
++    mRequestFailure = reply.isError() ? failureOf(reply.error(), mRequestSent) : Failure::Other;
+     if (reply.isError()) {
+         qCWarning(KSCREEN) << "Failed to request backend:" << reply.error().name() << ":" << reply.error().message();
+         invalidateInterface();
+-        emitBackendReady();
++        finishRequest();
+         return;
+     }
+ 
+@@ -298,7 +350,7 @@ void BackendManager::onBackendRequestDone(QDBusPendingCallWatcher *watcher)
+     if (!reply.value()) {
+         qCWarning(KSCREEN) << "Failed to request backend: unknown error";
+         invalidateInterface();
+-        emitBackendReady();
++        finishRequest();
+         return;
+     }
+ 
+@@ -311,7 +363,7 @@ void BackendManager::onBackendRequestDone(QDBusPendingCallWatcher *watcher)
+     if (!mInterface->isValid()) {
+         qCWarning(KSCREEN) << "Backend successfully requested, but we failed to obtain a valid DBus interface for it";
+         invalidateInterface();
+-        emitBackendReady();
++        finishRequest();
+         return;
+     }
+ 
+@@ -319,17 +371,33 @@ void BackendManager::onBackendRequestDone(QDBusPendingCallWatcher *watcher)
+     // can invalidate the interface
+     mServiceWatcher.addWatchedService(mBackendService);
+ 
++    // Whoever waits for the backend can ask it now
++    ++mRequestsCounter;
++    QMetaObject::invokeMethod(this, "emitBackendReady", Qt::QueuedConnection);
++
+     // Immediately request config
+-    connect(new GetConfigOperation(GetConfigOperation::NoEDID), &GetConfigOperation::finished, [&](ConfigOperation *op) {
+-        mConfig = qobject_cast<GetConfigOperation *>(op)->config();
+-        emitBackendReady();
+-    });
++    connect(new QDBusPendingCallWatcher(mInterface->getConfig(), this), &QDBusPendingCallWatcher::finished, this, &BackendManager::onFirstConfigReceived);
+     // And listen for its change.
+     connect(mInterface, &org::kde::kscreen::Backend::configChanged, [&](const QVariantMap &newConfig) {
+         mConfig = KScreen::ConfigSerializer::deserializeConfig(newConfig);
+     });
+ }
+ 
++void BackendManager::onFirstConfigReceived(QDBusPendingCallWatcher *watcher)
++{
++    watcher->deleteLater();
++    const QDBusPendingReply<QVariantMap> reply = *watcher;
++    mConfig = reply.isError() ? ConfigPtr() : KScreen::ConfigSerializer::deserializeConfig(reply.value());
++
++    if (mRequestAgain) {
++        mRequestAgain = false;
++        invalidateInterface();
++        startBackend(QString::fromLatin1(qgetenv("KSCREEN_BACKEND")), mBackendArguments);
++        return;
++    }
++    finishRequest();
++}
++
+ void BackendManager::backendServiceUnregistered(const QString &serviceName)
+ {
+     Q_ASSERT(mMethod == OutOfProcess);
+diff --git a/src/backendmanager_p.h b/src/backendmanager_p.h
+index 6a5017d..7c5c449 100644
+--- a/src/backendmanager_p.h
++++ b/src/backendmanager_p.h
+@@ -15,6 +15,7 @@
+ #pragma once
+ 
+ #include <QDBusServiceWatcher>
++#include <QElapsedTimer>
+ #include <QEventLoop>
+ #include <QFileInfoList>
+ #include <QObject>
+@@ -25,6 +26,7 @@
+ #include "kscreen_export.h"
+ #include "types.h"
+ 
++class QDBusError;
+ class QDBusPendingCallWatcher;
+ class OrgKdeKscreenBackendInterface;
+ 
+@@ -42,6 +44,16 @@ public:
+         OutOfProcess,
+     };
+ 
++    /** Why a call to the screen service ended without what was asked for */
++    enum class Failure {
++        NotReached, ///< no service, or one that nobody has asked for a backend: the call was not handled
++        Stopped, ///< the service left the bus with the call in its hands
++        Silent, ///< the time of a D-Bus call went by
++        Other, ///< an error the service, or the bus, gives a reason for
++    };
++    /** @param sent started when the call was made */
++    static Failure failureOf(const QDBusError &error, const QElapsedTimer &sent);
++
+     static BackendManager *instance();
+     ~BackendManager() override;
+ 
+@@ -107,6 +119,10 @@ public:
+ 
+     // For out-of-process operation
+     void requestBackend();
++    /** Asks for a backend after the service was not reached or stopped. */
++    void requestBackendAgain();
++    /** Why backendReady() came without a backend */
++    Failure requestFailure() const;
+     void shutdownBackend();
+ 
+ Q_SIGNALS:
+@@ -124,7 +140,6 @@ private:
+     friend class SetInProcessOperation;
+     friend class InProcessConfigOperationPrivate;
+     friend class SetConfigOperation;
+-    friend class SetConfigOperationPrivate;
+ 
+     explicit BackendManager();
+     static BackendManager *sInstance;
+@@ -134,8 +149,13 @@ private:
+     // For out-of-process operation
+     void invalidateInterface();
+     void backendServiceReady();
+-    // Whether the last request for a backend ended without an answer of the screen service
+-    bool mRequestUnanswered;
++    void onFirstConfigReceived(QDBusPendingCallWatcher *watcher);
++    void finishRequest();
++    Failure mRequestFailure;
++    QElapsedTimer mRequestSent;
++    // from startBackend() until everyone who waits for a backend is told
++    bool mRequestInFlight;
++    bool mRequestAgain;
+ 
+     static const int sMaxCrashCount;
+     OrgKdeKscreenBackendInterface *mInterface;
+diff --git a/src/config.cpp b/src/config.cpp
+index 2d4f965..fa9a51e 100644
+--- a/src/config.cpp
++++ b/src/config.cpp
+@@ -195,7 +195,7 @@ ConfigPtr Config::clone() const
+     newConfig->setSupportedFeatures(supportedFeatures());
+     newConfig->setTabletModeAvailable(tabletModeAvailable());
+     newConfig->setTabletModeEngaged(tabletModeEngaged());
+-    newConfig->setProperty("lacksOutputSettings", property("lacksOutputSettings"));
++    newConfig->setProperty("readFromOlderService", property("readFromOlderService"));
+     for (const OutputPtr &ourOutput : std::as_const(d->outputs)) {
+         newConfig->addOutput(ourOutput->clone());
+     }
+@@ -412,7 +412,7 @@ void Config::apply(const ConfigPtr &other)
+ 
+     setTabletModeAvailable(other->tabletModeAvailable());
+     setTabletModeEngaged(other->tabletModeEngaged());
+-    setProperty("lacksOutputSettings", other->property("lacksOutputSettings"));
++    setProperty("readFromOlderService", other->property("readFromOlderService"));
+ 
+     // Remove removed outputs
+     for (auto it = d->outputs.begin(); it != d->outputs.end();) {
+diff --git a/src/configoperation.cpp b/src/configoperation.cpp
+index f5219e8..e756040 100644
+--- a/src/configoperation.cpp
++++ b/src/configoperation.cpp
+@@ -41,6 +41,31 @@ void ConfigOperationPrivate::backendReady(org::kde::kscreen::Backend *backend)
+     disconnect(BackendManager::instance(), &BackendManager::backendReady, this, &ConfigOperationPrivate::backendReady);
+ }
+ 
++void ConfigOperationPrivate::serviceFailed(BackendManager::Failure failure, const QString &message)
++{
++    Q_Q(ConfigOperation);
++
++    switch (failure) {
++    case BackendManager::Failure::NotReached:
++    case BackendManager::Failure::Stopped:
++        if (!askedAgain) {
++            askedAgain = true;
++            connect(BackendManager::instance(), &BackendManager::backendReady, this, &ConfigOperationPrivate::backendReady);
++            BackendManager::instance()->requestBackendAgain();
++            return;
++        }
++        q->setError(tr("The screen service stopped before it answered"));
++        break;
++    case BackendManager::Failure::Silent:
++        q->setError(tr("The screen service did not answer"));
++        break;
++    case BackendManager::Failure::Other:
++        q->setError(message);
++        break;
++    }
++    q->emitResult();
++}
++
+ void ConfigOperationPrivate::doEmitResult()
+ {
+     Q_Q(ConfigOperation);
+diff --git a/src/configoperation_p.h b/src/configoperation_p.h
+index 56f3aea..4b70169 100644
+--- a/src/configoperation_p.h
++++ b/src/configoperation_p.h
+@@ -7,10 +7,12 @@
+ 
+ #pragma once
+ 
++#include <QElapsedTimer>
+ #include <QObject>
+ 
+ #include "abstractbackend.h"
+ #include "backendinterface.h"
++#include "backendmanager_p.h"
+ #include "configoperation.h"
+ 
+ namespace KScreen
+@@ -26,6 +28,11 @@ public:
+     // For out-of-process
+     void requestBackend();
+     virtual void backendReady(org::kde::kscreen::Backend *backend);
++    /**
++     * A call before which nothing was changed has failed: starts a service that stopped once more, or ends the operation
++     * with the reason, which is @p message for a failure the service explains.
++     */
++    void serviceFailed(BackendManager::Failure failure, const QString &message);
+ 
+     // For in-process
+     KScreen::AbstractBackend *loadBackend();
+@@ -36,8 +43,11 @@ public Q_SLOTS:
+ private:
+     QString error;
+     bool isExec;
++    bool askedAgain = false;
+ 
+ protected:
++    // the last call to the screen service
++    QElapsedTimer sent;
+     ConfigOperation *const q_ptr;
+     Q_DECLARE_PUBLIC(ConfigOperation)
+ };
+diff --git a/src/configserializer.cpp b/src/configserializer.cpp
+index a763449..d655b3d 100644
+--- a/src/configserializer.cpp
++++ b/src/configserializer.cpp
+@@ -219,6 +219,15 @@ QJsonObject ConfigSerializer::serializeConfig(const ConfigPtr &config)
+     return obj;
+ }
+ 
++QJsonObject ConfigSerializer::serializeEverySetting(const ConfigPtr &config)
++{
++    const ConfigPtr all = config->clone();
++    for (const OutputPtr &output : all->outputs()) {
++        output->setCapabilities(Output::Capabilities::fromInt(~0u));
++    }
++    return serializeConfig(all);
++}
++
+ QJsonObject ConfigSerializer::serializeOutput(const OutputPtr &output)
+ {
+     QJsonObject obj;
+@@ -395,6 +404,7 @@ ConfigPtr ConfigSerializer::deserializeConfig(const QVariantMap &map)
+         config->setTabletModeEngaged(map[QStringLiteral("tabletModeEngaged")].toBool());
+     }
+ 
++    bool olderService = false;
+     if (map.contains(QLatin1String("outputs"))) {
+         const QDBusArgument &outputsArg = map[QStringLiteral("outputs")].value<QDBusArgument>();
+         outputsArg.beginArray();
+@@ -423,8 +433,7 @@ ConfigPtr ConfigSerializer::deserializeConfig(const QVariantMap &map)
+                 }
+             }
+         } else {
+-            // from a service older than this library: SetConfigOperation does not take the defaults for the screen's own
+-            config->setProperty("lacksOutputSettings", true);
++            olderService = true;
+         }
+         config->setOutputs(outputs);
+     }
+@@ -438,6 +447,10 @@ ConfigPtr ConfigSerializer::deserializeConfig(const QVariantMap &map)
+         config->setScreen(screen);
+     }
+ 
++    if (olderService) {
++        // It has the defaults where a service older than this library told nothing: SetConfigOperation compares with it
++        config->setProperty("readFromOlderService", serializeEverySetting(config));
++    }
+     return config;
+ }
+ 
+diff --git a/src/configserializer_p.h b/src/configserializer_p.h
+index d5619aa..ef741cb 100644
+--- a/src/configserializer_p.h
++++ b/src/configserializer_p.h
+@@ -32,6 +32,8 @@ KSCREEN_EXPORT QJsonArray serializeList(const QList<T> &list)
+ }
+ 
+ KSCREEN_EXPORT QJsonObject serializeConfig(const KScreen::ConfigPtr &config);
++/** As serializeConfig(), with the settings a screen has no capability for as well. */
++KSCREEN_EXPORT QJsonObject serializeEverySetting(const KScreen::ConfigPtr &config);
+ KSCREEN_EXPORT QJsonObject serializeOutput(const KScreen::OutputPtr &output);
+ KSCREEN_EXPORT QJsonObject serializeMode(const KScreen::ModePtr &mode);
+ KSCREEN_EXPORT QJsonObject serializeScreen(const KScreen::ScreenPtr &screen);
+diff --git a/src/getconfigoperation.cpp b/src/getconfigoperation.cpp
+index 8a83c90..0b511ea 100644
+--- a/src/getconfigoperation.cpp
++++ b/src/getconfigoperation.cpp
+@@ -37,6 +37,7 @@ public:
+ 
+     // For out-of-process
+     int pendingEDIDs;
++    QObject *edidCalls = nullptr;
+     QPointer<org::kde::kscreen::Backend> mBackend;
+ 
+ private:
+@@ -56,15 +57,13 @@ void GetConfigOperationPrivate::backendReady(org::kde::kscreen::Backend *backend
+     Q_ASSERT(BackendManager::instance()->method() == BackendManager::OutOfProcess);
+     ConfigOperationPrivate::backendReady(backend);
+ 
+-    Q_Q(GetConfigOperation);
+-
+     if (!backend) {
+-        q->setError(tr("Failed to prepare backend"));
+-        q->emitResult();
++        serviceFailed(BackendManager::instance()->requestFailure(), tr("Failed to prepare backend"));
+         return;
+     }
+ 
+     mBackend = backend;
++    sent.start();
+     QDBusPendingCallWatcher *watcher = new QDBusPendingCallWatcher(mBackend->getConfig(), this);
+     connect(watcher, &QDBusPendingCallWatcher::finished, this, &GetConfigOperationPrivate::onConfigReceived);
+ }
+@@ -77,8 +76,7 @@ void GetConfigOperationPrivate::onConfigReceived(QDBusPendingCallWatcher *watche
+     QDBusPendingReply<QVariantMap> reply = *watcher;
+     watcher->deleteLater();
+     if (reply.isError()) {
+-        q->setError(reply.error().message());
+-        q->emitResult();
++        serviceFailed(BackendManager::failureOf(reply.error(), sent), reply.error().message());
+         return;
+     }
+ 
+@@ -96,17 +94,18 @@ void GetConfigOperationPrivate::onConfigReceived(QDBusPendingCallWatcher *watche
+ 
+     pendingEDIDs = 0;
+     if (!mBackend) {
+-        q->setError(tr("Backend invalidated"));
+-        q->emitResult();
++        serviceFailed(BackendManager::Failure::NotReached, tr("Backend invalidated"));
+         return;
+     }
++    edidCalls = new QObject(this);
++    sent.start();
+     const auto outputs = config->outputs();
+     for (const OutputPtr &output : outputs) {
+         if (!output->isConnected()) {
+             continue;
+         }
+ 
+-        QDBusPendingCallWatcher *watcher = new QDBusPendingCallWatcher(mBackend->getEdid(output->id()), this);
++        QDBusPendingCallWatcher *watcher = new QDBusPendingCallWatcher(mBackend->getEdid(output->id()), edidCalls);
+         watcher->setProperty("outputId", output->id());
+         connect(watcher, &QDBusPendingCallWatcher::finished, this, &GetConfigOperationPrivate::onEDIDReceived);
+         ++pendingEDIDs;
+@@ -118,11 +117,15 @@ void GetConfigOperationPrivate::onEDIDReceived(QDBusPendingCallWatcher *watcher)
+     Q_ASSERT(BackendManager::instance()->method() == BackendManager::OutOfProcess);
+     Q_Q(GetConfigOperation);
+ 
++    if (watcher->parent() != edidCalls) {
++        return; // of a reading that failed already
++    }
+     QDBusPendingReply<QByteArray> reply = *watcher;
+     watcher->deleteLater();
+     if (reply.isError()) {
+-        q->setError(reply.error().message());
+-        q->emitResult();
++        edidCalls->deleteLater();
++        edidCalls = nullptr;
++        serviceFailed(BackendManager::failureOf(reply.error(), sent), reply.error().message());
+         return;
+     }
+ 
+diff --git a/src/setconfigoperation.cpp b/src/setconfigoperation.cpp
+index 26a7c78..0953b19 100644
+--- a/src/setconfigoperation.cpp
++++ b/src/setconfigoperation.cpp
+@@ -42,15 +42,16 @@ public:
+     void backendReady(org::kde::kscreen::Backend *backend) override;
+     void onServiceAnswered(QDBusPendingCallWatcher *watcher);
+     void onConfigSet(QDBusPendingCallWatcher *watcher);
+-    void fail(const QDBusError &error);
+     void normalizeOutputPositions();
+     void fixPriorities();
+ 
+     KScreen::ConfigPtr config;
++    // What was asked when the operation started: the program's own object follows the screens, and can change until the
++    // change is sent
++    KScreen::ConfigPtr asked;
+ 
+ private:
+     org::kde::kscreen::Backend *service = nullptr;
+-    bool requestedAgain = false;
+ 
+     Q_DECLARE_PUBLIC(SetConfigOperation)
+ };
+@@ -67,11 +68,8 @@ void SetConfigOperationPrivate::backendReady(org::kde::kscreen::Backend *backend
+ {
+     ConfigOperationPrivate::backendReady(backend);
+ 
+-    Q_Q(SetConfigOperation);
+-
+     if (!backend) {
+-        q->setError(BackendManager::instance()->mRequestUnanswered ? tr("The screen service did not answer") : tr("Failed to prepare backend"));
+-        q->emitResult();
++        serviceFailed(BackendManager::instance()->requestFailure(), tr("Failed to prepare backend"));
+         return;
+     }
+ 
+@@ -82,52 +80,92 @@ void SetConfigOperationPrivate::backendReady(org::kde::kscreen::Backend *backend
+     const QDBusReply<QString> owner = backend->connection().interface()->serviceOwner(backend->service());
+     if (!owner.isValid()) {
+         // later: the interface goes, and this call may come from the signal that hands it to everyone
+-        const QDBusError error(QDBusError::ServiceUnknown, owner.error().message());
+         QMetaObject::invokeMethod(
+             this,
+-            [this, error] {
+-                fail(error);
++            [this] {
++                serviceFailed(BackendManager::Failure::NotReached, QString());
+             },
+             Qt::QueuedConnection);
+         return;
+     }
++    delete service;
+     service = new org::kde::kscreen::Backend(owner.value(), backend->path(), backend->connection(), this);
++    sent.start();
+     auto watcher = new QDBusPendingCallWatcher(service->getConfig(), this);
+     connect(watcher, &QDBusPendingCallWatcher::finished, this, &SetConfigOperationPrivate::onServiceAnswered);
+ }
+ 
+-// The configuration was read from an older service, which has been replaced since. What that one did not tell has the
+-// default value in it, and is set to what the screens have now.
+-static void keepUnreadSettings(QJsonObject &wanted, const QJsonObject &current)
++static QJsonObject withId(const QJsonArray &list, const QJsonValue &id)
+ {
+-    QJsonObject settings = wanted["outputSettings"_L1].toObject();
+-    const QJsonObject currentSettings = current["outputSettings"_L1].toObject();
+-    for (auto it = currentSettings.begin(); it != currentSettings.end(); ++it) {
+-        if (settings.contains(it.key())) {
+-            settings[it.key()] = it.value();
++    const auto it = std::ranges::find_if(list, [&id](const QJsonValue &entry) {
++        return entry["id"_L1] == id;
++    });
++    return it == list.end() ? QJsonObject() : it->toObject();
++}
++
++// The ids of the modes are the service's own: the mode that has the id in one list, by its id in the other
++static QJsonValue translatedMode(const QJsonValue &id, const QJsonArray &from, const QJsonArray &to)
++{
++    QJsonObject mode = withId(from, id);
++    for (const QJsonValue &entry : to) {
++        mode["id"_L1] = entry["id"_L1];
++        if (mode == entry.toObject()) {
++            return mode["id"_L1];
+         }
+     }
+-    wanted["outputSettings"_L1] = settings;
++    return id;
++}
+ 
+-    QJsonArray outputs = wanted["outputs"_L1].toArray();
++// What differs between read and wanted, in what is there now
++static QJsonObject withTheChanges(const QJsonObject &read, const QJsonObject &wanted, QJsonObject current)
++{
++    for (auto it = wanted.begin(); it != wanted.end(); ++it) {
++        if (read.value(it.key()) != it.value()) {
++            current[it.key()] = it.value();
++        }
++    }
++    return current;
++}
++
++// The configuration was read from an older service, which has been replaced since. What that one did not tell has the
++// default value in it, so only what differs from the reading is a change: the screens keep the rest as they have it now.
++static QJsonObject changesSince(const QJsonObject &read, const ConfigPtr &config, const ConfigPtr &now)
++{
++    const QJsonObject wanted = ConfigSerializer::serializeEverySetting(config);
++    const QJsonObject current = ConfigSerializer::serializeEverySetting(now);
++    const QJsonArray readOutputs = read["outputs"_L1].toArray();
+     const QJsonArray currentOutputs = current["outputs"_L1].toArray();
+-    for (QJsonValueRef output : outputs) {
+-        QJsonObject keys = output.toObject();
+-        const auto same = std::ranges::find_if(currentOutputs, [&keys](const QJsonValue &other) {
+-            return other["id"_L1] == keys["id"_L1];
+-        });
+-        if (same == currentOutputs.end()) {
++    const QJsonArray wantedOutputs = wanted["outputs"_L1].toArray();
++
++    QJsonArray outputs;
++    QJsonObject settings;
++    for (const QJsonValue &value : wantedOutputs) {
++        QJsonObject output = value.toObject();
++        const QString key = QString::number(output["id"_L1].toInt());
++        const QJsonObject currentOutput = withId(currentOutputs, output["id"_L1]);
++        if (currentOutput.isEmpty()) {
++            // not there any more: the service says so
++            outputs.append(output);
++            settings[key] = wanted["outputSettings"_L1][key];
+             continue;
+         }
+-        const QJsonObject currentKeys = same->toObject();
+-        for (auto it = currentKeys.begin(); it != currentKeys.end(); ++it) {
+-            if (!keys.contains(it.key())) {
+-                keys[it.key()] = it.value();
+-            }
++        const QJsonObject readOutput = withId(readOutputs, output["id"_L1]);
++        if (output["currentModeId"_L1] != readOutput["currentModeId"_L1]) {
++            output["currentModeId"_L1] = translatedMode(output["currentModeId"_L1], output["modes"_L1].toArray(), currentOutput["modes"_L1].toArray());
+         }
+-        output = keys;
++        outputs.append(withTheChanges(readOutput, output, currentOutput));
++
++        QJsonObject changed = withTheChanges(read["outputSettings"_L1][key].toObject(),
++                                             wanted["outputSettings"_L1][key].toObject(),
++                                             current["outputSettings"_L1][key].toObject());
++        changed["capabilities"_L1] = static_cast<qint64>(now->output(output["id"_L1].toInt())->capabilities().toInt());
++        settings[key] = changed;
+     }
+-    wanted["outputs"_L1] = outputs;
++
++    QJsonObject changes = withTheChanges(read, wanted, current);
++    changes["outputs"_L1] = outputs;
++    changes["outputSettings"_L1] = settings;
++    return changes;
+ }
+ 
+ void SetConfigOperationPrivate::onServiceAnswered(QDBusPendingCallWatcher *watcher)
+@@ -138,7 +176,7 @@ void SetConfigOperationPrivate::onServiceAnswered(QDBusPendingCallWatcher *watch
+     watcher->deleteLater();
+ 
+     if (reply.isError()) {
+-        fail(reply.error());
++        serviceFailed(BackendManager::failureOf(reply.error(), sent), reply.error().message());
+         return;
+     }
+ 
+@@ -149,20 +187,21 @@ void SetConfigOperationPrivate::onServiceAnswered(QDBusPendingCallWatcher *watch
+     }
+ 
+     if (!reply.value().contains("outputSettings"_L1)) {
+-        q->setError(tr("The running screen service is older than the screen library and would lose settings, nothing was changed: log out and in again"));
++        q->setError(tr("The running screen service is older than the screen library and would lose settings, nothing was changed: log out and log in again"));
+         q->emitResult();
+         return;
+     }
+ 
+-    QJsonObject wanted = ConfigSerializer::serializeConfig(config);
+-    if (config->property("lacksOutputSettings").toBool()) {
++    QJsonObject wanted = ConfigSerializer::serializeConfig(asked);
++    const QJsonObject read = asked ? asked->property("readFromOlderService").toJsonObject() : QJsonObject();
++    if (!read.isEmpty()) {
+         const ConfigPtr current = ConfigSerializer::deserializeConfig(reply.value());
+         if (!current) {
+             q->setError(tr("Failed to deserialize backend response"));
+             q->emitResult();
+             return;
+         }
+-        keepUnreadSettings(wanted, ConfigSerializer::serializeConfig(current));
++        wanted = changesSince(read, asked, current);
+     }
+     const QVariantMap map = wanted.toVariantMap();
+     if (map.isEmpty()) {
+@@ -171,36 +210,11 @@ void SetConfigOperationPrivate::onServiceAnswered(QDBusPendingCallWatcher *watch
+         return;
+     }
+ 
++    sent.start();
+     auto setWatcher = new QDBusPendingCallWatcher(service->setConfig(map), this);
+     connect(setWatcher, &QDBusPendingCallWatcher::finished, this, &SetConfigOperationPrivate::onConfigSet);
+ }
+ 
+-void SetConfigOperationPrivate::fail(const QDBusError &error)
+-{
+-    Q_Q(SetConfigOperation);
+-
+-    switch (error.type()) {
+-    case QDBusError::ServiceUnknown:
+-    case QDBusError::UnknownObject:
+-        // The service left, or another one has the name and nobody has asked it for a backend: nothing was set yet
+-        if (!requestedAgain) {
+-            requestedAgain = true;
+-            BackendManager::instance()->invalidateInterface();
+-            requestBackend();
+-            return;
+-        }
+-        q->setError(error.message());
+-        break;
+-    case QDBusError::NoReply:
+-        q->setError(tr("The screen service did not answer"));
+-        break;
+-    default:
+-        q->setError(error.message());
+-        break;
+-    }
+-    q->emitResult();
+-}
+-
+ void SetConfigOperationPrivate::onConfigSet(QDBusPendingCallWatcher *watcher)
+ {
+     Q_Q(SetConfigOperation);
+@@ -209,7 +223,14 @@ void SetConfigOperationPrivate::onConfigSet(QDBusPendingCallWatcher *watcher)
+     watcher->deleteLater();
+ 
+     if (reply.isError()) {
+-        fail(reply.error());
++        const auto failure = BackendManager::failureOf(reply.error(), sent);
++        if (failure == BackendManager::Failure::Stopped) {
++            // it may have handed the change on already: it is not sent again
++            q->setError(tr("The screen service stopped before it answered: the change may or may not have been made"));
++            q->emitResult();
++            return;
++        }
++        serviceFailed(failure, reply.error().message());
+         return;
+     }
+ 
+@@ -241,8 +262,12 @@ void SetConfigOperation::start()
+     Q_D(SetConfigOperation);
+     d->normalizeOutputPositions();
+     d->fixPriorities();
++    d->asked = d->config ? d->config->clone() : ConfigPtr();
+     if (BackendManager::instance()->method() == BackendManager::InProcess) {
+         auto backend = d->loadBackend();
++        if (!backend) {
++            return; // loadBackend() already set error and called emitResult() for us
++        }
+         QFutureWatcher<SetConfigResult> *watcher = new QFutureWatcher<SetConfigResult>(this);
+         connect(watcher, &QFutureWatcher<SetConfigResult>::finished, this, [this, watcher]() {
+             watcher->deleteLater();
+@@ -253,7 +278,7 @@ void SetConfigOperation::start()
+             emitResult();
+         });
+ 
+-        QFuture<SetConfigResult> pendingResult = backend->setConfig(d->config);
++        QFuture<SetConfigResult> pendingResult = backend->setConfig(d->asked);
+         watcher->setFuture(pendingResult);
+     } else {
+         d->requestBackend();

@@ -103,13 +103,14 @@ fi
 pnp_ids=${SPARKY_STEREO_INFO_PNP_IDS:-/usr/share/hwdata/pnp.ids}
 
 # probe SECONDS COMMAND...: runs a read-only probe; its output is in $probe_out, its status in $probe_rc and the
-# first line of its error text in $probe_err
+# first line of its error text in $probe_err; kscreen-doctor's own sentence comes after the library's messages, so it is
+# looked for
 probe() {
     probe_secs=$1
     shift
     probe_errfile=$(mktemp)
     probe_out=$(timeout "$probe_secs" "$@" 2> "$probe_errfile") && probe_rc=0 || probe_rc=$?
-    probe_err=$(head -n 1 "$probe_errfile" | cut -c 1-200)
+    probe_err=$({ grep -m 1 '^Could not read the screen configuration' "$probe_errfile" || head -n 1 "$probe_errfile"; } | cut -c 1-200)
     rm -f "$probe_errfile"
 }
 

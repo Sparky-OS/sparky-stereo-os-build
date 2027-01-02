@@ -41,6 +41,9 @@ p.addWidget("org.sparkystereo.alpha-probe");
 '''.replace("WALLPAPER", json.dumps(wallpaper.as_uri()))
     (out / "plasma-layout.js").write_text(script)
     plasma.evaluateScript(script)
-    subprocess.run(["kscreen-doctor", "--help"], env=env, stdout=(out / "kscreen-help.txt").open("w"), stderr=subprocess.STDOUT)
-    subprocess.run(["kscreen-doctor", "-o"], env=env, stdout=(out / "outputs.txt").open("w"), stderr=subprocess.STDOUT)
+    for option, name in (("--help", "kscreen-help.txt"), ("-o", "outputs.txt")):
+        doctor = subprocess.run(["kscreen-doctor", option], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=20)
+        (out / name).write_text(doctor.stdout)
+        if doctor.returncode:
+            raise RuntimeError(f"kscreen-doctor {option} ended with status {doctor.returncode}: {doctor.stdout.strip()}")
     time.sleep(10)

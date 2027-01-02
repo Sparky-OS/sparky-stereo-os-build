@@ -90,6 +90,19 @@ def run(*args, **kw):
     return subprocess.run(args, check=True, text=True, **kw)
 
 
+def doctor(*args):
+    """kscreen-doctor's output; a failure is raised with the tool's own sentence, no answer within 20 seconds too"""
+    done = subprocess.run(['kscreen-doctor', *args], text=True, capture_output=True, timeout=20)
+    if done.returncode:
+        raise ValueError(f'kscreen-doctor ended with status {done.returncode}: {(done.stderr or done.stdout).strip()}')
+    return done.stdout
+
+
+def doctor_set(root, *args):
+    with (root/'doctor.log').open('a') as log:
+        log.write(doctor(*args))
+
+
 def mark(root, name):
     with (root/'marks.csv').open('a') as stream:
         csv.writer(stream).writerow((name, f'{time.monotonic():.6f}'))
@@ -230,10 +243,10 @@ def execute(a):
         with (root/(name+'-source.json')).open('w') as stream:
             run('ffprobe', '-v', 'error', '-select_streams', 'v:0', '-read_intervals', '%+#8',
                 '-show_streams', '-show_frames', '-of', 'json', str(path), stdout=stream)
-    snapshot = json.loads(subprocess.check_output(['kscreen-doctor', '-j'], text=True))
+    snapshot = json.loads(doctor('-j'))
     restore = restore_args(snapshot)
     (root/'outputs-original.json').write_text(json.dumps(snapshot, indent=2)+'\n')
-    ids = mode_ids(subprocess.check_output(['kscreen-doctor', '-o'], text=True))
+    ids = mode_ids(doctor('-o'))
     devices = gpu_pci()
     (root/'gpu-topology.json').write_text(json.dumps(devices, indent=2)+'\n')
     kwin_files = [a.kwin_log_dir/f'kwin perf statistics {out}.csv' for out in ('eDP-1', 'HDMI-A-1')]
@@ -271,7 +284,7 @@ def execute(a):
                     if key:
                         args += [f'output.{out}.mode.{ids[key]}', f'output.{out}.mirror.none',
                                  f'output.{out}.position.{"0,0" if out == "eDP-1" or not case["edp"] else "1366,0"}']
-                run('kscreen-doctor', *args, stdout=(root/'doctor.log').open('a'), stderr=subprocess.STDOUT)
+                doctor_set(root, *args)
                 time.sleep(7)
                 time.sleep(30)
                 mark(root, setup+'/idle')
@@ -317,7 +330,7 @@ def execute(a):
             for path in kwin_files:
                 if path.name.endswith(case['output']+'.csv') and path.stat().st_size <= before[path]:
                     raise ValueError(f'KWin per-frame log did not grow: {path}')
-            (root/(name+'-outputs.json')).write_text(subprocess.check_output(['kscreen-doctor', '-j'], text=True))
+            (root/(name+'-outputs.json')).write_text(doctor('-j'))
             environment = output_environment(read(root/(name+'-mpv.log')))
             (root/(name+'-environment.json')).write_text(json.dumps(environment, indent=2)+'\n')
             if environment['dimmed'] and not a.allow_dimmed:
@@ -344,7 +357,7 @@ def execute(a):
                 shutil.copy2(p, root/p.name)
         finally:
             try:
-                run('kscreen-doctor', *restore, stdout=(root/'doctor.log').open('a'), stderr=subprocess.STDOUT)
+                doctor_set(root, *restore)
             finally:
                 signal.signal(signal.SIGTERM, previous_term)
     (root/'matrix.done').write_text('done\n')
