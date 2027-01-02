@@ -10,7 +10,7 @@ mk_pkg() {
 	{ echo '#!/bin/sh'; for i in 1 2 3 4 5 6; do echo "# init script commentary line $i, only for people."; done; echo "echo $3"; } >"$d/etc/init.d/$1"; chmod 755 "$d/etc/init.d/$1"
 	{ for i in 1 2 3 4 5 6; do echo "# Xsession part commentary line $i."; done; echo "VALUE=$3"; } >"$d/etc/X11/Xsession.d/20$1"
 	printf '/etc/default/%s\n/etc/init.d/%s\n/etc/X11/Xsession.d/20%s\n' "$1" "$1" "$1" >"$d/DEBIAN/conffiles"
-	printf 'Package: %s\nVersion: %s\nArchitecture: all\nMaintainer: test <t@example.org>\nDescription: ORDER 707 fixture\n' "$1" "$2" >"$d/DEBIAN/control"
+	printf 'Package: %s\nVersion: %s\nArchitecture: all\nMaintainer: test <t@example.org>\nDescription: modes fixture\n' "$1" "$2" >"$d/DEBIAN/control"
 	dpkg-deb --root-owner-group -b "$d" "$W/$1_$2_all.deb" >/dev/null
 }
 modes() { stat -c '%a %U:%G %n' /usr/lib/dpkg-stereo /usr/lib/dpkg-stereo/lean; }

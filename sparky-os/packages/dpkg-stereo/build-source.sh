@@ -42,8 +42,20 @@ EOF
 cat > "$S/debian/changelog" <<EOF
 dpkg-stereo ($VERSION) unstable; urgency=medium
 
+  * --verify reads a package whose record of retired stereo imports names an
+    import as the linker writes it, a symbol bound to a versioned library
+    (Mesa's libgallium is named after the package version). 0.1.48 answered
+    each such package with an LCMARKER row and checked none of its files.
+    Carries the build tree's Lean Code toolkit as it stands (still 0.1.33,
+    the renderer's identity unchanged). The program's code is 0.1.48's.
+    The package's CHANGELOG has the details.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sat, 02 Jan 2027 13:30:00 +0000
+
+dpkg-stereo (0.1.48) unstable; urgency=medium
+
   * A byte-compiled file of an interpreter that is not installed is not a
-    failed refresh (row 1024): it waits in
+    failed refresh: it waits in
     /var/lib/dpkg-stereo/bytecode-waiting.tsv, is said by --verify and
     --repair one line per interpreter, and is refreshed by the first run that
     finds the interpreter. The upgrade moves such items of a kept 'bytecode'
@@ -59,7 +71,7 @@ dpkg-stereo (0.1.42) unstable; urgency=medium
     (installed Go files stay as authored). The renderer's identity moves with
     it; nothing else in the toolkit is changed here.
   * Fix: the conffile verifier is refused on a machine that an early dpkg-stereo
-    upgraded (ORDER 707). Versions 0.1.0 to 0.1.7 were built with the build
+    upgraded. Versions 0.1.0 to 0.1.7 were built with the build
     user's umask and shipped /usr/lib/dpkg-stereo and its lean folder writable
     by their group; dpkg keeps the mode of a folder it finds, and dpkg's native
     caller and the verifier trust the verifier only from folders and files that
@@ -95,7 +107,7 @@ dpkg-stereo (0.1.41) unstable; urgency=medium
 
 dpkg-stereo (0.1.40) unstable; urgency=medium
 
-  * Carry Lean Code 0.1.29: the Rust adapter (ORDER 533), which projects Rust
+  * Carry Lean Code 0.1.29: the Rust adapter, which projects Rust
     build inputs of a source tree under a language plan. An installed Rust
     file stays as authored.
 
@@ -103,7 +115,7 @@ dpkg-stereo (0.1.40) unstable; urgency=medium
 
 dpkg-stereo (0.1.39) unstable; urgency=medium
 
-  * debsums is a Depends of dpkg-stereo (ORDER 437): dpkg-stereo --debsums is
+  * debsums is a Depends of dpkg-stereo: dpkg-stereo --debsums is
     one of its commands, and a dependency a designed feature needs is a
     Depends, not a Suggests.
 
@@ -111,7 +123,7 @@ dpkg-stereo (0.1.39) unstable; urgency=medium
 
 dpkg-stereo (0.1.38) unstable; urgency=medium
 
-  * dpkg-stereo --debsums: Lean Code's front for debsums (ORDER 252c). The
+  * dpkg-stereo --debsums: Lean Code's front for debsums. The
     projected files are checked by their lean hashes, every other file
     through debsums, which alone calls each projected file changed. A file
     debsums finds changed or missing is a problem; debsums missing or not
@@ -121,7 +133,7 @@ dpkg-stereo (0.1.38) unstable; urgency=medium
 
 dpkg-stereo (0.1.37) unstable; urgency=medium
 
-  * dpkg-stereo --verify --deep exits 0 on a healthy system (ORDER 398):
+  * dpkg-stereo --verify --deep exits 0 on a healthy system:
     a file an earlier renderer projected, which restore takes back from its
     original, and a file dpkg-stereo did not project that a maintainer
     script rewrote after the install, are information with their own
@@ -132,7 +144,7 @@ dpkg-stereo (0.1.37) unstable; urgency=medium
 dpkg-stereo (0.1.36) unstable; urgency=medium
 
   * Carry Lean Code 0.1.28: every Lean Code build leaves a build record
-    beside its .deb files (ORDER 394b). Includes 0.1.35's alternative-policy
+    beside its .deb files. Includes 0.1.35's alternative-policy
     ordering.
 
  -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Wed, 04 Nov 2026 12:00:00 +0000
@@ -142,7 +154,7 @@ dpkg-stereo (0.1.35) unstable; urgency=medium
   * Carry Lean Code 0.1.27: a case under an alternative APT policy is
     ordered by that policy's own records, as on an installed system, and
     must install under every coinstallable policy when its plan uses a
-    name a policy pins (ORDER 390). Includes 0.1.34's restore fix.
+    name a policy pins. Includes 0.1.34's restore fix.
 
  -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Wed, 04 Nov 2026 01:40:00 +0000
 
@@ -150,7 +162,7 @@ dpkg-stereo (0.1.33) unstable; urgency=medium
 
   * Carry Lean Code 0.1.26: qualify conflicting APT policies only with
     their coinstallable owners selected, preserving strict edition pins
-    and both NVIDIA driver stacks (ORDER 390).
+    and both NVIDIA driver stacks.
 
  -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Wed, 04 Nov 2026 01:40:00 +0000
 
@@ -167,7 +179,7 @@ dpkg-stereo (0.1.32) unstable; urgency=medium
   * Retain pending conffile records across unpack/configure, cleaning them
     when the unpacked owner is purged before configuration.
   * Share exact original-to-projection validation with the read-only
-    conffile verifier for the edition's dpkg (ORDER 376).
+    conffile verifier for the edition's dpkg.
 
  -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Wed, 04 Nov 2026 12:00:00 -0300
 
@@ -178,7 +190,7 @@ dpkg-stereo (0.1.31) unstable; urgency=medium
     projection of its package's own file at the installed version; any
     other file stays the person's; what cannot be judged yet, because its
     package's .deb is nowhere at hand, is kept as a problem until a later
-    run or the person's --repair gives it its record (ORDER 373).
+    run or the person's --repair gives it its record.
   * A removed package's lean conffiles go back to its package's bytes, so
     installing it again is quiet and projects them again.
 
@@ -187,7 +199,7 @@ dpkg-stereo (0.1.31) unstable; urgency=medium
 dpkg-stereo (0.1.30) unstable; urgency=medium
 
   * Carry Lean Code 0.1.25 and recheck recorded Perl quote refusals once,
-    keeping user edits, holds and already qualified projections (ORDER 372).
+    keeping user edits, holds and already qualified projections.
 
  -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Tue, 03 Nov 2026 22:00:00 -0300
 
@@ -197,7 +209,7 @@ dpkg-stereo (0.1.29) unstable; urgency=medium
     program is byte-compiled and imports what it needs when it needs it;
     a configure run gets back only the conffiles of the packages it
     configures; a run that finds dpkg's database and its file lists as
-    they were reads no package's fields or list (ORDER 367).
+    they were reads no package's fields or list.
   * A package with its trigger pending, or deconfigured, keeps its records.
 
  -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Tue, 03 Nov 2026 21:00:00 -0300
@@ -208,14 +220,14 @@ dpkg-stereo (0.1.28) unstable; urgency=medium
     cache or configured source has it, checked by SHA-1, control fields and
     every file; what cannot come back is said with the one thing that brings
     it back; --restore --deb FILE.deb takes a person's file of exactly the
-    installed version (ORDER 365).
+    installed version.
 
  -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Tue, 03 Nov 2026 18:00:00 -0300
 
 dpkg-stereo (0.1.27) unstable; urgency=medium
 
   * Pre-depends on the edition's dpkg, which recognizes the Lean Code
-    projections of a Multi-Arch: same package's shared files (ORDER 363).
+    projections of a Multi-Arch: same package's shared files.
 
  -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Tue, 03 Nov 2026 15:00:00 -0300
 
@@ -227,7 +239,7 @@ dpkg-stereo (0.1.26) unstable; urgency=medium
 
 dpkg-stereo (0.1.25) unstable; urgency=medium
 
-  * Nothing fails silently (ORDER 346b, rows U19, U20, U57 and U58): a step
+  * Nothing fails silently (U19, U20, U57 and U58 of the no-fallbacks test): a step
     that cannot do what it is for says what failed, why and what to do, in
     the nine languages, and keeps it in /var/lib/dpkg-stereo/problems until
     it next succeeds; --problems, --repair, --dismiss and --notify (a

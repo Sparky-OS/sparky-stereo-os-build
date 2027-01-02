@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 # SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
 # SPDX-License-Identifier: MIT
-"""dpkg-stereo-read-count: what Lean Code's shortened files saved a program from reading (ORDER 845).
+"""dpkg-stereo-read-count: what Lean Code's shortened files saved a program from reading.
 
 Joins a trace of opens and reads with the records dpkg-stereo keeps of every shortened file.
   --strace FILE...   output of `strace -f -y -e trace=openat,open,close,read,pread64,readv,preadv,mmap,dup,dup2,dup3`
