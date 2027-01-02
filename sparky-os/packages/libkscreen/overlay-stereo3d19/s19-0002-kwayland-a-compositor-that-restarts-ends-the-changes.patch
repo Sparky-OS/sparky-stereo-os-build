@@ -1,0 +1,76 @@
+Description: backends/kwayland: a compositor that restarts ends the changes
+ Qt connects again when the compositor restarts. The old outputs stayed in the
+ configuration, and a change the old compositor had not answered was waited for
+ without an end, with every later one behind it.
+ .
+ The registry drops its outputs when it becomes inactive, and the change that is
+ out ends with an error. This is the change of the merge request
+ https://invent.kde.org/plasma/libkscreen/-/merge_requests/350 (its commit
+ 63673c18d309; open and not merged when it was read on 2027-01-02), whose first half is also
+ https://invent.kde.org/plasma/libkscreen/-/merge_requests/343, by Zhongli Wu.
+ .
+ Adapted to the changes with a result each: the waiting ones end with the same
+ error, nothing is sent a second time, and the sentence says that the change may
+ have been made.
+Author: Ambareesh Balaji, Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: backport, https://invent.kde.org/plasma/libkscreen/-/merge_requests/350
+Forwarded: no
+Last-Update: 2027-01-02
+---
+
+diff --git a/backends/kwayland/waylandconfig.cpp b/backends/kwayland/waylandconfig.cpp
+index bfc7f47..d9d68c1 100644
+--- a/backends/kwayland/waylandconfig.cpp
++++ b/backends/kwayland/waylandconfig.cpp
+@@ -96,12 +96,24 @@ void WaylandConfig::handleActiveChanged()
+         return;
+     }
+ 
+-    // the compositor went away, clean up all the resources
+-    m_initializingOutputs.clear();
+-    m_screen->setOutputs({});
++    // The compositor went away, the registry removes the outputs. It does not tell the result of the
++    // change it was making any more, and the outputs the waiting changes name are gone.
++    const auto current = std::move(m_currentOperation);
++    const auto pending = std::exchange(m_pendingOperations, {});
++    m_afterGivenUp = false;
++    if (current) {
++        current->request.reset();
++    }
++    Q_EMIT configChanged();
+ 
+-    if (!m_currentOperation) {
+-        Q_EMIT configChanged();
++    const SetConfigResult result =
++        std::unexpected(QCoreApplication::translate("KScreen::SetConfigOperationPrivate",
++                                                    "The compositor restarted before it answered: the change may or may not have been made"));
++    if (current) {
++        current->finish(result);
++    }
++    for (const auto &operation : pending) {
++        operation->finish(result);
+     }
+ }
+ 
+diff --git a/backends/kwayland/waylandoutputdevice.cpp b/backends/kwayland/waylandoutputdevice.cpp
+index f80b9ec..36a4910 100644
+--- a/backends/kwayland/waylandoutputdevice.cpp
++++ b/backends/kwayland/waylandoutputdevice.cpp
+@@ -43,6 +43,17 @@ WaylandOutputDeviceRegistry::WaylandOutputDeviceRegistry()
+     : QWaylandClientExtensionTemplate<WaylandOutputDeviceRegistry>(23)
+ #endif
+ {
++    connect(this, &WaylandOutputDeviceRegistry::activeChanged, this, [this]() {
++        if (isActive()) {
++            return;
++        }
++        // The compositor went away, it won't send removed events for its outputs anymore.
++        const auto outputDevices = std::exchange(m_outputDevices, {});
++        for (const auto &outputDevice : outputDevices) {
++            Q_EMIT outputRemoved(outputDevice.get());
++        }
++        kde_output_device_registry_v2_destroy(object());
++    });
+     initialize();
+ }
+ 

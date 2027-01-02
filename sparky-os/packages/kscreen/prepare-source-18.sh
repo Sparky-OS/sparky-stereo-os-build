@@ -29,7 +29,7 @@ for name in $(cat "$here/overlay-stereo3d18/series"); do
 done
 python3 "$toolkit/repo/lc-successor.py" --in-place --reapply-patches --next 4:6.7.4-1+stereo3d18 --source-date-epoch "$SOURCE_DATE_EPOCH" \
     --overlay "$overlay" \
-    --item 'The page of a phone'"'"'s or headset'"'"'s screen says the desktop'"'"'s size per eye in its resolution list, as the transmission resolution does, and its split-eye refresh entry no longer asks to turn the display'"'"'s 3D on by hand; an ordinary screen keeps its labels; translated in the ten languages (row 1034).' \
+    --item 'The page of a phone'"'"'s or headset'"'"'s screen says the desktop'"'"'s size per eye in its resolution list, as the transmission resolution does, and its split-eye refresh entry no longer asks to turn the display'"'"'s 3D on by hand; an ordinary screen keeps its labels; translated in the ten languages.' \
     "$dsc" "$out"
 for name in kscreen_6.7.4.orig.tar.xz kscreen_6.7.4.orig.tar.xz.asc; do
     [ -e "$out/$name" ] || cp "$input/$name" "$out/"

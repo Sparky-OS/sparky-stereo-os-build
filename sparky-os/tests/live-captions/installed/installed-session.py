@@ -9,10 +9,10 @@ os.environ.update(HOME='/home/builder',XDG_RUNTIME_DIR='/run/user/1000',DBUS_SES
 os.environ.pop('LC_ALL',None)
 children=[];rows=[]
 def run(args,check=True):
- result=subprocess.run(args,capture_output=True,text=True,timeout=150)
+ result=subprocess.run(args,capture_output=True,text=True,timeout=20 if args[0]=='kscreen-doctor' else 150)
  if result.returncode:
   (out/'command-failures.jsonl').open('a').write(json.dumps(dict(args=args,returncode=result.returncode,stdout=result.stdout,stderr=result.stderr))+'\n')
- if check:result.check_returncode()
+  if check:raise RuntimeError(args[0]+' ended with status '+str(result.returncode)+': '+(result.stderr or result.stdout).strip())
  return result
 def spawn(args,name):
  f=(out/(name+'.log')).open('w');p=subprocess.Popen(args,stdout=f,stderr=subprocess.STDOUT,start_new_session=True);children.append(p);return p

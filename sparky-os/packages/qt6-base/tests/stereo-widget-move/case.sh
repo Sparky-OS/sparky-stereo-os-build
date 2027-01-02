@@ -20,8 +20,16 @@ if [ -n "${OUTPUT_SCALE:-}" ]; then
 	kwin_wayland --virtual --socket=setup --width 1920 --height 1080 > "$OUT/setup-kwin.log" 2>&1 &
 	SPID=$!
 	for i in $(seq 1 100); do [ -S "$XDG_RUNTIME_DIR/setup" ] && break; sleep 0.1; done; sleep 1.5
-	WAYLAND_DISPLAY=setup kscreen-doctor "output.Virtual-0.scale.$OUTPUT_SCALE" > "$OUT/setup-scale.txt" 2>&1; sleep 1.5
-	WAYLAND_DISPLAY=setup kscreen-doctor -o 2>/dev/null | sed "s/\x1b\[[0-9;]*m//g" >> "$OUT/setup-scale.txt"
+	# the tool with a time limit; its own sentence, or that it did not answer, ends the case
+	setup_doctor() {
+		local status=0
+		WAYLAND_DISPLAY=setup timeout -k 2 20 kscreen-doctor "$@" 2> "$OUT/setup-doctor.err" || status=$?
+		[ $status = 0 ] || echo "kscreen-doctor $* ended with status $status (124: no answer within 20 seconds): $(tail -1 "$OUT/setup-doctor.err")" | tee -a "$OUT/setup-failed.txt" >&2
+		return $status
+	}
+	setup_doctor "output.Virtual-0.scale.$OUTPUT_SCALE" > "$OUT/setup-scale.txt" 2>&1; sleep 1.5
+	setup_doctor -o | sed "s/\x1b\[[0-9;]*m//g" >> "$OUT/setup-scale.txt"
+	if [ -s "$OUT/setup-failed.txt" ]; then cat "$OUT/setup-failed.txt" >&2; kill "$SPID"; exit 1; fi
 	kill "$SPID" 2>/dev/null; wait "$SPID" 2>/dev/null; rm -f "$XDG_RUNTIME_DIR"/setup*
 fi
 KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 \

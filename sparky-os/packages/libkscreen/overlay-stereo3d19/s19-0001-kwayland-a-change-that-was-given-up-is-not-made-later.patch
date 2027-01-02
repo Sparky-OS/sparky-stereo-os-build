@@ -1,0 +1,193 @@
+Description: backends/kwayland: a change that was given up is not made later
+ A change waits while the compositor has another one. When nobody waits for the
+ answer any more, since the service told its program that there was none, the
+ change was made all the same as soon as the compositor went on, and it undid the
+ change of a third program that had been told "applied".
+ .
+ Waiting changes are kept in the order they were asked for. One that was given up
+ is dropped when its turn comes. Of several that are left the last one is sent,
+ as before, and answers for all of them.
+ .
+ A given-up change that the compositor already has cannot be taken back. The one
+ after it is compared with the outputs once more when it is answered, and what
+ the given-up one left different is sent, so that its program is told "applied"
+ of what the screens have.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: other, Sparky Stereo OS
+Forwarded: no
+Last-Update: 2027-01-02
+---
+
+diff --git a/backends/kwayland/waylandconfig.cpp b/backends/kwayland/waylandconfig.cpp
+index 5411827..bfc7f47 100644
+--- a/backends/kwayland/waylandconfig.cpp
++++ b/backends/kwayland/waylandconfig.cpp
+@@ -27,6 +27,7 @@
+ 
+ #include <algorithm>
+ #include <iterator>
++#include <utility>
+ 
+ using namespace KScreen;
+ 
+@@ -202,9 +203,21 @@ bool WaylandConfigApplyOperation::isAbandoned() const
+ 
+ void WaylandConfig::tryPendingConfig()
+ {
+-    if (m_pendingOperation) {
+-        apply(std::move(m_pendingOperation));
++    // The caller of a change that was given up was told so, it is not made afterwards
++    std::erase_if(m_pendingOperations, [](const auto &operation) {
++        return operation->isAbandoned();
++    });
++    if (m_pendingOperations.empty()) {
++        return;
+     }
++
++    auto pending = std::exchange(m_pendingOperations, {});
++    auto last = std::move(pending.back());
++    pending.pop_back();
++    for (const auto &operation : pending) {
++        std::ranges::move(operation->promises, std::back_inserter(last->promises));
++    }
++    apply(std::move(last));
+ }
+ 
+ QFuture<SetConfigResult> WaylandConfig::applyConfig(const KScreen::ConfigPtr &newConfig)
+@@ -232,33 +245,41 @@ void WaylandConfig::apply(std::unique_ptr<WaylandConfigApplyOperation> operation
+     operation->config->adjustPriorities(); // never trust input
+ 
+     if (m_currentOperation && m_currentOperation->isAbandoned()) {
+-        // The compositor never answered it, and nobody waits for that any more
++        // The compositor has not answered it, and nobody waits for that any more. What waits goes first.
+         m_currentOperation.reset();
++        m_afterGivenUp = true;
++        tryPendingConfig();
+     }
+-    if (m_currentOperation) {
++    if (m_currentOperation || !m_pendingOperations.empty()) {
+         // Last apply still pending, remember new changes and apply afterwards
+-        if (m_pendingOperation) {
+-            std::ranges::move(m_pendingOperation->promises, std::back_inserter(operation->promises));
+-        }
+-        m_pendingOperation = std::move(operation);
++        m_pendingOperations.push_back(std::move(operation));
+         return;
+     }
+ 
++    operation->afterGivenUp = std::exchange(m_afterGivenUp, false);
++    if (const auto result = send(operation)) {
++        operation->finish(*result);
++    }
++}
++
++std::optional<SetConfigResult> WaylandConfig::send(std::unique_ptr<WaylandConfigApplyOperation> &operation)
++{
+     // Create a new configuration object
+     operation->request.reset(m_outputManagement->createConfiguration());
+     if (!operation->request) {
+-        operation->finish(std::unexpected(QCoreApplication::translate("KScreen::SetConfigOperationPrivate", "Failed to prepare backend")));
+-        return;
++        return std::unexpected(QCoreApplication::translate("KScreen::SetConfigOperationPrivate", "Failed to prepare backend"));
+     }
+ 
+     bool changed = false;
+     for (const auto &output : operation->config->outputs()) {
+-        changed |= m_outputMap[output->id()]->setWlConfig(m_outputManagement.get(), operation->request.get(), output, m_outputMap);
++        if (const auto device = m_outputMap.value(output->id())) {
++            changed |= device->setWlConfig(m_outputManagement.get(), operation->request.get(), output, m_outputMap);
++        }
+     }
+ 
+-    if (!changed) {
+-        operation->finish(SetConfigResult());
+-        return;
++    // While the compositor still has a change that was given up, the outputs are not yet what they will be
++    if (!changed && !operation->afterGivenUp) {
++        return SetConfigResult();
+     }
+ 
+     // We now block changes in order to compress events while the compositor is doing its thing
+@@ -273,16 +294,30 @@ void WaylandConfig::apply(std::unique_ptr<WaylandConfigApplyOperation> operation
+ 
+     m_currentOperation = std::move(operation);
+     m_currentOperation->request->apply();
++    return std::nullopt;
+ }
+ 
+ void WaylandConfig::operationAnswered(const SetConfigResult &result)
+ {
+-    const auto operation = std::move(m_currentOperation);
++    auto operation = std::move(m_currentOperation);
+     // this is called from a signal of the request
+     operation->request.release()->deleteLater();
++
++    SetConfigResult answer = result;
++    if (answer.has_value() && std::exchange(operation->afterGivenUp, false) && !operation->isAbandoned()) {
++        // It was compared with the outputs as they were before the change that was given up: send what that one left different
++        const auto rest = send(operation);
++        if (!rest) {
++            return;
++        }
++        answer = *rest;
++    }
++
+     Q_EMIT configChanged();
+-    operation->finish(result);
+-    tryPendingConfig();
++    operation->finish(answer);
++    if (!m_currentOperation) {
++        tryPendingConfig();
++    }
+ }
+ 
+ #include "moc_waylandconfig.cpp"
+diff --git a/backends/kwayland/waylandconfig.h b/backends/kwayland/waylandconfig.h
+index a1de436..cfd9dcb 100644
+--- a/backends/kwayland/waylandconfig.h
++++ b/backends/kwayland/waylandconfig.h
+@@ -17,6 +17,7 @@
+ #include <QSocketNotifier>
+ 
+ #include <memory>
++#include <optional>
+ #include <vector>
+ 
+ namespace KScreen
+@@ -31,8 +32,10 @@ class WaylandOutputManagement;
+ struct WaylandConfigApplyOperation {
+     KScreen::ConfigPtr config;
+     std::unique_ptr<WaylandOutputConfiguration> request;
+-    // one for each change that this one answers for: a change takes the place of one that is still waiting
++    // one for each change that this one answers for: of several that wait, the last is sent
+     std::vector<QPromise<SetConfigResult>> promises;
++    // the compositor still has a change that was given up, and makes it before this one
++    bool afterGivenUp = false;
+ 
+     void finish(const SetConfigResult &result);
+     bool isAbandoned() const;
+@@ -71,6 +74,12 @@ private:
+     void removeOutput(WaylandOutputDevice *output);
+ 
+     void apply(std::unique_ptr<WaylandConfigApplyOperation> operation);
++    /**
++     * Sends what @p operation leaves different, and keeps it until the compositor has answered.
++     *
++     * @returns the result when there is nothing to wait for, then @p operation stays with the caller
++     */
++    std::optional<SetConfigResult> send(std::unique_ptr<WaylandConfigApplyOperation> &operation);
+     void operationAnswered(const SetConfigResult &result);
+     void tryPendingConfig();
+ 
+@@ -86,7 +95,10 @@ private:
+ 
+     KScreen::ConfigPtr m_kscreenConfig;
+     std::unique_ptr<WaylandConfigApplyOperation> m_currentOperation;
+-    std::unique_ptr<WaylandConfigApplyOperation> m_pendingOperation;
++    // in the order they were asked for
++    std::vector<std::unique_ptr<WaylandConfigApplyOperation>> m_pendingOperations;
++    // a change that was given up is still with the compositor
++    bool m_afterGivenUp = false;
+     WaylandScreen *m_screen;
+ 
+     bool m_tabletModeAvailable;

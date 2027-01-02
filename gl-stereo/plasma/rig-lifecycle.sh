@@ -29,9 +29,11 @@ if [[ ${RIG_REAL_LOCK:-0} == 1 ]]; then capture battery; fi
 dbus-send --system --print-reply --dest=org.freedesktop.UPower /org/freedesktop/UPower org.sparky.Test.SetBattery boolean:false >>"$run/battery.log"
 sleep 2
 wait_frame restored
-kscreen-doctor --dpms off >"$run/dpms.log" 2>&1
+dpms() { timeout -k 2 20 kscreen-doctor --dpms "$1" >>"$run/dpms.log" 2>&1 || { echo "kscreen-doctor --dpms $1 ended with status $? (124: no answer within 20 seconds): $(tail -n 1 "$run/dpms.log")" >&2; return 1; }; }
+: >"$run/dpms.log"
+dpms off
 sleep 1
-kscreen-doctor --dpms on >>"$run/dpms.log" 2>&1
+dpms on
 sleep 1
 if [[ ${RIG_REAL_LOCK:-0} == 1 ]]; then "$repo/out/plasma/build/rig-input"; fi
 sleep 2

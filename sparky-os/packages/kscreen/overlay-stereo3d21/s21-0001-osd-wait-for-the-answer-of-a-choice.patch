@@ -1,0 +1,114 @@
+Description: osd: wait for the answer of a choice
+ The overlay ended a minute after it was shown, also while a choice waited for its
+ result, and a refusal that came later was told to nobody. The minute stops at a
+ choice and starts again after a refusal.
+ .
+ A failed first reading, after which there is nothing to choose from, raises the
+ notification with the reason for the person who pressed the key. The daemon's is
+ a warning in the journal: nobody acted.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: other, Sparky Stereo OS
+Forwarded: no
+Last-Update: 2027-01-02
+---
+
+diff --git a/kded/daemon.cpp b/kded/daemon.cpp
+index 48df4c2..ca88e00 100644
+--- a/kded/daemon.cpp
++++ b/kded/daemon.cpp
+@@ -75,7 +75,7 @@ void KScreenDaemon::getInitialConfig()
+ {
+     connect(new KScreen::GetConfigOperation, &KScreen::GetConfigOperation::finished, this, [this](KScreen::ConfigOperation *op) {
+         if (op->hasError()) {
+-            qCDebug(KSCREEN_KDED) << "Error getting initial configuration" << op->errorString();
++            qCWarning(KSCREEN_KDED) << "Error getting initial configuration:" << op->errorString();
+             return;
+         }
+ 
+diff --git a/osd/osdmanager.cpp b/osd/osdmanager.cpp
+index fba213c..49dcb5f 100644
+--- a/osd/osdmanager.cpp
++++ b/osd/osdmanager.cpp
+@@ -9,6 +9,8 @@
+ #include "osd.h"
+ #include "osdserviceadaptor.h"
+ 
++#include "common/utils.h"
++
+ #include <KScreen/Config>
+ #include <KScreen/EDID>
+ #include <KScreen/GetConfigOperation>
+@@ -44,8 +46,19 @@ void OsdManager::hideOsd()
+     QTimer::singleShot(0, this, &OsdManager::quit);
+ }
+ 
++void OsdManager::startCleanupTimer()
++{
++    // a choice is told when it is refused, which can take longer than that minute
++    if (m_pendingChanges == 0) {
++        m_cleanupTimer->start();
++    }
++}
++
+ void OsdManager::quit()
+ {
++    if (m_pendingChanges > 0) {
++        return;
++    }
+     qDeleteAll(m_osds);
+     m_osds.clear();
+     qApp->quit();
+@@ -59,7 +72,10 @@ void OsdManager::showActionSelector()
+ {
+     connect(new KScreen::GetConfigOperation(), &KScreen::GetConfigOperation::finished, this, [this](const KScreen::ConfigOperation *op) {
+         if (op->hasError()) {
++            // there is nothing to choose from, and the person who pressed the key is waiting
+             qWarning() << op->errorString();
++            Utils::notifyNotApplied(op->errorString());
++            startCleanupTimer();
+             return;
+         }
+ 
+@@ -107,7 +123,10 @@ void OsdManager::showActionSelector()
+                     hideOsd();
+                     return;
+                 }
++                ++m_pendingChanges;
++                m_cleanupTimer->stop();
+                 connect(job, &KScreen::SetConfigOperation::finished, osd, [this, osd](const KScreen::ConfigOperation *op) {
++                    --m_pendingChanges;
+                     if (!op->hasError()) {
+                         hideOsd();
+                         return;
+@@ -116,13 +135,13 @@ void OsdManager::showActionSelector()
+                     qWarning() << op->errorString();
+                     osd->showActionSelector();
+                     osd->setErrorText(op->errorString());
+-                    m_cleanupTimer->start();
++                    startCleanupTimer();
+                 });
+             });
+         }
+ 
+         osd->showActionSelector();
+-        m_cleanupTimer->start();
++        startCleanupTimer();
+     });
+ }
+ }
+diff --git a/osd/osdmanager.h b/osd/osdmanager.h
+index 29c06e2..7fe3527 100644
+--- a/osd/osdmanager.h
++++ b/osd/osdmanager.h
+@@ -41,8 +41,11 @@ public Q_SLOTS:
+ 
+ private:
+     void quit();
++    void startCleanupTimer();
+     QMap<QString, KScreen::Osd *> m_osds;
+     QTimer *m_cleanupTimer;
++    // choices whose result is not there yet
++    int m_pendingChanges = 0;
+ };
+ 
+ } // ns

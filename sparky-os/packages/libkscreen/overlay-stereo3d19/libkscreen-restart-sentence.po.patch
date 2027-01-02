@@ -1,0 +1,153 @@
+Description: po: the sentence about a compositor that restarted
+ What a program shows when the compositor restarted before it answered a change,
+ in pl, pt_BR, fr, de, es, ja, ko, zh_CN and zh_TW.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: other, Sparky Stereo OS
+Forwarded: not-needed
+Last-Update: 2027-01-02
+---
+
+diff --git a/poqm/de/libkscreen6_qt.po b/poqm/de/libkscreen6_qt.po
+index 1189853..708063c 100644
+--- a/poqm/de/libkscreen6_qt.po
++++ b/poqm/de/libkscreen6_qt.po
+@@ -76,6 +76,11 @@ msgctxt "KScreen::SetConfigOperationPrivate|"
+ msgid "The screen service stopped before it answered: the change may or may not have been made"
+ msgstr "Der Bildschirmdienst wurde beendet, bevor er geantwortet hat: Die Änderung wurde möglicherweise vorgenommen, möglicherweise auch nicht"
+ 
++#: ../backends/kwayland/waylandconfig.cpp
++msgctxt "KScreen::SetConfigOperationPrivate|"
++msgid "The compositor restarted before it answered: the change may or may not have been made"
++msgstr "Der Compositor wurde neu gestartet, bevor er geantwortet hat: Die Änderung wurde möglicherweise vorgenommen, möglicherweise auch nicht"
++
+ #: ../backends/kwayland/waylandconfig.cpp
+ #, qt-format
+ msgctxt "KScreen::WaylandConfig|"
+diff --git a/poqm/es/libkscreen6_qt.po b/poqm/es/libkscreen6_qt.po
+index a2e6c04..eec8ad9 100644
+--- a/poqm/es/libkscreen6_qt.po
++++ b/poqm/es/libkscreen6_qt.po
+@@ -73,6 +73,11 @@ msgctxt "KScreen::SetConfigOperationPrivate|"
+ msgid "The screen service stopped before it answered: the change may or may not have been made"
+ msgstr "El servicio de pantallas se detuvo antes de responder: puede que el cambio se haya hecho o puede que no"
+ 
++#: ../backends/kwayland/waylandconfig.cpp
++msgctxt "KScreen::SetConfigOperationPrivate|"
++msgid "The compositor restarted before it answered: the change may or may not have been made"
++msgstr "El compositor se reinició antes de responder: puede que el cambio se haya hecho o puede que no"
++
+ #: ../backends/kwayland/waylandconfig.cpp
+ #, qt-format
+ msgctxt "KScreen::WaylandConfig|"
+diff --git a/poqm/fr/libkscreen6_qt.po b/poqm/fr/libkscreen6_qt.po
+index ab26816..14a3fb6 100644
+--- a/poqm/fr/libkscreen6_qt.po
++++ b/poqm/fr/libkscreen6_qt.po
+@@ -73,6 +73,11 @@ msgctxt "KScreen::SetConfigOperationPrivate|"
+ msgid "The screen service stopped before it answered: the change may or may not have been made"
+ msgstr "Le service des écrans s'est arrêté avant de répondre : la modification a peut-être été faite, ou peut-être pas"
+ 
++#: ../backends/kwayland/waylandconfig.cpp
++msgctxt "KScreen::SetConfigOperationPrivate|"
++msgid "The compositor restarted before it answered: the change may or may not have been made"
++msgstr "Le compositeur a redémarré avant de répondre : la modification a peut-être été faite, ou peut-être pas"
++
+ #: ../backends/kwayland/waylandconfig.cpp
+ #, qt-format
+ msgctxt "KScreen::WaylandConfig|"
+diff --git a/poqm/ja/libkscreen6_qt.po b/poqm/ja/libkscreen6_qt.po
+index f515bed..0ce19ac 100644
+--- a/poqm/ja/libkscreen6_qt.po
++++ b/poqm/ja/libkscreen6_qt.po
+@@ -73,6 +73,11 @@ msgctxt "KScreen::SetConfigOperationPrivate|"
+ msgid "The screen service stopped before it answered: the change may or may not have been made"
+ msgstr "画面サービスが応答する前に停止しました: 変更は行われた可能性も、行われていない可能性もあります"
+ 
++#: ../backends/kwayland/waylandconfig.cpp
++msgctxt "KScreen::SetConfigOperationPrivate|"
++msgid "The compositor restarted before it answered: the change may or may not have been made"
++msgstr "コンポジターが応答する前に再起動しました: 変更は行われた可能性も、行われていない可能性もあります"
++
+ #: ../backends/kwayland/waylandconfig.cpp
+ #, qt-format
+ msgctxt "KScreen::WaylandConfig|"
+diff --git a/poqm/ko/libkscreen6_qt.po b/poqm/ko/libkscreen6_qt.po
+index bd6344c..86e958b 100644
+--- a/poqm/ko/libkscreen6_qt.po
++++ b/poqm/ko/libkscreen6_qt.po
+@@ -73,6 +73,11 @@ msgctxt "KScreen::SetConfigOperationPrivate|"
+ msgid "The screen service stopped before it answered: the change may or may not have been made"
+ msgstr "화면 서비스가 응답하기 전에 중지되었습니다: 변경이 적용되었을 수도 있고 아닐 수도 있습니다"
+ 
++#: ../backends/kwayland/waylandconfig.cpp
++msgctxt "KScreen::SetConfigOperationPrivate|"
++msgid "The compositor restarted before it answered: the change may or may not have been made"
++msgstr "컴포지터가 응답하기 전에 다시 시작되었습니다: 변경이 적용되었을 수도 있고 아닐 수도 있습니다"
++
+ #: ../backends/kwayland/waylandconfig.cpp
+ #, qt-format
+ msgctxt "KScreen::WaylandConfig|"
+diff --git a/poqm/pl/libkscreen6_qt.po b/poqm/pl/libkscreen6_qt.po
+index 2e7b826..31b62ec 100644
+--- a/poqm/pl/libkscreen6_qt.po
++++ b/poqm/pl/libkscreen6_qt.po
+@@ -73,6 +73,11 @@ msgctxt "KScreen::SetConfigOperationPrivate|"
+ msgid "The screen service stopped before it answered: the change may or may not have been made"
+ msgstr "Usługa ekranów przestała działać, zanim odpowiedziała: zmiana mogła, ale nie musiała zostać wprowadzona"
+ 
++#: ../backends/kwayland/waylandconfig.cpp
++msgctxt "KScreen::SetConfigOperationPrivate|"
++msgid "The compositor restarted before it answered: the change may or may not have been made"
++msgstr "Kompozytor uruchomił się ponownie, zanim odpowiedział: zmiana mogła, ale nie musiała zostać wprowadzona"
++
+ #: ../backends/kwayland/waylandconfig.cpp
+ #, qt-format
+ msgctxt "KScreen::WaylandConfig|"
+diff --git a/poqm/pt_BR/libkscreen6_qt.po b/poqm/pt_BR/libkscreen6_qt.po
+index e1c017f..f9a6f93 100644
+--- a/poqm/pt_BR/libkscreen6_qt.po
++++ b/poqm/pt_BR/libkscreen6_qt.po
+@@ -73,6 +73,11 @@ msgctxt "KScreen::SetConfigOperationPrivate|"
+ msgid "The screen service stopped before it answered: the change may or may not have been made"
+ msgstr "O serviço de telas parou antes de responder: a alteração pode ou não ter sido feita"
+ 
++#: ../backends/kwayland/waylandconfig.cpp
++msgctxt "KScreen::SetConfigOperationPrivate|"
++msgid "The compositor restarted before it answered: the change may or may not have been made"
++msgstr "O compositor foi reiniciado antes de responder: a alteração pode ou não ter sido feita"
++
+ #: ../backends/kwayland/waylandconfig.cpp
+ #, qt-format
+ msgctxt "KScreen::WaylandConfig|"
+diff --git a/poqm/zh_CN/libkscreen6_qt.po b/poqm/zh_CN/libkscreen6_qt.po
+index 30bd30f..e36e80d 100644
+--- a/poqm/zh_CN/libkscreen6_qt.po
++++ b/poqm/zh_CN/libkscreen6_qt.po
+@@ -75,6 +75,11 @@ msgctxt "KScreen::SetConfigOperationPrivate|"
+ msgid "The screen service stopped before it answered: the change may or may not have been made"
+ msgstr "屏幕服务在响应前已停止：更改可能已应用，也可能未应用"
+ 
++#: ../backends/kwayland/waylandconfig.cpp
++msgctxt "KScreen::SetConfigOperationPrivate|"
++msgid "The compositor restarted before it answered: the change may or may not have been made"
++msgstr "显示合成器在响应前已重新启动：更改可能已应用，也可能未应用"
++
+ #: ../backends/kwayland/waylandconfig.cpp
+ #, qt-format
+ msgctxt "KScreen::WaylandConfig|"
+diff --git a/poqm/zh_TW/libkscreen6_qt.po b/poqm/zh_TW/libkscreen6_qt.po
+index dae5192..5833b94 100644
+--- a/poqm/zh_TW/libkscreen6_qt.po
++++ b/poqm/zh_TW/libkscreen6_qt.po
+@@ -73,6 +73,11 @@ msgctxt "KScreen::SetConfigOperationPrivate|"
+ msgid "The screen service stopped before it answered: the change may or may not have been made"
+ msgstr "螢幕服務在回應前已停止：變更可能已套用，也可能未套用"
+ 
++#: ../backends/kwayland/waylandconfig.cpp
++msgctxt "KScreen::SetConfigOperationPrivate|"
++msgid "The compositor restarted before it answered: the change may or may not have been made"
++msgstr "合成器在回應前已重新啟動：變更可能已套用，也可能未套用"
++
+ #: ../backends/kwayland/waylandconfig.cpp
+ #, qt-format
+ msgctxt "KScreen::WaylandConfig|"

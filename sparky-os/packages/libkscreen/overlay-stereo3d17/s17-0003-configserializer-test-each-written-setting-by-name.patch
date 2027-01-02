@@ -1,0 +1,148 @@
+Description: configserializer: test each written setting by name
+ A setting whose writer is gone compared equal on both sides of the round trip,
+ because both had the default. Each one has a value of its own now and is looked
+ for by its key, for an output with every capability and for one without.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: other, Sparky Stereo OS
+Forwarded: not-needed
+Last-Update: 2027-01-01
+---
+
+diff --git a/autotests/testconfigserializer.cpp b/autotests/testconfigserializer.cpp
+index 9d52769..9cb5be6 100644
+--- a/autotests/testconfigserializer.cpp
++++ b/autotests/testconfigserializer.cpp
+@@ -14,7 +14,9 @@
+ #include <QObject>
+ #include <QSignalSpy>
+ #include <QTest>
++#include <algorithm>
+ #include <cstdint>
++#include <functional>
+ #include <optional>
+ #include <utility>
+ 
+@@ -615,6 +617,123 @@ private Q_SLOTS:
+         }
+     }
+ 
++    // Each setting by name, so that one whose writer is gone fails: the reader cannot tell a key that is not sent, and two
++    // configurations that both lack it are equal.
++    void testEverySettingIsWritten_data()
++    {
++        QTest::addColumn<bool>("capable");
++        QTest::addColumn<QString>("key");
++        QTest::addColumn<std::function<QVariant(const KScreen::OutputPtr &)>>("value");
++
++        using Value = std::function<QVariant(const KScreen::OutputPtr &)>;
++        const QList<std::pair<const char *, Value>> always{
++            {"capabilities", [](const auto &o) { return QVariant(o->capabilities().toInt()); }},
++            {"uuid", [](const auto &o) { return QVariant(o->uuid()); }},
++            {"vendor", [](const auto &o) { return QVariant(o->vendor()); }},
++            {"model", [](const auto &o) { return QVariant(o->model()); }},
++            {"sdrGamutWideness", [](const auto &o) { return QVariant(o->sdrGamutWideness()); }},
++            {"maxPeakBrightness", [](const auto &o) { return QVariant(o->maxPeakBrightness()); }},
++            {"maxAverageBrightness", [](const auto &o) { return QVariant(o->maxAverageBrightness()); }},
++            {"minBrightness", [](const auto &o) { return QVariant(o->minBrightness()); }},
++            {"maxPeakBrightnessOverride", [](const auto &o) { return QVariant(o->maxPeakBrightnessOverride().value_or(-1)); }},
++            {"maxAverageBrightnessOverride", [](const auto &o) { return QVariant(o->maxAverageBrightnessOverride().value_or(-1)); }},
++            {"minBrightnessOverride", [](const auto &o) { return QVariant(o->minBrightnessOverride().value_or(-1)); }},
++            {"colorProfileSource", [](const auto &o) { return QVariant(int(o->colorProfileSource())); }},
++            {"hdrColorProfileSource", [](const auto &o) { return QVariant(int(o->hdrColorProfileSource())); }},
++            {"hdrIccProfilePath", [](const auto &o) { return QVariant(o->hdrIccProfilePath()); }},
++            {"colorPowerPreference", [](const auto &o) { return QVariant(int(o->colorPowerPreference())); }},
++            {"dimming", [](const auto &o) { return QVariant(o->dimming()); }},
++            {"bpcRangeMin", [](const auto &o) { return QVariant(o->bitsPerColorRange().min); }},
++            {"bpcRangeMax", [](const auto &o) { return QVariant(o->bitsPerColorRange().max); }},
++            {"automaticMaxBpcLimit", [](const auto &o) { return QVariant(o->automaticMaxBitsPerColorLimit()); }},
++            {"sharpness", [](const auto &o) { return QVariant(o->sharpness()); }},
++            {"automaticBrightness", [](const auto &o) { return QVariant(o->automaticBrightness()); }},
++            {"abmLevel", [](const auto &o) { return QVariant(o->abmLevel()); }},
++            {"customModes", [](const auto &o) { return QVariant(o->customModes().value(0).size); }},
++        };
++        // under their capability these stand among the output's own keys
++        const QList<std::pair<const char *, Value>> byCapability{
++            {"brightness", [](const auto &o) { return QVariant(o->brightness()); }},
++            {"ddcCiAllowed", [](const auto &o) { return QVariant(o->ddcCiAllowed()); }},
++            {"maxBpc", [](const auto &o) { return QVariant(o->maxBitsPerColor()); }},
++            {"edrPolicy", [](const auto &o) { return QVariant(int(o->edrPolicy())); }},
++        };
++        for (const bool capable : {true, false}) {
++            for (const auto &[key, value] : always + byCapability) {
++                QTest::addRow("%s, %s", key, capable ? "every capability" : "no capability") << capable << QString::fromLatin1(key) << value;
++            }
++
++            // a setting the writer gains needs a line above
++            const KScreen::OutputPtr output = outputWithEveryCapability();
++            if (!capable) {
++                output->setCapabilities({});
++            }
++            KScreen::ConfigPtr config(new KScreen::Config);
++            config->addOutput(output);
++            const QJsonObject settings = KScreen::ConfigSerializer::serializeConfig(config)[QLatin1String("outputSettings")].toObject();
++            const QStringList written = settings[QLatin1String("1")].toObject().keys();
++            for (const QString &key : written) {
++                const auto named = [&key](const auto &row) {
++                    return key == QLatin1String(row.first);
++                };
++                if (std::ranges::none_of(always, named) && std::ranges::none_of(byCapability, named)) {
++                    QTest::addRow("%s, not listed", qPrintable(key)) << capable << key << Value();
++                }
++            }
++        }
++    }
++
++    void testEverySettingIsWritten()
++    {
++        QFETCH(bool, capable);
++        QFETCH(QString, key);
++        QFETCH(std::function<QVariant(const KScreen::OutputPtr &)>, value);
++        QVERIFY2(value, "this setting has no line in the test's data");
++        using Output = KScreen::Output;
++
++        const KScreen::OutputPtr output = outputWithEveryCapability();
++        if (!capable) {
++            output->setCapabilities(Output::Capability::Overscan);
++        }
++        output->setUuid(QStringLiteral("0a1b"));
++        output->setVendor(QStringLiteral("Vendor"));
++        output->setModel(QStringLiteral("Model"));
++        output->setSdrGamutWideness(0.35);
++        output->setMaxPeakBrightness(1000);
++        output->setMaxAverageBrightness(400);
++        output->setMinBrightness(0.0123);
++        output->setMaxPeakBrightnessOverride(900);
++        output->setMaxAverageBrightnessOverride(300);
++        output->setMinBrightnessOverride(0.005);
++        output->setColorProfileSource(Output::ColorProfileSource::ICC);
++        output->setHdrColorProfileSource(Output::ColorProfileSource::EDID);
++        output->setHdrIccProfilePath(QStringLiteral("/a/hdr.icc"));
++        output->setColorPowerPreference(Output::ColorPowerTradeoff::PreferAccuracy);
++        output->setDimming(0.61);
++        output->setBitsPerColorRange({.min = 6, .max = 12});
++        output->setAutomaticMaxBitsPerColorLimit(12);
++        output->setSharpness(0.44);
++        output->setAutomaticBrightness(true);
++        output->setAbmLevel(3);
++        output->setCustomModes({{.size = QSize(1000, 700), .refreshRate = 59.94f, .flags = KScreen::ModeInfo::Flag::Custom}});
++        output->setBrightness(0.37);
++        output->setDdcCiAllowed(false);
++        output->setMaxBitsPerColor(10);
++        output->setEdrPolicy(Output::EdrPolicy::Never);
++
++        // the value is not a new output's, or losing it would not show
++        QVERIFY(value(output) != value(KScreen::OutputPtr(new Output)));
++
++        KScreen::ConfigPtr config(new KScreen::Config);
++        config->addOutput(output);
++        const QJsonObject written = KScreen::ConfigSerializer::serializeConfig(config);
++        QVERIFY(written[QLatin1String("outputSettings")].toObject()[QLatin1String("1")].toObject().contains(key)
++                || written[QLatin1String("outputs")].toArray().at(0).toObject().contains(key));
++        const KScreen::ConfigPtr received = overTheBus(written.toVariantMap());
++        QVERIFY(received);
++        QCOMPARE(value(received->output(1)), value(output));
++    }
++
+     void testSerializeViewport()
+     {
+         KScreen::ModePtr mode(new KScreen::Mode);

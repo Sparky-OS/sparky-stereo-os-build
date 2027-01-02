@@ -126,6 +126,12 @@ if [[ -e $state/nosession ]]; then
 		'' 'Aborted' >&2
 	exit 134
 fi
+# no answer, or the tool's sentence when it cannot read the screens; "after" a setting: from the second reading on
+if [[ -e $state/hang || ( -e $state/hangafter && $(grep -c '^-o' "$state/calls") -gt 1 && $1 == -o ) ]]; then exec sleep 60; fi
+if [[ -e $state/unread ]]; then
+	printf '%s\n' 'kscreen: Invalid key in Output map:  "someKey"' 'Could not read the screen configuration: refused' >&2
+	exit 1
+fi
 if [[ ${1:-} == -o ]]; then
 	while read -r id name; do
 		printf 'Output: %s %s enabled connected priority 1 Panel\n' "$id" "$name"
@@ -163,6 +169,8 @@ def run(args, *, model='MacBookPro9,2', outputs='1 eDP-1', panel=('APP', 0x9CC3)
                 (connector / 'edid').write_bytes(edid(*panel))
         doubles = {
             'kscreen-doctor': DOCTOR,
+            # the program's time limit, its seconds cut to one
+            'timeout': '#!/bin/bash\n[[ "$1 $2 $3" == "-k 2 20" ]] || exit 99\nexec /usr/bin/timeout -k 1 1 "${@:4}"\n',
             'id': f'#!/bin/sh\n[ "$1" = -u ] && echo {uid}\n',
             'xdg-open': '#!/bin/sh\necho "$@" >> "$KSD/opened"\n' + ('exit 0\n' if browser else 'exit 3\n'),
             'xdg-user-dir': '#!/bin/sh\necho "$HOME/Downloads"\n',
@@ -322,6 +330,28 @@ r, calls, kept, _ = run(['remove'], setup=no_session)
 check(r.returncode == 1 and 'Aborted' in r.stderr and 'sRGB' not in calls
       and kept == ['MacBookPro9-2-Notebookcheck-LP133WX3-TLA4-2012-07-21.icc'],
       'remove with no desktop session: refused with the answer, the file KWin may use is kept')
+
+NO_ANSWER = 'kscreen-doctor did not answer within 20 seconds'
+for state, sentence in (('hang', NO_ANSWER), ('unread', 'Could not read the screen configuration: refused')):
+    def setup(w, home, ksd):
+        installed(w, home, ksd)
+        (ksd / state).write_text('')
+        (w / 'given').write_bytes(made)
+    for args in (['install', '@W/given'], ['remove']):
+        r, calls, kept, _ = run(args, setup=setup, program_path=patched)
+        check(r.returncode == 1 and sentence in r.stderr and no_set(calls)
+              and kept == ['MacBookPro9-2-Notebookcheck-LP133WX3-TLA4-2012-07-21.icc'],
+              '%s, kscreen-doctor %s: ended with the sentence, nothing set' % (args[0], 'does not answer' if state == 'hang' else 'cannot read the screens'))
+
+
+def hang_after(w, home, ksd):
+    (ksd / 'hangafter').write_text('')
+    (w / 'given').write_bytes(made)
+
+
+r, calls, kept, _ = run(['install', '@W/given'], setup=hang_after, program_path=patched)
+check(r.returncode == 1 and say('en', 239).split('%s')[0] in r.stderr and NO_ANSWER in r.stderr,
+      'install, kscreen-doctor does not answer after the setting: the profile is said as set and not seen, with the sentence')
 
 r, calls, kept, opened = run(['open'], browser=False)
 check(r.returncode == 0 and say('en', 227) in r.stderr and REVIEW in r.stderr and REVIEW in opened,

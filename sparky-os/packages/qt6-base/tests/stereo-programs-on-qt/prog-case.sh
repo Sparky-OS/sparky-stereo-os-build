@@ -33,7 +33,14 @@ if [ -n "${OUTPUT_MODE:-}${OUTPUT_SCALE:-}" ]; then
 	kwin_wayland --virtual --socket=setup --width 1920 --height 1080 > "$OUT/setup-kwin.log" 2>&1 &
 	SPID=$!
 	for i in $(seq 1 100); do [ -S "$XDG_RUNTIME_DIR/setup" ] && break; sleep 0.1; done; sleep 1.5
-	args=$(WAYLAND_DISPLAY=setup kscreen-doctor -j 2>/dev/null | python3 -c '
+	# the tool with a time limit; its own sentence, or that it did not answer, ends the case
+	setup_doctor() {
+		local status=0
+		WAYLAND_DISPLAY=setup timeout -k 2 20 kscreen-doctor "$@" 2> "$OUT/setup-doctor.err" || status=$?
+		[ $status = 0 ] || echo "kscreen-doctor $* ended with status $status (124: no answer within 20 seconds): $(tail -1 "$OUT/setup-doctor.err")" | tee -a "$OUT/setup-failed.txt" >&2
+		return $status
+	}
+	args=$(setup_doctor -j | python3 -c '
 import json, sys
 mode, scale = sys.argv[1], sys.argv[2]
 for o in json.load(sys.stdin)["outputs"]:
@@ -45,8 +52,9 @@ for o in json.load(sys.stdin)["outputs"]:
         print("output.%s.scale.%s" % (o["name"], scale))' "${OUTPUT_MODE:-}" "${OUTPUT_SCALE:-}")
 	echo "kscreen-doctor $args" > "$OUT/setup-args.txt"
 	# shellcheck disable=SC2086
-	WAYLAND_DISPLAY=setup kscreen-doctor $args >> "$OUT/setup-args.txt" 2>&1; sleep 1.5
-	WAYLAND_DISPLAY=setup kscreen-doctor -o 2>/dev/null | sed "s/\x1b\[[0-9;]*m//g" > "$OUT/setup-outputs.txt"
+	setup_doctor $args >> "$OUT/setup-args.txt" 2>&1; sleep 1.5
+	setup_doctor -o | sed "s/\x1b\[[0-9;]*m//g" > "$OUT/setup-outputs.txt"
+	if [ -s "$OUT/setup-failed.txt" ]; then cat "$OUT/setup-failed.txt" >&2; kill "$SPID"; exit 1; fi
 	kill "$SPID" 2>/dev/null; wait "$SPID" 2>/dev/null
 	# Display Settings saves a 3D twin with "Other stereo formats" on, and KWin restores the twin only then
 	python3 - "$XDG_CONFIG_HOME/kwinoutputconfig.json" <<'PYCFG'

@@ -44,7 +44,7 @@ assert rules.count(old) == 1, 'debian/rules: the feature checks changed'
 PY
 python3 "$toolkit/repo/lc-successor.py" --in-place --reapply-patches --next 4:6.7.4-1+stereo3d17 --source-date-epoch "$SOURCE_DATE_EPOCH" \
     --overlay "$overlay" \
-    --item 'The page of a phone'"'"'s or headset'"'"'s screen offers Automatic first in its resolution list, the compositor'"'"'s choice and the default, and a Transmission resolution beside it: Automatic, or the panel'"'"'s size at five fractions, never above the panel; translated in the ten languages (row 1034).' \
+    --item 'The page of a phone'"'"'s or headset'"'"'s screen offers Automatic first in its resolution list, the compositor'"'"'s choice and the default, and a Transmission resolution beside it: Automatic, or the panel'"'"'s size at five fractions, never above the panel; translated in the ten languages.' \
     "$dsc" "$out"
 for name in kscreen_6.7.4.orig.tar.xz kscreen_6.7.4.orig.tar.xz.asc; do
     [ -e "$out/$name" ] || cp "$input/$name" "$out/"

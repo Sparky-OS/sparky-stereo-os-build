@@ -1,0 +1,128 @@
+Description: configserializer: read every key that is written
+ The writer puts autoRotatePolicy, iccProfilePath, ddcCiAllowed, maxBpc and
+ edrPolicy into an output with the capability; the reader knew none of them and
+ refused the whole configuration at the first. The new test sends each key the
+ writer has on its own, so that a key without a reader cannot hide behind
+ another.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: other, Sparky Stereo OS
+Forwarded: no
+Last-Update: 2027-01-01
+---
+
+diff --git a/autotests/testconfigserializer.cpp b/autotests/testconfigserializer.cpp
+index c09a71d..59e4a66 100644
+--- a/autotests/testconfigserializer.cpp
++++ b/autotests/testconfigserializer.cpp
+@@ -38,6 +38,42 @@ public Q_SLOTS:
+     }
+ };
+ 
++// Reads a configuration as a client of the screen service does; null when it is refused or does not arrive
++static KScreen::ConfigPtr overTheBus(const QVariantMap &written)
++{
++    ConfigAnswer answer;
++    answer.config = written;
++    QDBusConnection service = QDBusConnection::connectToBus(QDBusConnection::SessionBus, QStringLiteral("config-answer"));
++    if (!service.registerObject(QStringLiteral("/answer"), &answer, QDBusConnection::ExportAllSlots)) {
++        return KScreen::ConfigPtr();
++    }
++    const auto call = QDBusMessage::createMethodCall(service.baseService(),
++                                                     QStringLiteral("/answer"),
++                                                     QStringLiteral("org.kde.kscreen.TestConfigAnswer"),
++                                                     QStringLiteral("getConfig"));
++    QDBusPendingCallWatcher watcher(QDBusConnection::sessionBus().asyncCall(call));
++    QSignalSpy finished(&watcher, &QDBusPendingCallWatcher::finished);
++    if (!finished.wait()) {
++        return KScreen::ConfigPtr();
++    }
++    const QDBusPendingReply<QVariantMap> reply = watcher;
++    return reply.isError() ? KScreen::ConfigPtr() : KScreen::ConfigSerializer::deserializeConfig(reply.value());
++}
++
++// An output with every capability, so that the writer writes every key it has
++static KScreen::OutputPtr outputWithEveryCapability()
++{
++    KScreen::OutputPtr output(new KScreen::Output);
++    output->setId(1);
++    KScreen::Output::Capabilities capabilities;
++    const auto known = QMetaEnum::fromType<KScreen::Output::Capability>();
++    for (int i = 0; i < known.keyCount(); ++i) {
++        capabilities |= static_cast<KScreen::Output::Capability>(known.value(i));
++    }
++    output->setCapabilities(capabilities);
++    return output;
++}
++
+ class TestConfigSerializer : public QObject
+ {
+     Q_OBJECT
+@@ -349,26 +385,32 @@ private Q_SLOTS:
+         KScreen::ConfigPtr config(new KScreen::Config);
+         config->addOutput(output);
+ 
+-        ConfigAnswer answer;
+-        answer.config = KScreen::ConfigSerializer::serializeConfig(config).toVariantMap();
+-        QDBusConnection service = QDBusConnection::connectToBus(QDBusConnection::SessionBus, QStringLiteral("config-answer"));
+-        QVERIFY(service.registerObject(QStringLiteral("/answer"), &answer, QDBusConnection::ExportAllSlots));
+-        const auto call = QDBusMessage::createMethodCall(service.baseService(),
+-                                                         QStringLiteral("/answer"),
+-                                                         QStringLiteral("org.kde.kscreen.TestConfigAnswer"),
+-                                                         QStringLiteral("getConfig"));
+-        QDBusPendingCallWatcher watcher(QDBusConnection::sessionBus().asyncCall(call));
+-        QSignalSpy finished(&watcher, &QDBusPendingCallWatcher::finished);
+-        QVERIFY(finished.wait());
+-        const QDBusPendingReply<QVariantMap> reply = watcher;
+-        QVERIFY2(!reply.isError(), qPrintable(reply.error().message()));
+-
+-        const KScreen::ConfigPtr received = KScreen::ConfigSerializer::deserializeConfig(reply.value());
++        const KScreen::ConfigPtr received = overTheBus(KScreen::ConfigSerializer::serializeConfig(config).toVariantMap());
+         QVERIFY(received);
+         QCOMPARE(received->outputs().size(), 1);
+         QCOMPARE(received->output(1)->brightness(), 0.35);
+     }
+ 
++    void testEveryWrittenKeyIsRead()
++    {
++        KScreen::ConfigPtr config(new KScreen::Config);
++        config->addOutput(outputWithEveryCapability());
++        const QVariantMap written = KScreen::ConfigSerializer::serializeConfig(config).toVariantMap();
++        const QVariantMap output = written[QStringLiteral("outputs")].toList().constFirst().toMap();
++        QVERIFY(output.contains(QStringLiteral("edrPolicy")));
++
++        // one key at a time: the reader stops at the first key it does not know, which would hide the ones after it
++        QStringList refused;
++        for (auto it = output.cbegin(); it != output.cend(); ++it) {
++            QVariantMap one = written;
++            one[QStringLiteral("outputs")] = QVariantList{QVariantMap{{QStringLiteral("id"), 1}, {it.key(), it.value()}}};
++            if (!overTheBus(one)) {
++                refused << it.key();
++            }
++        }
++        QCOMPARE(refused, QStringList());
++    }
++
+     void testSerializeViewport()
+     {
+         KScreen::ModePtr mode(new KScreen::Mode);
+diff --git a/src/configserializer.cpp b/src/configserializer.cpp
+index a991e6b..5684a13 100644
+--- a/src/configserializer.cpp
++++ b/src/configserializer.cpp
+@@ -383,6 +383,16 @@ OutputPtr ConfigSerializer::deserializeOutput(const QDBusArgument &arg)
+             output->setWcgEnabled(value.toBool());
+         } else if (key == "brightness"_L1) {
+             output->setBrightness(value.toDouble());
++        } else if (key == "autoRotatePolicy"_L1) {
++            output->setAutoRotatePolicy(static_cast<Output::AutoRotatePolicy>(value.toInt()));
++        } else if (key == "iccProfilePath"_L1) {
++            output->setIccProfilePath(value.toString());
++        } else if (key == "ddcCiAllowed"_L1) {
++            output->setDdcCiAllowed(value.toBool());
++        } else if (key == "maxBpc"_L1) {
++            output->setMaxBitsPerColor(value.toUInt());
++        } else if (key == "edrPolicy"_L1) {
++            output->setEdrPolicy(static_cast<Output::EdrPolicy>(value.toInt()));
+         } else {
+             qCWarning(KSCREEN) << "Invalid key in Output map: " << key;
+             return OutputPtr();

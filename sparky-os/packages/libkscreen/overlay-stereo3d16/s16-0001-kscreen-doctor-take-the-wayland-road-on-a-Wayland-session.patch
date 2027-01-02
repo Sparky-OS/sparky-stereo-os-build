@@ -1,0 +1,81 @@
+Description: kscreen-doctor: run on Qt's wayland platform on a Wayland session
+ libkscreen reads and sets a Wayland compositor's screens in the process itself
+ only when Qt runs on its wayland platform. With QT_QPA_PLATFORM=xcb the tool
+ went through the screen service, and with offscreen it had no backend at all.
+ It draws no window, so the platform is its own matter: when a connection to the
+ compositor WAYLAND_DISPLAY names can be made, the tool takes the wayland
+ platform. Without one, or with another backend named in KSCREEN_BACKEND, it
+ goes on as before; KSCREEN_BACKEND_INPROCESS keeps its meaning.
+ .
+ The platform asked for stays second in the list: Qt's wayland platform does not
+ start without its shell integration, a package of its own, and the program
+ would end there.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: other, Sparky Stereo OS
+Forwarded: no
+Last-Update: 2027-01-01
+---
+
+diff --git a/src/doctor/CMakeLists.txt b/src/doctor/CMakeLists.txt
+index aefb6a2..b33c3b0 100644
+--- a/src/doctor/CMakeLists.txt
++++ b/src/doctor/CMakeLists.txt
+@@ -1,6 +1,10 @@
+ add_executable(kscreen-doctor main.cpp doctor.cpp doctor.h)
+ 
+ target_link_libraries(kscreen-doctor Qt::DBus KF6::Screen KF6::ScreenDpms)
++if(${HAVE_WAYLAND})
++    target_compile_definitions(kscreen-doctor PRIVATE HAVE_WAYLAND)
++    target_link_libraries(kscreen-doctor Wayland::Client)
++endif()
+ install(TARGETS kscreen-doctor ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
+ 
+ install(FILES kscreen-doctor.zsh RENAME _kscreen-doctor DESTINATION ${KDE_INSTALL_ZSHAUTOCOMPLETEDIR})
+diff --git a/src/doctor/main.cpp b/src/doctor/main.cpp
+index ce3583e..c8407be 100644
+--- a/src/doctor/main.cpp
++++ b/src/doctor/main.cpp
+@@ -11,6 +11,33 @@
+ 
+ #include <QDebug>
+ 
++#ifdef HAVE_WAYLAND
++#include <wayland-client-core.h>
++
++// On a Wayland session the screens are read and set in this process, over the compositor's own protocol, whatever
++// platform QT_QPA_PLATFORM names: this program draws no window, and on any other platform it would reach the same
++// screens through the screen service. A backend named in KSCREEN_BACKEND keeps the platform it was asked for with.
++static void useWaylandSession()
++{
++    const QByteArray backend = qgetenv("KSCREEN_BACKEND").toLower();
++    if (qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY") || qEnvironmentVariableIsSet("WAYLAND_SOCKET") || (!backend.isEmpty() && backend != "kwayland")) {
++        return;
++    }
++    wl_display *display = wl_display_connect(nullptr);
++    if (!display) {
++        return;
++    }
++    wl_display_disconnect(display);
++    // where Qt has the platform and not its shell integration, the one it would have taken is next
++    const QByteArray platform = qgetenv("QT_QPA_PLATFORM");
++    qputenv("QT_QPA_PLATFORM", "wayland;" + (platform.isEmpty() ? QByteArrayLiteral("xcb") : platform));
++    if (!backend.isEmpty()) {
++        // the backend's own name: another spelling makes BackendManager load it anew, with new output ids, for each operation
++        qputenv("KSCREEN_BACKEND", backend);
++    }
++}
++#endif
++
+ /** Usage example:
+  * kscreen-doctor --set output.0.disable output.1.mode.1 output.1.enable"
+  *
+@@ -112,6 +139,9 @@ int main(int argc, char **argv)
+         "                output.eDP-1.position.1280,0\n"
+         "Multiple settings are passed in order to have kscreen-doctor apply these settings in one go.\n");
+ 
++#ifdef HAVE_WAYLAND
++    useWaylandSession();
++#endif
+     QGuiApplication::setDesktopSettingsAware(false);
+     QGuiApplication app(argc, argv);
+ 

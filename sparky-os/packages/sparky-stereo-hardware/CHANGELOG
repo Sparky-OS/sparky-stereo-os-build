@@ -1,4 +1,11 @@
 -------------------------------------------------------------------------------
+  Version 0.1.62 (2027-01-01)
+-------------------------------------------------------------------------------
+  * sparky-stereo-fetch-colour-profile waits at most 20 seconds for kscreen-doctor, and every refusal carries the tool's own
+    sentence, also the one after the profile was set; before, a tool that did not answer kept the window waiting for ever.
+  * Depends, Recommends, Breaks and Pre-Depends are those of 0.1.61.
+
+-------------------------------------------------------------------------------
   Version 0.1.61 (2026-12-29)
 -------------------------------------------------------------------------------
   * Hardware Setup installs NVIDIA's 580 driver for Maxwell, Pascal and Volta cards again. It asked apt for NVIDIA's programs at

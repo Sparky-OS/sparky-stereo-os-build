@@ -1,0 +1,416 @@
+Description: po: the sentences about the screen service
+ The seven sentences a program shows when a change or a reading ends without what
+ was asked for, in pl, pt_BR, fr, de, es, ja, ko, zh_CN and zh_TW. The template
+ takes the strings of the backends too.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: other, Sparky Stereo OS
+Forwarded: not-needed
+Last-Update: 2027-01-02
+---
+
+diff --git a/poqm/de/libkscreen6_qt.po b/poqm/de/libkscreen6_qt.po
+index 1e098fd..1189853 100644
+--- a/poqm/de/libkscreen6_qt.po
++++ b/poqm/de/libkscreen6_qt.po
+@@ -45,3 +45,39 @@ msgctxt "KScreen::SetConfigOperationPrivate|"
+ msgid "Failed to deserialize backend response"
+ msgstr ""
+ "Deserialisierung der Antwort des Hintergrundprogramms ist fehlgeschlagen"
++
++#: backendlauncher/backenddbuswrapper.cpp
++msgctxt "BackendDBusWrapper|"
++msgid "Settings of the screens are missing from the configuration, nothing was changed: restart the program that sent it"
++msgstr "In der Konfiguration fehlen Einstellungen der Bildschirme, es wurde nichts geändert: Starten Sie das Programm erneut, das die Konfiguration gesendet hat"
++
++#: backendlauncher/backenddbuswrapper.cpp
++msgctxt "BackendDBusWrapper|"
++msgid "The configuration could not be read, nothing was changed"
++msgstr "Die Konfiguration konnte nicht gelesen werden, es wurde nichts geändert"
++
++#: configoperation.cpp
++msgctxt "KScreen::ConfigOperationPrivate|"
++msgid "The screen service stopped before it answered"
++msgstr "Der Bildschirmdienst wurde beendet, bevor er geantwortet hat"
++
++#: configoperation.cpp backendlauncher/backenddbuswrapper.cpp
++msgctxt "KScreen::ConfigOperationPrivate|"
++msgid "The screen service did not answer"
++msgstr "Der Bildschirmdienst hat nicht geantwortet"
++
++#: setconfigoperation.cpp
++msgctxt "KScreen::SetConfigOperationPrivate|"
++msgid "The running screen service is older than the screen library and would lose settings, nothing was changed: log out and log in again"
++msgstr "Der laufende Bildschirmdienst ist älter als die Bildschirmbibliothek und würde Einstellungen verlieren, es wurde nichts geändert: Melden Sie sich ab und wieder an"
++
++#: setconfigoperation.cpp
++msgctxt "KScreen::SetConfigOperationPrivate|"
++msgid "The screen service stopped before it answered: the change may or may not have been made"
++msgstr "Der Bildschirmdienst wurde beendet, bevor er geantwortet hat: Die Änderung wurde möglicherweise vorgenommen, möglicherweise auch nicht"
++
++#: ../backends/kwayland/waylandconfig.cpp
++#, qt-format
++msgctxt "KScreen::WaylandConfig|"
++msgid "There is no screen with the id %1, nothing was changed"
++msgstr "Es gibt keinen Bildschirm mit der Kennung %1, es wurde nichts geändert"
+diff --git a/poqm/es/libkscreen6_qt.po b/poqm/es/libkscreen6_qt.po
+index df3eaa6..a2e6c04 100644
+--- a/poqm/es/libkscreen6_qt.po
++++ b/poqm/es/libkscreen6_qt.po
+@@ -42,3 +42,39 @@ msgstr "La serialización de la petición ha fallado"
+ msgctxt "KScreen::SetConfigOperationPrivate|"
+ msgid "Failed to deserialize backend response"
+ msgstr "La deserialización de la respuesta del motor ha fallado"
++
++#: backendlauncher/backenddbuswrapper.cpp
++msgctxt "BackendDBusWrapper|"
++msgid "Settings of the screens are missing from the configuration, nothing was changed: restart the program that sent it"
++msgstr "Faltan ajustes de las pantallas en la configuración, no se cambió nada: inicie de nuevo el programa que la envió"
++
++#: backendlauncher/backenddbuswrapper.cpp
++msgctxt "BackendDBusWrapper|"
++msgid "The configuration could not be read, nothing was changed"
++msgstr "No se pudo leer la configuración, no se cambió nada"
++
++#: configoperation.cpp
++msgctxt "KScreen::ConfigOperationPrivate|"
++msgid "The screen service stopped before it answered"
++msgstr "El servicio de pantallas se detuvo antes de responder"
++
++#: configoperation.cpp backendlauncher/backenddbuswrapper.cpp
++msgctxt "KScreen::ConfigOperationPrivate|"
++msgid "The screen service did not answer"
++msgstr "El servicio de pantallas no respondió"
++
++#: setconfigoperation.cpp
++msgctxt "KScreen::SetConfigOperationPrivate|"
++msgid "The running screen service is older than the screen library and would lose settings, nothing was changed: log out and log in again"
++msgstr "El servicio de pantallas en ejecución es más antiguo que la biblioteca de pantallas y perdería ajustes, no se cambió nada: cierre la sesión y vuelva a iniciarla"
++
++#: setconfigoperation.cpp
++msgctxt "KScreen::SetConfigOperationPrivate|"
++msgid "The screen service stopped before it answered: the change may or may not have been made"
++msgstr "El servicio de pantallas se detuvo antes de responder: puede que el cambio se haya hecho o puede que no"
++
++#: ../backends/kwayland/waylandconfig.cpp
++#, qt-format
++msgctxt "KScreen::WaylandConfig|"
++msgid "There is no screen with the id %1, nothing was changed"
++msgstr "No hay ninguna pantalla con el identificador %1, no se cambió nada"
+diff --git a/poqm/fr/libkscreen6_qt.po b/poqm/fr/libkscreen6_qt.po
+index 8d5d6ba..ab26816 100644
+--- a/poqm/fr/libkscreen6_qt.po
++++ b/poqm/fr/libkscreen6_qt.po
+@@ -42,3 +42,39 @@ msgstr "Impossible de sérialiser une requête"
+ msgctxt "KScreen::SetConfigOperationPrivate|"
+ msgid "Failed to deserialize backend response"
+ msgstr "Impossible de dé-sérialiser une réponse du moteur"
++
++#: backendlauncher/backenddbuswrapper.cpp
++msgctxt "BackendDBusWrapper|"
++msgid "Settings of the screens are missing from the configuration, nothing was changed: restart the program that sent it"
++msgstr "Il manque des réglages des écrans dans la configuration, rien n'a été modifié : relancez le programme qui l'a envoyée"
++
++#: backendlauncher/backenddbuswrapper.cpp
++msgctxt "BackendDBusWrapper|"
++msgid "The configuration could not be read, nothing was changed"
++msgstr "La configuration n'a pas pu être lue, rien n'a été modifié"
++
++#: configoperation.cpp
++msgctxt "KScreen::ConfigOperationPrivate|"
++msgid "The screen service stopped before it answered"
++msgstr "Le service des écrans s'est arrêté avant de répondre"
++
++#: configoperation.cpp backendlauncher/backenddbuswrapper.cpp
++msgctxt "KScreen::ConfigOperationPrivate|"
++msgid "The screen service did not answer"
++msgstr "Le service des écrans n'a pas répondu"
++
++#: setconfigoperation.cpp
++msgctxt "KScreen::SetConfigOperationPrivate|"
++msgid "The running screen service is older than the screen library and would lose settings, nothing was changed: log out and log in again"
++msgstr "Le service des écrans en cours d'exécution est plus ancien que la bibliothèque des écrans et perdrait des réglages, rien n'a été modifié : déconnectez-vous puis reconnectez-vous"
++
++#: setconfigoperation.cpp
++msgctxt "KScreen::SetConfigOperationPrivate|"
++msgid "The screen service stopped before it answered: the change may or may not have been made"
++msgstr "Le service des écrans s'est arrêté avant de répondre : la modification a peut-être été faite, ou peut-être pas"
++
++#: ../backends/kwayland/waylandconfig.cpp
++#, qt-format
++msgctxt "KScreen::WaylandConfig|"
++msgid "There is no screen with the id %1, nothing was changed"
++msgstr "Aucun écran ne porte l'identifiant %1, rien n'a été modifié"
+diff --git a/poqm/ja/libkscreen6_qt.po b/poqm/ja/libkscreen6_qt.po
+index 4c185fa..f515bed 100644
+--- a/poqm/ja/libkscreen6_qt.po
++++ b/poqm/ja/libkscreen6_qt.po
+@@ -42,3 +42,39 @@ msgstr ""
+ msgctxt "KScreen::SetConfigOperationPrivate|"
+ msgid "Failed to deserialize backend response"
+ msgstr ""
++
++#: backendlauncher/backenddbuswrapper.cpp
++msgctxt "BackendDBusWrapper|"
++msgid "Settings of the screens are missing from the configuration, nothing was changed: restart the program that sent it"
++msgstr "受け取った設定に画面の設定項目が一部欠けているため、何も変更されませんでした: 設定を送ったプログラムを起動し直してください"
++
++#: backendlauncher/backenddbuswrapper.cpp
++msgctxt "BackendDBusWrapper|"
++msgid "The configuration could not be read, nothing was changed"
++msgstr "設定を読み取れなかったため、何も変更されませんでした"
++
++#: configoperation.cpp
++msgctxt "KScreen::ConfigOperationPrivate|"
++msgid "The screen service stopped before it answered"
++msgstr "画面サービスが応答する前に停止しました"
++
++#: configoperation.cpp backendlauncher/backenddbuswrapper.cpp
++msgctxt "KScreen::ConfigOperationPrivate|"
++msgid "The screen service did not answer"
++msgstr "画面サービスが応答しませんでした"
++
++#: setconfigoperation.cpp
++msgctxt "KScreen::SetConfigOperationPrivate|"
++msgid "The running screen service is older than the screen library and would lose settings, nothing was changed: log out and log in again"
++msgstr "実行中の画面サービスが画面ライブラリより古く、設定が失われるため、何も変更されませんでした: ログアウトして、もう一度ログインしてください"
++
++#: setconfigoperation.cpp
++msgctxt "KScreen::SetConfigOperationPrivate|"
++msgid "The screen service stopped before it answered: the change may or may not have been made"
++msgstr "画面サービスが応答する前に停止しました: 変更は行われた可能性も、行われていない可能性もあります"
++
++#: ../backends/kwayland/waylandconfig.cpp
++#, qt-format
++msgctxt "KScreen::WaylandConfig|"
++msgid "There is no screen with the id %1, nothing was changed"
++msgstr "番号が %1 の画面がないため、何も変更されませんでした"
+diff --git a/poqm/ko/libkscreen6_qt.po b/poqm/ko/libkscreen6_qt.po
+index 5017883..bd6344c 100644
+--- a/poqm/ko/libkscreen6_qt.po
++++ b/poqm/ko/libkscreen6_qt.po
+@@ -42,3 +42,39 @@ msgstr "요청을 직렬화할 수 없음"
+ msgctxt "KScreen::SetConfigOperationPrivate|"
+ msgid "Failed to deserialize backend response"
+ msgstr "백엔드 응답의 직렬화를 해석할 수 없음"
++
++#: backendlauncher/backenddbuswrapper.cpp
++msgctxt "BackendDBusWrapper|"
++msgid "Settings of the screens are missing from the configuration, nothing was changed: restart the program that sent it"
++msgstr "전달된 설정에 화면 설정 항목 일부가 빠져 있어 아무것도 변경되지 않았습니다: 설정을 보낸 프로그램을 다시 시작하십시오"
++
++#: backendlauncher/backenddbuswrapper.cpp
++msgctxt "BackendDBusWrapper|"
++msgid "The configuration could not be read, nothing was changed"
++msgstr "설정을 읽을 수 없어 아무것도 변경되지 않았습니다"
++
++#: configoperation.cpp
++msgctxt "KScreen::ConfigOperationPrivate|"
++msgid "The screen service stopped before it answered"
++msgstr "화면 서비스가 응답하기 전에 중지되었습니다"
++
++#: configoperation.cpp backendlauncher/backenddbuswrapper.cpp
++msgctxt "KScreen::ConfigOperationPrivate|"
++msgid "The screen service did not answer"
++msgstr "화면 서비스가 응답하지 않았습니다"
++
++#: setconfigoperation.cpp
++msgctxt "KScreen::SetConfigOperationPrivate|"
++msgid "The running screen service is older than the screen library and would lose settings, nothing was changed: log out and log in again"
++msgstr "실행 중인 화면 서비스가 화면 라이브러리보다 오래되어 설정이 손실되므로 아무것도 변경되지 않았습니다: 로그아웃한 후 다시 로그인하십시오"
++
++#: setconfigoperation.cpp
++msgctxt "KScreen::SetConfigOperationPrivate|"
++msgid "The screen service stopped before it answered: the change may or may not have been made"
++msgstr "화면 서비스가 응답하기 전에 중지되었습니다: 변경이 적용되었을 수도 있고 아닐 수도 있습니다"
++
++#: ../backends/kwayland/waylandconfig.cpp
++#, qt-format
++msgctxt "KScreen::WaylandConfig|"
++msgid "There is no screen with the id %1, nothing was changed"
++msgstr "번호가 %1인 화면이 없어 아무것도 변경되지 않았습니다"
+diff --git a/poqm/pl/libkscreen6_qt.po b/poqm/pl/libkscreen6_qt.po
+index 3b8f3e3..2e7b826 100644
+--- a/poqm/pl/libkscreen6_qt.po
++++ b/poqm/pl/libkscreen6_qt.po
+@@ -42,3 +42,39 @@ msgstr "Nie udało się zszeregować żądanie"
+ msgctxt "KScreen::SetConfigOperationPrivate|"
+ msgid "Failed to deserialize backend response"
+ msgstr "Nie udało się odszeregować odpowiedzi silnika"
++
++#: backendlauncher/backenddbuswrapper.cpp
++msgctxt "BackendDBusWrapper|"
++msgid "Settings of the screens are missing from the configuration, nothing was changed: restart the program that sent it"
++msgstr "W konfiguracji brakuje ustawień ekranów, nic nie zmieniono: uruchom ponownie program, który ją wysłał"
++
++#: backendlauncher/backenddbuswrapper.cpp
++msgctxt "BackendDBusWrapper|"
++msgid "The configuration could not be read, nothing was changed"
++msgstr "Nie udało się odczytać konfiguracji, nic nie zmieniono"
++
++#: configoperation.cpp
++msgctxt "KScreen::ConfigOperationPrivate|"
++msgid "The screen service stopped before it answered"
++msgstr "Usługa ekranów przestała działać, zanim odpowiedziała"
++
++#: configoperation.cpp backendlauncher/backenddbuswrapper.cpp
++msgctxt "KScreen::ConfigOperationPrivate|"
++msgid "The screen service did not answer"
++msgstr "Usługa ekranów nie odpowiedziała"
++
++#: setconfigoperation.cpp
++msgctxt "KScreen::SetConfigOperationPrivate|"
++msgid "The running screen service is older than the screen library and would lose settings, nothing was changed: log out and log in again"
++msgstr "Działająca usługa ekranów jest starsza niż biblioteka ekranów i utraciłaby ustawienia, nic nie zmieniono: wyloguj się i zaloguj ponownie"
++
++#: setconfigoperation.cpp
++msgctxt "KScreen::SetConfigOperationPrivate|"
++msgid "The screen service stopped before it answered: the change may or may not have been made"
++msgstr "Usługa ekranów przestała działać, zanim odpowiedziała: zmiana mogła, ale nie musiała zostać wprowadzona"
++
++#: ../backends/kwayland/waylandconfig.cpp
++#, qt-format
++msgctxt "KScreen::WaylandConfig|"
++msgid "There is no screen with the id %1, nothing was changed"
++msgstr "Nie ma ekranu o identyfikatorze %1, nic nie zmieniono"
+diff --git a/poqm/pt_BR/libkscreen6_qt.po b/poqm/pt_BR/libkscreen6_qt.po
+index abe4273..e1c017f 100644
+--- a/poqm/pt_BR/libkscreen6_qt.po
++++ b/poqm/pt_BR/libkscreen6_qt.po
+@@ -42,3 +42,39 @@ msgstr "Falha ao serializar a solicitação"
+ msgctxt "KScreen::SetConfigOperationPrivate|"
+ msgid "Failed to deserialize backend response"
+ msgstr "Falha ao desserializar a resposta da infraestrutura"
++
++#: backendlauncher/backenddbuswrapper.cpp
++msgctxt "BackendDBusWrapper|"
++msgid "Settings of the screens are missing from the configuration, nothing was changed: restart the program that sent it"
++msgstr "Faltam ajustes das telas na configuração, nada foi alterado: inicie novamente o programa que a enviou"
++
++#: backendlauncher/backenddbuswrapper.cpp
++msgctxt "BackendDBusWrapper|"
++msgid "The configuration could not be read, nothing was changed"
++msgstr "Não foi possível ler a configuração, nada foi alterado"
++
++#: configoperation.cpp
++msgctxt "KScreen::ConfigOperationPrivate|"
++msgid "The screen service stopped before it answered"
++msgstr "O serviço de telas parou antes de responder"
++
++#: configoperation.cpp backendlauncher/backenddbuswrapper.cpp
++msgctxt "KScreen::ConfigOperationPrivate|"
++msgid "The screen service did not answer"
++msgstr "O serviço de telas não respondeu"
++
++#: setconfigoperation.cpp
++msgctxt "KScreen::SetConfigOperationPrivate|"
++msgid "The running screen service is older than the screen library and would lose settings, nothing was changed: log out and log in again"
++msgstr "O serviço de telas em execução é mais antigo que a biblioteca de telas e perderia configurações, nada foi alterado: encerre a sessão e entre novamente"
++
++#: setconfigoperation.cpp
++msgctxt "KScreen::SetConfigOperationPrivate|"
++msgid "The screen service stopped before it answered: the change may or may not have been made"
++msgstr "O serviço de telas parou antes de responder: a alteração pode ou não ter sido feita"
++
++#: ../backends/kwayland/waylandconfig.cpp
++#, qt-format
++msgctxt "KScreen::WaylandConfig|"
++msgid "There is no screen with the id %1, nothing was changed"
++msgstr "Não há nenhuma tela com o identificador %1, nada foi alterado"
+diff --git a/poqm/zh_CN/libkscreen6_qt.po b/poqm/zh_CN/libkscreen6_qt.po
+index a8660e1..30bd30f 100644
+--- a/poqm/zh_CN/libkscreen6_qt.po
++++ b/poqm/zh_CN/libkscreen6_qt.po
+@@ -44,3 +44,39 @@ msgstr "序列化请求失败"
+ msgctxt "KScreen::SetConfigOperationPrivate|"
+ msgid "Failed to deserialize backend response"
+ msgstr "反序列化后端程序响应失败"
++
++#: backendlauncher/backenddbuswrapper.cpp
++msgctxt "BackendDBusWrapper|"
++msgid "Settings of the screens are missing from the configuration, nothing was changed: restart the program that sent it"
++msgstr "配置中缺少屏幕的部分设置，未做任何更改：请重新启动发送该配置的程序"
++
++#: backendlauncher/backenddbuswrapper.cpp
++msgctxt "BackendDBusWrapper|"
++msgid "The configuration could not be read, nothing was changed"
++msgstr "无法读取配置，未做任何更改"
++
++#: configoperation.cpp
++msgctxt "KScreen::ConfigOperationPrivate|"
++msgid "The screen service stopped before it answered"
++msgstr "屏幕服务在响应前已停止"
++
++#: configoperation.cpp backendlauncher/backenddbuswrapper.cpp
++msgctxt "KScreen::ConfigOperationPrivate|"
++msgid "The screen service did not answer"
++msgstr "屏幕服务没有响应"
++
++#: setconfigoperation.cpp
++msgctxt "KScreen::SetConfigOperationPrivate|"
++msgid "The running screen service is older than the screen library and would lose settings, nothing was changed: log out and log in again"
++msgstr "正在运行的屏幕服务比屏幕程序库旧，会丢失设置，因此未做任何更改：请注销后重新登录"
++
++#: setconfigoperation.cpp
++msgctxt "KScreen::SetConfigOperationPrivate|"
++msgid "The screen service stopped before it answered: the change may or may not have been made"
++msgstr "屏幕服务在响应前已停止：更改可能已应用，也可能未应用"
++
++#: ../backends/kwayland/waylandconfig.cpp
++#, qt-format
++msgctxt "KScreen::WaylandConfig|"
++msgid "There is no screen with the id %1, nothing was changed"
++msgstr "不存在编号为 %1 的屏幕，未做任何更改"
+diff --git a/poqm/zh_TW/libkscreen6_qt.po b/poqm/zh_TW/libkscreen6_qt.po
+index dc6071f..dae5192 100644
+--- a/poqm/zh_TW/libkscreen6_qt.po
++++ b/poqm/zh_TW/libkscreen6_qt.po
+@@ -42,3 +42,39 @@ msgstr "序列化要求失敗"
+ msgctxt "KScreen::SetConfigOperationPrivate|"
+ msgid "Failed to deserialize backend response"
+ msgstr "反序列化後端回應失敗"
++
++#: backendlauncher/backenddbuswrapper.cpp
++msgctxt "BackendDBusWrapper|"
++msgid "Settings of the screens are missing from the configuration, nothing was changed: restart the program that sent it"
++msgstr "收到的設定缺少螢幕的部分設定項目，未做任何變更：請重新啟動傳送該設定的程式"
++
++#: backendlauncher/backenddbuswrapper.cpp
++msgctxt "BackendDBusWrapper|"
++msgid "The configuration could not be read, nothing was changed"
++msgstr "無法讀取設定，未做任何變更"
++
++#: configoperation.cpp
++msgctxt "KScreen::ConfigOperationPrivate|"
++msgid "The screen service stopped before it answered"
++msgstr "螢幕服務在回應前已停止"
++
++#: configoperation.cpp backendlauncher/backenddbuswrapper.cpp
++msgctxt "KScreen::ConfigOperationPrivate|"
++msgid "The screen service did not answer"
++msgstr "螢幕服務沒有回應"
++
++#: setconfigoperation.cpp
++msgctxt "KScreen::SetConfigOperationPrivate|"
++msgid "The running screen service is older than the screen library and would lose settings, nothing was changed: log out and log in again"
++msgstr "執行中的螢幕服務比螢幕函式庫舊，會遺失設定，因此未做任何變更：請登出後重新登入"
++
++#: setconfigoperation.cpp
++msgctxt "KScreen::SetConfigOperationPrivate|"
++msgid "The screen service stopped before it answered: the change may or may not have been made"
++msgstr "螢幕服務在回應前已停止：變更可能已套用，也可能未套用"
++
++#: ../backends/kwayland/waylandconfig.cpp
++#, qt-format
++msgctxt "KScreen::WaylandConfig|"
++msgid "There is no screen with the id %1, nothing was changed"
++msgstr "沒有編號為 %1 的螢幕，未做任何變更"
+diff --git a/src/Messages.sh b/src/Messages.sh
+index cab5142..31a4114 100644
+--- a/src/Messages.sh
++++ b/src/Messages.sh
+@@ -3,4 +3,4 @@
+ # Extract strings from all source files.
+ # EXTRACT_TR_STRINGS extracts strings with lupdate and convert them to .pot with
+ # lconvert.
+-$EXTRACT_TR_STRINGS `find . -name \*.cpp -o -name \*.h -o -name \*.ui -o -name \*.qml` -o $podir/libkscreen6_qt.pot
++$EXTRACT_TR_STRINGS `find . ../backends -name \*.cpp -o -name \*.h -o -name \*.ui -o -name \*.qml` -o $podir/libkscreen6_qt.pot

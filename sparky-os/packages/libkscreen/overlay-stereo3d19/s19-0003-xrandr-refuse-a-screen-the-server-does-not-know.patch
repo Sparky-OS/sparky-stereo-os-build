@@ -1,0 +1,41 @@
+Description: backends/xrandr: refuse a screen the server does not know
+ A configuration that names an output the X server does not have ended the screen
+ service: the output was looked up and used unchecked. It is refused with the
+ sentence the Wayland backend has for it, and nothing is changed.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: other, Sparky Stereo OS
+Forwarded: no
+Last-Update: 2027-01-02
+---
+
+diff --git a/backends/xrandr/xrandr.cpp b/backends/xrandr/xrandr.cpp
+index b611c1d..459a2e1 100644
+--- a/backends/xrandr/xrandr.cpp
++++ b/backends/xrandr/xrandr.cpp
+@@ -12,8 +12,11 @@
+ #include "../xcbeventlistener.h"
+ #include "../xcbwrapper.h"
+ 
++#include "config.h"
++#include "output.h"
+ #include "types.h"
+ 
++#include <QCoreApplication>
+ #include <QRect>
+ #include <QTime>
+ #include <QTimer>
+@@ -182,6 +185,14 @@ QFuture<SetConfigResult> XRandR::setConfig(const ConfigPtr &config)
+         return QtFuture::makeReadyFuture<SetConfigResult>(std::unexpected(QStringLiteral("config is nullptr!")));
+     }
+ 
++    for (const auto &output : config->outputs()) {
++        if (!s_internalConfig->output(output->id())) {
++            qCWarning(KSCREEN_XRANDR) << "Cannot find output with id" << output->id();
++            return QtFuture::makeReadyFuture<SetConfigResult>(
++                std::unexpected(QCoreApplication::translate("KScreen::WaylandConfig", "There is no screen with the id %1, nothing was changed").arg(output->id())));
++        }
++    }
++
+     qCDebug(KSCREEN_XRANDR) << "XRandR::setConfig";
+     s_internalConfig->applyKScreenConfig(config);
+     qCDebug(KSCREEN_XRANDR) << "XRandR::setConfig done!";

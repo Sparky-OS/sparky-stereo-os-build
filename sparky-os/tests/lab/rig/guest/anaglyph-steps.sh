@@ -11,6 +11,15 @@ export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 export HOME=/root XDG_RUNTIME_DIR=/run/user/0 LANG=C.UTF-8 LC_ALL=C.UTF-8 KWIN_DRM_DEVICES=/dev/dri/card0
 mkdir -p $XDG_RUNTIME_DIR /tmp/bin && chmod 700 $XDG_RUNTIME_DIR
 log() { echo "STEREO|anaglyph|$*"; }
+# every kscreen-doctor here has a time limit, and its failure is logged with the tool's own sentence
+screen_tool() { # a hyphen in a function name stops a POSIX shell such as dash
+    local status=0
+    timeout -k 2 20 kscreen-doctor "$@" 2> /tmp/out/doctor.err || status=$?
+    cat /tmp/out/doctor.err >&2
+    [ $status = 0 ] || log "kscreen-doctor $* ended with status $status (124: no answer within 20 seconds): $(tail -1 /tmp/out/doctor.err)" >&3
+    return $status
+}
+exec 3>&1
 if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
     exec dbus-run-session -- sh /tmp/kwin-steps.sh
 fi
@@ -33,7 +42,7 @@ stop_kwin() {
     kill $kp; wait $kp 2>/dev/null
     rm -f $XDG_RUNTIME_DIR/wl-stereo $XDG_RUNTIME_DIR/wl-stereo.lock
 }
-doctor() { kscreen-doctor -o 2>&1 | sed 's/\x1b\[[0-9;]*m//g' > /tmp/out/outputs-$1.txt; }
+doctor() { screen_tool -o 2>&1 | sed 's/\x1b\[[0-9;]*m//g' > /tmp/out/outputs-$1.txt; }
 grab_shown() { # grab_shown TAG
     t=0
     while [ $t -lt 30 ]; do
@@ -71,7 +80,7 @@ mode_flags_modern='o["anaglyph"] = True; o["mode"] = {"width": 1920, "height": 1
 start_kwin plain
 doctor plain
 output=$(grep -m1 '^Output:' /tmp/out/outputs-plain.txt | awk '{print $3}')
-log "output ${output:-none}; kscreen-doctor knows anaglyph: $(kscreen-doctor --help 2>&1 | grep -c -i anaglyph) help lines"
+log "output ${output:-none}; kscreen-doctor knows anaglyph: $(screen_tool --help 2>&1 | grep -c -i anaglyph) help lines"
 shoot plain
 stop_kwin
 cp /root/.config/kwinoutputconfig.json /tmp/out/config-plain.json 2>/dev/null || log "no kwinoutputconfig.json written"
@@ -92,14 +101,14 @@ stop_kwin
 cp /tmp/out/config-plain.json /root/.config/kwinoutputconfig.json
 edit_config 'o["anaglyph"] = False'
 start_kwin doctor
-kscreen-doctor output.$output.anaglyph.enable > /tmp/out/doctor-enable.txt 2>&1
+screen_tool output.$output.anaglyph.enable > /tmp/out/doctor-enable.txt 2>&1
 log "kscreen-doctor output.$output.anaglyph.enable: exit $?, said: $(tr '\n' ' ' < /tmp/out/doctor-enable.txt | head -c 200)"
 sleep 3
 doctor doctor-after-enable
 id=$(tr ' ' '\n' < /tmp/out/outputs-doctor-after-enable.txt | grep -F "1920x1080@60.00(virtual-3D:5)" | head -1 | cut -d: -f1)
 log "the anaglyph modern mode of 1920x1080@60 has id '${id:-none}'"
 if [ -n "$id" ]; then
-    kscreen-doctor output.$output.mode.$id > /tmp/out/doctor-mode.txt 2>&1
+    screen_tool output.$output.mode.$id > /tmp/out/doctor-mode.txt 2>&1
     log "kscreen-doctor output.$output.mode.$id: exit $?"
     sleep 4
 fi

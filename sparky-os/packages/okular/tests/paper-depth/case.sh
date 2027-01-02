@@ -53,13 +53,20 @@ kwin=$!
 for i in $(seq 100); do [ -S "$XDG_RUNTIME_DIR/sub" ] && break; sleep 0.1; done
 [ -S "$XDG_RUNTIME_DIR/sub" ] || { echo "KWin did not start" > "$OUT/result.txt"; exit 1; }
 sleep 1
-kd() { WAYLAND_DISPLAY=sub kscreen-doctor "$@"; }
-o=$(kd -o 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | awk '/^Output:/{print $3; exit}')
+# the tool with a time limit; its own sentence, or that it did not answer, ends the case
+kd() {
+	local status=0
+	WAYLAND_DISPLAY=sub timeout -k 2 20 kscreen-doctor "$@" 2> "$OUT/doctor.err" || status=$?
+	[ $status = 0 ] || echo "kscreen-doctor $* ended with status $status (124: no answer within 20 seconds): $(tail -1 "$OUT/doctor.err")" | tee -a "$OUT/doctor-failed.txt" >&2
+	return $status
+}
+o=$(kd -o | sed 's/\x1b\[[0-9;]*m//g' | awk '/^Output:/{print $3; exit}')
 if [ "${CASE##*-}" != 2d ]; then
-	m=$(kd -o 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | grep -o '[0-9]*:1920x1080@60[^ ]*' | grep -i -m1 '3D-SBS' | cut -d: -f1)
+	m=$(kd -o | sed 's/\x1b\[[0-9;]*m//g' | grep -o '[0-9]*:1920x1080@60[^ ]*' | grep -i -m1 '3D-SBS' | cut -d: -f1)
 	kd "output.$o.mode.$m" > "$OUT/mode.txt" 2>&1; sleep 1
 fi
-kd -o 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' > "$OUT/outputs.txt"
+kd -o | sed 's/\x1b\[[0-9;]*m//g' > "$OUT/outputs.txt"
+if [ -s "$OUT/doctor-failed.txt" ]; then tee "$OUT/result.txt" < "$OUT/doctor-failed.txt" >&2; exit 1; fi
 if [ "$CASE" = probe-override ]; then
     # A fresh virtual session has exactly one output and records its permanent UUID here.
     cp "$XDG_CONFIG_HOME/kwinoutputconfig.json" "$OUT/kwinoutputconfig.json"

@@ -1,0 +1,522 @@
+Description: tests: given-up changes, a restart and unknown screens
+ testwaylandchanges is a compositor with one screen that stops reading, goes on
+ or is replaced while changes are out. testxrandrchanges names a screen the X
+ server does not have, and is skipped without a server. testscreenservice gains
+ the configuration without a settings map, for each backend.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: other, Sparky Stereo OS
+Forwarded: not-needed
+Last-Update: 2027-01-02
+---
+
+diff --git a/autotests/CMakeLists.txt b/autotests/CMakeLists.txt
+index ed10504..7f12fb2 100644
+--- a/autotests/CMakeLists.txt
++++ b/autotests/CMakeLists.txt
+@@ -50,6 +50,28 @@ add_test(NAME kscreen-testscreenservice
+ )
+ ecm_mark_as_test(testscreenservice)
+ 
++if(TARGET KSC_KWayland)
++    # the test is the compositor; the backend is the one built here, not an installed one
++    find_package(Wayland COMPONENTS Server QUIET)
++    if(TARGET Wayland::Server)
++        kscreen_add_test(testwaylandchanges)
++        ecm_add_wayland_server_protocol(testwaylandchanges
++            PROTOCOL ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-output-device-v2.xml
++            BASENAME kde-output-device-v2
++        )
++        ecm_add_wayland_server_protocol(testwaylandchanges
++            PROTOCOL ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-output-management-v2.xml
++            BASENAME kde-output-management-v2
++        )
++        target_link_libraries(testwaylandchanges Wayland::Server)
++        set_tests_properties(kscreen-testwaylandchanges PROPERTIES ENVIRONMENT "QT_PLUGIN_PATH=${CMAKE_BINARY_DIR}/bin")
++    endif()
++endif()
++if(TARGET KSC_XRandR)
++    kscreen_add_test(testxrandrchanges)
++    set_tests_properties(kscreen-testxrandrchanges PROPERTIES ENVIRONMENT "QT_PLUGIN_PATH=${CMAKE_BINARY_DIR}/bin")
++endif()
++
+ if(${HAVE_WAYLAND})
+     # FIXME KWaylandServer is not a thing in KF6
+     if (NOT TARGET KF6::WaylandServer)
+diff --git a/autotests/testscreenservice.cpp b/autotests/testscreenservice.cpp
+index b5c79fe..30f1ed5 100644
+--- a/autotests/testscreenservice.cpp
++++ b/autotests/testscreenservice.cpp
+@@ -136,7 +136,7 @@ class HeldBackend : public AbstractBackend
+ public:
+     QString name() const override
+     {
+-        return u"Held"_s;
++        return called;
+     }
+     QString serviceName() const override
+     {
+@@ -157,6 +157,7 @@ public:
+         return true;
+     }
+ 
++    QString called = u"kwayland"_s;
+     ConfigPtr current = oneScreen();
+     std::vector<QPromise<SetConfigResult>> changes;
+ };
+@@ -332,6 +333,44 @@ private Q_SLOTS:
+         QDBusConnection::disconnectFromBus(u"launcher"_s);
+     }
+ 
++    // Without the settings map each setting would be set to its default, by the one backend that sets them
++    void testLauncherRefusesMissingSettings_data()
++    {
++        QTest::addColumn<QString>("backend");
++        QTest::addColumn<bool>("taken");
++        QTest::newRow("KWin") << u"kwayland"_s << false;
++        QTest::newRow("X11") << u"XRandR"_s << true;
++    }
++
++    void testLauncherRefusesMissingSettings()
++    {
++        QFETCH(QString, backend);
++        QFETCH(bool, taken);
++        HeldBackend held;
++        held.called = backend;
++        BackendDBusWrapper wrapper(&held);
++        new BackendAdaptor(&wrapper);
++        QDBusConnection bus = QDBusConnection::connectToBus(QDBusConnection::SessionBus, u"launcher"_s);
++        QVERIFY(bus.registerObject(u"/backend"_s, &wrapper, QDBusConnection::ExportAdaptors));
++        QVariantMap map = serialized(oneScreen());
++        map.remove(u"outputSettings"_s);
++        auto message = QDBusMessage::createMethodCall(bus.baseService(), u"/backend"_s, u"org.kde.kscreen.Backend"_s, u"setConfig"_s);
++        message << map;
++        auto call = QDBusConnection::sessionBus().asyncCall(message);
++        if (taken) {
++            QTRY_COMPARE(held.changes.size(), 1);
++            held.changes[0].addResult(SetConfigResult());
++            held.changes[0].finish();
++        }
++        QTRY_VERIFY(call.isFinished());
++        QCOMPARE(call.isError(), !taken);
++        QCOMPARE(held.changes.size(), taken ? 1 : 0);
++        if (!taken) {
++            QVERIFY(call.error().message().startsWith("Settings of the screens are missing"_L1));
++        }
++        QDBusConnection::disconnectFromBus(u"launcher"_s);
++    }
++
+ private:
+     static QVariantMap serialized(const ConfigPtr &config)
+     {
+diff --git a/autotests/testwaylandchanges.cpp b/autotests/testwaylandchanges.cpp
+new file mode 100644
+index 0000000..d498db7
+--- /dev/null
++++ b/autotests/testwaylandchanges.cpp
+@@ -0,0 +1,344 @@
++/*
++ *  SPDX-FileCopyrightText: 2027 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
++ *
++ *  SPDX-License-Identifier: LGPL-2.1-or-later
++ */
++
++#include <QGuiApplication>
++#include <QTemporaryDir>
++#include <QTest>
++
++#include "../src/abstractbackend.h"
++#include "../src/backendmanager_p.h"
++#include "../src/config.h"
++#include "../src/output.h"
++
++#include "wayland-kde-output-device-v2-server-protocol.h"
++#include "wayland-kde-output-management-v2-server-protocol.h"
++
++#include <wayland-server.h>
++
++#include <atomic>
++#include <chrono>
++#include <mutex>
++#include <string_view>
++#include <thread>
++
++using namespace KScreen;
++using namespace Qt::StringLiterals;
++
++struct ScreenState {
++    QPoint position = {};
++    double scale = 1;
++    int transform = WL_OUTPUT_TRANSFORM_NORMAL;
++
++    bool operator==(const ScreenState &) const = default;
++};
++
++// A compositor with one screen, in a thread of its own. While it is stopped it reads nothing, as one that hangs.
++class Compositor
++{
++public:
++    Compositor()
++    {
++        m_display = wl_display_create();
++        wl_display_add_socket(m_display, "test-changes");
++        wl_display_init_shm(m_display);
++        wl_global_create(m_display, &wl_compositor_interface, 4, this, bind<&wl_compositor_interface>);
++        // Qt's platform does not start without a shell, this one needs no further protocol
++        wl_global_create(m_display, &wl_shell_interface, 1, this, bind<&wl_shell_interface>);
++        wl_global_create(m_display, &kde_output_device_registry_v2_interface, 21, this, bind<&kde_output_device_registry_v2_interface>);
++        wl_global_create(m_display, &kde_output_management_v2_interface, 20, this, bind<&kde_output_management_v2_interface>);
++        m_thread = std::thread([this] {
++            while (!m_quit) {
++                m_still = m_stopped.load();
++                if (m_still) {
++                    std::this_thread::sleep_for(std::chrono::milliseconds(5));
++                    continue;
++                }
++                wl_display_flush_clients(m_display);
++                wl_event_loop_dispatch(wl_display_get_event_loop(m_display), 5);
++            }
++        });
++    }
++
++    ~Compositor()
++    {
++        m_quit = true;
++        m_thread.join();
++        wl_display_destroy_clients(m_display);
++        wl_display_destroy(m_display);
++    }
++
++    // the screen after each change that was made
++    QList<ScreenState> made()
++    {
++        const std::lock_guard lock(m_mutex);
++        return m_made;
++    }
++
++    // From the return of stop() on it reads nothing, until it goes on
++    void stop()
++    {
++        m_stopped = true;
++        while (!m_still) {
++            std::this_thread::sleep_for(std::chrono::milliseconds(1));
++        }
++    }
++
++    void goOn()
++    {
++        m_stopped = false;
++    }
++
++    // a client has been told of the screen
++    std::atomic_bool told = false;
++
++private:
++    template<const wl_interface *interface>
++    static void bind(wl_client *client, void *data, uint32_t version, uint32_t id)
++    {
++        auto compositor = static_cast<Compositor *>(data);
++        wl_resource *resource = compositor->create(client, interface, version, id);
++        if (interface == &kde_output_device_registry_v2_interface) {
++            compositor->m_device = compositor->create(client, &kde_output_device_v2_interface, version, 0);
++            kde_output_device_registry_v2_send_output(resource, compositor->m_device);
++            wl_resource *mode = compositor->create(client, &kde_output_device_mode_v2_interface, version, 0);
++            kde_output_device_v2_send_mode(compositor->m_device, mode);
++            kde_output_device_mode_v2_send_size(mode, 1280, 800);
++            kde_output_device_mode_v2_send_refresh(mode, 60000);
++            kde_output_device_v2_send_current_mode(compositor->m_device, mode);
++            kde_output_device_v2_send_enabled(compositor->m_device, 1);
++            kde_output_device_v2_send_uuid(compositor->m_device, "one");
++            kde_output_device_v2_send_name(compositor->m_device, "TEST-1");
++            kde_output_device_v2_send_priority(compositor->m_device, 1);
++            compositor->sendState();
++            compositor->told = true;
++        }
++    }
++
++    wl_resource *create(wl_client *client, const wl_interface *interface, int version, uint32_t id)
++    {
++        wl_resource *resource = wl_resource_create(client, interface, std::min(version, interface->version), id);
++        wl_resource_set_dispatcher(resource, dispatch, nullptr, this, nullptr);
++        return resource;
++    }
++
++    void sendState()
++    {
++        kde_output_device_v2_send_geometry(m_device, m_state.position.x(), m_state.position.y(), 300, 200, 0, "maker", "model", m_state.transform);
++        kde_output_device_v2_send_scale(m_device, wl_fixed_from_double(m_state.scale));
++        kde_output_device_v2_send_done(m_device);
++    }
++
++    static int dispatch(const void *, void *target, uint32_t, const wl_message *message, wl_argument *args)
++    {
++        auto resource = static_cast<wl_resource *>(target);
++        auto compositor = static_cast<Compositor *>(wl_resource_get_user_data(resource));
++        const std::string_view request = message->name;
++        if (request == "destroy" || request == "release") {
++            wl_resource_destroy(resource);
++        } else if (request.starts_with("create_")) {
++            compositor->create(wl_resource_get_client(resource), message->types[0], wl_resource_get_version(resource), args[0].n);
++            compositor->m_asked = compositor->m_state;
++        } else if (request == "position") {
++            compositor->m_asked.position = {args[1].i, args[2].i};
++        } else if (request == "scale") {
++            compositor->m_asked.scale = wl_fixed_to_double(args[1].f);
++        } else if (request == "transform") {
++            compositor->m_asked.transform = args[1].i;
++        } else if (request == "apply") {
++            compositor->m_state = compositor->m_asked;
++            {
++                const std::lock_guard lock(compositor->m_mutex);
++                compositor->m_made << compositor->m_state;
++            }
++            compositor->sendState();
++            kde_output_configuration_v2_send_applied(resource);
++        }
++        return 0;
++    }
++
++    wl_display *m_display;
++    wl_resource *m_device = nullptr;
++    std::thread m_thread;
++    std::atomic_bool m_quit = false;
++    std::atomic_bool m_stopped = false;
++    std::atomic_bool m_still = false;
++    std::mutex m_mutex;
++    ScreenState m_state;
++    ScreenState m_asked;
++    QList<ScreenState> m_made;
++};
++
++static const ScreenState s_turned{.transform = WL_OUTPUT_TRANSFORM_90};
++static const ScreenState s_scaled{.scale = 1.5};
++static const ScreenState s_moved{.position = {100, 50}};
++
++class TestWaylandChanges : public QObject
++{
++    Q_OBJECT
++
++private Q_SLOTS:
++    void init()
++    {
++        compositor = std::make_unique<Compositor>();
++        BackendManager::instance()->setMethod(BackendManager::InProcess);
++        backend = BackendManager::instance()->loadBackendInProcess(QString());
++        QVERIFY(backend);
++        // until then the backend may still have the screen of the compositor before
++        QTRY_VERIFY(compositor->told);
++        QTRY_COMPARE(backend->config()->outputs().size(), 1);
++        QTRY_COMPARE(now(), ScreenState());
++    }
++
++    void cleanup()
++    {
++        // the next one has the same socket, and the platform connects to it again
++        compositor.reset();
++    }
++
++    void testAppliedInOrder()
++    {
++        compositor->stop();
++        auto first = change(s_turned);
++        auto second = change(s_scaled);
++        compositor->goOn();
++        QTRY_VERIFY(second.isFinished());
++        QVERIFY(first.isFinished());
++        QCOMPARE(first.result().error_or(QString()), QString());
++        QCOMPARE(second.result().error_or(QString()), QString());
++        QCOMPARE(compositor->made(), (QList{s_turned, s_scaled}));
++    }
++
++    void testWaitingChangeIsGivenUp()
++    {
++        compositor->stop();
++        auto first = change(s_turned);
++        auto second = change(s_scaled);
++        second.cancel();
++        compositor->goOn();
++        QTRY_VERIFY(first.isFinished());
++        QCOMPARE(first.result().error_or(QString()), QString());
++        QTest::qWait(100);
++        QCOMPARE(compositor->made(), QList{s_turned});
++    }
++
++    void testLaterChangeStands_data()
++    {
++        QTest::addColumn<ScreenState>("later");
++        QTest::newRow("another") << s_moved;
++        QTest::newRow("the screen as it was read") << ScreenState();
++    }
++
++    // The first is with the compositor and will be made, the second is not
++    void testLaterChangeStands()
++    {
++        QFETCH(ScreenState, later);
++        compositor->stop();
++        auto first = change(s_turned);
++        auto second = change(s_scaled);
++        first.cancel();
++        second.cancel();
++        auto third = change(later);
++        compositor->goOn();
++        QTRY_VERIFY(third.isFinished());
++        QCOMPARE(third.result().error_or(QString()), QString());
++        QCOMPARE(now(), later);
++        QTest::qWait(100);
++        QCOMPARE(now(), later);
++        QCOMPARE(compositor->made().constLast(), later);
++        QVERIFY(!compositor->made().contains(s_scaled));
++    }
++
++    void testWaitingChangeGoesBeforeALaterOne()
++    {
++        compositor->stop();
++        auto first = change(s_turned);
++        auto second = change(s_scaled);
++        first.cancel();
++        auto third = change(s_moved);
++        compositor->goOn();
++        QTRY_VERIFY(third.isFinished());
++        QVERIFY(second.isFinished());
++        QCOMPARE(second.result().error_or(QString()), QString());
++        QCOMPARE(third.result().error_or(QString()), QString());
++        const auto made = compositor->made();
++        QVERIFY(made.contains(s_scaled));
++        QCOMPARE(made.constLast(), s_moved);
++    }
++
++    void testCompositorRestarts()
++    {
++        compositor->stop();
++        auto first = change(s_turned);
++        auto second = change(s_scaled);
++        const auto sentence = u"The compositor restarted before it answered: the change may or may not have been made"_s;
++        compositor.reset();
++        compositor = std::make_unique<Compositor>();
++        QTRY_VERIFY(second.isFinished());
++        QVERIFY(first.isFinished());
++        QCOMPARE(first.resultCount(), 1);
++        QCOMPARE(second.resultCount(), 1);
++        QCOMPARE(first.result().error(), sentence);
++        QCOMPARE(second.result().error(), sentence);
++
++        // the screens are those of the new one, and nothing was sent to it
++        QTRY_VERIFY(compositor->told);
++        QTRY_COMPARE(backend->config()->outputs().size(), 1);
++        QVERIFY(backend->config()->isValid());
++        QTest::qWait(100);
++        QCOMPARE(compositor->made(), QList<ScreenState>());
++        auto next = change(s_moved);
++        QTRY_VERIFY(next.isFinished());
++        QCOMPARE(next.result().error_or(QString()), QString());
++        QCOMPARE(compositor->made(), QList{s_moved});
++    }
++
++private:
++    // what the screen has, as the backend tells it
++    ScreenState now() const
++    {
++        const auto outputs = backend->config()->outputs();
++        if (outputs.size() != 1) {
++            return {{}, 0};
++        }
++        const OutputPtr output = outputs.first();
++        return {output->pos(), output->scale(), output->rotation() == Output::Left ? WL_OUTPUT_TRANSFORM_90 : WL_OUTPUT_TRANSFORM_NORMAL};
++    }
++
++    QFuture<SetConfigResult> change(const ScreenState &wanted)
++    {
++        const ConfigPtr config = backend->config()->clone();
++        const OutputPtr output = config->outputs().first();
++        output->setPos(wanted.position);
++        output->setScale(wanted.scale);
++        output->setRotation(wanted.transform == WL_OUTPUT_TRANSFORM_90 ? Output::Left : Output::None);
++        return backend->setConfig(config);
++    }
++
++    std::unique_ptr<Compositor> compositor;
++    AbstractBackend *backend = nullptr;
++};
++
++int main(int argc, char **argv)
++{
++    QTemporaryDir runtime;
++    qputenv("XDG_RUNTIME_DIR", runtime.path().toLocal8Bit());
++    qputenv("WAYLAND_DISPLAY", "test-changes");
++    qputenv("QT_QPA_PLATFORM", "wayland");
++    qputenv("QT_WAYLAND_SHELL_INTEGRATION", "wl-shell");
++    qputenv("QT_WAYLAND_RECONNECT", "1");
++    qputenv("KSCREEN_BACKEND", "kwayland");
++    qputenv("KSCREEN_LOGGING", "false");
++
++    // the platform connects when the application starts
++    auto compositor = std::make_unique<Compositor>();
++    QGuiApplication app(argc, argv);
++    compositor.reset();
++
++    TestWaylandChanges test;
++    return QTest::qExec(&test, argc, argv);
++}
++
++#include "testwaylandchanges.moc"
+diff --git a/autotests/testxrandrchanges.cpp b/autotests/testxrandrchanges.cpp
+new file mode 100644
+index 0000000..873293a
+--- /dev/null
++++ b/autotests/testxrandrchanges.cpp
+@@ -0,0 +1,56 @@
++/*
++ *  SPDX-FileCopyrightText: 2027 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
++ *
++ *  SPDX-License-Identifier: LGPL-2.1-or-later
++ */
++
++#include <QTest>
++
++#include "../src/abstractbackend.h"
++#include "../src/backendmanager_p.h"
++#include "../src/config.h"
++#include "../src/output.h"
++
++using namespace KScreen;
++using namespace Qt::StringLiterals;
++
++class TestXRandRChanges : public QObject
++{
++    Q_OBJECT
++
++private Q_SLOTS:
++    void testUnknownOutput()
++    {
++        if (QGuiApplication::platformName() != "xcb"_L1) {
++            QSKIP("This test needs an X server");
++        }
++        BackendManager::instance()->setMethod(BackendManager::InProcess);
++        AbstractBackend *backend = BackendManager::instance()->loadBackendInProcess(QString());
++        QVERIFY(backend);
++        QCOMPARE(backend->name(), u"XRandR"_s);
++
++        const ConfigPtr config = backend->config()->clone();
++        QVERIFY(!config->outputs().isEmpty());
++        const OutputPtr gone = config->outputs().first()->clone();
++        gone->setId(77);
++        config->addOutput(gone);
++        const SetConfigResult refused = backend->setConfig(config).result();
++        QVERIFY(!refused.has_value());
++        QCOMPARE(refused.error(), u"There is no screen with the id 77, nothing was changed"_s);
++
++        config->removeOutput(77);
++        QVERIFY(backend->setConfig(config).result().has_value());
++    }
++};
++
++int main(int argc, char **argv)
++{
++    qputenv("KSCREEN_BACKEND", "XRandR");
++    qputenv("KSCREEN_LOGGING", "false");
++    qputenv("QT_QPA_PLATFORM", qEnvironmentVariableIsEmpty("DISPLAY") ? "offscreen" : "xcb");
++    QGuiApplication app(argc, argv);
++    TestXRandRChanges test;
++    return QTest::qExec(&test, argc, argv);
++}
++
++#include "testxrandrchanges.moc"

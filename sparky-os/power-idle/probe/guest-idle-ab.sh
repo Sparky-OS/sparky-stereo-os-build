@@ -7,9 +7,15 @@
 set -u
 U="runuser -u daniel -- env XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus WAYLAND_DISPLAY=wayland-0"
 label=$1
+# the screens switched on, with a time limit; a failure is printed with the tool's own sentence
+screens_on() {
+  local said status=0
+  said=$($U timeout -k 2 20 kscreen-doctor --dpms on 2>&1) || status=$?
+  [ $status = 0 ] || echo "kscreen-doctor --dpms on ended with status $status (124: no answer within 20 seconds): $said" >&2
+}
 cfg=${HOME}/.config/powerdevilrc
 cp -p $cfg /var/tmp/powerdevilrc.ab
-loginctl unlock-session 1; $U kscreen-doctor --dpms on >/dev/null 2>&1; sleep 1
+loginctl unlock-session 1; screens_on; sleep 1
 $U systemctl --user restart plasma-powerdevil; sleep 4
 since=$(date '+%F %T')
 $U kwriteconfig6 --file powerdevilrc --group AC --group Display --key DimDisplayIdleTimeoutSec 10
@@ -25,4 +31,4 @@ events=$(journalctl -q --no-pager --since "$since" _UID=1000 -t org_kde_powerdev
 echo "{\"kidletime\": \"$(dpkg-query -W -f='${Version}' libkf6idletime6)\", \"label\": \"$label\", \"dpms_after_45s\": $dpms, \"screensaver_active\": \"$locked\", \"powerdevil_idle_events\": \"$events\", \"qt_revision_mismatch_lines_this_boot\": $mismatch_start}"
 install -o daniel -g daniel -m 600 /var/tmp/powerdevilrc.ab $cfg
 $U busctl --user call org.kde.Solid.PowerManagement /org/kde/Solid/PowerManagement org.kde.Solid.PowerManagement refreshStatus
-loginctl unlock-session 1; $U kscreen-doctor --dpms on >/dev/null 2>&1
+loginctl unlock-session 1; screens_on
