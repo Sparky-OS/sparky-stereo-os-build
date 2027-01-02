@@ -1,0 +1,217 @@
+Description: WebXR on a flat 3D screen: each thing waited for keeps its own count
+ The wait for the desktop and the wait for the page's depth shared one record.
+ With both not there each frame took it from one for the other, so neither was
+ ever given up: the bar said for ever that the desktop had not told the kind of
+ screen, which it had, over a page that draws no depth. Each wait now has its
+ own record, which ends when its own thing is there, and the depth limits are
+ waited for only while the kind is, whose sentence that wait says.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.6
+---
+--- a/dom/vr/XRSession.cpp
++++ b/dom/vr/XRSession.cpp
+@@ -134,20 +134,20 @@ class FlatHiddenListener final : public nsIDOMEventListener {
+  public:
+   NS_DECL_ISUPPORTS
+ 
+-  explicit FlatHiddenListener(TimeStamp* aSince) : mSince(aSince) {}
++  explicit FlatHiddenListener(XRSession* aSession) : mSession(aSession) {}
+ 
+   NS_IMETHOD HandleEvent(Event* aEvent) override {
+-    if (mSince) {
+-      *mSince = TimeStamp();
++    if (mSession) {
++      mSession->RestartFlatWaits();
+     }
+     return NS_OK;
+   }
+ 
+-  void Disconnect() { mSince = nullptr; }
++  void Disconnect() { mSession = nullptr; }
+ 
+  private:
+   ~FlatHiddenListener() = default;
+-  TimeStamp* mSince;
++  XRSession* mSession;
+ };
+ 
+ NS_IMPL_ISUPPORTS(FlatHiddenListener, nsIDOMEventListener)
+@@ -947,27 +947,39 @@ void XRSession::SayFlat(const FlatReason aFor) {
+   nsContentUtils::LogSimpleConsoleError(message, "media"_ns, false, true);
+ }
+ 
++XRSession::FlatWait& XRSession::FlatWaitFor(const FlatReason aWait) {
++  return aWait == FlatReason::PictureWaited ? mFlatPictureWait
++         : aWait == FlatReason::KindWaited  ? mFlatKindWait
++                                            : mFlatDepthWait;
++}
++
++void XRSession::RestartFlatWaits() {
++  mFlatPictureWait.mSince = TimeStamp();
++  mFlatKindWait.mSince = TimeStamp();
++  mFlatDepthWait.mSince = TimeStamp();
++}
++
+ // Whether this wait has lasted long enough to be said. Its count starts at the
+-// first frame that waits and ends with the first that does not
++// first frame that waits and ends when what it waits for is there
+ // (PlaceFlatViews), so nothing of one wait's time is left for the next. It
+-// starts again with another cause, with another screen asked about (a wait for
++// starts again with another screen asked about (a wait for
+ // the page's depth goes on: the screen does not change what is awaited), and
+ // after the document was hidden, never for the time between two frames: a page
+ // that draws slowly waits as long as any other. A wait given up
+ // (kFlatWaitFrames) stays given up until what it waited for comes or the
+ // question changes.
+ bool XRSession::FlatWaitLasts(const FlatReason aWait) {
++  FlatWait& wait = FlatWaitFor(aWait);
+   const bool same =
+-      mFlatWait == aWait && (aWait == FlatReason::DepthWaited ||
+-                             mFlatWaitAsked == mFlatDepthAsked);
+-  if (mFlatWaitOver && same) {
++      aWait == FlatReason::DepthWaited || wait.mAsked == mFlatDepthAsked;
++  if (wait.mOver && same) {
+     return true;
+   }
+   if (!mFlatHidden) {
+     nsGlobalWindowInner* win = GetOwnerWindow();
+     if (EventListenerManager* elm =
+             win ? win->GetOrCreateListenerManager() : nullptr) {
+-      mFlatHidden = new FlatHiddenListener(&mFlatWaitSince);
++      mFlatHidden = new FlatHiddenListener(this);
+       elm->AddEventListenerByType(EventListenerHolder(mFlatHidden.get()),
+                                   u"visibilitychange"_ns,
+                                   TrustedEventsAtSystemGroupBubble());
+@@ -978,19 +990,18 @@ bool XRSession::FlatWaitLasts(const FlatReason aWait) {
+   if (doc && doc->Hidden()) {
+     // A hidden document still draws a slow frame now and then (nsRefreshDriver
+     // throttles it): nobody sees what those wait for.
+-    mFlatWaitSince = TimeStamp();
++    wait.mSince = TimeStamp();
+     return false;
+   }
+   const TimeStamp now = TimeStamp::Now();
+-  if (mFlatWaitSince.IsNull() || !same) {
+-    mFlatWait = aWait;
+-    mFlatWaitAsked = mFlatDepthAsked;
+-    mFlatWaitSince = now;
+-    mFlatWaitFrames = 0;
+-  }
+-  mFlatWaitFrames++;
+-  const bool lasts = (now - mFlatWaitSince).ToSeconds() >= kFlatWaitSeconds;
+-  mFlatWaitOver = lasts && mFlatWaitFrames > kFlatWaitFrames;
++  if (wait.mSince.IsNull() || !same) {
++    wait.mAsked = mFlatDepthAsked;
++    wait.mSince = now;
++    wait.mFrames = 0;
++  }
++  wait.mFrames++;
++  const bool lasts = (now - wait.mSince).ToSeconds() >= kFlatWaitSeconds;
++  wait.mOver = lasts && wait.mFrames > kFlatWaitFrames;
+   return lasts;
+ }
+ 
+@@ -1113,8 +1124,9 @@ void XRSession::PlaceFlatViews() {
+   bool waiting = false;
+   const auto endWait = MakeScopeExit([&] {
+     if (!waiting) {
+-      mFlatWaitSince = TimeStamp();
+-      mFlatWaitOver = false;
++      mFlatPictureWait = FlatWait();
++      mFlatKindWait = FlatWait();
++      mFlatDepthWait = FlatWait();
+     }
+   });
+   // On a screen that shows no 3D now a flat scene is as it should be, and no
+@@ -1140,7 +1152,7 @@ void XRSession::PlaceFlatViews() {
+     }
+     waiting = true;
+     if (FlatWaitLasts(aReason)) {
+-      if (mFlatWaitOver && aReason != FlatReason::PictureWaited) {
++      if (FlatWaitFor(aReason).mOver && aReason != FlatReason::PictureWaited) {
+         return true;
+       }
+       flat(aReason);
+@@ -1194,6 +1206,7 @@ void XRSession::PlaceFlatViews() {
+     }
+     return;
+   }
++  mFlatPictureWait = FlatWait();
+   if (oldWay) {
+     // The older way (GetWindowViews) places by the screen's size alone: it
+     // reads no depth and asks for no kind of display.
+@@ -1236,11 +1249,14 @@ void XRSession::PlaceFlatViews() {
+     return;
+   }
+   double sunk = 0, popped = 0;
+-  if (!nsDisplayStereoDepth::LimitsFor(frame, &sunk, &popped) &&
++  const bool limits = nsDisplayStereoDepth::LimitsFor(frame, &sunk, &popped);
++  if (!limits && screen.mEyes == widget::StereoSceneEyes::Waited &&
+       !wait(FlatReason::KindWaited)) {
+     // The desktop has told nothing of this screen's depth yet, its kind
+     // included, nor the library its own default. The limits place nothing:
+-    // when they do not come, the causes below are looked at without them.
++    // when they do not come, the causes below are looked at without them, and
++    // they are not waited for once the kind is settled: it is the kind that
++    // the wait's sentence names.
+     return;
+   }
+   if (!screen.SizeKnown()) {
+@@ -1270,6 +1286,7 @@ void XRSession::PlaceFlatViews() {
+       flat(FlatReason::DesktopOld);
+       return;
+   }
++  mFlatKindWait = FlatWait();
+   if (read) {
+     if (!mFlatPlacement.mSeenDepth) {
+       // The first frame with depth: the plane is placed at once.
+--- a/dom/vr/XRSession.h
++++ b/dom/vr/XRSession.h
+@@ -153,6 +153,9 @@ class XRSession final : public DOMEventTargetHelper, public nsARefreshObserver {
+   // the page's style shows the canvas (InlineFlatCanvasShown).
+   bool InlineFlatInputShown() const;
+   bool InlineFlatCanvasShown() const;
++  // The document was hidden or is shown again: every wait for a flat scene's
++  // placement starts again (FlatWaitLasts).
++  void RestartFlatWaits();
+ 
+   // nsARefreshObserver
+   MOZ_CAN_RUN_SCRIPT
+@@ -323,17 +326,24 @@ class XRSession final : public DOMEventTargetHelper, public nsARefreshObserver {
+   Maybe<FlatReason> mFlatReason;
+   nsWeakPtr mFlatReasonDoc;
+   uint16_t mFlatReasonsTold = 0;
+-  // Since when the wait of now lasts, for which cause and for which screen's
+-  // distance (mFlatDepthAsked). Null while nothing is waited for: a wait that
+-  // ended, whether what it waited for came or not, leaves nothing of its count
+-  // to the next. mFlatWaitFrames counts its frames; from kFlatWaitFrames on the
+-  // wait is given up (mFlatWaitOver): the cause is said instead, until what is
+-  // awaited comes after all.
+-  FlatReason mFlatWait = FlatReason::KindWaited;
+-  uint64_t mFlatWaitAsked = 0;
+-  mozilla::TimeStamp mFlatWaitSince;
+-  uint32_t mFlatWaitFrames = 0;
+-  bool mFlatWaitOver = false;
++  // A wait: since when it lasts, for which screen's distance
++  // (mFlatDepthAsked), and its frames; from kFlatWaitFrames on it is given up
++  // (mOver): the cause is said instead, until what is awaited comes after all.
++  // mSince is null while it is not waited for: a wait that ended, whether what
++  // it waited for came or not, leaves nothing of its count to the next. Each
++  // thing waited for has its own: with one for all, two things that are both
++  // not there take it from each other at every frame, and neither is ever
++  // given up.
++  struct FlatWait {
++    mozilla::TimeStamp mSince;
++    uint64_t mAsked = 0;
++    uint32_t mFrames = 0;
++    bool mOver = false;
++  };
++  FlatWait mFlatPictureWait;
++  FlatWait mFlatKindWait;
++  FlatWait mFlatDepthWait;
++  FlatWait& FlatWaitFor(FlatReason aWait);
+   RefPtr<nsIDOMEventListener> mFlatHidden;
+   bool FlatWaitLasts(FlatReason aWait);
+   void StopFlatHidden();

@@ -1,0 +1,69 @@
+Description: WebXR on a flat 3D screen: the wait for the main process is given up too
+ The other two waits are said as waits for 300 frames and at least two seconds,
+ then as their cause; the wait for the distance the screen is watched from was
+ said as a wait for ever. It has the same bound now: after it the bar says that
+ the browser could not find the distance out, the sentence a refused question
+ has. An answer that comes after all still draws and places the scene.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.6
+---
+--- a/browser/locales/en-US/browser/browserContext.ftl
++++ b/browser/locales/en-US/browser/browserContext.ftl
+@@ -339,9 +339,10 @@ stereo-xr-flat-depth-wait = This scene is shown flat until the browser finds dep
+ stereo-xr-no-picture-library = No picture of this scene is shown because the edition’s stereo library is missing or does not work, so the browser cannot know from how far away this screen is watched.
+ # A wait, said only when it lasts more than two seconds; it goes away by itself.
+ stereo-xr-no-picture-wait = No picture of this scene is shown until the browser finds out from how far away this screen is watched.
+-# Not a wait: the browser asked and was told that there is no answer. Besides the
+-# next start of a scene, it asks again when the window moves to a screen of
+-# another size, and then the sentence goes away.
++# Said as no wait: the browser asked and was told that there is no answer, or got
++# none for so long that the wait was given up. Besides the next start of a scene,
++# it asks again when the window moves to a screen of another size, and then the
++# sentence goes away.
+ stereo-xr-no-picture-answer = No picture of this scene is shown because the browser could not find out from how far away this screen is watched. It asks again the next time a scene is started in 3D.
+ # The selector of the immersive view's angle, beside "Exit 3D" in the session's bar.
+ stereo-xr-view-label = View
+--- a/dom/vr/XRSession.cpp
++++ b/dom/vr/XRSession.cpp
+@@ -118,9 +118,10 @@ constexpr double kFlatPlaneEaseSeconds = 0.75;
+ // session's first frame, over 52 sessions, so a scene that starts as it should
+ // says nothing.
+ constexpr double kFlatWaitSeconds = 2.0;
+-// For how many of the session's frames a wait for the page's depth or for the
+-// kind of display is said as a wait. After them it is said as what it is, a
+-// depth that is not there or a desktop that does not tell. Longer than
++// For how many of the session's frames a wait for the page's depth, for the
++// kind of display or for the main process's answer is said as a wait. After
++// them it is said as what it is, a depth that is not there, a desktop that does
++// not tell or a main process that does not answer. Longer than
+ // kFlatWaitSeconds up to 150 frames a second (5 s at 60), and counted in
+ // frames, so a page that draws slowly gets as many tries as any other.
+ constexpr uint32_t kFlatWaitFrames = 300;
+@@ -1152,7 +1153,7 @@ void XRSession::PlaceFlatViews() {
+     }
+     waiting = true;
+     if (FlatWaitLasts(aReason)) {
+-      if (FlatWaitFor(aReason).mOver && aReason != FlatReason::PictureWaited) {
++      if (FlatWaitFor(aReason).mOver) {
+         return true;
+       }
+       flat(aReason);
+@@ -1200,8 +1201,14 @@ void XRSession::PlaceFlatViews() {
+     // Asked and not answered yet: no picture for a frame or two or, after a
+     // move to another screen, the picture for the one before. When it lasts
+     // the scene is for no screen the window is on: no picture, and that said.
+-    wait(FlatReason::PictureWaited, desktopOld);
+-    if (mFlatReason == Some(FlatReason::PictureWaited)) {
++    // A main process that has not answered for so long is said as one that did
++    // not answer, as when it refused; an answer that comes after all still
++    // places the scene (TakeFlatScreen).
++    if (wait(FlatReason::PictureWaited, desktopOld)) {
++      flat(FlatReason::NoPictureAnswer);
++    }
++    if (mFlatReason == Some(FlatReason::PictureWaited) ||
++        mFlatReason == Some(FlatReason::NoPictureAnswer)) {
+       mFlatDepth.mReady = false;
+     }
+     return;

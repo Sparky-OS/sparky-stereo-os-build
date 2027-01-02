@@ -1,0 +1,361 @@
+Description: WebXR on a flat 3D screen: a desktop from before the kind of display was said has its own sentence
+ An updated browser in a session that still runs the desktop from before the
+ update got "the desktop does not tell the browser what kind of 3D screen this
+ window is on", which names nothing the person can do. The browser knows the
+ version its stereo interface is bound at; below the version that says the kind
+ the kind can never come, so nothing is waited for: the bar says from the
+ session's first frame that the running desktop is older, and that the updated
+ one starts at the next login. The web console names the version bound and the
+ version needed. A desktop with no such interface keeps its sentence.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.6
+---
+--- a/browser/actors/StereoXRChild.sys.mjs
++++ b/browser/actors/StereoXRChild.sys.mjs
+@@ -66,6 +66,7 @@ const FLAT_CAUSES = new Map([
+   ["FlatSwitch", "stereo-xr-flat-switch"],
+   ["SizeUnknown", "stereo-xr-flat-size"],
+   ["KindUnknown", "stereo-xr-flat-kind"],
++  ["DesktopOld", "stereo-xr-flat-desktop-old"],
+   ["NoLayer", "stereo-xr-flat-layer"],
+   ["NoPictureLibrary", "stereo-xr-no-picture-library"],
+   ["NoPictureAnswer", "stereo-xr-no-picture-answer"],
+--- a/browser/components/DesktopActorRegistry.sys.mjs
++++ b/browser/components/DesktopActorRegistry.sys.mjs
+@@ -884,6 +884,8 @@ let JSWINDOWACTORS = {
+         MozStereoXRSizeUnknownOver: {},
+         MozStereoXRKindUnknown: {},
+         MozStereoXRKindUnknownOver: {},
++        MozStereoXRDesktopOld: {},
++        MozStereoXRDesktopOldOver: {},
+         MozStereoXRNoLayer: {},
+         MozStereoXRNoLayerOver: {},
+         MozStereoXRInlineUnfitted: {},
+@@ -894,6 +896,8 @@ let JSWINDOWACTORS = {
+         MozStereoXRInlineSizeUnknownOver: {},
+         MozStereoXRInlineKindUnknown: {},
+         MozStereoXRInlineKindUnknownOver: {},
++        MozStereoXRInlineDesktopOld: {},
++        MozStereoXRInlineDesktopOldOver: {},
+         MozStereoXRInlineNoLayer: {},
+         MozStereoXRInlineNoLayerOver: {},
+         MozStereoXRNoPictureLibrary: {},
+--- a/browser/locales/en-US/browser/browserContext.ftl
++++ b/browser/locales/en-US/browser/browserContext.ftl
+@@ -326,6 +326,9 @@ stereo-xr-flat-switch = This scene is shown flat because reading the depth of sc
+ # reached over the network, some projectors. The person cannot set the size.
+ stereo-xr-flat-size = This scene is shown flat because the screen this window is on does not say how large it is, so the browser cannot place the scene for that screen. In a window on a 3D screen that says its size, the scene is shown in 3D.
+ stereo-xr-flat-kind = This scene is shown flat because the desktop does not tell the browser what kind of 3D screen this window is on, so the browser cannot know how far apart to place the two eyes.
++# An updated browser in a session that still runs the desktop from before the
++# update: the updated desktop starts at the next login.
++stereo-xr-flat-desktop-old = This scene is shown flat because the desktop that is running is older than this browser and does not tell it what kind of 3D screen this window is on. Log out and log in again to start the updated desktop.
+ # The library is there, but older than this kind of 3D screen.
+ stereo-xr-flat-layer = This scene is shown flat because the edition’s stereo library is too old to know this kind of 3D screen, so the browser cannot know how far apart to place the two eyes.
+ # Two waits, said only when they last more than two seconds; the sentence goes
+--- a/dom/ipc/BrowserChild.cpp
++++ b/dom/ipc/BrowserChild.cpp
+@@ -1260,7 +1260,7 @@ mozilla::ipc::IPCResult BrowserChild::RecvStereoDepth(
+     const int32_t& aOutputWidth, const int32_t& aOutputHeight,
+     const int32_t& aOutputWidthMm, const int32_t& aOutputHeightMm,
+     const uint8_t& aSceneEyes, const double& aSceneEyesMm,
+-    const int32_t& aShowsStereo) {
++    const int32_t& aShowsStereo, const uint32_t& aInterfaceVersion) {
+   mStereoScreen.mWidth = aOutputWidth;
+   mStereoScreen.mHeight = aOutputHeight;
+   mStereoScreen.mWidthMm = aOutputWidthMm;
+@@ -1268,6 +1268,7 @@ mozilla::ipc::IPCResult BrowserChild::RecvStereoDepth(
+   mStereoScreen.mEyes = widget::StereoSceneEyes(aSceneEyes);
+   mStereoScreen.mEyesMm = aSceneEyesMm;
+   mStereoScreen.mShowsStereo = aShowsStereo;
++  mStereoScreen.mInterfaceVersion = aInterfaceVersion;
+   widget::StereoDepthState state;
+   state.mAwake = aAwake;
+   state.mFromCompositor = aFromCompositor;
+--- a/dom/ipc/BrowserChild.h
++++ b/dom/ipc/BrowserChild.h
+@@ -279,7 +279,7 @@ class BrowserChild final : public nsMessageManagerScriptExecutor,
+       const int32_t& aOutputWidth, const int32_t& aOutputHeight,
+       const int32_t& aOutputWidthMm, const int32_t& aOutputHeightMm,
+       const uint8_t& aSceneEyes, const double& aSceneEyesMm,
+-      const int32_t& aShowsStereo);
++      const int32_t& aShowsStereo, const uint32_t& aInterfaceVersion);
+   const mozilla::widget::StereoDepthState& StereoDepth() const {
+     return mStereoDepth;
+   }
+@@ -299,6 +299,8 @@ class BrowserChild final : public nsMessageManagerScriptExecutor,
+     double mEyesMm = 0.0;
+     // It shows 3D now: 1 yes, 0 no, -1 not known.
+     int32_t mShowsStereo = -1;
++    // The version the desktop's stereo interface is bound at, 0 without one.
++    uint32_t mInterfaceVersion = 0;
+   };
+   const StereoScreen& StereoScreenSize() const { return mStereoScreen; }
+ 
+--- a/dom/ipc/BrowserParent.cpp
++++ b/dom/ipc/BrowserParent.cpp
+@@ -1253,7 +1253,9 @@ void BrowserParent::UpdateStereoDepth() {
+   // the browser knows neither rule.
+   auto eyes = widget::StereoSceneEyes::KindNotSaid;
+   double eyesMm = 0.0;
+-  if (state.mDisplayKind == widget::StereoDepthState::kKindWaited) {
++  if (state.DesktopOlderThanKind()) {
++    eyes = widget::StereoSceneEyes::DesktopOld;
++  } else if (state.mDisplayKind == widget::StereoDepthState::kKindWaited) {
+     eyes = widget::StereoSceneEyes::Waited;
+   } else if (state.mDisplayKind != widget::StereoDepthState::kKindNotSaid) {
+     eyes = widget::StereoSceneEyes::LayerMissing;
+@@ -1268,7 +1270,8 @@ void BrowserParent::UpdateStereoDepth() {
+   (void)SendStereoDepth(state.mAwake, state.mFromCompositor, state.mSunk100,
+                         state.mPopped100, state.mOutputEdges,
+                         state.mOutputWidth, screen[1], screen[2], screen[3],
+-                        uint8_t(eyes), eyesMm, state.mShowsStereo);
++                        uint8_t(eyes), eyesMm, state.mShowsStereo,
++                        state.mInterfaceVersion);
+ }
+ 
+ /* static */
+--- a/dom/ipc/PBrowser.ipdl
++++ b/dom/ipc/PBrowser.ipdl
+@@ -711,13 +711,14 @@ child:
+     // how far apart the two eye cameras of a real 3D scene stand on that kind
+     // of display, in millimetres, when it is known (sceneEyes is a
+     // widget::StereoSceneEyes). showsStereo: whether that output shows 3D now
+-    // (1 yes, 0 no, -1 not known).
++    // (1 yes, 0 no, -1 not known). interfaceVersion: the version the desktop's
++    // stereo interface is bound at, 0 without one.
+     async StereoDepth(bool awake, bool fromCompositor, int32_t sunk100,
+                       int32_t popped100, uint32_t outputEdges,
+                       int32_t outputWidth, int32_t outputHeight,
+                       int32_t outputWidthMm, int32_t outputHeightMm,
+                       uint8_t sceneEyes, double sceneEyesMm,
+-                      int32_t showsStereo);
++                      int32_t showsStereo, uint32_t interfaceVersion);
+ 
+     async ChildToParentMatrix(Matrix4x4? aMatrix,
+                               ScreenRect aRemoteDocumentRect);
+--- a/dom/vr/XRSession.cpp
++++ b/dom/vr/XRSession.cpp
+@@ -778,6 +778,9 @@ void XRSession::SetFlatReason(const Maybe<FlatReason> aReason,
+       case FlatReason::KindUnknown:
+         event.AppendLiteral("KindUnknown");
+         break;
++      case FlatReason::DesktopOld:
++        event.AppendLiteral("DesktopOld");
++        break;
+       case FlatReason::NoLayer:
+         event.AppendLiteral("NoLayer");
+         break;
+@@ -885,6 +888,21 @@ void XRSession::SayFlat(const FlatReason aFor) {
+           "(kde_stereo_depth_v1 says it from version 8 on), so the browser "
+           "cannot know how far apart to place the two eye cameras.");
+       break;
++    case FlatReason::DesktopOld: {
++      log = "the desktop is older than the browser";
++      const uint32_t bound = GetFlatScreen().mInterfaceVersion;
++      const uint32_t needed = widget::StereoDepthState::kKindSinceVersion;
++      message.AppendLiteral(
++          "the desktop that is running is older than this browser: its stereo "
++          "interface (kde_stereo_content_manager_v1) is bound at version ");
++      message.AppendInt(bound);
++      message.AppendLiteral(
++          ", and what kind of 3D screen a window is on is said from version ");
++      message.AppendInt(needed);
++      message.AppendLiteral(
++          " on. The updated desktop starts at the next login.");
++      break;
++    }
+     case FlatReason::NoLayer:
+       log = "libstereo-policy does not know the kind of display";
+       message.AppendLiteral(
+@@ -1006,6 +1024,7 @@ XRSession::FlatScreen XRSession::GetFlatScreen() const {
+     screen.mEyes = told.mEyes;
+     screen.mEyesMm = told.mEyesMm;
+     screen.mShowsStereo = told.mShowsStereo;
++    screen.mInterfaceVersion = told.mInterfaceVersion;
+   }
+   return screen;
+ }
+@@ -1110,8 +1129,11 @@ void XRSession::PlaceFlatViews() {
+     mFlatPlacement.mMeasured = false;
+     SetFlatReason(toldHere(aReason) ? Some(aReason) : Nothing(), canvas);
+   };
+-  // True when the wait is given up: the caller says the cause instead.
+-  const auto wait = [&](const FlatReason aReason) {
++  // True when the wait is given up: the caller says the cause instead. Until
++  // the wait is long enough to be said, aMeanwhile is what holds beside it, if
++  // anything does.
++  const auto wait = [&](const FlatReason aReason,
++                        const Maybe<FlatReason>& aMeanwhile = Nothing()) {
+     if (!toldHere(aReason)) {
+       flat(aReason);
+       return false;
+@@ -1131,16 +1153,30 @@ void XRSession::PlaceFlatViews() {
+       // two is drawn flat or without views.
+       mFlatPlacement.mMeasured = false;
+     }
+-    if (mFlatReason && *mFlatReason != aReason) {
++    if (aMeanwhile) {
++      flat(*aMeanwhile);
++    } else if (mFlatReason && *mFlatReason != aReason) {
+       // What was said before has ended.
+       SetFlatReason(Nothing(), canvas);
+     }
+     return false;
+   };
++  // The desktop that runs is from before the kind of display was said: the kind
++  // never comes, so nothing is waited for and this is said from the session's
++  // first frame on. (The older way of placing asks for no kind; with no output
++  // that shows stereo there is no 3D screen to be flat on.)
++  const bool oldWay =
++      !mInlineStereo && !StaticPrefs::dom_vr_flat_scene_plane();
++  const Maybe<FlatReason> desktopOld =
++      screen.mEyes == widget::StereoSceneEyes::DesktopOld && !oldWay &&
++              gfx::gfxVars::StereoOutputs()
++          ? Some(FlatReason::DesktopOld)
++          : Nothing();
+   // One cause is said at a time, the first that holds in this order: no
+   // picture at all, for nothing else can be seen; nothing on a screen that
+-  // shows no 3D now (toldHere); the browser's own switch;
+-  // the page's frames; the screen's size; its kind; and the waits last.
++  // shows no 3D now (toldHere); a desktop that can never say the kind; the
++  // browser's own switch; the page's frames; the screen's size; its kind; and
++  // the waits last.
+   if (screen.SizeKnown() && mFlatDepthAnswer != FlatDepthAnswer::Fine) {
+     flat(mFlatDepthAnswer == FlatDepthAnswer::NoLibrary
+              ? FlatReason::NoPictureLibrary
+@@ -1152,13 +1188,13 @@ void XRSession::PlaceFlatViews() {
+     // Asked and not answered yet: no picture for a frame or two or, after a
+     // move to another screen, the picture for the one before. When it lasts
+     // the scene is for no screen the window is on: no picture, and that said.
+-    wait(FlatReason::PictureWaited);
++    wait(FlatReason::PictureWaited, desktopOld);
+     if (mFlatReason == Some(FlatReason::PictureWaited)) {
+       mFlatDepth.mReady = false;
+     }
+     return;
+   }
+-  if (!mInlineStereo && !StaticPrefs::dom_vr_flat_scene_plane()) {
++  if (oldWay) {
+     // The older way (GetWindowViews) places by the screen's size alone: it
+     // reads no depth and asks for no kind of display.
+     if (!screen.SizeKnown()) {
+@@ -1168,6 +1204,10 @@ void XRSession::PlaceFlatViews() {
+     }
+     return;
+   }
++  if (desktopOld) {
++    flat(*desktopOld);
++    return;
++  }
+   if (!StaticPrefs::webgl_stereo_camera_scene_plane()) {
+     // The read of the depth is switched off: nothing to place by.
+     flat(FlatReason::Switch);
+@@ -1225,6 +1265,10 @@ void XRSession::PlaceFlatViews() {
+     case widget::StereoSceneEyes::LayerMissing:
+       flat(FlatReason::NoLayer);
+       return;
++    case widget::StereoSceneEyes::DesktopOld:
++      // (Said before this, as the first of the desktop's causes.)
++      flat(FlatReason::DesktopOld);
++      return;
+   }
+   if (read) {
+     if (!mFlatPlacement.mSeenDepth) {
+--- a/dom/vr/XRSession.h
++++ b/dom/vr/XRSession.h
+@@ -316,6 +316,9 @@ class XRSession final : public DOMEventTargetHelper, public nsARefreshObserver {
+     // DepthWaited gone on for kFlatWaitFrames: nothing the page draws shows a
+     // depth, so the wait's own sentence would name an end that may never come.
+     NoDepthDrawn = 2048,
++    // The desktop that runs is from before the kind of display was said: an
++    // updated one starts at the next login.
++    DesktopOld = 4096,
+   };
+   Maybe<FlatReason> mFlatReason;
+   nsWeakPtr mFlatReasonDoc;
+@@ -353,6 +356,8 @@ class XRSession final : public DOMEventTargetHelper, public nsARefreshObserver {
+     double mEyesMm = 0.0;
+     // The screen shows 3D now: 1 yes, 0 no, -1 not known.
+     int32_t mShowsStereo = -1;
++    // The version the desktop's stereo interface is bound at, 0 without one.
++    uint32_t mInterfaceVersion = 0;
+     bool SizeKnown() const { return mWidthMm > 0 && mHeightMm > 0; }
+   };
+   FlatScreen GetFlatScreen() const;
+--- a/widget/StereoDepthState.h
++++ b/widget/StereoDepthState.h
+@@ -37,6 +37,14 @@ struct StereoDepthState {
+   // Whether the output the window is on shows 3D now, its present mode and not
+   // what it could be switched to: 1 yes, 0 no, -1 when nothing says it.
+   int32_t mShowsStereo = -1;
++  // The version the desktop's stereo interface (kde_stereo_content_manager_v1)
++  // is bound at, 0 without one. The kind of display is said from
++  // kKindSinceVersion on: a desktop bound below it can never say the kind.
++  static constexpr uint32_t kKindSinceVersion = 8;
++  uint32_t mInterfaceVersion = 0;
++  bool DesktopOlderThanKind() const {
++    return mInterfaceVersion > 0 && mInterfaceVersion < kKindSinceVersion;
++  }
+ 
+   bool operator==(const StereoDepthState& aOther) const {
+     return mAwake == aOther.mAwake && mFromCompositor == aOther.mFromCompositor &&
+@@ -44,7 +52,8 @@ struct StereoDepthState {
+            mOutputEdges == aOther.mOutputEdges &&
+            mOutputWidth == aOther.mOutputWidth &&
+            mDisplayKind == aOther.mDisplayKind &&
+-           mShowsStereo == aOther.mShowsStereo;
++           mShowsStereo == aOther.mShowsStereo &&
++           mInterfaceVersion == aOther.mInterfaceVersion;
+   }
+   bool operator!=(const StereoDepthState& aOther) const {
+     return !(*this == aOther);
+@@ -60,6 +69,7 @@ enum class StereoSceneEyes : uint8_t {
+   Known,         // the distance is known
+   KindNotSaid,   // the compositor does not say the kind of display
+   LayerMissing,  // no libstereo-policy that knows the distance for the kind
++  DesktopOld,    // the desktop that runs is from before the kind was said
+ };
+ 
+ // The limits the content process last had told (by the compositor for a
+--- a/widget/gtk/nsWaylandDisplay.cpp
++++ b/widget/gtk/nsWaylandDisplay.cpp
+@@ -1087,6 +1087,10 @@ static const kde_stereo_depth_v1_listener kStereoDepthListener = {
+     StereoDepthDisplayKindEvent,  StereoDepthSelectedOutputEvent,
+ };
+ 
++static_assert(StereoDepthState::kKindSinceVersion ==
++                  KDE_STEREO_DEPTH_V1_DISPLAY_KIND_SINCE_VERSION,
++              "the version the pages are told is the protocol's own");
++
+ kde_stereo_depth_v1* nsWaylandDisplay::FollowStereoDepth(wl_surface* aSurface,
+                                                          nsWindow* aWindow) {
+   // get_depth is since version 3 of the protocol (an older KWin has no
+--- a/widget/gtk/nsWaylandDisplay.h
++++ b/widget/gtk/nsWaylandDisplay.h
+@@ -110,6 +110,10 @@ class nsWaylandDisplay {
+     mStereoContentManager = aManager;
+     mStereoContentManagerVersion = aVersion;
+   }
++  // The version that interface is bound at, 0 without one.
++  uint32_t StereoContentManagerVersion() const {
++    return mStereoContentManager ? mStereoContentManagerVersion : 0;
++  }
+   // The events of the returned object go to aWindow (one object per window).
+   kde_stereo_depth_v1* FollowStereoDepth(wl_surface* aSurface,
+                                          nsWindow* aWindow);
+--- a/widget/gtk/nsWindow.cpp
++++ b/widget/gtk/nsWindow.cpp
+@@ -5298,6 +5298,11 @@ mozilla::widget::StereoDepthState nsWindow::GetStereoDepthState() {
+   if (state.mFromCompositor && state.mAwake) {
+     state.mShowsStereo = 1;
+   }
++  if (GdkIsWaylandDisplay()) {
++    if (const nsWaylandDisplay* display = WaylandDisplayGet()) {
++      state.mInterfaceVersion = display->StereoContentManagerVersion();
++    }
++  }
+   if (mStereoGroup && state.mDisplayKind != State::kKindNotSaid &&
+       !ScreenHelperGTK::GetMonitorForOutput(mStereoOutputTold)) {
+     // The kind is told only with the output it was said for.

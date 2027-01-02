@@ -1,0 +1,142 @@
+Description: WebXR on a flat 3D screen: a canvas that is refused full screen ends the session
+ A page that puts its layer on another canvas in mid-session has that canvas
+ asked full screen, and the answer was not looked at: when it was refused the
+ session ran on with the picture of the canvas before on the screen, which
+ nothing draws any more. The session ends now, as an exit does, and the web
+ console says why. What is taken out of full screen at the end is whichever of
+ the session's canvases is there, so that one which was refused, or has not come
+ yet, leaves nothing of the one before behind.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.6
+---
+--- a/dom/vr/XRSession.cpp
++++ b/dom/vr/XRSession.cpp
+@@ -25,6 +25,7 @@
+ #include "mozilla/dom/BindingUtils.h"
+ #include "mozilla/dom/DocumentInlines.h"
+ #include "mozilla/dom/Promise.h"
++#include "mozilla/dom/Promise-inl.h"
+ #include "mozilla/dom/XRInputSourceEvent.h"
+ #include "mozilla/dom/XRSessionEvent.h"
+ #include <algorithm>
+@@ -572,6 +573,7 @@ void XRSession::StartFlatPresentation(HTMLCanvasElement* aCanvas) {
+   // The new canvas goes over the one before in the document's full screen:
+   // leaving full screen, or taking a canvas out that is still in its stack,
+   // would end the session. What was put in is taken out at the session's end.
++  const bool changes = mFlatCanvas;
+   StopFlatPresentation(mFlatCanvas &&
+                        mFlatCanvas->OwnerDoc() == aCanvas->OwnerDoc());
+   mFlatCanvas = aCanvas;
+@@ -594,7 +596,32 @@ void XRSession::StartFlatPresentation(HTMLCanvasElement* aCanvas) {
+   }
+   RefPtr<Promise> promise =
+       aCanvas->RequestFullscreen(FullscreenOptions(), CallerType::System, rv);
++  mFlatCanvasesShown.AppendElement(
++      do_GetWeakReference(static_cast<Element*>(aCanvas)));
+   NotifyFlatSession(true);
++  if (changes) {
++    // The session was full screen and goes on only if its new canvas is too:
++    // a refused one would leave the canvas before on the screen, which the
++    // page draws no more.
++    const auto told = [self = RefPtr{this},
++                       canvas = RefPtr{aCanvas}](const bool aFullscreen) {
++      self->FlatCanvasChanged(canvas, aFullscreen);
++    };
++    if (promise) {
++      promise->AddCallbacksWithCycleCollectedArgs(
++          [told](JSContext*, JS::Handle<JS::Value>, ErrorResult&) {
++            told(true);
++          },
++          [told](JSContext*, JS::Handle<JS::Value>, ErrorResult&) {
++            told(false);
++          });
++    } else {
++      // (Not from here: the page's new render state is being put in force.)
++      NS_DispatchToCurrentThread(
++          NS_NewRunnableFunction("dom::XRSession::FlatCanvasChanged",
++                                 [told] { told(false); }));
++    }
++  }
+   if (nsGlobalWindowInner* win = GetOwnerWindow()) {
+     mFlatInput = new FlatInputListener(this);
+     for (const auto& type : kFlatInputEvents) {
+@@ -605,6 +632,32 @@ void XRSession::StartFlatPresentation(HTMLCanvasElement* aCanvas) {
+   }
+ }
+ 
++void XRSession::FlatCanvasChanged(HTMLCanvasElement* aCanvas,
++                                  const bool aFullscreen) {
++  if (mEnded || mShutdown || mFlatCanvas != aCanvas) {
++    return;
++  }
++  if (aFullscreen) {
++    // From now on leaving full screen ends the session (StartFrame), also when
++    // it is left before the session's next frame.
++    mFlatFullscreen = true;
++    return;
++  }
++  if (aCanvas->OwnerDoc()->GetUnretargetedFullscreenElement() == aCanvas) {
++    return;
++  }
++  MOZ_LOG(gWebXRFlatLog, LogLevel::Warning,
++          ("the canvas the page changed to was refused full screen: the "
++           "session ends"));
++  nsContentUtils::LogSimpleConsoleError(
++      u"Stereo: this immersive session has ended: the page put its layer on "
++      u"another canvas, and that canvas could not be shown full screen (the "
++      u"message about the denied full screen request says why). On a 3D screen "
++      u"an immersive session is shown full screen only."_ns,
++      "media"_ns, false, true);
++  ExitPresentInternal();
++}
++
+ void XRSession::NotifyFlatSession(bool aStarted) {
+   // The browser's own UI (the StereoXR actor) shows the hint, the mode and the
+   // Exit control while the session lasts; pages do not see this event.
+@@ -635,11 +688,18 @@ void XRSession::StopFlatPresentation(const bool aStaysFullscreen) {
+     mFlatInput = nullptr;
+   }
+   if (mFlatCanvas) {
+-    Document* doc = mFlatCanvas->OwnerDoc();
+     if (!aStaysFullscreen) {
+-      if (doc->GetUnretargetedFullscreenElement() == mFlatCanvas) {
+-        Document::AsyncExitFullscreen(doc);
++      // Whichever of the session's canvases is on the screen: the last one,
++      // or the one before when the last was refused or has not come yet.
++      for (const nsWeakPtr& weak : mFlatCanvasesShown) {
++        const nsCOMPtr<Element> shown = do_QueryReferent(weak);
++        if (shown && shown->OwnerDoc()->GetUnretargetedFullscreenElement() ==
++                         shown) {
++          Document::AsyncExitFullscreen(shown->OwnerDoc());
++          break;
++        }
+       }
++      mFlatCanvasesShown.Clear();
+       const nsTArray<RefPtr<HTMLCanvasElement>> inserted =
+           std::move(mFlatCanvasesInserted);
+       for (const RefPtr<HTMLCanvasElement>& canvas : inserted) {
+--- a/dom/vr/XRSession.h
++++ b/dom/vr/XRSession.h
+@@ -170,6 +170,9 @@ class XRSession final : public DOMEventTargetHelper, public nsARefreshObserver {
+   void ApplyPendingRenderState();
+   void StartFlatPresentation(HTMLCanvasElement* aCanvas);
+   void StopFlatPresentation(bool aStaysFullscreen = false);
++  // The full screen asked for the canvas the page changed to in mid-session
++  // came, or was refused, which ends the session.
++  void FlatCanvasChanged(HTMLCanvasElement* aCanvas, bool aFullscreen);
+   void StartInlineFlatInput();
+   void StopInlineFlatInput();
+   // Whether an inline session takes the keys, the wheel and the gamepad now;
+@@ -236,6 +239,10 @@ class XRSession final : public DOMEventTargetHelper, public nsARefreshObserver {
+   // The session's canvases that were not in the page: the browser put them
+   // there, and takes them out when the session ends.
+   nsTArray<RefPtr<HTMLCanvasElement>> mFlatCanvasesInserted;
++  // Every canvas the session asked full screen for since it was last left: the
++  // one over the page at the session's end may be one before the last, when
++  // the last was refused.
++  nsTArray<nsWeakPtr> mFlatCanvasesShown;
+   RefPtr<nsIDOMEventListener> mFlatInput;
+   // An inline session's input (TakesInlineFlatInput): the listener, in the
+   // system group after the page's own, whether the session takes the keys,

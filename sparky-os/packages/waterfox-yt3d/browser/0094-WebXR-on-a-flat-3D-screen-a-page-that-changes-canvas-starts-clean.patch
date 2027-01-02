@@ -1,0 +1,168 @@
+Description: WebXR on a flat 3D screen: a page that changes canvas starts clean
+ The record of the waits, the placement and what was read of the canvas stayed
+ when a page put its layer on another canvas in mid-session. A second canvas was
+ called one that draws no depth from its first frame on because the first had
+ been given up, it started from the first one's plane, and a canvas the session
+ came back to was placed by, or refused for, what had been read in its first
+ stay. All of it goes with the canvas now: the wait records, the plane, the
+ standing cause, and the scene of the canvas's context, on the page's side at
+ once and on the host's with the session's first frame there. An answer to a
+ question from before the change is dropped.
+Origin: other, Sparky Stereo OS
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.6
+---
+--- a/dom/canvas/ClientWebGLContext.cpp
++++ b/dom/canvas/ClientWebGLContext.cpp
+@@ -591,6 +591,11 @@ void ClientWebGLContext::Present(WebGLFramebufferJS* const xrFb,
+         (StereoPersonInteracting() ? webgl::kStereoPresentInteracting : 0);
+     mStereoFlatAgain = false;
+   }
++  if (mSceneAnew && (xrFb ? options.flatXR : mInlineStereo && !mFlatXR)) {
++    // The session's first frame on this canvas.
++    asyncOptions.stereoPresentFlags |= webgl::kStereoPresentSceneAnew;
++    mSceneAnew = false;
++  }
+   Run<RPROC(Present)>(xrFb ? xrFb->mId : 0, type, webvr, asyncOptions);
+   if (!xrFb && mSceneState == webgl::StereoSceneState::Waiting) {
+     // Whether the canvas still waits for the page's next picture after this
+@@ -684,7 +689,7 @@ void ClientWebGLContext::SetXRDepthTerms(const float aA, const float aNumerator)
+ // Asked of the host (asynchronously) once a frame by the session; the host
+ // reads every frame it presents, and the answer arrives before a later frame.
+ void ClientWebGLContext::AskStereoScene() {
+-  if (IsContextLost() || !mNotLost || !NS_IsMainThread()) {
++  if (IsContextLost() || !mNotLost || !NS_IsMainThread() || mSceneAnew) {
+     return;
+   }
+   RefPtr<webgl::NotLostData> notLost(mNotLost);
+@@ -692,8 +697,11 @@ void ClientWebGLContext::AskStereoScene() {
+   child->FlushPendingCmds();
+   child->SendGetStereoScene()->Then(
+       GetMainThreadSerialEventTarget(), __func__,
+-      [self = RefPtr{this}](
++      [self = RefPtr{this}, asked = mSceneAsked](
+           const std::tuple<float, float, int32_t, bool>& aAnswer) {
++        if (asked != self->mSceneAsked) {
++          return;
++        }
+         self->mSceneNearest = std::get<0>(aAnswer);
+         self->mSceneFarthest = std::get<1>(aAnswer);
+         self->mSceneState =
+@@ -703,6 +711,15 @@ void ClientWebGLContext::AskStereoScene() {
+       [](mozilla::ipc::ResponseRejectReason) {});
+ }
+ 
++void ClientWebGLContext::ForgetStereoScene() {
++  mSceneNearest = 0.0f;
++  mSceneFarthest = 0.0f;
++  mSceneState = webgl::StereoSceneState::None;
++  mSceneOfSession = false;
++  mSceneAnew = true;
++  mSceneAsked++;
++}
++
+ bool ClientWebGLContext::GetStereoScene(
+     float* const aNearest, float* const aFarthest,
+     webgl::StereoSceneState* const aState) const {
+--- a/dom/canvas/ClientWebGLContext.h
++++ b/dom/canvas/ClientWebGLContext.h
+@@ -799,6 +799,11 @@ class ClientWebGLContext final : public nsICanvasRenderingContextInternal,
+   webgl::StereoSceneState mSceneState = webgl::StereoSceneState::None;
+   // The three above are what the host found in a WebXR session's frame.
+   bool mSceneOfSession = false;
++  // The session's scene was forgotten (ForgetStereoScene): the host is told
++  // with the session's next frame and is asked nothing before it. The answers
++  // to questions asked before that are for the scene before.
++  bool mSceneAnew = false;
++  uint32_t mSceneAsked = 0;
+   // The host asked for the frame on screen to be presented again flat
+   // (webgl::StereoRedraw::Flat): at the next present.
+   bool mStereoFlatAgain = false;
+@@ -1156,6 +1161,10 @@ class ClientWebGLContext final : public nsICanvasRenderingContextInternal,
+   // Asks the host, once a frame, for the nearest and the farthest pixel of
+   // the session's last frame; the answer arrives before a later frame.
+   void AskStereoScene();
++  // The session put its layer on this canvas in mid-session: what is known of
++  // the canvas's scene is another stay's or none, and is read anew from the
++  // session's next frame on.
++  void ForgetStereoScene();
+   // The last answer: the nearest and the farthest pixel in metres (the
+   // farthest infinite for a pixel at the far plane) and what the host found;
+   // false unless that is a scene. Until the host has looked at a frame of the
+--- a/dom/canvas/WebGLContext.cpp
++++ b/dom/canvas/WebGLContext.cpp
+@@ -3783,6 +3783,22 @@ void WebGLContext::ReadXRScene(const gl::MozFramebuffer& fb,
+   // terms of the session's own projection, read the way the camera route
+   // reads (IssueStereoDepthRead) and taken when it has come back. A frame whose
+   // page got no views comes with no depth terms and is not read.
++  if (options.stereoPresentFlags & webgl::kStereoPresentSceneAnew) {
++    for (auto& read : mStereoDepthReads) {
++      if (read.route == StereoRoute::Flat) {
++        read.discard = true;
++      }
++    }
++    mSceneNearest = 0.0f;
++    mSceneFarthest = 0.0f;
++    mSceneState = webgl::StereoSceneState::None;
++    mSceneOfSession = false;
++    mStereoReadRefusals = 0;
++    mStereoUnanswered = 0;
++    mStereoSceneMisses = 0;
++    MOZ_LOG(gWebGLStereoLog, LogLevel::Info,
++            ("scene (flat session): the canvas is the session's anew"));
++  }
+   if (options.stereoDepthNumerator == 0.0f) {
+     mFlatSceneFB = 0;
+     return;
+--- a/dom/canvas/WebGLTypes.h
++++ b/dom/canvas/WebGLTypes.h
+@@ -856,6 +856,10 @@ enum class StereoSceneState : int32_t {
+ // itself in answer to that input.
+ constexpr uint8_t kStereoPresentFlatAgain = 1;
+ constexpr uint8_t kStereoPresentInteracting = 2;
++// A WebXR session's frame, the first since the session's layer came to this
++// canvas: what was read of the canvas before says nothing about it
++// (ClientWebGLContext::ForgetStereoScene).
++constexpr uint8_t kStereoPresentSceneAnew = 4;
+ 
+ enum class StereoRedraw : uint8_t {
+   Signal = 1,
+--- a/dom/vr/XRSession.cpp
++++ b/dom/vr/XRSession.cpp
+@@ -1121,6 +1121,24 @@ void XRSession::PlaceFlatViews() {
+   if (!layer || !layer->mWebGL || !canvas) {
+     return;
+   }
++  if (const nsCOMPtr<Element> before = do_QueryReferent(mFlatPlacedCanvas);
++      before != canvas) {
++    if (mFlatPlacedCanvas) {
++      // The page put its layer on another canvas: another scene, or none yet.
++      // Nothing of the one before places it, nothing that was given up there
++      // is given up here, and a canvas that is gone back to is read anew.
++      mFlatPlacement = FlatPlacementState();
++      mFlatScenePlaneMm = 0;
++      mFlatPictureWait = FlatWait();
++      mFlatKindWait = FlatWait();
++      mFlatDepthWait = FlatWait();
++      SetFlatReason(Nothing(), canvas);
++      layer->mWebGL->ForgetStereoScene();
++      MOZ_LOG(gWebXRFlatLog, LogLevel::Info,
++              ("placement: another canvas, placed anew"));
++    }
++    mFlatPlacedCanvas = do_GetWeakReference(static_cast<Element*>(canvas));
++  }
+   const FlatScreen screen = TakeFlatScreen();
+   bool waiting = false;
+   const auto endWait = MakeScopeExit([&] {
+--- a/dom/vr/XRSession.h
++++ b/dom/vr/XRSession.h
+@@ -293,6 +293,8 @@ class XRSession final : public DOMEventTargetHelper, public nsARefreshObserver {
+     mozilla::TimeStamp mEased;
+   };
+   FlatPlacementState mFlatPlacement;
++  // The canvas the placement and the waits are about.
++  nsWeakPtr mFlatPlacedCanvas;
+   // Why a stereo session on the flat display is shown flat, each in its own
+   // sentence: the cause in force now (SetFlatReason tells the browser's bar when
+   // it begins and when it ends), the document that was told, and the causes
